@@ -5,6 +5,9 @@ venv/
 # API keys and your email live here, never in git
 .env
 
+# The docs folder is kept out of git
+docs/
+
 # Articles: someone else's copyright, not for a repository (and this one is public).
 # Every PDF anywhere in the project, and the folders papers are put or downloaded into.
 *.pdf
@@ -33,10 +36,35 @@ build/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# LaTeX builds (docs/paper): the .tex and .bib are the sources, the rest is made again by xelatex and biber
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
+*.xdv
+
+# Editors, and a job file half-written by the settings window
+.vscode/
+.idea/
+*.swp
+*.part
 
 # macOS, and the lock files Excel leaves next to a workbook it has open
 .DS_Store
 ~$*
+.docs
 
 # The worked example's results (make demo)
 resources/examples/output/

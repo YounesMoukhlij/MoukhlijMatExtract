@@ -169,6 +169,10 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.job_file.pack(side="left", fill="x", expand=True)
         self.edit_button = ttk.Button(row, text="Search settings…", command=self._edit_job)
         self.edit_button.pack(side="left", padx=(6, 0))
+        # How the papers found are chosen: the selection criterion (the relevance score) on or off.
+        self.webscraping_settings_button = ttk.Button(row, text="Webscraping settings…",
+                                                      command=self._webscraping_settings)
+        self.webscraping_settings_button.pack(side="left", padx=(6, 0))
         when_saved(self._settings_saved)
         self.check_button = ttk.Button(row, text="Check setup", command=self._check)
         self.check_button.pack(side="left", padx=(6, 0))
@@ -391,7 +395,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
                             "check": "② Check the new papers and the saved DOIs",
                             "snowball": "③ Citations of the papers kept" if search.snowball
                             else "③ Citations: off (job settings)",
-                            "screen": "④ Score and propose"}
+                            "screen": "④ Score and propose" if self.job.screen.relevance_score
+                            else "④ Propose (relevance score off)"}
         self._show_step(None, done=False)
         self._buttons()
         if not os.path.exists(os.path.join(self.job.fetch.folder, "ledger.sqlite")):
@@ -511,6 +516,26 @@ class WebPanel(Pausable, ttk.LabelFrame):
         else:
             JobDialog(self, self.job or Job(), path or os.path.join("configs", "my_job.yaml"), self._job_saved)
 
+    def _webscraping_settings(self) -> None:
+        if self.running():
+            messagebox.showinfo("MoukhlijMatExtract", "A step is running: change the settings once it is done.", parent=self)
+            return
+        path = self.job_file.get()
+        if not path or not os.path.exists(path):
+            messagebox.showinfo("MoukhlijMatExtract", "Choose a job file first, or write one with “Search settings…”: "
+                                "the webscraping settings are saved in it.", parent=self)
+            return
+        from .webscraping_settings import open_webscraping_settings
+        open_webscraping_settings(self, path, self._webscraping_saved)
+
+    def _webscraping_saved(self, path: str) -> None:
+        self.load_job()
+        on = self.job is not None and self.job.screen.relevance_score
+        self.status.set(("Relevance score on: papers are proposed by their score." if on else
+                         "Relevance score off: every paper found is proposed.")
+                        + " Papers scored already change with “Re-screen with the settings…”.")
+        self.activity.write(f"--- Selection criterion (relevance score) {'on' if on else 'off'}.")
+
     def _settings_saved(self, path: str) -> None:
         """Settings saved (from this window's "Search settings…" or another one): this job file reloaded."""
         mine = self.job_file.get()
@@ -613,6 +638,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.stop_button.configure(state="normal" if busy else "disabled")
         self.set_pause_button(busy)
         self.edit_button.configure(state="disabled" if busy else "normal")
+        self.webscraping_settings_button.configure(state=ready)  # saved in the job file: one is needed
         self.delete_button.configure(state="disabled" if busy else "normal")
         self.evaluate_button.configure(state="disabled" if busy else "normal")
 
@@ -767,7 +793,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
         if s.fulltext_queries:
             phases.append(("fulltext", "Searching the full texts (OpenAlex)", "papers"))
         phases.append(("records", "Completing the new papers' records (OpenAlex)", "papers"))
-        if self.articles_filter.get():
+        if not self.job.screen.relevance_score:
+            self.activity.write("--- Relevance score off: no abstract is looked up; every paper found is proposed.")
+        elif self.articles_filter.get():
             phases.append(("abstracts", "Looking for the missing abstracts", "papers"))
         else:
             self.activity.write("--- Articles filter off: no abstract is looked up; papers without one are proposed.")

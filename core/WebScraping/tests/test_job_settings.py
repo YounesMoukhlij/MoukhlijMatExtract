@@ -3,6 +3,7 @@
 change, within bounds, keeps the comments and the "# headings" of the file, never offers what is
 fixed (the folder of the PDFs), and can put back the shipped settings. Offline, in a folder made here."""
 
+import dataclasses
 import os
 import shutil
 import tempfile
@@ -79,7 +80,7 @@ from LocalExtraction.tests.test_gui import has_screen  # noqa: E402  (one check,
 @unittest.skipUnless(has_screen(), "the window needs a screen")
 class FormTests(Folder):
     def setUp(self):
-        super().setUp()
+        Folder.setUp(self)
         self.asked = []
         for name, answer in (("showerror", None), ("showinfo", None), ("askyesno", True)):
             patcher = mock.patch(f"tkinter.messagebox.{name}",
@@ -194,6 +195,58 @@ class FormTests(Folder):
         when_saved(window.saved)
         self.form()._save(self.path)
         self.assertEqual(window.heard, [self.path])
+
+
+class WebscrapingSettingsTests(Folder):
+    """“Webscraping settings…” of the web window: the selection criterion (the relevance score) on or off."""
+    setUp = FormTests.setUp
+    form = FormTests.form
+    saved: list
+
+    def window(self):
+        from WebScraping.averageScrap.gui.webscraping_settings import open_webscraping_settings
+        window = open_webscraping_settings(self.root, self.path, self.saved.append)
+        self.root.update()
+        return window
+
+    def test_the_relevance_score_is_on_by_default_and_can_be_turned_off_and_on(self):
+        self.saved = []
+        before = load_job(self.path)
+        self.assertTrue(before.screen.relevance_score)
+        window = self.window()
+        self.assertTrue(window.relevance_score.get())
+        window.relevance_score.set(False)
+        window._save()
+        self.assertEqual(self.saved, [self.path])
+        after = load_job(self.path)
+        self.assertFalse(after.screen.relevance_score)
+        # only that setting changed, and the comments of the file are kept
+        self.assertEqual(dataclasses.replace(after, screen=dataclasses.replace(after.screen, relevance_score=True)),
+                         before)
+        with open(SHIPPED, encoding="utf-8") as f:
+            shipped = len(comment_lines(f.read()))
+        self.assertEqual(len(comment_lines(self.read())), shipped + 1)
+        window = self.window()
+        self.assertFalse(window.relevance_score.get())
+        window.relevance_score.set(True)
+        window._save()
+        self.assertTrue(load_job(self.path).screen.relevance_score)
+
+    def test_the_search_settings_form_keeps_the_relevance_score_set_meanwhile(self):
+        self.saved = []
+        form = self.form()  # opened first, still open when the webscraping settings are saved
+        window = self.window()
+        window.relevance_score.set(False)
+        window._save()
+        form._save(self.path)
+        self.assertFalse(load_job(self.path).screen.relevance_score)
+
+    def test_a_relevance_score_that_is_not_true_or_false_is_refused(self):
+        with open(self.path, encoding="utf-8") as f:
+            text = f.read()
+        self.write(text.replace("screen:\n", "screen:\n  relevance_score: maybe\n", 1))
+        with self.assertRaisesRegex(ValueError, "relevance_score"):
+            load_job(self.path)
 
 
 class DomainJobTests(unittest.TestCase):

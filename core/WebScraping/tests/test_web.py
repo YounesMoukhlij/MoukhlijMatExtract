@@ -603,6 +603,38 @@ class ScreeningTests(unittest.TestCase):
         self.assertEqual(self.ledger.get("told").decision, "no")  # a paper with an abstract is scored as before
         self.assertEqual(self.ledger.get("gone").decision, "no")  # a retracted paper never is proposed
 
+    def test_the_relevance_score_off_proposes_every_paper_but_still_shows_its_score(self):
+        off = ScreenConfig(**{**vars(self.cfg), "relevance_score": False})
+        self.ledger.add(candidate(key="far", doi="far", title="Graphite anodes", abstract="A supercapacitor."))
+        self.ledger.add(candidate(key="gone", doi="gone", title="Garnet solid electrolytes", is_retracted=True))
+        self.ledger.add(candidate(key="shut", doi="shut", title="Garnet solid electrolytes", oa_status="closed", access=""))
+        screening.screen(self.ledger, off)
+        far = self.ledger.get("far")
+        self.assertEqual((far.decision, far.score), ("yes", -3))  # S = 0 + 0 - 3, worked out, deciding nothing
+        self.assertIn("relevance score off", far.why)
+        self.assertEqual(self.ledger.get("gone").decision, "no")  # a retracted paper never is proposed
+        self.assertEqual(self.ledger.get("shut").decision, "no")  # nor one without a known copy (propose_closed off)
+
+    def test_turning_the_relevance_score_off_then_on_decides_the_papers_again(self):
+        self.ledger.add(candidate(key="far", doi="far", title="Graphite anodes", abstract="Nothing on topic."))
+        screening.screen(self.ledger, self.cfg)
+        self.assertEqual(self.ledger.get("far").decision, "no")
+        off = ScreenConfig(**{**vars(self.cfg), "relevance_score": False})
+        self.assertEqual(screening.rescreen(self.ledger, off)["proposed"], 1)
+        self.assertEqual(self.ledger.get("far").decision, "yes")
+        self.assertEqual(screening.rescreen(self.ledger, self.cfg)["dropped"], 1)
+        self.assertEqual(self.ledger.get("far").decision, "no")
+
+    def test_the_relevance_score_off_asks_nobody_for_abstracts(self):
+        job = Job(search=SearchConfig(queries=["q"], abstract_sources=["crossref"]),
+                  screen=ScreenConfig(**{**vars(self.cfg), "relevance_score": False}))
+        harvest = Harvest.__new__(Harvest)
+        harvest.job, harvest.ledger, harvest.client = job, self.ledger, None
+        with mock.patch("WebScraping.averageScrap.abstracts.fill") as fill, \
+                mock.patch("WebScraping.averageScrap.abstracts.complete_from_openalex", return_value=0):
+            harvest._complete_abstracts()
+        fill.assert_not_called()
+
     def test_the_articles_filter_on_judges_a_paper_without_an_abstract_on_its_title(self):
         self.assertEqual(self.screen_one(title="Synthesis of a new oxide", abstract="").decision, "no")
 

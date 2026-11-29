@@ -201,7 +201,8 @@ class Harvest:
                                   records_progress=lambda done, total: self._progress("records", done, total),
                                   abstracts_progress=lambda done, total, found: self._progress(
                                       "abstracts", done, total, f"{found:,} found", 0),
-                                  wanted=lambda: self.job.screen.articles_filter)  # unticked meanwhile: lookups end
+                                  # unticked meanwhile: lookups end; the relevance score off, no abstract is needed
+                                  wanted=lambda: self.job.screen.articles_filter and self.job.screen.relevance_score)
 
     # ------------------------------------------------------------------
     # 1. Discover

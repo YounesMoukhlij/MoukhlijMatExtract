@@ -198,6 +198,12 @@ class ScreenConfig:
     topic_words: List[str] = field(default_factory=list)     # the field: at least one must appear
     property_words: List[str] = field(default_factory=list)  # the data: at least one must appear
     exclude_words: List[str] = field(default_factory=list)   # each one found costs points
+    # The selection criterion. true: a paper is proposed only when its relevance score
+    # S = 2·n_title + n_abstract − 3·n_excluded reaches min_score, with a topic word and a property word found.
+    # false: the score is still worked out and shown, but it decides nothing: every paper found is proposed
+    # (retracted papers and, unless propose_closed, papers no free copy is known for are still left out), and no
+    # missing abstract is looked up. Set in the window's "Webscraping settings…".
+    relevance_score: bool = True
     min_score: float = 2.0
     review: bool = True  # stop after screening so the list can be checked before anything is fetched
     # Also propose a paper no open copy is known for yet: the fetch stage then asks the repositories
@@ -515,6 +521,8 @@ def load_job(path: str) -> Job:
     c.topic_words, c.property_words, c.exclude_words = (
         _words(c.topic_words, "screen.topic_words"), _words(c.property_words, "screen.property_words"),
         _words(c.exclude_words, "screen.exclude_words"))
+    if not isinstance(c.relevance_score, bool):
+        raise ValueError("screen.relevance_score: must be true or false")
 
     f = job.fetch
     f.sources = _words(f.sources, "fetch.sources")

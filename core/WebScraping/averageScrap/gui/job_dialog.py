@@ -319,7 +319,8 @@ class JobDialog(Dialog):
         _heading(tab, "How a paper is kept")
         _note(tab, "A paper is kept when its title or abstract has a topic word AND a property word, and its score "
                    "reaches the minimum: a word in the title counts 2 points, in the abstract 1, and each excluded "
-                   "word costs 3. One word per line; a line starting with # is a heading.")
+                   "word costs 3. One word per line; a line starting with # is a heading. This rule is the selection "
+                   "criterion, turned on or off in “Webscraping settings…” of the web window.")
         _heading(tab, "Topic words")
         self.topic_words = _words_box(tab, 8)
         _heading(tab, "Property words")
@@ -539,34 +540,55 @@ class JobDialog(Dialog):
 
     def _save(self, path: str) -> None:
         try:
-            text = dump_job(self._read(), self._layouts(), self.notes)
-            # The loader is the judge of a job file: what it refuses is not saved.
-            with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False, encoding="utf-8") as trial:
-                trial.write(text)
-            try:
-                load_job(trial.name)
-            finally:
-                os.remove(trial.name)
-        except (ValueError, OSError) as error:
+            job = self._read()
+            # The selection criterion is not on this form: it is set in “Webscraping settings…”, maybe while this
+            # form was open, so the file's value is kept.
+            if os.path.exists(path):
+                try:
+                    on_disk = load_job(path).screen.relevance_score
+                    job = dataclasses.replace(job, screen=dataclasses.replace(job.screen, relevance_score=on_disk))
+                except (OSError, ValueError):
+                    pass
+            text = dump_job(job, self._layouts(), self.notes)
+        except ValueError as error:
             messagebox.showerror(TITLE, str(error), parent=self)
             return
-        lost = _comments_lost(path, text)
-        if lost and not messagebox.askyesno(
-                TITLE, f"{os.path.basename(path)} has {len(lost)} comment line(s) written by hand that the form "
-                       f"cannot keep, e.g.:\n\n{lost[0]}\n\nSave anyway? (“Save as…” writes another file.)", parent=self):
-            return
-        try:
-            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-            part = path + ".part"
-            with open(part, "w", encoding="utf-8") as f:
-                f.write(text)
-            os.replace(part, path)
-        except OSError as error:
-            messagebox.showerror(TITLE, f"The settings could not be saved:\n{error}", parent=self)
+        if not write_job(self, path, text, TITLE):
             return
         self._on_saved(path)
         _tell_saved(path)
         self.destroy()
+
+
+def write_job(parent: tk.Misc, path: str, text: str, title: str = TITLE) -> bool:
+    """`text` (a whole job file) written to `path`, once the loader accepts it and the person agrees to lose the
+    comments it cannot keep. False, with the reason shown, when it is not written."""
+    try:
+        # The loader is the judge of a job file: what it refuses is not saved.
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False, encoding="utf-8") as trial:
+            trial.write(text)
+        try:
+            load_job(trial.name)
+        finally:
+            os.remove(trial.name)
+    except (ValueError, OSError) as error:
+        messagebox.showerror(title, str(error), parent=parent)
+        return False
+    lost = _comments_lost(path, text)
+    if lost and not messagebox.askyesno(
+            title, f"{os.path.basename(path)} has {len(lost)} comment line(s) written by hand that the form "
+                   f"cannot keep, e.g.:\n\n{lost[0]}\n\nSave anyway? (“Save as…” writes another file.)", parent=parent):
+        return False
+    try:
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        part = path + ".part"
+        with open(part, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(part, path)
+    except OSError as error:
+        messagebox.showerror(title, f"The settings could not be saved:\n{error}", parent=parent)
+        return False
+    return True
 
 
 def _comments_lost(path: str, text: str) -> List[str]:
