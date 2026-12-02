@@ -142,12 +142,39 @@ def go_back(window: tk.Misc) -> bool:
     return True
 
 
+def go_back_later(window: tk.Misc) -> None:
+    """go_back, once Tk has finished with the event that asked for it (a click, a key).
+
+    Closing a window from inside a mouse event crashed Tk 8.6 on macOS (a segmentation fault): when the mouse moved a
+    pixel while pressed on the back pill, Tk had taken the pill as the target of a drag; destroying the window freed
+    the pill, then Tk looked up the window of that freed pill. Let go of first, the event over, nothing is left
+    pointing at it."""
+    def now() -> None:
+        try:
+            if window.winfo_exists():
+                go_back(window)
+        except tk.TclError:  # closed meanwhile
+            pass
+    try:
+        window.after_idle(now)
+    except tk.TclError:
+        pass
+
+
+def _released_over(widget: tk.Misc, event: "tk.Event") -> bool:
+    """Whether the mouse was let go over `widget` (pressed on it, then moved off: nothing, as a real button)."""
+    try:
+        return 0 <= event.x < widget.winfo_width() and 0 <= event.y < widget.winfo_height()
+    except tk.TclError:
+        return False
+
+
 def back_button(parent: tk.Misc, window: Optional[tk.Misc] = None):
     """A “‹ Back” button for the bottom bar of a window without a header band (it replaces “Close”). Not packed."""
     from tkinter import ttk
     window = (window or parent).winfo_toplevel()
     button = ttk.Button(parent, text=back_text(window), command=lambda: go_back(window))
-    window.bind(BACK_KEY, lambda event: go_back(window))
+    window.bind(BACK_KEY, lambda event: go_back_later(window))
     button.back = True  # for the tests
     return button
 
@@ -160,9 +187,12 @@ def _back_pill(band: tk.Frame, window: tk.Misc, colours: dict, compact: bool) ->
                     takefocus=1)
     pill.bind("<Enter>", lambda event: pill.configure(background=lit))
     pill.bind("<Leave>", lambda event: pill.configure(background=rest))
-    for sequence in ("<Button-1>", "<Return>", "<space>"):
-        pill.bind(sequence, lambda event: go_back(window))
-    window.bind(BACK_KEY, lambda event: go_back(window))
+    # On release over the pill, as a real button, and after the event (go_back_later): closing the window while
+    # the mouse is still pressed on the pill crashed Tk on macOS.
+    pill.bind("<ButtonRelease-1>", lambda event: go_back_later(window) if _released_over(pill, event) else None)
+    for sequence in ("<Return>", "<space>"):
+        pill.bind(sequence, lambda event: go_back_later(window))
+    window.bind(BACK_KEY, lambda event: go_back_later(window))
     pill.back = True  # for the tests
     window._mme_back_pill = pill  # its words change while it waits for work that cannot be stopped
     return pill

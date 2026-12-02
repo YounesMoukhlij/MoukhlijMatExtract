@@ -18,9 +18,11 @@ def _descendants(widget):
 
 
 def _click(widget) -> None:
-    """A click on a widget drawn on screen (Tk sends no mouse event to a widget not drawn yet)."""
+    """A click — pressed, then let go — on a widget drawn on screen (Tk sends no mouse event to a widget not drawn
+    yet)."""
     widget.update()
     widget.event_generate("<Button-1>", x=2, y=2)
+    widget.event_generate("<ButtonRelease-1>", x=2, y=2)
     widget.update()
 
 

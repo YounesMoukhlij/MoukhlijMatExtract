@@ -37,10 +37,21 @@ class BackTests(unittest.TestCase):
         window = self.window()
         pill, = _backs(window)
         self.assertEqual(pill.cget("text"), design.BACK_TO_MAIN)
-        pill.event_generate("<Button-1>")
+        pill.event_generate("<Button-1>", x=5, y=5)
+        self.root.update()
+        self.assertTrue(window.winfo_exists())  # pressed: nothing yet (closing under a pressed mouse crashed Tk)
+        pill.event_generate("<ButtonRelease-1>", x=5, y=5)
         self.root.update()
         self.assertFalse(window.winfo_exists())
         self.assertTrue(self.root.winfo_exists())  # the main window is still there
+
+    def test_pressed_on_the_pill_then_let_go_elsewhere_stays(self):
+        window = self.window()
+        pill, = _backs(window)
+        pill.event_generate("<Button-1>", x=5, y=5)
+        pill.event_generate("<ButtonRelease-1>", x=-40, y=5)
+        self.root.update()
+        self.assertTrue(window.winfo_exists())
 
     def test_a_window_opened_from_another_one_says_back(self):
         second = tk.Toplevel(self.window())

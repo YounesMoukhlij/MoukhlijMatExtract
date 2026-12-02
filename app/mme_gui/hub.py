@@ -730,7 +730,9 @@ def announce_website(root, seconds: int = ANNOUNCEMENT_SECONDS):
         if card.winfo_exists():
             card.destroy()
 
-    cross.bind("<Button-1>", close)
+    # On release, after the event: a widget destroyed while the mouse is pressed on it can crash Tk on macOS
+    # (design.go_back_later).
+    cross.bind("<ButtonRelease-1>", lambda event: root.after_idle(close))
     cross.bind("<Enter>", lambda event: cross.configure(foreground=colours["ink"]))
     cross.bind("<Leave>", lambda event: cross.configure(foreground=colours["muted"]))
     opener.bind("<Enter>", lambda event: opener.configure(background=garnet))
