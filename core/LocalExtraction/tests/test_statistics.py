@@ -55,11 +55,13 @@ class DatabaseChartTests(unittest.TestCase):
         self.assertIn("6 values from 3 papers, 4 of them activation energies", found["values-per-property"].title)
         self.assertEqual(dict(zip(found["ea-by-component"].labels, found["ea-by-component"].values)),
                          {"Bulk": 2, "Total": 2})
-        self.assertEqual(found["ea-origin-attribution"].values, [2, 1, 1, 0])
+        self.assertEqual(found["ea-origin-attribution"].labels, ["Measured", "Computed"])
+        self.assertEqual(found["ea-origin-attribution"].series,
+                         {"The paper's own result": [2, 1], "Cited from another paper": [1, 0]})
         self.assertEqual(sorted(found["ea-distribution"].values), [0.22, 0.28, 0.31])  # 3.0 eV out of range: left out
         self.assertIn("Median activation energy 0.28 eV", found["ea-distribution"].title)
         self.assertEqual(dict(zip(found["ea-flagged"].labels, found["ea-flagged"].values)),
-                         {"low confidence": 1, "out of range": 1, "unusual formula": 1})
+                         {"Low confidence": 1, "Out of range": 1, "Unusual formula": 1})
         self.assertEqual(found["papers-by-year"].labels, ["2021", "2022", "2023"])  # the years between, at 0
         self.assertEqual(found["papers-by-year"].values, [1, 0, 2])
         self.assertTrue(all("the test database" in c.note for c in found.values()))
@@ -110,6 +112,42 @@ class SavingTests(unittest.TestCase):
                     self.assertGreater(len(figure.axes), 0)
                     figure.clear()
 
+    def test_colours_named_by_a_chart(self):
+        t = drawing.THEMES["light"]
+        self.assertEqual(drawing.colour("blue", t), "#257de0")
+        self.assertEqual(drawing.colour("blue", drawing.THEMES["dark"], dark=True), "#338ced")
+        self.assertEqual(drawing.colour("neutral", t), t["grey"])
+        self.assertNotIn(drawing.colour("blue/soft", t), ("#257de0", t["bg"]))  # between the hue and the background
+        hued = Chart("a", "A", "barh", ["x", "y", "z"], [3, 2, 1], accent=0, hue="violet")
+        full, soft = drawing._colours(hued, t, False)[:2]
+        self.assertEqual(full, "#6a4ce2")
+        self.assertEqual(soft, drawing.colour("violet/soft", t))
+        own = Chart("b", "B", "bar", ["x", "y"], [1, 2], colours=["good", "warning"])
+        self.assertEqual(drawing._colours(own, t, False), ["#0aac23", "#fbb315"])
+        plain = Chart("c", "C", "bar", ["x", "y"], [1, 2], accent=1)  # no colour named: grey and the accent
+        self.assertEqual(drawing._colours(plain, t, False), [t["grey"], t["accent"]])
+        funnel = Chart("d", "D", "funnel", ["a", "b", "c"], [9, 3, 1], hue="blue")
+        steps = drawing._colours(funnel, t, False)
+        self.assertEqual(steps[-1], "#257de0")  # the last stage in the full hue, the first ones softer
+        self.assertEqual(len(set(steps)), 3)
+
+    def test_long_labels_are_wrapped_not_slanted(self):
+        self.assertEqual(drawing._wrapped(["2021", "2022"]), ["2021", "2022"])
+        self.assertEqual(drawing._wrapped(["Electronic conductivity"]), ["Electronic\nconductivity"])
+        for dark in (False, True):
+            figure = drawing.figure(Chart("y", "Years", "bar", [str(y) for y in range(1990, 2026)],
+                                          [float(y % 7) for y in range(36)], unit="papers", hue="green"), dark=dark)
+            self.assertGreater(len(figure.axes[0].get_yticklabels()), 1)  # too many bars to number: a scale
+            figure.clear()
+
+    def test_a_long_thin_tail_of_early_years_is_one_bar(self):
+        from collections import Counter
+        from LocalExtraction.stats import by_year
+        labels, values, accent, peak = by_year(Counter({1995: 1, 2001: 1, 2020: 300, 2021: 0, 2022: 500}))
+        self.assertEqual(labels, ["before\n2020", "2020", "2021", "2022"])
+        self.assertEqual(values, [2, 300, 0, 500])
+        self.assertEqual((accent, peak), (3, 2022))
+
     def test_a_name_for_a_file(self):
         self.assertEqual(drawing.slug("Web scraping · garnet_nasicon"), "web-scraping-garnet_nasicon")
         self.assertEqual(drawing.slug("///"), "statistics")
@@ -139,11 +177,22 @@ class PartChartTests(unittest.TestCase):
         found = {c.key: c for c in web_charts("garnet", str(papers), str(output))}
         self.assertEqual(found["corpus-funnel"].values, [3, 2, 1, 3, 2])
         self.assertEqual(dict(zip(found["found-per-source"].labels, found["found-per-source"].values)),
-                         {"openalex": 2, "crossref": 1, "semanticscholar": 1})
+                         {"OpenAlex": 2, "Crossref": 1, "Semantic Scholar": 1})
         self.assertEqual(found["publishers"].series, {"Proposed": [2.0], "Downloaded": [1.0]})
         self.assertEqual(found["download-failures"].labels, ["Site refuses programs"])
         self.assertEqual(sum(found["searches-per-day"].values), 1)
         self.assertIn("values-per-property", found)  # and the charts of its database
+
+    def test_the_spellings_of_a_publisher_are_one_publisher(self):
+        from collections import Counter
+        from WebScraping.averageScrap.stats import _name, _publishers
+        shown = _publishers(Counter({"American Chemical Society": 5, "American Chemical Society (ACS)": 2,
+                                     "unknown": 3, "Wiley": 1}))
+        self.assertEqual(shown["American Chemical Society (ACS)"], "American Chemical Society")
+        self.assertEqual(shown["unknown"], "Publisher not stated")
+        self.assertEqual(shown["Wiley"], "Wiley")
+        self.assertEqual([_name(s) for s in ("semanticscholar", "doi list", "pmc", "newsource")],
+                         ["Semantic Scholar", "DOI list", "PubMed Central", "Newsource"])
 
     def test_a_ranking(self):
         from SelectingTopMaterial.stats import ranking_charts

@@ -30,7 +30,12 @@ class Chart:
     bar / barh / funnel / line: `labels` and `values`, one each; grouped: `labels` and `series` (name → one value per
     label); hist: `values` are the samples, cut into bins `bin_width` wide (`log10`: the samples are powers of ten,
     drawn as their logarithm). `accent` is the bar the title is about (the others stay grey); `marks` are reference
-    lines (value, label) a reader checks the data against; `note` says where the numbers come from."""
+    lines (value, label) a reader checks the data against; `note` says where the numbers come from.
+
+    Colour (LocalExtraction/charts.py, HUES): without any, the data is grey and the accent dark blue. `hue` colours
+    the chart with what it is about (the accent full, the other bars a softer step; a funnel gets stronger stage by
+    stage); `colours` gives each bar its own (a property, a status), `series_colours` each series of a grouped chart.
+    A name ending in "/soft" is the softer step of that hue."""
     key: str
     title: str
     kind: str
@@ -44,6 +49,9 @@ class Chart:
     bin_width: float = 0.0
     log10: bool = False
     percent: bool = False
+    hue: str = ""
+    colours: List[str] = field(default_factory=list)
+    series_colours: List[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
@@ -74,12 +82,36 @@ def share(part: float, whole: float) -> str:
     return f"{100 * part / whole:.0f} %" if whole else "0 %"
 
 
+def capital(text: str) -> str:
+    """“site busy” → “Site busy” (the rest left as it is: “pH”, “NMR”)."""
+    return text[:1].upper() + text[1:]
+
+
 def ordered(counts: Counter, top: int = 0, other: str = "other") -> Tuple[List[str], List[float]]:
     """Labels and counts, the largest first; past `top` labels the rest are summed into `other`."""
     pairs = counts.most_common()
     if top and len(pairs) > top:
         pairs = pairs[:top] + [(other, sum(n for _, n in pairs[top:]))]
     return [str(k) for k, _ in pairs], [float(n) for _, n in pairs]
+
+
+def by_year(years: Counter, floor: float = 0.01) -> Tuple[List[str], List[float], int, int]:
+    """Bars of a run of years: (labels, counts, index of the busiest year, that year). Every year between is shown,
+    at 0 when empty; a long thin tail of early years (each under `floor` of the busiest) is one bar, "before <year>",
+    so the years that matter are not squeezed into a corner."""
+    peak_count = max(years.values())
+    first = min(y for y, n in years.items() if n >= peak_count * floor)
+    span = list(range(first, max(years) + 1))
+    early = sum(n for y, n in years.items() if y < first)
+    labels = ([f"before\n{first}"] if early else []) + [str(y) for y in span]  # two lines: as narrow as a year
+    values = ([float(early)] if early else []) + [float(years.get(y, 0)) for y in span]
+    peak = max(span, key=lambda y: years.get(y, 0))
+    return labels, values, span.index(peak) + (1 if early else 0), peak
+
+
+# The colour of each property, the same in every chart of a database (LocalExtraction/charts.py, HUES).
+PROPERTY_HUES = {"Activation energy": "blue", "Ionic conductivity": "orange", "Electronic conductivity": "aqua",
+                 "Diffusion coefficient": "yellow"}
 
 
 # ---------------------------------------------------------------------------------------------------- database
@@ -117,7 +149,7 @@ def database_charts(folder: Path, what: str = "") -> List[Chart]:
         "values-per-property",
         f"{sum(counts):,} values from {len(with_values):,} papers, {counts[0]:,} of them activation energies",
         "bar", [label for label, _, _ in PROPERTY_FILES], [float(n) for n in counts], unit="values", note=note,
-        accent=0))
+        colours=[PROPERTY_HUES[label] for label, _, _ in PROPERTY_FILES]))
 
     ea = tables["Activation energy"]
     if ea:
@@ -129,16 +161,17 @@ def database_charts(folder: Path, what: str = "") -> List[Chart]:
             charts.append(Chart("ea-by-component",
                                 f"{top} values lead: {share(max(values), len(ea))} of the activation energies",
                                 "bar", labels, values, unit="activation energies", accent=values.index(max(values)),
-                                note=note + "; a component the paper does not state is assumed (see n_assumed)"))
+                                hue="blue", note=note + "; a component the paper does not state is assumed (see n_assumed)"))
 
         pairs = Counter((r.get("data_origin") or "", r.get("attribution") or "") for r in ea)
-        cells = [("experimental", "this work", "Measured · own result"), ("experimental", "cited", "Measured · cited"),
-                 ("simulation", "this work", "Computed · own result"), ("simulation", "cited", "Computed · cited")]
+        origins = (("experimental", "Measured"), ("simulation", "Computed"))
         own = pairs[("experimental", "this work")]
         charts.append(Chart("ea-origin-attribution",
                             f"{share(own, len(ea))} of the activation energies are the papers' own measurements",
-                            "bar", [c[2] for c in cells], [float(pairs[(o, a)]) for o, a, _ in cells],
-                            unit="activation energies", note=note, accent=0))
+                            "grouped", [name for _, name in origins],
+                            series={"The paper's own result": [float(pairs[(o, "this work")]) for o, _ in origins],
+                                    "Cited from another paper": [float(pairs[(o, "cited")]) for o, _ in origins]},
+                            series_colours=["blue", "blue/soft"], unit="activation energies", note=note))
 
         values_ev = [v for r in ea if _in_range(r) for v in [number(r.get("activation_energy_eV"))] if v is not None]
         if values_ev:
@@ -146,32 +179,33 @@ def database_charts(folder: Path, what: str = "") -> List[Chart]:
                                 f"Median activation energy {statistics.median(values_ev):.2f} eV over "
                                 f"{len(values_ev):,} values in range",
                                 "hist", values=values_ev, unit="activation energy (eV)", bin_width=0.05,
-                                marks=EA_MARKS, note=note + "; values flagged out of range left out; lines: the "
+                                marks=EA_MARKS, hue="blue", note=note + "; values flagged out of range left out; lines: the "
                                                             "electrolyte classes of criteria.toml"))
 
         kinds = Counter(r.get("energy_kind") or "unspecified" for r in ea)
-        labels, values = ordered(kinds, top=7)
+        labels, values = ordered(kinds, top=7, other="Other")
         labels = [_KINDS.get(k, k) for k in labels]
         if values:
             charts.append(Chart("ea-kind", f"{labels[0]}: {share(values[0], len(ea))} of the activation energies",
-                                "barh", labels, values, unit="activation energies", accent=0, note=note))
+                                "barh", labels, values, unit="activation energies", accent=0, hue="blue", note=note))
 
-        ions = Counter(r.get("mobile_ion") or "not stated" for r in ea)
-        labels, values = ordered(ions, top=7)
+        ions = Counter(capital(r.get("mobile_ion") or "not stated") for r in ea)
+        labels, values = ordered(ions, top=7, other="Other")
         if values:
             charts.append(Chart("ea-mobile-ion", f"{labels[0]} moves in {share(values[0], len(ea))} of the activation "
                                                  "energies", "barh", labels, values, unit="activation energies",
-                                accent=0, note=note))
+                                accent=0, hue="blue", note=note))
 
         flagged = [r for r in ea if str(r.get("needs_check", "")).startswith("yes")]
-        reasons = Counter(reason.strip() for r in flagged
+        reasons = Counter(capital(reason.strip()) for r in flagged
                           for reason in str(r.get("needs_check", ""))[4:].split(";") if reason.strip())
         if reasons:
-            labels, values = ordered(reasons, top=7)
+            labels, values = ordered(reasons, top=7, other="Other")
             charts.append(Chart("ea-flagged", f"{share(len(flagged), len(ea))} of the activation energies are "
                                               f"flagged for a check, most often: {labels[0]}",
                                 "barh", labels, values, unit="activation energies flagged (a value can have several "
-                                                             "reasons)", accent=0, note=note + " (needs_check)"))
+                                                             "reasons)", accent=0, hue="blue",
+                                note=note + " (needs_check)"))
 
     sigma = [v for r in tables["Ionic conductivity"] if _in_range(r)
              for v in [number(r.get("ionic_conductivity_S_cm"))] if v is not None and v > 0]
@@ -179,16 +213,15 @@ def database_charts(folder: Path, what: str = "") -> List[Chart]:
         median = 10 ** statistics.median(math.log10(v) for v in sigma)
         charts.append(Chart("conductivity-distribution",
                             f"Median ionic conductivity {median:.1e} S/cm over {len(sigma):,} values in range",
-                            "hist", values=sigma, unit="ionic conductivity, log10 (S/cm)", bin_width=0.5, log10=True,
-                            marks=[(-3.0, "1 mS/cm")], note=note + "; every temperature"))
+                            "hist", values=sigma, unit="ionic conductivity (S/cm, log scale)", bin_width=0.5,
+                            log10=True, marks=[(-3.0, "1 mS/cm")], hue="orange", note=note + "; every temperature"))
 
     years = Counter(int(y) for r in papers for y in [number(r.get("publication_year"))] if y and 1950 <= y <= 2100)
     if years:
-        span = list(range(min(years), max(years) + 1))
-        peak = max(span, key=lambda y: years.get(y, 0))
-        charts.append(Chart("papers-by-year", f"{len(papers):,} papers from {span[0]}–{span[-1]}; most in {peak}",
-                            "bar", [str(y) for y in span], [float(years.get(y, 0)) for y in span], unit="papers",
-                            accent=span.index(peak), note=f"From {where} (papers.csv, publication_year)"))
+        labels, values, accent, peak = by_year(years)
+        charts.append(Chart("papers-by-year", f"{len(papers):,} papers from {min(years)}–{max(years)}; most in {peak}",
+                            "bar", labels, values, unit="papers", accent=accent, hue="green",
+                            note=f"From {where} (papers.csv, publication_year)"))
     return charts
 
 

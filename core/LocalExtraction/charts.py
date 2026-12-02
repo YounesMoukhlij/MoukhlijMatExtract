@@ -7,7 +7,10 @@
 
 The look, the same in every window: the data in one quiet grey, ONE accent on what the title is about, the numbers on
 the bars (no ruler behind them), the finding in the title, where the numbers come from in a small line under the
-chart. On screen it follows the light or dark appearance; a saved file is always light (journals print on white)."""
+chart. A chart that names its colours (Chart.hue, .colours, .series_colours) is drawn in them instead: a palette of
+eight hues told apart by colour-blind readers too, each with a step for the light and one for the dark appearance,
+and four state colours (done, to retry, to get by hand, failed). Text stays in the ink colours, never in a bar's.
+On screen it follows the light or dark appearance; a saved file is always light (journals print on white)."""
 
 from __future__ import annotations
 
@@ -30,6 +33,16 @@ THEMES: Dict[str, Dict[str, str]] = {
              "line": "#3b414a"},
 }
 WIDTH = 7.6  # inches: about the width of a page's text column at 300 dpi
+# The colours a chart may name: (light, dark). The eight hues in their fixed order (adjacent ones stay apart for
+# colour-blind readers, checked under protanopia and deuteranopia), then the state colours, the same in both.
+HUES: Dict[str, tuple] = {
+    "blue": ("#257de0", "#338ced"), "orange": ("#f47230", "#e76624"), "aqua": ("#00b894", "#00a888"),
+    "yellow": ("#f2a600", "#d28e05"), "magenta": ("#ee7fac", "#e24d8b"), "green": ("#008a17", "#0aac23"),
+    "violet": ("#6a4ce2", "#9887ef"), "red": ("#ec4647", "#eb6263"),
+    "good": ("#0aac23", "#0aac23"), "warning": ("#fbb315", "#fbb315"), "serious": ("#f18a59", "#f18a59"),
+    "critical": ("#dc3c3d", "#dc3c3d"),
+}
+SOFT = 0.55  # a "/soft" step: this much of the hue over the background (the bars beside the accent, a cited value)
 
 
 def _figure_class():
@@ -41,6 +54,48 @@ def _count(value: float, percent: bool = False) -> str:
     if percent:
         return f"{100 * value:.0f} %"
     return f"{value:,.0f}" if float(value).is_integer() or abs(value) >= 100 else f"{value:,.2f}"
+
+
+def _mix(colour: str, background: str, amount: float) -> str:
+    """`amount` of `colour` laid over `background` (both "#rrggbb")."""
+    a, b = (tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in (colour, background))
+    return "#" + "".join(f"{round(x * amount + y * (1 - amount)):02x}" for x, y in zip(a, b))
+
+
+def colour(name: str, t: Dict[str, str], dark: bool = False) -> str:
+    """A colour named in a chart: "blue", "blue/soft" (its softer step), "good", "neutral" (the quiet grey) — or
+    a "#rrggbb" as it is. An unknown name is the quiet grey."""
+    hue, _, step = name.partition("/")
+    if hue.startswith("#"):
+        value = hue
+    elif hue in HUES:
+        value = HUES[hue][1 if dark else 0]
+    else:
+        return t["grey"]
+    return _mix(value, t["bg"], SOFT) if step == "soft" else value
+
+
+def _colours(chart: Chart, t: Dict[str, str], dark: bool) -> List[str]:
+    """One colour per bar: the chart's own, its hue (the accent full, the others soft; a funnel stronger at each
+    stage), else the quiet grey and the accent."""
+    n = len(chart.labels)
+    if chart.colours:
+        named = [colour(c, t, dark) for c in chart.colours]
+        return (named + [t["grey"]] * n)[:n]
+    if chart.hue:
+        full = colour(chart.hue, t, dark)
+        if chart.kind == "funnel":
+            return [_mix(full, t["bg"], SOFT + (1 - SOFT) * i / max(n - 1, 1)) for i in range(n)]
+        soft = colour(chart.hue + "/soft", t, dark)
+        return [full if chart.accent is None or i == chart.accent else soft for i in range(n)]
+    return [t["accent"] if i == chart.accent else t["grey"] for i in range(n)]
+
+
+def _wrapped(labels: Sequence[str], width: int = 14) -> List[str]:
+    """Labels under the bars, on two or three short lines when long (never slanted into the note below)."""
+    if max((len(l) for l in labels), default=0) <= 12:
+        return list(labels)
+    return [textwrap.fill(l, width, max_lines=3, placeholder="…") for l in labels]
 
 
 def _height(chart: Chart) -> float:
@@ -62,7 +117,7 @@ def figure(chart: Chart, dark: bool = False, width: float = WIDTH):
     for side in ("left", "bottom"):
         ax.spines[side].set_color(t["line"])
     ax.tick_params(colors=t["muted"], labelsize=8.5, length=0)
-    colours = [t["accent"] if i == chart.accent else t["grey"] for i in range(len(chart.labels))]
+    colours = _colours(chart, t, dark)
 
     if not (chart.values or chart.series):
         ax.set_axis_off()
@@ -72,11 +127,12 @@ def figure(chart: Chart, dark: bool = False, width: float = WIDTH):
     elif chart.kind in ("barh", "funnel"):
         _bars_across(ax, chart, colours, t)
     elif chart.kind == "hist":
-        _histogram(ax, chart, t)
+        _histogram(ax, chart, t, colour(chart.hue, t, dark) if chart.hue else t["grey"])
     elif chart.kind == "grouped":
-        _grouped(ax, chart, t)
+        _grouped(ax, chart, t, [colour(c, t, dark) for c in chart.series_colours])
     elif chart.kind == "line":
-        ax.plot(range(len(chart.values)), chart.values, color=t["accent"], linewidth=2)
+        ax.plot(range(len(chart.values)), chart.values, color=colour(chart.hue, t, dark) if chart.hue else t["accent"],
+                linewidth=2)
         _x_labels(ax, chart.labels)
         ax.set_ylabel(chart.unit, color=t["muted"], fontsize=8.5)
 
@@ -91,17 +147,19 @@ def figure(chart: Chart, dark: bool = False, width: float = WIDTH):
 def _fit(fig, ax, title: str, chart: Chart) -> None:
     """Room for the title above and the note below, in inches whatever the height."""
     height = fig.get_figheight()
-    top = 1 - (0.32 + 0.2 * title.count("\n") + (0.22 if chart.marks else 0)) / height - 0.04
-    bottom = (0.62 + (0.12 if chart.note and len(chart.note) > 130 else 0)) / height
+    above = 0.22 if chart.marks or (chart.kind == "grouped" and len(chart.series) > 1) else 0  # lines' labels, legend
+    top = 1 - (0.32 + 0.2 * title.count("\n") + above) / height - 0.04
+    lines = max((l.count("\n") for l in _wrapped(chart.labels)), default=0) if chart.kind in ("bar", "line") else 0
+    bottom = (0.62 + 0.14 * lines + (0.12 if chart.note and len(chart.note) > 130 else 0)) / height
     left = 0.30 if chart.kind in ("barh", "funnel", "grouped") else 0.08
     ax.set_position((left, bottom, 0.95 - left, max(top - bottom, 0.2)))
 
 
 def _x_labels(ax, labels: Sequence[str]) -> None:
     every = max(1, math.ceil(len(labels) / 18))  # at most ~18 labels under the axis (a run of years)
+    shown = _wrapped(labels)
     ax.set_xticks(range(0, len(labels), every))
-    ax.set_xticklabels([labels[i] for i in range(0, len(labels), every)],
-                       rotation=0 if max((len(l) for l in labels), default=0) <= 12 else 20, ha="center")
+    ax.set_xticklabels([shown[i] for i in range(0, len(labels), every)], ha="center", linespacing=1.1)
 
 
 def _bars(ax, chart: Chart, colours: List[str], t: Dict[str, str]) -> None:
@@ -116,10 +174,20 @@ def _bars(ax, chart: Chart, colours: List[str], t: Dict[str, str]) -> None:
         for x, v in zip(xs, chart.values):
             ax.text(x, v + top * 0.015, _count(v, chart.percent), ha="center", va="bottom", fontsize=8.5,
                     color=t["ink"])
-    elif chart.unit:  # too many bars to number: a scale says how tall they are
-        ax.set_yticks(ax.get_yticks())
-        ax.spines["left"].set_visible(True)
-        ax.set_ylabel(chart.unit, color=t["muted"], fontsize=8.5)
+    else:  # too many bars to number: a scale says how tall they are, with faint lines across to read it by
+        _scale(ax, "y", top, chart.percent, t)
+        if chart.unit:
+            ax.set_ylabel(chart.unit, color=t["muted"], fontsize=8.5)
+
+
+def _scale(ax, axis: str, top: float, percent: bool, t: Dict[str, str]) -> None:
+    """A few round numbers along `axis`, and a hairline across the plot at each."""
+    from matplotlib.ticker import FuncFormatter, MaxNLocator
+    scale = ax.yaxis if axis == "y" else ax.xaxis
+    scale.set_major_locator(MaxNLocator(nbins=5, integer=top >= 5 and not percent))
+    scale.set_major_formatter(FuncFormatter(lambda v, _: _count(v, percent) if v else "0"))
+    ax.grid(axis=axis, color=t["line"], linewidth=0.6)
+    ax.set_axisbelow(True)
 
 
 def _bars_across(ax, chart: Chart, colours: List[str], t: Dict[str, str]) -> None:
@@ -143,7 +211,7 @@ def _bars_across(ax, chart: Chart, colours: List[str], t: Dict[str, str]) -> Non
         ax.set_xlabel(chart.unit, color=t["muted"], fontsize=8.5)
 
 
-def _histogram(ax, chart: Chart, t: Dict[str, str]) -> None:
+def _histogram(ax, chart: Chart, t: Dict[str, str], fill: str) -> None:
     samples = [math.log10(v) for v in chart.values if v > 0] if chart.log10 else list(chart.values)
     if not samples:
         return
@@ -152,9 +220,15 @@ def _histogram(ax, chart: Chart, t: Dict[str, str]) -> None:
     edges = [low + i * width for i in range(int(round((high - low) / width)) + 1)] or [low, low + width]
     if len(edges) < 2:
         edges = [low, low + width]
-    ax.hist(samples, bins=edges, color=t["grey"], edgecolor=t["bg"], linewidth=0.8)
+    ax.hist(samples, bins=edges, color=fill, edgecolor=t["bg"], linewidth=0.8)
     ax.set_xlabel(chart.unit, color=t["muted"], fontsize=8.5)
     ax.set_ylabel("values", color=t["muted"], fontsize=8.5)
+    ax.grid(axis="y", color=t["line"], linewidth=0.6)
+    ax.set_axisbelow(True)
+    if chart.log10:  # the axis says 10⁻⁴, not −4: the reader sees the value, not its logarithm
+        from matplotlib.ticker import FuncFormatter, MaxNLocator
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=8, integer=True))
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"$10^{{{int(round(v))}}}$"))
     shown = [(value, label) for value, label in chart.marks if low <= value <= high]
     for n, (value, label) in enumerate(shown):
         ax.axvline(value, color=t["muted"], linewidth=0.9, linestyle=(0, (4, 3)))
@@ -163,13 +237,17 @@ def _histogram(ax, chart: Chart, t: Dict[str, str]) -> None:
                 fontsize=7.5, color=t["muted"], clip_on=False)
 
 
-def _grouped(ax, chart: Chart, t: Dict[str, str]) -> None:
-    """Several series per label, side by side, across (the first label on top)."""
+def _grouped(ax, chart: Chart, t: Dict[str, str], named: Sequence[str] = ()) -> None:
+    """Several series per label, side by side, across (the first label on top); the legend above the plot, in the
+    order the bars of a label are drawn."""
     names = list(chart.series)
     n, k = len(chart.labels), max(len(names), 1)
     band = 0.8 / k
-    shades = [t["grey"], t["accent"]] if k == 2 else [t["accent"]] * k
-    alphas = [1.0, 1.0] if k == 2 else [0.35 + 0.65 * i / max(k - 1, 1) for i in range(k)]
+    if len(named) >= k:
+        shades, alphas = list(named), [1.0] * k
+    else:
+        shades = [t["grey"], t["accent"]] if k == 2 else [t["accent"]] * k
+        alphas = [1.0, 1.0] if k == 2 else [0.35 + 0.65 * i / max(k - 1, 1) for i in range(k)]
     top = max((v for vs in chart.series.values() for v in vs), default=1) or 1
     for j, name in enumerate(names):
         ys = [(n - 1 - i) + 0.4 - band * (j + 0.5) for i in range(n)]
@@ -183,9 +261,13 @@ def _grouped(ax, chart: Chart, t: Dict[str, str]) -> None:
     ax.set_xticks([])
     ax.spines["bottom"].set_visible(False)
     ax.set_xlim(0, top * 1.2)
-    legend = ax.legend(loc="lower right", fontsize=8, frameon=False)
-    for text in legend.get_texts():
-        text.set_color(t["ink"])
+    if k > 1:
+        legend = ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=k, fontsize=8, frameon=False,
+                           borderaxespad=0.2, handlelength=1.2, columnspacing=1.6)
+        for text in legend.get_texts():
+            text.set_color(t["muted"])
+    if chart.unit:
+        ax.set_xlabel(chart.unit, color=t["muted"], fontsize=8.5)
 
 
 # ---------------------------------------------------------------------------------------------------- saving
