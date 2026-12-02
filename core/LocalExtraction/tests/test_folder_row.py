@@ -1,0 +1,52 @@
+# LocalExtraction/tests/test_folder_row.py
+"""The ▾ button of a file row: it lists the files of that kind in the folder Browse… opens, and takes one in a click."""
+
+import os
+import tempfile
+import unittest
+
+from LocalExtraction.tests.test_gui import has_screen, tk
+
+
+@unittest.skipUnless(has_screen(), "the window needs a screen")
+class FileChoicesTests(unittest.TestCase):
+    def setUp(self):
+        from LocalExtraction.gui.widgets import FolderRow
+        self.root = tk.Tk()
+        self.root.withdraw()
+        self.addCleanup(self.root.destroy)
+        self.folder = tempfile.mkdtemp()
+        for name in ("sse.yaml", "Anode.YML", "notes.txt", ".hidden.yaml"):
+            open(os.path.join(self.folder, name), "w").close()
+        os.mkdir(os.path.join(self.folder, "dir.yaml"))
+        self.changed = []
+        self.row = FolderRow(self.root, "Job file:", os.path.join(self.folder, "sse.yaml"), pick="file",
+                             file_types=[("Job file", "*.yaml *.yml")], on_change=lambda: self.changed.append(1))
+
+    def labels(self):
+        menu = self.row._menu
+        self.row._fill_choices()
+        return [menu.entrycget(i, "label") for i in range(menu.index("end") + 1) if menu.type(i) != "separator"]
+
+    def test_the_job_files_of_the_folder_are_listed_and_nothing_else(self):
+        self.assertEqual([os.path.basename(p) for p in self.row.files()], ["Anode.YML", "sse.yaml"])
+        self.assertEqual(self.labels(), ["Anode.YML", "sse.yaml", "Browse…"])
+
+    def test_picking_one_takes_it(self):
+        self.labels()
+        self.row._menu.invoke(0)
+        self.assertEqual(os.path.realpath(self.row.get()), os.path.realpath(os.path.join(self.folder, "Anode.YML")))
+        self.assertEqual(self.changed, [1])
+
+    def test_a_folder_that_cannot_be_read_says_so(self):
+        self.row.set(os.path.join(self.folder, "gone", "job.yaml"))
+        self.assertEqual(self.row.files(), [])
+        self.assertTrue(self.labels()[0].startswith("No such file in"))
+
+    def test_a_folder_row_has_no_list(self):
+        from LocalExtraction.gui.widgets import FolderRow
+        self.assertIsNone(FolderRow(self.root, "Results folder:", self.folder).choices)
+
+
+if __name__ == "__main__":
+    unittest.main()

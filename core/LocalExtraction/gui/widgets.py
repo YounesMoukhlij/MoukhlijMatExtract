@@ -1,6 +1,7 @@
 # LocalExtraction/gui/widgets.py
 """The few building blocks the windows are made of: a read-only log, a sortable table, a folder row."""
 
+import fnmatch
 import os
 import subprocess
 import sys
@@ -276,7 +277,8 @@ class Table(ttk.Frame):
 
 
 class FolderRow(ttk.Frame):
-    """A label, the path, and a button to pick it: a folder, or a file of one kind."""
+    """A label, the path, and a button to pick it: a folder, or a file of one kind. A file row also has a ▾ button
+    that lists the files of that kind in the folder Browse… opens, to take one in a click."""
 
     def __init__(self, parent: tk.Misc, label: str, value: str, pick: str = "folder",
                  file_types: Sequence[Tuple[str, str]] = (), on_change: Optional[Callable[[], None]] = None,
@@ -290,6 +292,15 @@ class FolderRow(ttk.Frame):
         self.entry.bind("<Return>", lambda event: self._changed())
         self.entry.bind("<FocusOut>", lambda event: self._changed())
         ttk.Button(self, text="Browse…", command=self._browse, width=9).grid(row=0, column=2)
+        self.choices: Optional[ttk.Menubutton] = None
+        if pick == "file":
+            # The files of that kind in the folder Browse… opens, one click away: pressed, the list opens; pressed
+            # again (or a file taken), it closes. Made each time it opens, so a file added since is in it.
+            self.choices = ttk.Menubutton(self, text="▾", width=2)
+            self._menu = tk.Menu(self.choices, tearoff=False, postcommand=self._fill_choices)
+            self.choices.configure(menu=self._menu)
+            self.choices.grid(row=0, column=3, padx=(2, 0))
+            self._picked = tk.StringVar()
         self.columnconfigure(1, weight=1)
         self._last = value
 
@@ -312,12 +323,44 @@ class FolderRow(ttk.Frame):
             path = filedialog.askdirectory(title="Choose a folder", initialdir=start if os.path.isdir(start) else ".")
         else:
             path = filedialog.askopenfilename(title="Choose a file", filetypes=self._file_types or [("All files", "*")],
-                                              initialdir=os.path.dirname(start) or ".")
+                                              initialdir=self.folder())
         if path:
-            # Inside the project a path is shown the short way, as the terminal commands write it.
-            relative = os.path.relpath(path)
-            self.var.set(relative if not relative.startswith("..") else path)
-            self._changed()
+            self._take(path)
+
+    def folder(self) -> str:
+        """The folder Browse… opens for a file: the one of the file named, else the current folder."""
+        return os.path.dirname(self.get()) or "."
+
+    def files(self) -> List[str]:
+        """The files of the kinds asked (all when none) in `folder()`, by name; none when the folder cannot be read."""
+        patterns = [p for _, kinds in self._file_types for p in kinds.split()] or ["*"]
+        folder = self.folder()
+        try:
+            names = sorted(os.listdir(folder), key=str.lower)
+        except OSError:
+            return []
+        return [os.path.join(folder, name) for name in names
+                if not name.startswith(".") and os.path.isfile(os.path.join(folder, name))
+                and any(fnmatch.fnmatch(name.lower(), p.lower()) for p in patterns)]
+
+    def _fill_choices(self) -> None:
+        self._menu.delete(0, "end")
+        found = self.files()
+        current = os.path.abspath(self.get()) if self.get() else ""
+        self._picked.set(current)
+        for path in found:
+            self._menu.add_radiobutton(label=os.path.basename(path), variable=self._picked,
+                                       value=os.path.abspath(path), command=lambda p=path: self._take(p))
+        if not found:
+            self._menu.add_command(label=f"No such file in {os.path.abspath(self.folder())}", state="disabled")
+        self._menu.add_separator()
+        self._menu.add_command(label="Browse…", command=self._browse)
+
+    def _take(self, path: str) -> None:
+        # Inside the project a path is shown the short way, as the terminal commands write it.
+        relative = os.path.relpath(path)
+        self.var.set(relative if not relative.startswith("..") else path)
+        self._changed()
 
 
 class Scrolled(ttk.Frame):
