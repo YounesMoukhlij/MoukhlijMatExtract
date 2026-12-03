@@ -9,6 +9,16 @@ person. It reads the databases of parts 1 and 2 and writes into `~/MoukhlijMatEx
 | `LocalExtraction/local_output/`, `WebScraping/web_output/` | `Evaluation/annotation.xlsx` (to annotate) |
 | the annotated workbook | `Evaluation/scores/report.md`, `metrics.json`, `errors.csv` |
 
+## In the window — Evaluate… (Local extraction and Web scraping windows)
+
+The window runs `sheet`, `score` and `agree` on the results folder of the window it was opened from. Its
+**Settings** give what a written protocol fixes: the **Excel file** (one per annotator — `annotation_A`, a name alone,
+goes in the Evaluation folder), the folder to **draw from** (and score again from), and the **random seed** of the
+draw and of the bootstrap. A workbook's report goes beside it, in `scores_<its name>` (`scores_A` for
+`annotation_A.xlsx`). Choosing a workbook made before reads its seed and folder back from its About sheet, and the
+window opens on the workbook last used for that results folder. `benchmark`, `gold` and `reference` run in the
+terminal.
+
 ## 1 · Draw the papers — `mme-eval sheet`
 
 ```bash

@@ -1,6 +1,6 @@
 # Evaluation/steps.py
-"""The two steps of an evaluation — make the workbook to annotate, score the annotated workbook — as
-`mme-eval sheet` / `mme-eval score` and the Evaluate window of parts 1 and 2 run them, so the terminal and
+"""The steps of an evaluation — make the workbook to annotate, score the annotated workbook, compare two annotators
+— as `mme-eval sheet` / `score` / `agree` and the Evaluate window of parts 1 and 2 run them, so the terminal and
 the windows give the same numbers."""
 
 from __future__ import annotations
@@ -67,6 +67,38 @@ def score_sheet(gold: Path, out: Path, sources: Optional[Sequence[Path]] = None,
                 "record_f1": metrics["levels"]["record"]["all"]["f1"], "value_f1": metrics["levels"]["value"]["all"]["f1"]},
                files=[p.name for p in paths.values()])
     return metrics, paths, annotation, extracted if extracted is not None else annotation.extracted, label
+
+
+def agree_sheets(first: Path, second: Path) -> Dict:
+    """The agreement of two annotators who checked copies of one workbook (score.agreement): Cohen's kappa of the
+    verdicts, the raw agreement, and the F1 of one reference set against the other. Raises score.AnnotationError for
+    a workbook that cannot be read, or when no paper is marked done in both."""
+    from .score import AnnotationError, agreement, read_annotation
+    result = agreement(read_annotation(first), read_annotation(second))
+    if not result["papers"]:
+        raise AnnotationError("The two workbooks have no paper marked done by both.")
+    return result
+
+
+def fully_correct_lines(metrics: Dict) -> List[str]:
+    """The fully correct share in a few lines (overall, then each property), as the terminal and the window show it;
+    [] when the scores have none (a newer run, another tool, or scores made before it was computed)."""
+    shares = metrics.get("fully_correct")
+    if not shares:
+        return []
+
+    def pct(x):
+        return "–" if x is None else f"{100 * x:.1f} %"
+
+    def interval(pair):
+        return "–" if not pair else f"{100 * pair[0]:.1f}–{100 * pair[1]:.1f} %"
+
+    lines = []
+    for scope, s in shares.items():
+        name = "all values" if scope == "all" else scope.replace("_", " ")
+        lines.append(f"{name}: {pct(s['share'])} of {s['judged']} (Wilson {interval(s['wilson95'])}, "
+                     f"bootstrap {interval(s['bootstrap95'])})")
+    return lines
 
 
 def summary_rows(metrics: Dict) -> List[Tuple[str, Optional[float], Optional[float], Optional[float]]]:

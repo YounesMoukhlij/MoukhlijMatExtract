@@ -211,12 +211,17 @@ def run_score(args) -> int:
 
 
 def _print_summary(metrics) -> None:
-    from .steps import summary_rows
+    from .steps import fully_correct_lines, summary_rows
 
     def pct(x):
         return "  –  " if x is None else f"{100 * x:5.1f}"
 
     print(f"{metrics['papers']} papers, {metrics['gold']} reference values, {metrics['extracted']} extracted.")
+    shares = fully_correct_lines(metrics)
+    if shares:
+        print("  Fully correct (marked correct: every field right), 95 % intervals:")
+        for line in shares:
+            print(f"    {line}")
     rows = summary_rows(metrics)
     width = max([24] + [len(row[0]) for row in rows]) + 2  # the longest name sets the column
     print(f"  {'':{width}}{'precision':>10}{'recall':>9}{'F1':>8}")
@@ -266,15 +271,12 @@ def run_gold(args) -> int:
 
 
 def run_agree(args) -> int:
-    from .score import AnnotationError, agreement, read_annotation
+    from .score import AnnotationError
+    from .steps import agree_sheets
     try:
-        first, second = read_annotation(args.first.expanduser()), read_annotation(args.second.expanduser())
+        result = agree_sheets(args.first.expanduser(), args.second.expanduser())
     except AnnotationError as error:
         print(error, file=sys.stderr)
-        return 1
-    result = agreement(first, second)
-    if not result["papers"]:
-        print("The two workbooks have no paper marked done by both.", file=sys.stderr)
         return 1
 
     def show(x, pct=True):

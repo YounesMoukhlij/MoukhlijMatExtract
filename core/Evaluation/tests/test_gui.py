@@ -44,12 +44,34 @@ class StepsTests(unittest.TestCase):
         with self.assertRaisesRegex(AnnotationError, "marked done"):
             steps.score_sheet(book, self.base / "scores")
 
+    def test_two_annotators_agree(self):
+        from Evaluation.score import AnnotationError
+        first, second = self.base / "annotation_A.xlsx", self.base / "annotation_B.xlsx"
+        steps.make_sheet([self.db], first, papers=10)
+        shutil.copy(first, second)
+        with self.assertRaisesRegex(AnnotationError, "done by both"):  # nobody has finished a paper yet
+            steps.agree_sheets(first, second)
+        _annotate(first, first, VERDICTS, MISSED)
+        _annotate(second, second, VERDICTS, MISSED)
+        result = steps.agree_sheets(first, second)
+        self.assertEqual((result["papers"], result["kappa"], result["record_f1"]), (4, 1.0, 1.0))
+
     def test_the_old_workbook_is_kept(self):
         book = self.base / "annotation.xlsx"
         book.write_text("x")
         kept = steps.keep_old(book)
         self.assertFalse(book.exists())
         self.assertTrue(kept.exists() and kept.name.startswith("annotation."))
+
+
+class ReportFolderTests(unittest.TestCase):
+    def test_each_workbook_has_its_report_beside_it(self):
+        from Evaluation.gui import scores_for
+        base = Path("/x/Evaluation")
+        self.assertEqual(scores_for(base / "annotation.xlsx"), base / "scores")  # as mme-eval score writes it
+        self.assertEqual(scores_for(base / "annotation_A.xlsx"), base / "scores_A")
+        self.assertEqual(scores_for(base / "annotation_web_garnet.xlsx"), base / "scores_web_garnet")
+        self.assertEqual(scores_for(Path("/elsewhere/mine.xlsx")), Path("/elsewhere/scores_mine"))
 
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")
@@ -122,3 +144,53 @@ class WindowTests(unittest.TestCase):
         dialog = self.gui.EvaluationDialog(self.root, str(other), "web", "web articles")
         self.assertEqual(dialog.workbook, base / "annotation_web_garnet.xlsx")
         dialog.destroy()
+
+    def test_a_protocol_its_file_folder_and_seed_and_a_second_annotator(self):
+        """An article's protocol: one file per annotator, a held-out folder, its own seed — and the two annotators
+        compared, as mme-eval sheet --out --source --seed, score --seed and agree do."""
+        base = self.base / "Evaluation"
+        heldout = self.base / "heldout_source"
+        shutil.copytree(self.db, heldout)
+        dialog = self.gui.EvaluationDialog(self.root, str(self.db), "local", "local articles")
+        dialog.book_text.set("annotation_A")  # a name alone: in the Evaluation folder, .xlsx added
+        self.assertEqual((dialog.workbook, dialog.scores), (base / "annotation_A.xlsx", base / "scores_A"))
+        dialog.seed.set(20261114)
+        dialog.draw_from.set(str(heldout))
+        dialog.count.set(10)
+        dialog.make()
+        self._until(lambda: dialog.workbook.exists() and not dialog._busy)
+        book = base / "annotation_A.xlsx"
+        about = self.gui.workbook_about(book)
+        self.assertEqual(about["seed"], "20261114")
+        self.assertEqual(about["databases"], str(heldout))
+        self.assertIn("seed 20261114", dialog.result.get("1.0", "end"))
+
+        _annotate(book, book, VERDICTS, MISSED)
+        dialog.score()
+        self._until(lambda: not dialog._busy)
+        self.assertIn("4 papers checked", dialog.result.get("1.0", "end"))
+        self.assertIn("20261114", (base / "scores_A" / "run_manifest.json").read_text())  # the bootstrap's seed
+
+        second = base / "annotation_B.xlsx"
+        shutil.copy(book, second)
+        self.assertEqual(str(dialog.compare_button["state"]), "disabled")  # no second file yet
+        with mock.patch("tkinter.messagebox.showerror") as refused:
+            dialog.set_second(book)  # one's own file is not a second annotator
+        refused.assert_called_once()
+        self.assertIsNone(dialog.second)
+        dialog.set_second(second)
+        self.assertEqual(str(dialog.compare_button["state"]), "normal")
+        dialog.compare()
+        self._until(lambda: not dialog._busy)
+        text = dialog.result.get("1.0", "end")
+        self.assertIn("Cohen's κ of the verdicts: 1.000", text)
+        self.assertIn("4 papers done by both", text)
+        dialog.destroy()
+
+        # Opened again, the window is back on annotation_A.xlsx, with the seed and folder it was drawn with.
+        again = self.gui.EvaluationDialog(self.root, str(self.db), "local", "local articles")
+        self.assertEqual(again.workbook, book)
+        self.assertEqual(again.seed.get(), 20261114)
+        self.assertEqual(again.draw_from.get(), str(heldout))
+        self.assertIn("Scores — annotation_A.xlsx", again.result.get("1.0", "end"))
+        again.destroy()

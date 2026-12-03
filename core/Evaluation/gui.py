@@ -1,26 +1,35 @@
 # Evaluation/gui.py
 """The Evaluate window of parts 1 and 2: how accurate is the extraction in one results folder?
 
-The program cannot grade its own answers, so the window takes the three steps of `mme-eval`: draw papers at
-random into a workbook, let a person mark each extracted value in it (correct / partly / wrong, and the
-values missed), then compute precision, recall and F1 from those marks. Each results folder keeps its own workbook
-and report: Evaluation/annotation_<part>.xlsx and Evaluation/scores_<part>/ for the part's own folder (local_output,
-web_output), annotation_web_<name>.xlsx and scores_web_<name>/ for another one (web_output_<name>, a job's own
-database) — the scores of one database are never shown, or scored again, as those of another."""
+The program cannot grade its own answers, so the window takes the steps of `mme-eval`: draw papers at random into a
+workbook (sheet), let a person mark each extracted value in it (correct / partly / wrong, and the values missed),
+compute precision, recall and F1 from those marks (score), and compare two annotators' copies (agree).
+
+Each results folder keeps its own workbook and report by default: Evaluation/annotation_<part>.xlsx and
+Evaluation/scores_<part>/ for the part's own folder (local_output, web_output), annotation_web_<name>.xlsx and
+scores_web_<name>/ for another one (web_output_<name>, a job's own database) — the scores of one database are never
+shown, or scored again, as those of another. To follow a written protocol (an article), the window's settings give
+the workbook (one per annotator: annotation_A.xlsx, annotation_B.xlsx), the folder the papers are drawn from (a
+held-out copy) and the seed, as `mme-eval sheet --out --source --seed` do. A workbook's report is always written
+beside it, in scores_<its name> (scores_A for annotation_A.xlsx), and the workbook last used for a results folder is
+the one the window opens on."""
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox, ttk
-from typing import Callable, Optional
+from tkinter import filedialog, messagebox, ttk
+from typing import Callable, Dict, Optional
 
+from LocalExtraction.about import PROJECT_HOME
 from LocalExtraction.gui import theme
 from LocalExtraction.gui.dialogs import Dialog
+from LocalExtraction.gui.single import open_once
 from LocalExtraction.gui.widgets import WrapLabel, open_path
 from LocalExtraction.gui.window import fit_to_screen
 
@@ -28,12 +37,11 @@ from .about import DEFAULT_DIR
 
 _QUIET = "#8c8c8c"
 _BOLD = ("TkDefaultFont", 11, "bold")
+_SEED = 7  # mme-eval's default seed, for the draw and for the bootstrap
+_CHOICES = "window_choices.json"  # in the Evaluation folder: the workbook last used for each results folder
 
 
 _USUAL = {"local": "local_output", "web": "web_output"}  # the folder of each part's own database
-
-
-from LocalExtraction.gui.single import open_once
 
 
 def _tag(part: str, source: "str | os.PathLike | None" = None) -> str:
@@ -51,8 +59,62 @@ def workbook_of(part: str, source: "str | os.PathLike | None" = None) -> Path:
     return DEFAULT_DIR / f"annotation_{_tag(part, source)}.xlsx"
 
 
+def scores_for(workbook: "str | os.PathLike") -> Path:
+    """The report folder of a workbook, beside it: scores_<tag> for annotation_<tag>.xlsx, scores for
+    annotation.xlsx (as mme-eval score writes it), scores_<name> for any other name."""
+    workbook = Path(workbook)
+    stem = workbook.stem
+    if stem == "annotation":
+        return workbook.parent / "scores"
+    if stem.startswith("annotation_") and len(stem) > len("annotation_"):
+        stem = stem[len("annotation_"):]
+    return workbook.parent / f"scores_{stem}"
+
+
 def scores_of(part: str, source: "str | os.PathLike | None" = None) -> Path:
-    return DEFAULT_DIR / f"scores_{_tag(part, source)}"
+    return scores_for(workbook_of(part, source))
+
+
+def workbook_about(path: "str | os.PathLike") -> Dict[str, str]:
+    """The About sheet of a workbook made by mme-eval sheet (seed, databases, …); {} when it has none or cannot be
+    read."""
+    try:
+        from openpyxl import load_workbook
+        book = load_workbook(path, read_only=True)
+    except Exception as error:  # not a workbook, locked, …
+        logging.getLogger(__name__).debug("Could not read %s: %s", path, error)
+        return {}
+    try:
+        if "About" not in book.sheetnames:
+            return {}
+        return {str(row[0]).strip(): "" if row[1] is None else str(row[1]).strip()
+                for row in book["About"].iter_rows(values_only=True) if row and len(row) > 1 and row[0] is not None}
+    finally:
+        book.close()
+
+
+def _read_choices() -> dict:
+    try:
+        data = json.loads((DEFAULT_DIR / _CHOICES).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def remembered_workbook(key: str) -> Optional[Path]:
+    """The workbook last used in the window of `key` (a part and its results folder), if any."""
+    value = _read_choices().get(key)
+    return Path(value) if isinstance(value, str) and value else None
+
+
+def remember_workbook(key: str, workbook: Path) -> None:
+    data = _read_choices()
+    data[key] = str(workbook)
+    try:
+        DEFAULT_DIR.mkdir(parents=True, exist_ok=True)
+        (DEFAULT_DIR / _CHOICES).write_text(json.dumps(data, indent=1, sort_keys=True), encoding="utf-8")
+    except OSError as error:  # only a convenience: the window still works
+        logging.getLogger(__name__).debug("Could not remember the workbook: %s", error)
 
 
 def _pct(x: Optional[float]) -> str:
@@ -60,24 +122,69 @@ def _pct(x: Optional[float]) -> str:
 
 
 class EvaluationDialog(Dialog):
-    """The three steps for the database in `source`; `part` ("local" or "web") names its workbook."""
+    """The steps for the database in `source`; `part` ("local" or "web") names its default workbook."""
 
     def __init__(self, parent: tk.Misc, source: str, part: str, title: str):
-        super().__init__(parent, f"Evaluate — {title}", fit_to_screen(parent, "760x780"))
+        super().__init__(parent, f"Evaluate — {title}", fit_to_screen(parent, "780x960"))
         theme.apply(self)
         self.source, self.part = Path(source), part
-        self.workbook, self.scores = workbook_of(part, source), scores_of(part, source)  # this folder's own
+        self._key = f"{part}:{os.path.abspath(source)}"
+        self.workbook = workbook_of(part, source)
+        self.scores = scores_for(self.workbook)
+        self.second: Optional[Path] = None  # the second annotator's copy (step 4)
+        self._about_of: Optional[Path] = None  # the workbook whose seed and folder were last read back
         self._busy = False
-        body = self.body
+
+        # From the bottom up: the bottom row and the status line keep their room on any screen; above them, the
+        # settings and the steps (scrolling when the window is short) and, below a line to drag, the text box.
+        bottom = ttk.Frame(self.body)
+        bottom.pack(side="bottom", fill="x", pady=(6, 0))
+        ttk.Button(bottom, text="Close", command=self.destroy).pack(side="right")
+        from LocalExtraction.gui.statistics import statistics_button
+        from .stats import evaluation_charts
+        statistics_button(bottom, f"Evaluation · {part}",
+                          lambda: (f"evaluation-{self.scores.name}",
+                                   lambda scores=self.scores: evaluation_charts(scores, DEFAULT_DIR / "benchmark")),
+                          side="right")
+        from LocalExtraction.gui.design import keep_awake_switch  # drawing and scoring many papers takes time
+        keep_awake_switch(bottom).pack(side="left")
+        self.status = tk.StringVar()
+        WrapLabel(self.body, textvariable=self.status, foreground=_QUIET).pack(side="bottom", fill="x", pady=(8, 0))
+        from LocalExtraction.gui.layout import Stack
+        stack = Stack(self.body, keep=0.15)
+        body = stack.host
 
         WrapLabel(body, text="How accurate is this extraction? The program cannot grade its own answers: a person "
                              "checks the values of a few papers drawn at random, then the scores are computed from "
                              "those checks.").pack(fill="x")
         WrapLabel(body, text=f"Results folder: {self.source}", foreground=_QUIET).pack(fill="x", pady=(2, 10))
 
+        # Settings every step reads (mme-eval sheet --out --source --seed)
+        setup = ttk.LabelFrame(body, text=" Settings — for an article, those of your protocol ", padding=8)
+        setup.pack(fill="x")
+        setup.columnconfigure(1, weight=1)
+        ttk.Label(setup, text="Excel file:").grid(row=0, column=0, sticky="w")
+        self.book_text = tk.StringVar()
+        ttk.Entry(setup, textvariable=self.book_text).grid(row=0, column=1, sticky="ew", padx=6)
+        self.book_button = ttk.Button(setup, text="Choose…", command=self.choose_workbook)
+        self.book_button.grid(row=0, column=2, sticky="e")
+        ttk.Label(setup, text="Draw from:").grid(row=1, column=0, sticky="w", pady=(4, 0))
+        self.draw_from = tk.StringVar(value=str(self.source))
+        ttk.Entry(setup, textvariable=self.draw_from).grid(row=1, column=1, sticky="ew", padx=6, pady=(4, 0))
+        self.folder_button = ttk.Button(setup, text="Choose…", command=self.choose_folder)
+        self.folder_button.grid(row=1, column=2, sticky="e", pady=(4, 0))
+        ttk.Label(setup, text="Random seed:").grid(row=2, column=0, sticky="w", pady=(4, 0))
+        self.seed = tk.IntVar(value=_SEED)
+        ttk.Spinbox(setup, from_=0, to=2 ** 31 - 1, width=12, textvariable=self.seed).grid(
+            row=2, column=1, sticky="w", padx=6, pady=(4, 0))
+        WrapLabel(setup, text="One file per annotator (a name alone, such as annotation_A, goes in the Evaluation "
+                              "folder); the folder to draw from and score again from; the seed of the draw and of the "
+                              "95 % intervals. A file made before gives back its seed and folder.",
+                  foreground=_QUIET).grid(row=3, column=0, columnspan=3, sticky="ew", pady=(6, 0))
+
         # 1 · Make the Excel file (the "workbook" of mme-eval)
         one = ttk.LabelFrame(body, text=" 1 · Make the Excel file to check ", padding=8)
-        one.pack(fill="x")
+        one.pack(fill="x", pady=(10, 0))
         row = ttk.Frame(one)
         row.pack(fill="x")
         ttk.Label(row, text="Papers to check:").pack(side="left")
@@ -105,7 +212,7 @@ class EvaluationDialog(Dialog):
 
         # 3 · Score
         three = ttk.LabelFrame(body, text=" 3 · Compute the scores ", padding=8)
-        three.pack(fill="both", expand=True, pady=(10, 0))
+        three.pack(fill="x", pady=(10, 0))
         row = ttk.Frame(three)
         row.pack(fill="x")
         self.score_button = ttk.Button(row, text="Compute the scores", command=self.score)
@@ -114,38 +221,102 @@ class EvaluationDialog(Dialog):
                                         command=lambda: open_path(str(self.scores / "report.md")))
         self.report_button.pack(side="left", padx=6)
         self.rescore = tk.BooleanVar(value=False)
-        ttk.Checkbutton(three, text="Score the values now in the results folder (after the program changed and the "
+        ttk.Checkbutton(three, text="Score the values now in the folder drawn from (after the program changed and the "
                                     "papers were extracted again)", variable=self.rescore).pack(anchor="w", pady=(6, 0))
-        self.result = tk.Text(three, height=9, wrap="word", relief="flat", padx=6, pady=4, font=("TkFixedFont", 11))
-        self.result.pack(fill="both", expand=True, pady=(6, 0))
-        self.result.tag_configure("bold", font=_BOLD)
 
-        self.status = tk.StringVar()
-        WrapLabel(body, textvariable=self.status, foreground=_QUIET).pack(fill="x", pady=(8, 0))
-        bottom = ttk.Frame(body)
-        bottom.pack(fill="x", pady=(6, 0))
-        ttk.Button(bottom, text="Close", command=self.destroy).pack(side="right")
-        from LocalExtraction.gui.statistics import statistics_button
-        from .about import DEFAULT_DIR
-        from .stats import evaluation_charts
-        scores = self.scores
-        statistics_button(bottom, f"Evaluation · {part}",
-                          lambda: (f"evaluation-{scores.name}",
-                                   lambda: evaluation_charts(scores, DEFAULT_DIR / "benchmark")), side="right")
-        from LocalExtraction.gui.design import keep_awake_switch  # drawing and scoring many papers takes time
-        keep_awake_switch(bottom).pack(side="left")
+        # 4 · Agreement of two annotators (mme-eval agree)
+        four = ttk.LabelFrame(body, text=" 4 · Compare with a second annotator — optional ", padding=8)
+        four.pack(fill="x", pady=(10, 0))
+        WrapLabel(four, text="A second person checks a copy of the Excel file made before you start, without seeing "
+                             "your verdicts (about 20 % of the papers): Cohen's κ, and how far your two sets of "
+                             "reference values agree.").pack(fill="x")
+        row = ttk.Frame(four)
+        row.pack(fill="x", pady=(6, 0))
+        self.second_button = ttk.Button(row, text="Choose their file…", command=self.choose_second)
+        self.second_button.pack(side="left")
+        self.compare_button = ttk.Button(row, text="Compare", command=self.compare)
+        self.compare_button.pack(side="left", padx=6)
+        self.second_note = tk.StringVar(value="no file chosen")
+        ttk.Label(row, textvariable=self.second_note, foreground=_QUIET).pack(side="left", padx=2)
+
+        self.result = tk.Text(self.body, height=6, wrap="word", relief="flat", padx=6, pady=4,
+                              font=("TkFixedFont", 11))
+        self.result.tag_configure("bold", font=_BOLD)
+        stack.below(self.result)
+
+        # The window opens on the workbook last used for this results folder, else on the folder's own one.
+        start = remembered_workbook(self._key)
+        if start is None or not start.exists():
+            start = self.workbook
+        self.book_text.trace_add("write", lambda *_: self._workbook_changed())
+        self._show_workbook(start)
+
+    # ------------------------------------------------------------------
+    def _show_workbook(self, path: Path) -> None:
+        """Puts `path` in the Excel file field: its name alone when it is in the Evaluation folder."""
+        self.book_text.set(path.name if path.parent == DEFAULT_DIR else str(path))
+
+    def _workbook_from_text(self) -> Path:
+        text = self.book_text.get().strip()
+        if not text:
+            return workbook_of(self.part, self.source)
+        path = Path(text).expanduser()
+        if path.suffix.lower() != ".xlsx":
+            path = path.with_name(path.name + ".xlsx")
+        return path if path.is_absolute() else DEFAULT_DIR / path
+
+    def _workbook_changed(self) -> None:
+        self.workbook = self._workbook_from_text()
+        self.scores = scores_for(self.workbook)
+        if self.workbook.exists() and self.workbook != self._about_of:
+            self._about_of = self.workbook
+            self._read_back(self.workbook)
         self._refresh()
         self._show_last_scores()
 
-    # ------------------------------------------------------------------
+    def _read_back(self, workbook: Path) -> None:
+        """The seed and the folder a workbook was drawn with (its About sheet), so that scoring it, or scoring it
+        again, uses them."""
+        about = workbook_about(workbook)
+        said = []
+        seed = about.get("seed", "")
+        if re.fullmatch(r"-?\d+", seed):
+            self.seed.set(int(seed))
+            said.append(f"seed {seed}")
+        folders = [f.strip() for f in about.get("databases", "").split(" ; ") if f.strip()]
+        if len(folders) == 1:
+            folder = Path(folders[0]).expanduser()
+            folder = folder if folder.is_absolute() else PROJECT_HOME / folder  # mme-eval reads from the project home
+            self.draw_from.set(str(folder))
+            said.append(f"drawn from {folder}")
+        if said:
+            self.status.set(f"{workbook.name}: " + ", ".join(said) + ".")
+
+    def _draw_folder(self) -> Path:
+        text = self.draw_from.get().strip()
+        if not text:
+            return self.source
+        folder = Path(text).expanduser()
+        return folder if folder.is_absolute() else PROJECT_HOME / folder
+
+    def _seed(self) -> Optional[int]:
+        try:
+            return int(self.seed.get())
+        except (tk.TclError, ValueError):
+            messagebox.showerror("Evaluate", "The random seed must be a whole number.", parent=self)
+            return None
+
     def _refresh(self) -> None:
         has_book = self.workbook.exists()
         has_report = (self.scores / "report.md").exists()
         idle = "disabled" if self._busy else "normal"
-        self.make_button.configure(state=idle)
+        for button in (self.make_button, self.book_button, self.folder_button, self.second_button):
+            button.configure(state=idle)
         self.open_button.configure(state="normal" if has_book else "disabled")
         self.score_button.configure(state=idle if has_book else "disabled")
         self.report_button.configure(state="normal" if has_report else "disabled")
+        ready = has_book and self.second is not None and self.second.exists()
+        self.compare_button.configure(state=idle if ready else "disabled")
         self.workbook_note.set(self.workbook.name if has_book else "no file yet: make it first (step 1)")
         # The step to take next is blue: make the file, then check it, then score it.
         theme.suggest(self.make_button, not has_book)
@@ -193,6 +364,40 @@ class EvaluationDialog(Dialog):
         root.after(100, wait)
 
     # ------------------------------------------------------------------
+    def choose_workbook(self) -> None:
+        start = self.workbook.parent if self.workbook.parent.is_dir() else DEFAULT_DIR
+        path = filedialog.askopenfilename(parent=self, title="The Excel file to check or score",
+                                          initialdir=str(start if start.is_dir() else Path.home()),
+                                          filetypes=[("Excel file", "*.xlsx")])
+        if path:
+            self._show_workbook(Path(path))
+            remember_workbook(self._key, self.workbook)
+
+    def choose_folder(self) -> None:
+        start = self._draw_folder()
+        folder = filedialog.askdirectory(parent=self, title="The results folder to draw the papers from",
+                                         initialdir=str(start if start.is_dir() else PROJECT_HOME), mustexist=True)
+        if folder:
+            self.draw_from.set(folder)
+
+    def choose_second(self) -> None:
+        start = self.workbook.parent if self.workbook.parent.is_dir() else Path.home()
+        path = filedialog.askopenfilename(parent=self, title="The second annotator's Excel file",
+                                          initialdir=str(start), filetypes=[("Excel file", "*.xlsx")])
+        if not path:
+            return
+        self.set_second(Path(path))
+
+    def set_second(self, path: Path) -> None:
+        """The second annotator's copy of the workbook (step 4); never the workbook itself."""
+        if path.resolve() == self.workbook.resolve():
+            messagebox.showerror("Evaluate", "This is your own Excel file: choose the second annotator's copy.",
+                                 parent=self)
+            return
+        self.second = path
+        self.second_note.set(path.name)
+        self._refresh()
+
     def make(self) -> None:
         from .steps import keep_old, make_sheet
         try:
@@ -202,25 +407,32 @@ class EvaluationDialog(Dialog):
         if count < 1:
             messagebox.showerror("Evaluate", "The number of papers must be 1 or more.", parent=self)
             return
-        if not (self.source / "papers.csv").exists():
-            messagebox.showerror("Evaluate", f"There is no database in {self.source} yet: extract papers first.",
+        seed = self._seed()
+        if seed is None:
+            return
+        folder, workbook = self._draw_folder(), self.workbook
+        if not (folder / "papers.csv").exists():
+            messagebox.showerror("Evaluate", f"There is no database in {folder} yet: extract papers first.",
                                  parent=self)
             return
-        if self.workbook.exists():
+        if workbook.exists():
             if not messagebox.askyesno(
-                    "Evaluate", "An Excel file is already there, and it may hold your checks.\n\nMake a new one? The "
-                    "old one is kept next to it, with the date in its name.", parent=self):
+                    "Evaluate", f"{workbook.name} is already there, and it may hold your checks.\n\nMake a new one? "
+                    "The old one is kept next to it, with the date in its name.", parent=self):
                 return
 
         def work():
-            kept = keep_old(self.workbook) if self.workbook.exists() else None
-            self.workbook.parent.mkdir(parents=True, exist_ok=True)
+            kept = keep_old(workbook) if workbook.exists() else None
+            workbook.parent.mkdir(parents=True, exist_ok=True)
             # The PDFs of part 1 are the user's own; the web ones are drawn only with a record of a legal copy.
-            return kept, make_sheet([self.source], self.workbook, papers=count, legal_only=self.part != "local")
+            return kept, make_sheet([folder], workbook, papers=count, seed=seed, legal_only=self.part != "local")
 
         def done(result) -> None:
             kept, counts = result
-            lines = [f"{counts['papers']} papers drawn, {counts['values']} extracted values to check."]
+            self._about_of = workbook  # drawn with the settings shown: nothing to read back
+            remember_workbook(self._key, workbook)
+            lines = [f"{counts['papers']} papers drawn (seed {seed}), {counts['values']} extracted values to check, "
+                     f"in {workbook.name}."]
             if counts["without_values"]:
                 lines.append(f"Papers with no value extracted: {counts['without_values']} (the values you find in them "
                              "count as missed).")
@@ -237,9 +449,25 @@ class EvaluationDialog(Dialog):
 
     def score(self) -> None:
         from .steps import score_sheet
-        sources = [self.source] if self.rescore.get() else None
-        self._in_background("Computing the scores", lambda: score_sheet(self.workbook, self.scores, sources),
-                            lambda result: self._show_scores(result[0], result[2].warnings))
+        seed = self._seed()
+        if seed is None:
+            return
+        workbook, scores = self.workbook, self.scores
+        sources = [self._draw_folder()] if self.rescore.get() else None
+
+        def done(result) -> None:
+            remember_workbook(self._key, workbook)
+            self._show_scores(result[0], result[2].warnings)
+
+        self._in_background("Computing the scores", lambda: score_sheet(workbook, scores, sources, seed=seed), done)
+
+    def compare(self) -> None:
+        from .steps import agree_sheets
+        first, second = self.workbook, self.second
+        if second is None:
+            return
+        self._in_background("Comparing the two annotators", lambda: agree_sheets(first, second),
+                            lambda result: self._show_agreement(result, first, second))
 
     # ------------------------------------------------------------------
     def _write(self, title: str, text: str) -> None:
@@ -250,28 +478,45 @@ class EvaluationDialog(Dialog):
         self.result.configure(state="disabled")
 
     def _show_scores(self, metrics: dict, warnings=()) -> None:
-        from .steps import summary_rows
+        from .steps import fully_correct_lines, summary_rows
         rows = summary_rows(metrics)
         width = max([22] + [len(row[0]) for row in rows]) + 2
-        lines = [f"{metrics['papers']} papers checked: {metrics['gold']} values in them, {metrics['extracted']} extracted.",
-                 "", f"{'':{width}}{'precision':>11}{'recall':>9}{'F1':>9}"]
+        lines = [f"{metrics['papers']} papers checked: {metrics['gold']} values in them, {metrics['extracted']} extracted."]
+        shares = fully_correct_lines(metrics)
+        if shares:
+            lines += ["", "Fully correct (marked correct: every field right), 95 % intervals:"]
+            lines += [f"  {line}" for line in shares]
+        lines += ["", f"{'':{width}}{'precision':>11}{'recall':>9}{'F1':>9}"]
         lines += [f"{name:{width}}{_pct(p):>11}{_pct(r):>9}{_pct(f):>9}" for name, p, r, f in rows]
         lines += ["", "precision: of the values extracted, the share that is right · recall: of the values in the "
                       "papers, the share extracted · record: the right value for the right material · value: the "
                       "right value. The report has the 95 % intervals and every error."]
         if warnings:
             lines += ["", f"{len(warnings)} warning(s) — see the report, e.g.: {warnings[0]}"]
-        self._write("Scores", "\n".join(lines))
+        self._write(f"Scores — {self.workbook.name}", "\n".join(lines))
+
+    def _show_agreement(self, result: dict, first: Path, second: Path) -> None:
+        kappa = "–" if result["kappa"] is None else f"{result['kappa']:.3f}"
+        lines = [f"{first.name} and {second.name}: {result['papers']} papers done by both, {result['rows']} extracted "
+                 "values judged by both.", "",
+                 f"Cohen's κ of the verdicts: {kappa}   (raw agreement {_pct(result['raw_agreement'])})",
+                 f"F1 of one reference set against the other: value level {_pct(result['value_f1'])}, record level "
+                 f"{_pct(result['record_f1'])}"]
+        if result["confusion"]:
+            lines.append("Verdicts (first / second): "
+                         + ", ".join(f"{k}: {v}" for k, v in sorted(result["confusion"].items())))
+        lines += ["", "κ: 1 is full agreement, 0 no more than chance; 0.6 or more is usually read as substantial. Below "
+                      "it, settle the differences together, refine the guideline, and report both."]
+        self._write("Agreement of the two annotators", "\n".join(lines))
 
     def _show_last_scores(self) -> None:
         """The scores of the last time, when there are any: the window opens on them."""
         path = self.scores / "metrics.json"
         if not path.exists():
-            self._write("No scores yet", "Make the Excel file (1), check the values in it (2), then compute the "
-                                         "scores (3).")
+            self._write("No scores yet", f"For {self.workbook.name}: make the Excel file (1), check the values in it "
+                                         "(2), then compute the scores (3).")
             return
         try:
-            import json
             with open(path, encoding="utf-8") as f:
                 self._show_scores(json.load(f))
         except (OSError, ValueError, KeyError) as error:

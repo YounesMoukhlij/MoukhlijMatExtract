@@ -375,6 +375,56 @@ def _interval(per_paper: Dict[str, Dict[str, Tuple[int, int, int]]], level: str,
     return result
 
 
+def wilson(k: int, n: int, z: float = 1.959964) -> Optional[Tuple[float, float]]:
+    """The 95 % Wilson score interval of the proportion k/n (None when n is 0)."""
+    if n <= 0:
+        return None
+    p = k / n
+    denominator = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denominator
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denominator
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+FULLY_CORRECT_NOTE = ("the share of the extracted values the annotator marked correct: every field right (number, "
+                      "material, component, origin, kind, attribution, ion); a value with any field wrong is marked "
+                      "partly")
+
+
+def fully_correct(annotation: Annotation, seed: int = 7, rounds: int = BOOTSTRAP) -> Dict[str, Dict]:
+    """For each property and overall ("all"): how many extracted values were judged, how many marked correct, partly
+    and wrong, the share fully correct, its 95 % Wilson interval (values taken as independent) and its 95 % bootstrap
+    interval over papers (the values of one paper are not independent: the papers are resampled)."""
+    per: Dict[str, Dict[str, Counter]] = defaultdict(lambda: defaultdict(Counter))  # scope -> paper -> verdicts
+    for e in annotation.extracted:
+        verdict = annotation.verdicts.get(e.row_id)
+        if verdict is None:
+            continue
+        for scope in ("all", e.prop):
+            per[scope][e.paper][verdict] += 1
+    result: Dict[str, Dict] = {}
+    for scope in ["all"] + [p for p in PROPERTIES if p in per]:
+        papers = per.get(scope, {})
+        totals = sum(papers.values(), Counter())
+        k, n = totals["correct"], sum(totals.values())
+        rows = [(c["correct"], sum(c.values())) for _, c in sorted(papers.items())]
+        interval = None
+        if len(rows) >= 2:
+            rng = random.Random(seed)
+            shares = []
+            for _ in range(rounds):
+                picks = [rows[rng.randrange(len(rows))] for _ in rows]
+                judged = sum(j for _, j in picks)
+                if judged:
+                    shares.append(sum(c for c, _ in picks) / judged)
+            shares.sort()
+            interval = (shares[int(0.025 * (len(shares) - 1))], shares[int(0.975 * (len(shares) - 1))])
+        result[scope] = {"judged": n, "correct": k, "partly": totals["partly"], "wrong": totals["wrong"],
+                         "papers": len(rows), "share": k / n if n else None, "wilson95": wilson(k, n),
+                         "bootstrap95": interval}
+    return result
+
+
 def _calibration(extracted: Sequence[Item], correct_rows: set) -> Dict:
     """Does the confidence say how often a value is right? Bins, expected calibration error, Brier score."""
     scored = [(e.confidence, id(e) in correct_rows) for e in extracted if e.confidence is not None]
@@ -393,11 +443,16 @@ def _calibration(extracted: Sequence[Item], correct_rows: set) -> Dict:
 
 def evaluate(annotation: Annotation, extracted: Optional[List[Item]] = None, seed: int = 7) -> Dict:
     """Every number of the report, as a dict (written to metrics.json)."""
+    # The verdicts judge the values the workbook was made from: the fully correct share is theirs alone, never that of
+    # a newer run or of another tool.
+    judged = extracted is None or extracted is annotation.extracted
     extracted = annotation.extracted if extracted is None else extracted
     matches = match(extracted, annotation.gold)
     props = [p for p in PROPERTIES if any(i.prop == p for i in (*extracted, *annotation.gold))]
     result = {"papers": len(annotation.done), "gold": len(annotation.gold), "extracted": len(extracted),
-              "gold_by_kind": dict(Counter(g.kind for g in annotation.gold)), "levels": {}, "fields": {}}
+              "gold_by_kind": dict(Counter(g.kind for g in annotation.gold)), "levels": {}, "fields": {},
+              "fully_correct": fully_correct(annotation, seed) if judged else None,
+              "fully_correct_means": FULLY_CORRECT_NOTE}
     for level in ("value", "record"):
         result["levels"][level] = {}
         for scope, scope_props in [("all", props)] + [(p, [p]) for p in props]:
@@ -482,6 +537,21 @@ def report_text(metrics: Dict, annotation: Annotation, extracted_label: str, abo
               f"- **Reference values:** {metrics['gold']} "
               f"({', '.join(f'{v} {k}' for k, v in metrics['gold_by_kind'].items()) or 'none'})",
               f"- **Extracted values in these papers:** {metrics['extracted']}", ""]
+    lines += ["## Fully correct values", ""]
+    shares = metrics.get("fully_correct")
+    if shares is None:
+        lines += ["Not given here: the verdicts judge the values the workbook was made from, not these. Score the "
+                  "workbook without --source for it.", ""]
+    else:
+        lines += [f"Fully correct: {metrics.get('fully_correct_means', FULLY_CORRECT_NOTE)}. In %, with the 95 % "
+                  "Wilson interval (values taken as independent) and the 95 % bootstrap interval over papers.", "",
+                  "| Property | Judged | Correct | Partly | Wrong | Fully correct | Wilson 95 % | Bootstrap 95 % |",
+                  "|---|---:|---:|---:|---:|---:|---|---|"]
+        for scope, s in shares.items():
+            name = "**All**" if scope == "all" else scope.replace("_", " ")
+            lines.append(f"| {name} | {s['judged']} | {s['correct']} | {s['partly']} | {s['wrong']} | {_pct(s['share'])} "
+                         f"|{_ci(s['wilson95']) or ' –'} |{_ci(s['bootstrap95']) or ' –'} |")
+        lines.append("")
     lines += ["Precision, recall and F1 in %, with 95 % bootstrap intervals over papers.",
               "*Value*: right number, property and paper. *Record*: and the right material.", ""]
     for level in ("record", "value"):

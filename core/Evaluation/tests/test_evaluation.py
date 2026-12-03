@@ -198,6 +198,45 @@ class WorkbookAndScoreTests(unittest.TestCase):
         self.assertTrue(errors["title"].notna().all())
         self.assertIn("Record level", paths["report"].read_text(encoding="utf-8"))
 
+    def test_the_fully_correct_share(self):
+        """The protocol's headline figure: the values marked correct (every field right) over all judged."""
+        annotated = self.base / "done.xlsx"
+        _annotate(self.book, annotated, VERDICTS, MISSED)
+        annotation = score.read_annotation(annotated)
+        shares = score.evaluate(annotation)["fully_correct"]
+        overall, ea = shares["all"], shares["activation_energy"]
+        # 5 judged: 0.31, 0.33 and 1.49e-3 correct, 0.25 partly (Na3PSe4), 2.07 wrong; a missed value is not judged
+        self.assertEqual((overall["judged"], overall["correct"], overall["partly"], overall["wrong"]), (5, 3, 1, 1))
+        self.assertAlmostEqual(overall["share"], 0.6)
+        self.assertEqual(overall["papers"], 3)  # p4 has no extracted value
+        self.assertAlmostEqual(overall["wilson95"][0], 0.2307, places=3)  # Wilson 3/5: 23.1–88.2 %
+        self.assertAlmostEqual(overall["wilson95"][1], 0.8824, places=3)
+        low, high = overall["bootstrap95"]
+        self.assertTrue(0.0 <= low <= 0.6 <= high <= 1.0)
+        self.assertEqual((ea["judged"], ea["correct"]), (4, 2))
+        self.assertAlmostEqual(ea["share"], 0.5)
+        self.assertEqual(shares["ionic_conductivity"]["share"], 1.0)
+        self.assertNotIn("electronic_conductivity", shares)  # nothing of it judged
+        self.assertEqual(score.evaluate(annotation, seed=7)["fully_correct"], shares)  # the same seed, the same figures
+
+        report = score.report_text(score.evaluate(annotation), annotation, "test", {})
+        self.assertIn("## Fully correct values", report)
+        self.assertIn("| **All** | 5 | 3 | 1 | 1 | 60.0 | [23.1–88.2] |", report)
+
+        # A newer run: the verdicts judge the workbook's values, not these — no share, and the report says why.
+        newer = score.evaluate(annotation, score.extracted_from_databases(annotation, [self.db]))
+        self.assertIsNone(newer["fully_correct"])
+        self.assertIn("without --source", score.report_text(newer, annotation, "newer", {}))
+
+    def test_the_wilson_interval(self):
+        self.assertIsNone(score.wilson(0, 0))
+        low, high = score.wilson(0, 10)
+        self.assertEqual(low, 0.0)
+        self.assertAlmostEqual(high, 0.2775, places=3)
+        low, high = score.wilson(41, 100)
+        self.assertAlmostEqual(low, 0.3187, places=3)  # as scipy.stats.binomtest(41, 100).proportion_ci("wilson")
+        self.assertAlmostEqual(high, 0.5080, places=3)
+
     def test_only_the_papers_marked_done_count(self):
         annotated = self.base / "half.xlsx"
         _annotate(self.book, annotated, VERDICTS, done={"p1.pdf"})
@@ -287,6 +326,7 @@ class CommandTests(unittest.TestCase):
         code, out, _ = self._run("score", "--gold", str(done), "--out", str(self.base / "s"))
         self.assertEqual(code, 0)
         self.assertIn("record · all", out)
+        self.assertIn("all values: 60.0 % of 5", out)  # the fully correct share
         for name in ("report.md", "metrics.json", "errors.csv"):
             self.assertTrue((self.base / "s" / name).exists(), name)
 
