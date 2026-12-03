@@ -899,6 +899,49 @@ class WindowTests(WindowTest):
         self.assertIn(("1", "newly proposed"), [(s.value, s.label) for s in card.stats])
         self.assertTrue(any(label.startswith("Download the") for label, _ in card.actions))
 
+    def _score_turned_off(self):
+        """A job whose relevance score is turned off in “Webscraping settings…”, with papers it skipped before."""
+        import dataclasses
+        from WebScraping.averageScrap.ledger import REJECTED
+        web = self.app.panel
+        web.load_job()
+        ledger = web._harvest().ledger
+        for key in ("10.1000/far", "10.1000/mine"):
+            ledger.add(Candidate(key=key, doi=key, title="Graphite anodes", abstract="Nothing on topic.", year=2024,
+                                 access="open", oa_status="gold", status=REJECTED, decision="no",
+                                 decided_by="hand" if key.endswith("mine") else ""))
+        self.assertTrue(self.pump(until=lambda: not web.running()))
+        with open(self.job_path, "w", encoding="utf-8") as f:
+            f.write(dump_job(dataclasses.replace(self.job, screen=dataclasses.replace(self.job.screen,
+                                                                                     relevance_score=False))))
+        web._webscraping_saved(self.job_path)  # the job read again: its ledger opened again
+        return web, web._harvest().ledger
+
+    def test_turning_the_score_off_asks_to_check_the_skipped_articles_again(self):
+        web, ledger = self._score_turned_off()
+        self.assertTrue(self.pump(until=lambda: ledger.get("10.1000/far").decision == "yes" and not web.running()))
+        questions = [text for kind, text in self.asked if kind == "askyesno"]
+        self.assertEqual(len(questions), 1)
+        self.assertIn("1 article(s) were skipped by their score", questions[0])
+        self.assertEqual(ledger.get("10.1000/mine").decision, "no")  # a person's no stays
+        self.assertEqual(web.card.outcome.title, "Re-screened")
+
+    def test_answered_no_the_skipped_articles_stay_as_they_are(self):
+        self.answer = False
+        web, ledger = self._score_turned_off()
+        self.pump(0.5)
+        self.assertTrue(any("skipped" in text for kind, text in self.asked if kind == "askyesno"))
+        self.assertFalse(web.running())
+        self.assertEqual(ledger.get("10.1000/far").decision, "no")
+
+    def test_saving_the_same_setting_again_asks_nothing(self):
+        web = self.app.panel
+        web.load_job()
+        self.assertTrue(self.pump(until=lambda: not web.running()))
+        web._webscraping_saved(self.job_path)  # the job file unchanged: the score still on
+        self.pump(0.3)
+        self.assertFalse([text for kind, text in self.asked if kind == "askyesno"])
+
     @unittest.skipIf(os.name == "nt", "Windows does not let a folder be deleted while a file in it is open "
                                        "(the ledger): the case cannot happen there")
     def test_a_folder_deleted_while_the_window_is_open_is_said_and_made_again(self):

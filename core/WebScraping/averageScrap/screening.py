@@ -223,12 +223,13 @@ def screen(ledger: Ledger, cfg: ScreenConfig, elsevier_ok: bool = False, approve
 
 
 def rescreen(ledger: Ledger, cfg: ScreenConfig, elsevier_ok: bool = False, wiley_ok: bool = False,
-             progress: Optional[Callable[[int, int], None]] = None) -> Dict[str, int]:
+             progress: Optional[Callable[[int, int], None]] = None, keep_hand: bool = False) -> Dict[str, int]:
     """Decides again, with the settings of now, the papers screened before and not downloaded yet (screened, approved
     or rejected): the settings changed since — “also keep papers no free copy is known for” ticked, a word added or
     excluded, another minimum score. A paper whose decision changes is a new proposal (screened), made final by the
     next download like any other. A paper downloaded, failed or closed is left as it is, and so is a duplicate
-    declined for another candidate. A yes or no set by hand is decided again too. Returns how many papers were
+    declined for another candidate. A yes or no set by hand is decided again too, unless `keep_hand` (the question
+    asked when the relevance score is turned on or off). Returns how many papers were
     scored ("rescored"), newly proposed ("proposed") and no longer proposed ("dropped")."""
     words = _words(cfg)
     counts = {"rescored": 0, "proposed": 0, "dropped": 0}
@@ -237,6 +238,8 @@ def rescreen(ledger: Ledger, cfg: ScreenConfig, elsevier_ok: bool = False, wiley
         if progress is not None and _every(index, len(every)):
             progress(index, len(every))
         if any(flag.startswith("duplicate-of") for flag in candidate.flags):
+            continue
+        if keep_hand and candidate.decided_by == "hand":
             continue
         judged = _judge(candidate, cfg, words, elsevier_ok, wiley_ok)
         counts["rescored"] += 1

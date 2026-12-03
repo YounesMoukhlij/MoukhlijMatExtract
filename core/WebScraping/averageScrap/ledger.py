@@ -366,6 +366,21 @@ class Ledger:
             return {row["status"]: row["n"] for row in
                     self._db.execute("SELECT status, COUNT(*) AS n FROM candidates GROUP BY status")}
 
+    def waiting_on_the_score(self, decision: str, propose_closed: bool) -> int:
+        """How many papers not downloaded yet carry `decision` and would change with the relevance score turned
+        around: left out ("no") or proposed ("yes") by the screening, not by a person, and not a duplicate. A no for
+        a retracted paper, or for one no free copy is known for (unless `propose_closed`), stays a no either way.
+        One query: the list is not read (tens of thousands of papers)."""
+        query = ("SELECT COUNT(*) AS n FROM candidates WHERE status IN (?, ?, ?) AND decision = ? "
+                 "AND COALESCE(decided_by, '') != 'hand' AND COALESCE(flags, '') NOT LIKE '%\"duplicate-of%'")
+        values: List[Any] = [SCREENED, APPROVED, REJECTED, decision]
+        if decision == NO:
+            query += " AND COALESCE(is_retracted, 0) = 0"
+            if not propose_closed:
+                query += " AND COALESCE(access, '') != 'closed'"
+        with self._lock:
+            return int(self._db.execute(query, values).fetchone()["n"])
+
     def counts_by_decision(self) -> Dict[Tuple[str, str], int]:
         """How many papers have each (status, decision): one query, for the counts of the whole pipeline."""
         with self._lock:

@@ -17,7 +17,8 @@ from MLDataset.export import Settings
 EA = ["paper_id", "title", "material_formula", "activation_energy_eV", "plausibility", "needs_check", "energy_kind",
       "temperature", "data_origin", "transport_component", "mobile_ion", "attribution", "confidence", "page", "sentence",
       "database", "material_key", "crystal_structure", "structure_family", "extracted_from"]
-SIGMA = [c if c != "activation_energy_eV" else "ionic_conductivity_S_cm" for c in EA if c != "energy_kind"]
+SIGMA = [c if c != "activation_energy_eV" else "ionic_conductivity_S_cm" for c in EA if c != "energy_kind"] + ["basis"]
+PELLET = "temperature: stated | component: assumed (a measured value: bulk and grain boundaries together unless one is named)"
 
 
 def ea(paper, formula, value, component="bulk", origin="experimental", kind="arrhenius", plausibility="in range",
@@ -50,9 +51,13 @@ class ExportTests(unittest.TestCase):
                      ea("p8", "Li7La3Zr2O12", "0.33", attribution="cited"),
                      ea("p9", "Li6.5La3Zr1.5Nb0.5O12", "0.90")]
         write(garnet / "activation_energy.csv", EA, self.rows)
-        sigma = [dict(ea("q1", "Li7La3Zr2O12", "0"), ionic_conductivity_S_cm="5e-4", temperature="room temperature"),
-                 dict(ea("q2", "Li7La3Zr2O12", "0"), ionic_conductivity_S_cm="1e-3", temperature="298.1 K"),
-                 dict(ea("q3", "Li7La3Zr2O12", "0"), ionic_conductivity_S_cm="2e-2", temperature="573.1 K")]
+        # q1: no component named (taken as total); q2: “total” in its sentence; q3: in a table's heading.
+        sigma = [dict(ea("q1", "Li7La3Zr2O12", "0", component="total"), ionic_conductivity_S_cm="5e-4",
+                      temperature="room temperature", basis=PELLET),
+                 dict(ea("q2", "Li7La3Zr2O12", "0", component="total"), ionic_conductivity_S_cm="1e-3",
+                      temperature="298.1 K", basis='component: stated ("total ionic conductivity") | ion: stated'),
+                 dict(ea("q3", "Li7La3Zr2O12", "0", component="total"), ionic_conductivity_S_cm="2e-2",
+                      temperature="573.1 K", basis='component: table ("σ_total")')]
         write(garnet / "ionic_conductivity.csv", SIGMA, sigma)
         # Li6.5…Nb0.5 at 0.90 eV marked wrong by hand; Li6.4…Ta0.6 corrected to 0.42.
         checks = self.home / "Verification" / "web_output.csv"
@@ -115,6 +120,33 @@ class ExportTests(unittest.TestCase):
             row = next(csv.DictReader(f))
         self.assertAlmostEqual(float(row["log10_target"]), math.log10(7.5e-4), places=3)
 
+    def test_total_is_split_into_stated_in_the_paper_and_assumed(self):
+        def kept(component):
+            chosen = export.select(Settings(family="garnet", target="sigma", component=component), self.home)
+            return sorted(r["paper_id"] for r in chosen.kept), chosen.reasons()
+        self.assertEqual(kept("total")[0], ["q1", "q2", "q3"])
+        stated, reasons = kept("total_stated")
+        self.assertEqual(stated, ["q2", "q3"])  # its sentence, a table's heading
+        self.assertEqual(reasons, {"component is total (assumed)": 1})
+        self.assertEqual(kept("total_assumed")[0], ["q1"])
+        self.assertEqual(export.component_basis({"basis": "component: caption of Figure 3 (…)"}), "stated")
+        self.assertEqual(export.component_basis({"basis": "component: not stated"}), "assumed")
+        self.assertEqual(export.component_basis({}), "")  # a database without the column: not known
+        self.assertTrue(export.component_matches({"transport_component": "total"}, "total"))
+        self.assertFalse(export.component_matches({"transport_component": "total"}, "total_stated"))
+
+        folder = export.generate(Settings(family="garnet", target="sigma", component="total", per_material=False),
+                                 self.home)
+        with open(folder / "values.csv", encoding="utf-8-sig") as f:
+            said = {r["paper_id"]: r["component_basis"] for r in csv.DictReader(f)}
+        self.assertEqual(said, {"q1": "assumed", "q2": "stated", "q3": "stated"})
+        readme = (folder / "README.md").read_text(encoding="utf-8")
+        self.assertIn("The component is assumed for 1 of the 3 values", readme)
+        self.assertIn("total (stated or assumed)", readme)
+        folder = export.generate(Settings(family="garnet", target="sigma", component="total_stated"), self.home)
+        self.assertEqual(folder.name, "garnet_sigma_total_stated")
+        self.assertNotIn("is assumed for", (folder / "README.md").read_text(encoding="utf-8"))
+
     def test_a_dataset_name_never_leaves_ready_for_ml(self):
         folder = export.generate(self.settings(name="../../outside/x"), self.home)
         self.assertEqual(folder.parent, self.home / "Ready for ML")
@@ -136,6 +168,8 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(cli._main(["--family", "garnet", "--target", "Ea", "--component", "bulk",
                                         "--origin", "experimental"]), 0)
             self.assertTrue((self.home / "Ready for ML" / "garnet_Ea_bulk_experimental_arrhenius" / "dataset.csv").is_file())
+            self.assertEqual(cli._main(["--family", "garnet", "--target", "sigma", "--component", "total_assumed"]), 0)
+            self.assertTrue((self.home / "Ready for ML" / "garnet_sigma_total_assumed" / "dataset.csv").is_file())
             self.assertEqual(cli._main(["--list"]), 0)
             self.assertEqual(cli._main(["--target", "Ea"]), 2)  # no family
 
@@ -164,6 +198,13 @@ class WindowTests(ExportTests):
         self.assertIn("Dataset written", window.result.get())
         window.choose_target("sigma")  # an earlier answer changed: the later steps go
         self.assertEqual(len(window.steps), 3)
+        choices = [w.cget("text") for w in window.steps[2].winfo_children()]
+        self.assertIn("Total (stated or assumed)  (3 values)", choices)
+        self.assertIn("stated in the paper  (2 values)", choices)
+        self.assertTrue(any(text.startswith("assumed") and text.endswith("(1 values)") for text in choices))
+        window.choose_component("total_assumed")
+        texts = [w.cget("text") for w in window.steps[3].winfo_children()]
+        self.assertIn("Experimental (measured)  (1 values)", texts)
 
 
 if __name__ == "__main__":

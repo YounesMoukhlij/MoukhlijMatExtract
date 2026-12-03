@@ -4,7 +4,8 @@
 The selection criterion (screen.relevance_score) is turned on or off here. On, a paper is proposed only when its
 relevance score S = 2·n_title + n_abstract − 3·n_excluded reaches the minimum score, with a topic word and a property
 word found (screening.py). Off, the score is still worked out and shown, but it decides nothing. The choice is saved
-in the job file, so the terminal (mme-web) and a later session follow it too."""
+in the job file, so the terminal (mme-web) and a later session follow it too. Once saved, the web window asks whether
+to decide again the papers scored before and not downloaded (the ones the score skipped, when it is turned off)."""
 
 from __future__ import annotations
 
@@ -59,7 +60,8 @@ class WebscrapingSettings(Dialog):
         self._explain()
         WrapLabel(self.body, justify="left", foreground=_GREY,
                   text="The words and the minimum score are set in “Search settings…” → “3 · Which papers”. "
-                       "Papers scored already are decided again with “Re-screen with the settings…”."
+                       "Turned on or off, it asks whether to check again the papers scored already and not "
+                       "downloaded; “Re-screen with the settings…” does it at any time."
                   ).pack(fill="x", pady=(10, 0))
 
         buttons = ttk.Frame(self.body)

@@ -10,7 +10,7 @@ import sys
 from typing import Optional, Sequence
 
 from . import export
-from .export import ANY, ATTRIBUTIONS, COMPONENTS, ORIGINS, PROPERTIES, Settings
+from .export import ANY, ATTRIBUTIONS, COMPONENT_CHOICES, ORIGINS, PROPERTIES, Settings
 
 TARGET_WORDS = {"ea": "Ea", "activation_energy": "Ea", "sigma": "sigma", "ionic_conductivity": "sigma", "conductivity": "sigma",
                 "sigma_e": "sigma_e", "electronic_conductivity": "sigma_e", "d": "D", "diffusion": "D",
@@ -34,7 +34,9 @@ def build_parser() -> argparse.ArgumentParser:
                                                "such as database:WebScraping/web_output")
     parser.add_argument("--target", "-t", help="Ea (activation energy), sigma (ionic conductivity), sigma_e "
                                                "(electronic conductivity) or D (diffusion coefficient)")
-    parser.add_argument("--component", "-c", choices=(*COMPONENTS, ANY), help="Transport component (default: any)")
+    parser.add_argument("--component", "-c", choices=(*COMPONENT_CHOICES, ANY),
+                        help="Transport component (default: any). total_stated: the paper names it total; "
+                             "total_assumed: no component named, taken as total (a pellet)")
     parser.add_argument("--origin", "-o", choices=(*ORIGINS, ANY), help="Measured or computed (default: any)")
     parser.add_argument("--attribution", choices=("this-work", "cited", ANY),
                         help="The paper's own results, cited ones, or any (default: this-work)")

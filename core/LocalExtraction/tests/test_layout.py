@@ -209,3 +209,25 @@ class ScrolledWheelTests(unittest.TestCase):
                 area._scroll(SimpleNamespace(x_root=10, y_root=10, num=0, delta=-120))  # must not raise
             finally:
                 area.tk = real
+
+    def test_many_turns_of_the_wheel_are_shown_in_one_move(self):
+        from types import SimpleNamespace
+        from LocalExtraction.gui.widgets import Scrolled
+        root = tk.Tk()
+        root.attributes("-alpha", 0.0)
+        root.geometry("300x200")
+        self.addCleanup(root.destroy)
+        area = Scrolled(root)
+        area.pack(fill="both", expand=True)
+        ttk.Frame(area.inner, height=3000, width=200).pack()
+        root.update()
+        moves = []
+        real = area.canvas.yview_scroll
+        area.canvas.yview_scroll = lambda n, what: (moves.append(n), real(n, what))
+        area._inside = lambda x, y: True
+        for _ in range(12):  # a trackpad: many small turns before the window has time to redraw
+            area._scroll(SimpleNamespace(x_root=10, y_root=10, num=0, delta=-1))
+        self.assertEqual(moves, [])  # nothing drawn yet
+        root.update()
+        self.assertEqual(moves, [12])  # one move, as far as all of them
+        self.assertGreater(area.canvas.yview()[0], 0)

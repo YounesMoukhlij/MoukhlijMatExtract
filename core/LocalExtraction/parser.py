@@ -9,7 +9,7 @@ import pymupdf as fitz
 import pdfplumber
 
 from .config import SchemaConfig
-from .normalizer import normalize_scientific_text, repair_hyphenation
+from .normalizer import mend_cell_decimal_comma, normalize_scientific_text, repair_hyphenation
 from .ocr import run_ocr
 from .tables import caption_tables
 from . import runcontrol
@@ -433,8 +433,9 @@ class DocumentParser:
         rows: List[Dict[str, str]] = []
         raw_lines = [" | ".join(headers)]
         for raw_row in table[1:]:
-            cleaned = [normalize_scientific_text(str(c).replace('\n', ' ').strip()) if c is not None else ""
-                       for c in raw_row]
+            # A cell of one number with a decimal comma ("1,62" under "σ à RT (mS/cm)") is read with a point.
+            cleaned = [mend_cell_decimal_comma(normalize_scientific_text(str(c).replace('\n', ' ').strip()))
+                       if c is not None else "" for c in raw_row]
             if not any(cleaned):
                 continue
             row_dict = {(headers[i] if i < len(headers) else f"Column_{i}"): cleaned[i]

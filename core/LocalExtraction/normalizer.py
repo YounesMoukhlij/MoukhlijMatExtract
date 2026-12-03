@@ -47,6 +47,41 @@ _VANISHED_TIMES = re.compile(r'(?<![\w.,/^×·−–-])(\d+(?:\.\d+)?)\s{1,3}(?=
                              r'(?:[mμµ]?S\b|Ω|ohm|cm\s?2|cm²|m\s?2\b|m²))')
 
 
+# A decimal comma (French, German, Spanish theses and papers): "7,4.10-4 S/cm", "0,29 mS/cm", "Ea=0,33eV". Read as
+# it stands, the comma splits one number in two, and each half passes for a value of its own ("7,4.10-4 S/cm" was 7
+# S/cm and 4.10-4 S/cm). Turned into a point only where it can be nothing else: before a power of ten or the unit of
+# a quantity MME reads, never inside a formula (Li0,5) or a list (x = 0,1), and never for a thousands separator
+# ("1,200 °C": three digits after the comma, the first number not 0).
+_DECIMAL_COMMA = re.compile(
+    r'(?<![\w.,])(\d+),(\d+)(?![\d,])'
+    r'(?=\.10\s?[-−–]\s?\d|\s?[xX×·⋅*]\s?10|\s?(?:[mμµu]?S\b|[mk]?eV\b|kJ\b|kcal\b|°|◦|º|˚|K\b|cm\s?2|cm²))')
+
+
+def _decimal_point(match: "re.Match") -> str:
+    whole, fraction = match.group(1), match.group(2)
+    if len(fraction) == 3 and whole != "0":  # "1,200 °C" (an English thousands separator), not 1.2 °C
+        return match.group(0)
+    return f"{whole}.{fraction}"
+
+
+def mend_decimal_commas(text: str) -> str:
+    """ "7,4.10-4 S/cm" → "7.4.10-4 S/cm", "0,29 mS/cm" → "0.29 mS/cm"; "1,200 °C" and "x = 0,1" stay."""
+    return _DECIMAL_COMMA.sub(_decimal_point, text) if "," in text else text
+
+
+# A table cell holding one number with a decimal comma ("1,62" under "σ à RT (mS/cm)"): the unit is in the header.
+_CELL_DECIMAL_COMMA = re.compile(r'^\s*([-−]?\d+),(\d+)\s*$')
+
+
+def mend_cell_decimal_comma(cell: str) -> str:
+    """A cell that is one number written with a decimal comma, with a point instead ("1,62" → "1.62"); "1,200" (a
+    thousands separator) and anything else stay."""
+    match = _CELL_DECIMAL_COMMA.match(cell)
+    if not match or (len(match.group(2)) == 3 and match.group(1).lstrip("-−") != "0"):
+        return cell
+    return f"{match.group(1)}.{match.group(2)}"
+
+
 # Subscripts that a PDF's text layer gives as separate words: "Na 3 PSe 4", "Li 6.4 La 3 Zr 1.4 Ta 0.6 O 12",
 # "Li 6 PS 5 Cl", "Li 1.3 Al 0.3 Ti 1.7 (PO 4 ) 3". Read as they stand, "PSe" would be taken for the
 # material. A run of at least two element groups each followed by its subscript (a bracketed group
@@ -155,13 +190,13 @@ def normalize_scientific_text(text: str) -> str:
     """NFKC-normalizes text while preserving Greek letters, sub/superscripts, and symbols, and
     restores a minus sign the PDF's font lost (see _LOST_MINUS) or hid (_OVERLINE), a
     multiplication sign it misprinted (_LOST_TIMES, _CONTROL_TIMES) or lost (_VANISHED_TIMES) and the formulas whose subscripts it set apart
-    (_SPACED_FORMULA)."""
+    (_SPACED_FORMULA), and a decimal comma before a power of ten or a unit (_DECIMAL_COMMA)."""
     if not text:
         return text
     text = _LOST_MINUS.sub(_UNICODE_MINUS, unicodedata.normalize("NFKC", text))
     text = _CONTROL_TIMES.sub(" × ", text)
     text = _OVERLINE.sub("-", _SOFT_HYPHEN_AT_BREAK.sub("-", text)).replace(_SOFT_HYPHEN, "")
-    text = _VANISHED_TIMES.sub(r"\1 × ", _LOST_TIMES.sub(" × ", text))
+    text = _VANISHED_TIMES.sub(r"\1 × ", _LOST_TIMES.sub(" × ", mend_decimal_commas(text)))
     return join_spaced_formulas(mend_units(text))
 
 

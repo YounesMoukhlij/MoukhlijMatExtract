@@ -270,6 +270,18 @@ def _grouped(ax, chart: Chart, t: Dict[str, str], named: Sequence[str] = ()) -> 
         ax.set_xlabel(chart.unit, color=t["muted"], fontsize=8.5)
 
 
+def png(chart: Chart, dark: bool = False, width: float = WIDTH, dpi: int = 100) -> bytes:
+    """The chart drawn as a PNG (`width` inches at `dpi`): a still picture for a window to show."""
+    from io import BytesIO
+    fig = figure(chart, dark=dark, width=width)
+    try:
+        out = BytesIO()
+        fig.savefig(out, format="png", dpi=dpi, facecolor=fig.get_facecolor())
+        return out.getvalue()
+    finally:
+        fig.clear()
+
+
 # ---------------------------------------------------------------------------------------------------- saving
 def slug(text: str) -> str:
     """A part of a file name: "Web scraping · garnet_nasicon" → "web-scraping-garnet_nasicon"."""

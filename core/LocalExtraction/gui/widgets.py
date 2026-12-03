@@ -277,8 +277,9 @@ class Table(ttk.Frame):
 
 
 class FolderRow(ttk.Frame):
-    """A label, the path, and a button to pick it: a folder, or a file of one kind. A file row also has a ▾ button
-    that lists the files of that kind in the folder Browse… opens, to take one in a click."""
+    """A label, the path, and a button to pick it: a folder, or a file of one kind. A file row also has a list button,
+    named after the file chosen, that lists the files of that kind in the folder Browse… opens, to take one in a
+    click."""
 
     def __init__(self, parent: tk.Misc, label: str, value: str, pick: str = "folder",
                  file_types: Sequence[Tuple[str, str]] = (), on_change: Optional[Callable[[], None]] = None,
@@ -295,12 +296,15 @@ class FolderRow(ttk.Frame):
         self.choices: Optional[ttk.Menubutton] = None
         if pick == "file":
             # The files of that kind in the folder Browse… opens, one click away: pressed, the list opens; pressed
-            # again (or a file taken), it closes. Made each time it opens, so a file added since is in it.
-            self.choices = ttk.Menubutton(self, text="▾", width=2)
+            # again (or a file taken), it closes. Made each time it opens, so a file added since is in it. The button
+            # says which file is chosen now, whether picked here, browsed or typed.
+            self.choices = ttk.Menubutton(self)
             self._menu = tk.Menu(self.choices, tearoff=False, postcommand=self._fill_choices)
             self.choices.configure(menu=self._menu)
             self.choices.grid(row=0, column=3, padx=(2, 0))
             self._picked = tk.StringVar()
+            self.var.trace_add("write", lambda *_: self._name_choice())
+            self._name_choice()
         self.columnconfigure(1, weight=1)
         self._last = value
 
@@ -343,6 +347,21 @@ class FolderRow(ttk.Frame):
                 if not name.startswith(".") and os.path.isfile(os.path.join(folder, name))
                 and any(fnmatch.fnmatch(name.lower(), p.lower()) for p in patterns)]
 
+    def choice_text(self) -> str:
+        """What the list button says: the name of the file chosen ("garnet_nasicon.yaml"), shortened when long (the
+        button draws its own arrow)."""
+        name = os.path.basename(self.get())
+        if len(name) > 28:
+            name = name[:27] + "…"
+        return name or "Choose…"
+
+    def _name_choice(self) -> None:
+        if self.choices is not None:
+            try:
+                self.choices.configure(text=self.choice_text())
+            except tk.TclError:  # closing
+                pass
+
     def _fill_choices(self) -> None:
         self._menu.delete(0, "end")
         found = self.files()
@@ -382,6 +401,7 @@ class Scrolled(ttk.Frame):
         self.gap.pack(side="right", fill="y")
         self.inner = ttk.Frame(self.canvas)
         self._window = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
+        self._pending, self._flush_job = 0, None  # turns of the wheel not shown yet (_scroll)
         self.inner.bind("<Configure>", lambda event: self._resized())
         self.canvas.bind("<Configure>", self._canvas_resized)
         self.canvas.configure(yscrollcommand=self.bar.set)
@@ -450,4 +470,16 @@ class Scrolled(ttk.Frame):
             steps = -1 if event.num == 4 else 1
         else:  # Windows (steps of 120) and macOS (small steps)
             steps = -int(event.delta / 120) if abs(event.delta) >= 120 else -event.delta
-        self.canvas.yview_scroll(steps, "units")
+        # Added up, then shown in one move once the waiting events are read: a trackpad sends dozens of small turns
+        # a second, and redrawing the area for each one made the scrolling lag behind the fingers.
+        self._pending += steps
+        if self._flush_job is None:
+            self._flush_job = self.canvas.after_idle(self._flush)
+
+    def _flush(self) -> None:
+        steps, self._pending, self._flush_job = self._pending, 0, None
+        if steps:
+            try:
+                self.canvas.yview_scroll(steps, "units")
+            except tk.TclError:  # the window closed meanwhile
+                pass

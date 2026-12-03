@@ -47,9 +47,10 @@ _TRAILS = re.compile(r'(?i)(?:\b(?:at|under|near|around|over|between|from|of|wit
 _DEG_C = r'(?:°|◦|º|˚)\s?C'
 _T_UNIT = rf'(?:K|{_DEG_C})'
 # "300 K", "25 °C", and spans read as one range: "300–600 K", "from 25 to −20 °C",
-# "500, 700 and 900 K". Not "10−6 K−1" (a per-kelvin unit) or "DES370K" (a name).
+# "500, 700 and 900 K". Not "10−6 K−1" (a per-kelvin unit) or "DES370K" (a name), nor the "050 °C" of "1,050 °C"
+# (a thousands separator).
 _T_MENTION = re.compile(
-    rf'(?<![A-Za-z0-9.])'
+    rf'(?<![A-Za-z0-9.])(?<!\d,)'
     rf'(?:(?P<lo>[-−–]?{_NUMBER})\s?(?:{_T_UNIT})?\s?'
     rf'(?:[-–—−]|to|and|(?:,\s?{_NUMBER}\s?(?:{_T_UNIT})?\s?)+,?\s?and)\s?)?'
     rf'(?P<hi>(?<!\d)[-−–]?{_NUMBER})\s?(?P<unit>{_T_UNIT})(?![\w/^]|\s?[-−]\s?1)')
@@ -61,17 +62,26 @@ _FROM_ROOM_T = re.compile(rf'(?:(?i:\b(?:room|ambient)[\s-]+temperature)|(?<![/\
 # A temperature introduced like this is a processing step, a property of its own or a bound
 # ("sintered at 1200 °C", "melting point of 450 °C", "stable up to 600 K"), not the temperature
 # the value was obtained at.
+# "treated at 750 °C", "crystallized at 750 °C", "densified … at 650 °C", "SPS temperature of 1000 °C", and the same
+# in French ("lors d'un frittage à 1150 °C", "recuit à 900 °C", "trempe", "traitement thermique").
 _T_NOT_A_CONDITION = re.compile(
     r'(?i)(?:\b(?:sinter\w*|calcin\w*|anneal\w*|heat(?:ed|ing|[\s-]treat\w*)|synthesi\w+|dr(?:ied|ying)|'
-    r'quench\w*|melt\w*|decompos\w*|fir(?:ed|ing)|hot[\s-]press\w*|ball[\s-]mill\w*|debye|curie)'
+    r'quench\w*|melt\w*|decompos\w*|fir(?:ed|ing)|hot[\s-]press\w*|ball[\s-]mill\w*|debye|curie|'
+    r'treat(?:ed|ing|ments?)|crystalli[sz](?:ed|ing|ation)|densif(?:ied|ying)|SPS|spark[\s-]plasma|'
+    r'fritt\w*|recuit\w*|tremp\w*|traitements?\s+thermiques?|synth[ée]tis\w*|cristallis\w*)'
     r'[^.;,]{0,25}|\btransitions?\b[^.;,]{0,60}|\b(?:above|below|up\s+to|exceed\w*|than|beyond|until)\s+(?:\w+\s+)?|[<>≤≥]\s?)$')
 
 # A temperature that is part of the name of another quantity: "room-temperature ionic conductivity".
 _T_OF_ANOTHER_QUANTITY = re.compile(r'(?i)[\s-]*(?:(?:ionic|ion|Li\+?|Na\+?|lithium|sodium|total|bulk|electronic|electrical)[\s-]+)'
                                     r'{0,2}(?:conductivit|diffusi|σ)')
 # ... and so is one that names a sample by how it was made: "the 350 °C-annealed sample", "290C-Li6PS5I".
-_T_OF_A_SAMPLE = re.compile(r'[\s-]*(?:annealed|sintered|calcined|heat[\s-]treated|treated|dried|synthesi[sz]ed|quenched)\b'
+_T_OF_A_SAMPLE = re.compile(r'[\s-]*(?:post[\s-]?)?(?:annealed|sintered|calcined|heat[\s-]treated|treated|dried|'
+                            r'synthesi[sz]ed|quenched|crystalli[sz]ed|SPS(?:ed)?|fritt[ée]e?s?|recuite?s?)\b'
                             r'|-[A-Z]')
+# ... and so is one held for a time: "at 1000 °C for 12 h", "(1100 °C for 12 h)", "1250 °C x 40 min", "1140 °C
+# pendant 6 h" — how a sample was made (a measurement is not timed so).
+_T_HELD_FOR_A_TIME = re.compile(r'(?i)\s?\)?,?\s?(?:for|during|pendant|durant|x|×)\s?(?:about\s|~\s?)?\d+(?:\.\d+)?\s?'
+                                r'(?:h|hrs?|hours?|heures?|min|mins|minutes?|days?|jours?)\b')
 
 # ---------------------------------------------------------------------------
 # Pressure. A bare "10 GPa" is far more often a modulus than a condition, so a pressure only
@@ -287,7 +297,8 @@ def _temperatures(text: str) -> List[Condition]:
             found.append((m.start(), m.end(), f"298-{high:g} K", bool(_TRAILS.search(text[:m.start()]))))
             spans.append(m.span())
     for m in _T_MENTION.finditer(text):
-        if any(_gap(m.span(), span) == 0 for span in spans) or _T_OF_A_SAMPLE.match(text, m.end()):
+        if any(_gap(m.span(), span) == 0 for span in spans) or _T_OF_A_SAMPLE.match(text, m.end()) \
+                or _T_HELD_FOR_A_TIME.match(text, m.end()):
             continue
         if _T_NOT_A_CONDITION.search(text[:m.start()]):
             continue

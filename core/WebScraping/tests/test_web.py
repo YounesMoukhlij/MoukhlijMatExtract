@@ -625,6 +625,34 @@ class ScreeningTests(unittest.TestCase):
         self.assertEqual(screening.rescreen(self.ledger, self.cfg)["dropped"], 1)
         self.assertEqual(self.ledger.get("far").decision, "no")
 
+    def test_the_papers_the_score_skipped_are_counted_without_reading_the_list(self):
+        """The count of the question asked when the relevance score is turned off (or on): what the score left out
+        (or proposed), not a person, a duplicate, a retracted paper, one without a known copy or one downloaded."""
+        off = "Graphite anodes"
+        for key, values in {"far": {}, "shut": {"access": "closed", "oa_status": "closed"},
+                            "gone": {"is_retracted": True}, "mine": {}, "twin": {}}.items():
+            self.ledger.add(candidate(key=key, doi=key, title=off, abstract="Nothing on topic.", **values))
+        self.ledger.add(candidate(key="good", doi="good", title="Garnet solid electrolytes ionic conductivity"))
+        self.ledger.add(candidate(key="got", doi="got", title="Garnet solid electrolytes", status=DOWNLOADED,
+                                  decision="yes"))
+        screening.screen(self.ledger, self.cfg, approve=True)
+        self.ledger.update("mine", decided_by="hand")
+        self.ledger.update("twin", flags=["duplicate-of:far"])
+        self.assertEqual(self.ledger.waiting_on_the_score("no", propose_closed=False), 1)  # far
+        self.assertEqual(self.ledger.waiting_on_the_score("no", propose_closed=True), 2)  # far and shut
+        self.assertEqual(self.ledger.waiting_on_the_score("yes", propose_closed=False), 1)  # good, not got
+
+    def test_a_rescreen_can_keep_the_decisions_set_by_hand(self):
+        self.ledger.add(candidate(key="far", doi="far", title="Graphite anodes", abstract="Nothing on topic."))
+        self.ledger.add(candidate(key="mine", doi="mine", title="Graphite anodes", abstract="Nothing on topic."))
+        screening.screen(self.ledger, self.cfg)
+        self.ledger.update("mine", decided_by="hand")
+        off = ScreenConfig(**{**vars(self.cfg), "relevance_score": False})
+        self.assertEqual(screening.rescreen(self.ledger, off, keep_hand=True)["proposed"], 1)
+        self.assertEqual((self.ledger.get("far").decision, self.ledger.get("mine").decision), ("yes", "no"))
+        self.assertEqual(screening.rescreen(self.ledger, off)["proposed"], 1)  # without it, a hand's no is decided again
+        self.assertEqual(self.ledger.get("mine").decision, "yes")
+
     def test_the_relevance_score_off_asks_nobody_for_abstracts(self):
         job = Job(search=SearchConfig(queries=["q"], abstract_sources=["crossref"]),
                   screen=ScreenConfig(**{**vars(self.cfg), "relevance_score": False}))

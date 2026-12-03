@@ -560,6 +560,35 @@ class ContextTests(unittest.TestCase):
         self.assertEqual(Study([{"text": EXPERIMENTAL, "type": "Text", "section": "Methods"}]).kind, "experimental")
         self.assertEqual(Study([{"text": COMPUTATIONAL + " " + EXPERIMENTAL, "type": "Text", "section": "Methods"}]).kind, "both")
 
+    def test_a_temperature_a_sample_was_made_at_is_not_the_measurements(self):
+        """Sintering, annealing or crystallising temperatures (in English or French, or held for a time) are not the
+        temperature a conductivity was measured at; a measurement at 550 °C or 773 K is."""
+        for text in ("The ionic conductivity of LAGP sample treated at 750 °C for 6 h is about 10−5 S cm−1.",
+                     "The LAGP sample treated at 800 °C displays a peak conductivity of 1.58 × 10−4 S cm−1.",
+                     "The total conductivity of Ga-doped LLZO was 9.6 × 10−4 S/cm (1000 °C for 12 h).",
+                     "Murugan et al. made LLZO pellets at 1503 K for 36 h, with a conductivity of 0.3 mS cm-1.",
+                     "The conductivity (1.46 × 10−4 S/cm) of the 1000 °C post-annealed LATP sample is high.",
+                     "The conductivity of the glass-ceramics crystallized at 750 °C is 2.45 × 10−4 S cm−1.",
+                     "Li6.6La3Zr1.6Ta0.4O12 densified at an SPS temperature of 1000 °C shows 1.18 × 10−3 S cm−1.",
+                     "Après un frittage à 1150 °C, le LLZO a une conductivité de 2.0 × 10−5 S/cm.",
+                     "A seulement 1140 °C pendant 6 h, le grenat LLZO avait une conductivité de 7.4 × 10−4 S/cm."):
+            with self.subTest(text=text):
+                value = self.one(text, prop="Ionic_Conductivity")
+                self.assertNotEqual(value.basis["temperature"], "stated")
+                self.assertFalse(value.temperature.endswith(" K") and float(value.temperature.split()[0]) > 900,
+                                 value.temperature)
+        for text, kelvin in (("Its oxide-ion conductivity reaches 0.51 mS cm−1 at 550 °C.", "823.1 K"),
+                             ("The conductivity of Mg0.5Zr2(PO4)3 is 7.33 × 10−5 S cm−1 at 773 K.", "773 K"),
+                             ("Li7La3Zr2O12 crystallizes in the cubic phase and shows 0.5 mS cm−1 at 25 °C.", "298.1 K")):
+            with self.subTest(text=text):
+                value = self.one(text, prop="Ionic_Conductivity")
+                self.assertEqual((value.temperature, value.basis["temperature"]), (kelvin, "stated"))
+
+    def test_a_thousands_separator_is_no_temperature_of_its_own(self):
+        value = self.one("LLZTTSO sintered at 1,050°C has a conductivity of 0.046 mS cm−1 at 25°C.", prop="Ionic_Conductivity")
+        self.assertEqual(value.temperature, "298.1 K")  # not 50 °C, read from "1,050°C"
+        self.assertEqual(temperature_range("measured at 500, 700 and 900 K"), "500-900 K")  # a list stays one
+
     def test_a_range_that_starts_at_room_temperature(self):
         self.assertEqual(temperature_range("The impedance was measured from room temperature to 100 °C."), "298-373.1 K")
 
@@ -591,6 +620,23 @@ class TextRepairTests(unittest.TestCase):
     def test_glyphs_a_font_lost(self):
         self.assertEqual(normalize_scientific_text("1.6 9 10–3 S cm-1, P¯3m1 and tetragonal ­Li7La3Zr2O12"),
                          "1.6 × 10–3 S cm-1, P-3m1 and tetragonal Li7La3Zr2O12")
+
+    def test_a_decimal_comma(self):
+        """French theses and papers write 7,4.10-4 S/cm: one number, not 7 S/cm and 4.10-4 S/cm."""
+        for text, values in (("une conductivité de 7,4.10-4 S/cm (Ea=0,33eV)", ["0.00074 S/cm", "0.33 eV"]),
+                             ("une conductivité de 1,35.10-3 S/cm à 25°C", ["0.00135 S/cm"]),
+                             ("Cette valeur de 0,29 mS/cm pour la meilleure pastille", ["0.00029 S/cm"]),
+                             ("une conductivité de 2,5.10-2 S/cm", ["0.025 S/cm"]),
+                             ("des conductivités de 1,21x10-5 S/cm", ["1.21e-05 S/cm"])):
+            with self.subTest(text=text):
+                self.assertEqual([v for _, v, _ in found(normalize_scientific_text(text))], values)
+        # a thousands separator, a list of compositions and a formula keep their commas
+        for text in ("sintered at 1,200 °C", "for x = 0,1 and 0,2 the conductivity is 1 mS/cm", "Li0,5La0,5TiO3"):
+            self.assertEqual(normalize_scientific_text(text), text)
+        self.assertEqual(normalize_scientific_text("à 0,125 °C"), "à 0.125 °C")  # 0,125 is no thousands
+        from LocalExtraction.normalizer import mend_cell_decimal_comma
+        self.assertEqual([mend_cell_decimal_comma(c) for c in ("1,62", "1,8", "1,200", "0,125", "Li, Na", "2,3,4")],
+                         ["1.62", "1.8", "1,200", "0.125", "Li, Na", "2,3,4"])
 
     def test_a_multiplication_sign_a_font_lost(self):
         # as a control character (the minus too), or as nothing at all: the value is 1.15 × 10−4, not 10−4

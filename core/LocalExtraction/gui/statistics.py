@@ -67,7 +67,9 @@ class StatisticsWindow(tk.Toplevel):
         self.area.pack(side="top", fill="both", expand=True, padx=(16, 4))
         self.charts: List[Chart] = []
         self.name = ""
-        self._canvases: List[object] = []
+        self._images: List[tk.PhotoImage] = []  # the charts as pictures (kept: Tk shows an image only while held)
+        # Let go of as the window closes, on the main thread — not later by a worker thread's garbage collection.
+        self.bind("<Destroy>", lambda event: self._images.clear() if event.widget is self else None, add="+")
         self._result: Optional[Tuple[str, object]] = None
         self._busy = False
         self.refresh()
@@ -119,30 +121,26 @@ class StatisticsWindow(tk.Toplevel):
 
     def _show(self, found: List[Chart]) -> None:
         self.charts = list(found)
-        for canvas in self._canvases:
-            try:
-                canvas.figure.clear()
-                canvas.get_tk_widget().destroy()
-            except tk.TclError:
-                pass
-        self._canvases = []
         for child in self.area.inner.winfo_children():
             child.destroy()
+        self._images = []
         if not self.charts:
             self.status.set(f"No statistics yet: run {self.part} first, then press Refresh.")
             self.save_button.state(["disabled"])
             return
-        from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
         self.update_idletasks()
         # As wide as the area (at 100 pixels an inch): a narrow screen shows whole charts, never cut at the right.
         inches = max(self.area.winfo_width() - 28, 520) / 100
+        background = ttk.Style().lookup("TFrame", "background") or None
         for chart in self.charts:
-            figure = drawing.figure(chart, dark=self.dark, width=inches)
-            figure.set_dpi(100)
-            canvas = FigureCanvasTkAgg(figure, master=self.area.inner)
-            canvas.draw()
-            canvas.get_tk_widget().pack(side="top", anchor="w", pady=(0, 14))
-            self._canvases.append(canvas)
+            # Drawn once, as a picture. A live matplotlib canvas redrew its whole figure each time the area moved:
+            # every chart at every turn of the wheel (17 charts: half a second a step), so scrolling crawled.
+            image = tk.PhotoImage(master=self, data=drawing.png(chart, dark=self.dark, width=inches))
+            picture = tk.Label(self.area.inner, image=image, borderwidth=0, highlightthickness=0,
+                               background=background)
+            picture.chart = chart  # for the tests
+            picture.pack(side="top", anchor="w", pady=(0, 14))
+            self._images.append(image)
         self.status.set(f"{len(self.charts)} charts from the files of {self.part}. Save them for an article: "
                         "300 dpi PNG and SVG, in ~/MoukhlijMatExtract/Statistics/.")
 

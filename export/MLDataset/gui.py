@@ -18,7 +18,9 @@ from LocalExtraction.gui.widgets import Scrolled, WrapLabel, open_path
 from . import export
 from .export import ANY, PROPERTIES, Settings
 
-_WORDS = {"bulk": "Bulk", "grain_boundary": "Grain boundary", "total": "Total", "surface": "Surface",
+_WORDS = {"bulk": "Bulk", "grain_boundary": "Grain boundary", "total": "Total (stated or assumed)", "surface": "Surface",
+          export.TOTAL_STATED: "stated in the paper",
+          export.TOTAL_ASSUMED: "assumed: no component named, a measured value taken as total (a pellet)",
           "experimental": "Experimental (measured)", "simulation": "Simulation (computed)", ANY: "Any"}
 _STEP = ("①", "②", "③", "④", "⑤", "⑥")
 _QUIET = "#6b7280"
@@ -106,23 +108,32 @@ class MLWindow:
         self.rows = export.read_rows(self.family, key)
         step = self._new_step(2, "Transport component")
         self.vars["component"] = tk.StringVar()
-        self._radios(step, "component", "transport_component", ("bulk", "grain_boundary", "total", "surface"),
-                     self.rows, self.choose_component)
+        self._radios(step, "component", "transport_component", export.COMPONENT_CHOICES, self.rows,
+                     self.choose_component, key=lambda r, value: export.component_matches(r, value),
+                     indented=tuple(export.SPLITS))
 
     def choose_component(self, value: str) -> None:
         self.vars["component"].set(value)
         step = self._new_step(3, "Measured or computed")
         self.vars["origin"] = tk.StringVar()
-        rows = [r for r in self.rows if value == ANY or r.get("transport_component") == value]
+        rows = [r for r in self.rows if export.component_matches(r, value)]
         self._radios(step, "origin", "data_origin", ("experimental", "simulation"), rows, self.choose_origin)
 
-    def _radios(self, step: ttk.Frame, name: str, column: str, values, rows, then) -> None:
+    def _radios(self, step: ttk.Frame, name: str, column: str, values, rows, then, key=None, indented=()) -> None:
+        """One choice per value, with how many rows it holds. `key(row, value)`: whether a row belongs to a value,
+        when a column alone does not say (total stated / assumed); `indented`: the values shown under the one
+        before."""
         count = collections.Counter(r.get(column, "") for r in rows)
         for value in (*values, ANY):
-            n = len(rows) if value == ANY else count.get(value, 0)
+            if value == ANY:
+                n = len(rows)
+            elif key is not None:
+                n = sum(1 for r in rows if key(r, value))
+            else:
+                n = count.get(value, 0)
             button = ttk.Radiobutton(step, text=f"{_WORDS[value]}  ({n:,} values)", value=value,
                                      variable=self.vars[name], command=lambda v=value: then(v))
-            button.pack(anchor="w", pady=1)
+            button.pack(anchor="w", pady=1, padx=(24, 0) if value in indented else 0)
             if not n:
                 button.state(["disabled"])
 

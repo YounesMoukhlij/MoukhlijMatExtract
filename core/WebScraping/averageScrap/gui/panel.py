@@ -529,12 +529,51 @@ class WebPanel(Pausable, ttk.LabelFrame):
         open_webscraping_settings(self, path, self._webscraping_saved)
 
     def _webscraping_saved(self, path: str) -> None:
+        was = self.job.screen.relevance_score if self.job is not None else None
         self.load_job()
         on = self.job is not None and self.job.screen.relevance_score
         self.status.set(("Relevance score on: papers are proposed by their score." if on else
                          "Relevance score off: every paper found is proposed.")
                         + " Papers scored already change with “Re-screen with the settings…”.")
         self.activity.write(f"--- Selection criterion (relevance score) {'on' if on else 'off'}.")
+        if was is not None and was != on:  # once the settings window is closed: the question over this one
+            self.after_idle(self._offer_rescreen)
+
+    def _offer_rescreen(self) -> None:
+        """The relevance score just turned off (or on): the papers scored before it, and not downloaded yet, still
+        carry the old decision. Asked whether to decide them again now — a yes or no set by hand stays."""
+        if self.job is None or self.running() or self.harvest is None \
+                or not os.path.exists(os.path.join(self.job.fetch.folder, "ledger.sqlite")):
+            return
+        screen, ledger = self.job.screen, self.harvest.ledger
+        try:
+            if screen.relevance_score:
+                changing = ledger.waiting_on_the_score(YES, screen.propose_closed)
+            else:
+                changing = ledger.waiting_on_the_score(NO, screen.propose_closed)
+            waiting = sum(n for status, n in ledger.counts().items() if status in _REVIEWABLE)
+        except Exception:  # the list cannot be read: “Re-screen with the settings…” is still there
+            return
+        if not changing:
+            return
+        kept = "Retracted articles, duplicates, " + ("" if screen.propose_closed else
+                                                     "articles no free copy is known for, ") + \
+               "and the yes or no you set by hand stay as they are."
+        if screen.relevance_score:
+            question = (f"The relevance score is now on.\n\n{changing:,} article(s) proposed and not downloaded yet "
+                        "were chosen without it. Check them against the score now? Those below the minimum score "
+                        f"({screen.min_score:g}) are no longer proposed.\n\nThe yes or no you set by hand stays as it is.")
+        else:
+            question = (f"The relevance score is now off.\n\n{changing:,} article(s) were skipped by their score and are "
+                        "not downloaded. Check all the skipped articles again now? With the score off, they are "
+                        f"proposed for download.\n\n{kept}")
+        if not messagebox.askyesno("Check the skipped articles" if not screen.relevance_score else
+                                   "Check the proposed articles",
+                                   question + "\n\nAnswered No, nothing changes: “Re-screen with the settings…” does "
+                                   "it later.", parent=self):
+            return
+        if self._home_ok("The re-screen"):
+            self._start_rescreen(self._harvest(), waiting, keep_hand=True)
 
     def _settings_saved(self, path: str) -> None:
         """Settings saved (from this window's "Search settings…" or another one): this job file reloaded."""
@@ -940,16 +979,20 @@ class WebPanel(Pausable, ttk.LabelFrame):
                 f"{closed}\n\nA yes or no you set by hand in this table is decided again too. Papers downloaded, "
                 "failed or closed are not touched.", parent=self):
             return
+        self._start_rescreen(harvest, waiting)
+
+    def _start_rescreen(self, harvest: Harvest, waiting: int, keep_hand: bool = False) -> None:
         self.status.set(f"Re-screening {waiting:,} paper(s) …")
         self.progress.configure(mode="indeterminate")
         self.progress.start(12)
-        self.activity.write(f"--- Re-screen of {waiting:,} paper(s) with the settings of {self.job_file.get()}")
+        self.activity.write(f"--- Re-screen of {waiting:,} paper(s) with the settings of {self.job_file.get()}"
+                            + (" (the yes or no set by hand kept)" if keep_hand else ""))
         self._track("Re-screen", [("screen", "Scoring the papers again", "papers")], {"screen": waiting},
                     f"Re-screening {waiting:,} paper(s)")
-        self._run(self._rescreen_work, harvest)
+        self._run(self._rescreen_work, harvest, keep_hand)
 
-    def _rescreen_work(self, harvest: Harvest) -> None:
-        counts = harvest.rescreen()
+    def _rescreen_work(self, harvest: Harvest, keep_hand: bool = False) -> None:
+        counts = harvest.rescreen(keep_hand=keep_hand)
         self._papers_read = harvest.ledger.all()
         self.app.post(self._rescreened, counts, self._papers_read)
 

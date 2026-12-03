@@ -266,7 +266,7 @@ class StatisticsWindowTests(unittest.TestCase):
         window = statistics.open_statistics(self.root, "1 · Local extraction", source)
         window.attributes("-alpha", 0.0)
         self.settle(window)
-        self.assertEqual(len(window._canvases), len(database_charts(self.db)))
+        self.assertEqual(len(window._images), len(database_charts(self.db)))  # drawn once each, as pictures
         self.assertIn("charts from the files of 1 · Local extraction", window.status.get())
         window.save()
         self.settle(window, 30)

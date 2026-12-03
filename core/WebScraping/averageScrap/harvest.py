@@ -630,12 +630,14 @@ class Harvest:
         self.log_pipeline()
         return waiting
 
-    def rescreen(self) -> Dict[str, int]:
+    def rescreen(self, keep_hand: bool = False) -> Dict[str, int]:
         """Decides again, with the job's screening settings of now, the papers not downloaded yet (screening.rescreen),
-        and writes the review list the download reads. Returns the counts of screening.rescreen."""
+        and writes the review list the download reads. `keep_hand`: a yes or no set by hand stays. Returns the counts
+        of screening.rescreen."""
         counts = screening.rescreen(self.ledger, self.job.screen, elsevier_ok=self.elsevier is not None,
                                     wiley_ok=self.wiley is not None,
-                                    progress=lambda done, total: self._progress("screen", done, total))
+                                    progress=lambda done, total: self._progress("screen", done, total),
+                                    keep_hand=keep_hand)
         learn.refresh(self.ledger)
         self.ledger.write_review(self.review_path)
         logging.info(f"Re-screened {counts['rescored']:,} paper(s) not downloaded yet with the job's settings: "

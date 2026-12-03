@@ -403,6 +403,34 @@ class WorkerThreadTests(unittest.TestCase):
         self.assertEqual(tkthreads.release_waiting(), 1)
         self.assertFalse(root.getboolean(root.tk.call("info", "exists", name)))
 
+    def test_an_image_freed_on_a_worker_thread(self):
+        import gc
+        import threading
+
+        from LocalExtraction.gui import theme, tkthreads
+        root = tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        theme.apply(root)
+        tkthreads.release_waiting()
+        image = tk.PhotoImage(master=root, width=4, height=4)
+        name = image.name
+        box = [image]
+        del image
+        problems = []
+        hook, threading.excepthook = threading.excepthook, lambda args: problems.append(args.exc_value)
+        self.addCleanup(setattr, threading, "excepthook", hook)
+        unraisable = []
+        old_hook, sys.unraisablehook = sys.unraisablehook, lambda info: unraisable.append(info.exc_value)
+        self.addCleanup(setattr, sys, "unraisablehook", old_hook)
+        worker = threading.Thread(target=lambda: (box.clear(), gc.collect()))
+        worker.start()
+        worker.join()
+        self.assertEqual((problems, unraisable), ([], []))  # no "main thread is not in main loop"
+        self.assertIn(name, root.tk.splitlist(root.tk.call("image", "names")))  # not yet: waiting
+        self.assertEqual(tkthreads.release_waiting(), 1)
+        self.assertNotIn(name, root.tk.splitlist(root.tk.call("image", "names")))
+
 
 class AboutTests(unittest.TestCase):
     """“About & methods”: what it says is read from the program and from what was measured — never a figure that

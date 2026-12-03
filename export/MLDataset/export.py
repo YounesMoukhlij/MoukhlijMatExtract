@@ -52,9 +52,19 @@ PROPERTIES: Dict[str, Property] = {
     "D": Property("D", "Diffusion coefficient", "diffusion_coefficient", "diffusion_coefficient_cm2_s", "cm2/s", True),
 }
 COMPONENTS = ("bulk", "grain_boundary", "total", "surface")
+# “total” split by where it comes from: said by the paper (its sentence, a caption, a table …), or assumed by the
+# extraction — a measured value with no component named is taken as total (a pellet: bulk and grain boundaries
+# together), so most “total” values are really “not stated”.
+TOTAL_STATED, TOTAL_ASSUMED = "total_stated", "total_assumed"
+SPLITS = {TOTAL_STATED: ("total", "stated"), TOTAL_ASSUMED: ("total", "assumed")}
+COMPONENT_CHOICES = ("bulk", "grain_boundary", "total", TOTAL_STATED, TOTAL_ASSUMED, "surface")
 ORIGINS = ("experimental", "simulation")
 ATTRIBUTIONS = ("this work", "cited")
 ROOM = (288.0, 308.0)  # K: what counts as room temperature when a number is given
+
+
+COMPONENT_WORDS = {"total": "total (stated or assumed)", TOTAL_STATED: "total, stated in the paper",
+                   TOTAL_ASSUMED: "total, assumed (no component named)"}
 
 
 @dataclass(frozen=True)
@@ -73,7 +83,7 @@ class Family:
 class Settings:
     family: str                       # Family.key, or a name (garnet) that find_family resolves
     target: str = "Ea"                # a key of PROPERTIES
-    component: str = ANY              # bulk | grain_boundary | total | surface | any
+    component: str = ANY              # bulk | grain_boundary | total | total_stated | total_assumed | surface | any
     origin: str = ANY                 # experimental | simulation | any
     attribution: str = "this work"    # this work | cited | any
     energy_kind: str = "arrhenius"    # activation energies only: arrhenius | migration_barrier | … | any
@@ -294,6 +304,32 @@ def _duplicates(chosen: Selection, prop: Property, root: Path, keep: bool) -> No
     chosen.excluded += [(row, DUPLICATE_REASONS[row["duplicate_kind"]]) for row in marked if is_duplicate(row)]
 
 
+def component_basis(row: Dict[str, str]) -> str:
+    """Whether the paper said the value's transport component: "stated" (its sentence, the sentences before, a
+    caption, a table, the paper), "assumed" (a convention of the extraction, or not stated), or "" when the database
+    does not say (no basis column)."""
+    match = re.search(r"(?:^|\|)\s*component:\s*([^|]*)", row.get("basis") or "")
+    if not match:
+        return ""
+    said = match.group(1).strip().lower()
+    return "assumed" if not said or said.startswith(("assumed", "not stated", "none")) else "stated"
+
+
+def component_label(row: Dict[str, str]) -> str:
+    """The component of a value as the export shows it: “total (stated)”, “total (assumed)”, “bulk” …"""
+    component = row.get("transport_component", "") or "not stated"
+    how = component_basis(row) if component == "total" else ""
+    return f"{component} ({how})" if how else component
+
+
+def component_matches(row: Dict[str, str], wanted: str) -> bool:
+    """Does a value belong to the component chosen (any, a component, or total stated / total assumed)?"""
+    if wanted == ANY:
+        return True
+    component, how = SPLITS.get(wanted, (wanted, ""))
+    return row.get("transport_component", "") == component and (not how or component_basis(row) == how)
+
+
 def _temperature_window(text: str) -> Tuple[Optional[float], Optional[float]]:
     text = (text or ANY).strip().lower()
     if text in (ANY, "", "room"):
@@ -310,8 +346,8 @@ def _why_not(row: Dict[str, str], s: Settings, prop: Property, low_T, high_T) ->
         return "no readable value"
     if prop.log and value <= 0:
         return "not a positive value"
-    if s.component != ANY and row.get("transport_component", "") != s.component:
-        return f"component is {row.get('transport_component') or 'not stated'}"
+    if not component_matches(row, s.component):
+        return f"component is {component_label(row)}"
     if s.origin != ANY and row.get("data_origin", "") != s.origin:
         return f"origin is {row.get('data_origin') or 'not stated'}"
     if s.attribution != ANY and row.get("attribution", "") != s.attribution:
@@ -365,7 +401,7 @@ def default_name(s: Settings, family: Family) -> str:
 
 
 VALUE_COLUMNS = ("material", "material_formula", "crystal_structure", "structure_family", "value", "unit", "log10_value",
-                 "transport_component", "data_origin", "attribution", "energy_kind", "mobile_ion", "temperature",
+                 "transport_component", "component_basis", "data_origin", "attribution", "energy_kind", "mobile_ion", "temperature",
                  "temperature_K", "confidence", "plausibility", "needs_check", "verification", "paper_id", "title",
                  "page", "extracted_from", "sentence", "database", "measurement_id", "duplicate_kind",
                  "n_papers_reporting", "original_paper")
@@ -411,8 +447,8 @@ def _value_row(row: Dict[str, str], prop: Property) -> Dict[str, str]:
             "crystal_structure": row.get("crystal_structure", ""), "structure_family": row.get("structure_family", ""),
             "value": "" if value is None else f"{value:.6g}", "unit": prop.unit,
             "log10_value": f"{math.log10(value):.4f}" if prop.log and value and value > 0 else "",
-            **{c: row.get(c, "") for c in ("transport_component", "data_origin", "attribution", "energy_kind",
-                                            "mobile_ion", "temperature")},
+            "transport_component": row.get("transport_component", ""), "component_basis": component_basis(row),
+            **{c: row.get(c, "") for c in ("data_origin", "attribution", "energy_kind", "mobile_ion", "temperature")},
             "temperature_K": "" if low is None else f"{(low + high) / 2:.1f}",
             **{c: row.get(c, "") for c in ("confidence", "plausibility", "needs_check", "verification", "paper_id",
                                             "title", "page", "extracted_from", "sentence", "database",
@@ -464,7 +500,7 @@ def _datasheet(s: Settings, family: Family, prop: Property, chosen: Selection, n
     target_text = f"log10 of the {prop.label.lower()} ({prop.unit})" if prop.log else f"{prop.label.lower()} ({prop.unit})"
     reasons = "\n".join(f"| {why} | {n} |" for why, n in chosen.reasons().items()) or "| (none) | 0 |"
     filters = [("Family", family.label), ("Property", f"{prop.label} ({prop.unit})"),
-               ("Transport component", s.component), ("Origin", s.origin), ("Result of", s.attribution)]
+               ("Transport component", COMPONENT_WORDS.get(s.component, s.component)), ("Origin", s.origin), ("Result of", s.attribution)]
     if s.target == "Ea":
         filters.append(("Kind of energy", s.energy_kind))
     else:
@@ -480,6 +516,13 @@ def _datasheet(s: Settings, family: Family, prop: Property, chosen: Selection, n
                  else "counted once (its original kept)"),
                 ("Rows of dataset.csv", "one per material (median of its values)" if s.per_material else "one per value")]
     table = "\n".join(f"| {k} | {v} |" for k, v in filters)
+    said = [component_basis(row) for row in chosen.kept]
+    component_note = ""
+    if said.count("assumed"):
+        component_note = (f"\n- **The component is assumed for {said.count('assumed')} of the {len(said)} values.** "
+                          "The paper did not name it:\n  a measured value is then taken as total (a pellet), a computed "
+                          "one as bulk. `component_basis` in values.csv says\n  which; the component “total, stated in "
+                          "the paper” (`--component total_stated`) keeps only the values whose paper\n  said it.")
     return f"""# {name}
 
 A dataset for machine learning made by MoukhlijMatExtract ({_about()['made_at'][:10]}).
@@ -516,5 +559,5 @@ A dataset for machine learning made by MoukhlijMatExtract ({_about()['made_at'][
   sets inflate the score: use the `group` (or `material`) column for grouped cross-validation.
 - **Features are yours to add.** The formulas (`material_formula`) are there to compute composition descriptors
   (for example with matminer).
-- **Spread is information.** `std`, `min`, `max` and `n_papers` say how far papers disagree on a material.
+- **Spread is information.** `std`, `min`, `max` and `n_papers` say how far papers disagree on a material.{component_note}
 """

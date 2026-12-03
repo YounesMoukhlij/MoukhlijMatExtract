@@ -1,5 +1,5 @@
 # LocalExtraction/tests/test_folder_row.py
-"""The ▾ button of a file row: it lists the files of that kind in the folder Browse… opens, and takes one in a click."""
+"""The list button of a file row: it lists the files of that kind in the folder Browse… opens, and takes one in a click."""
 
 import os
 import tempfile
@@ -42,6 +42,18 @@ class FileChoicesTests(unittest.TestCase):
         self.row.set(os.path.join(self.folder, "gone", "job.yaml"))
         self.assertEqual(self.row.files(), [])
         self.assertTrue(self.labels()[0].startswith("No such file in"))
+
+    def test_the_button_names_the_file_chosen(self):
+        self.assertEqual(self.row.choices.cget("text"), "sse.yaml")
+        self.labels()
+        self.row._menu.invoke(0)  # picked in the list
+        self.assertEqual(self.row.choices.cget("text"), "Anode.YML")
+        self.row.var.set(os.path.join(self.folder, "typed.yaml"))  # typed in, or set by Browse…
+        self.assertEqual(self.row.choices.cget("text"), "typed.yaml")
+        self.row.set("")
+        self.assertEqual(self.row.choices.cget("text"), "Choose…")
+        self.row.set("a_very_long_name_for_a_job_file_indeed.yaml")
+        self.assertEqual(self.row.choices.cget("text"), "a_very_long_name_for_a_job_…")
 
     def test_a_folder_row_has_no_list(self):
         from LocalExtraction.gui.widgets import FolderRow
