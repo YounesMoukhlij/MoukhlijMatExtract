@@ -1,0 +1,47 @@
+#!/bin/sh
+# MoukhlijMatExtract: runs every test before `git push`, so that a push which breaks a test stops here instead of
+# failing on GitHub. Turned on once per clone with `make hooks` (git config core.hooksPath .githooks).
+# To push without the tests, once: git push --no-verify
+
+# What is pushed: one line per ref (local ref, local sha, remote ref, remote sha). A sha of zeros only = a deletion.
+pushed=""
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case "$local_sha" in
+        *[!0]*) pushed="$pushed $local_sha" ;;
+    esac
+done
+[ -n "$pushed" ] || exit 0  # only branches or tags deleted: nothing to test
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+# The tests run on the folder as it is: it must hold exactly what is pushed.
+if ! git diff --quiet HEAD --; then
+    echo "pre-push: there are uncommitted changes, so the tests would not run on what is pushed." >&2
+    echo "          Commit or stash them first, or push without the tests: git push --no-verify" >&2
+    exit 1
+fi
+head=$(git rev-parse HEAD)
+for sha in $pushed; do
+    if [ "$sha" != "$head" ]; then
+        echo "pre-push: the commit pushed ($sha) is not the one checked out ($head)." >&2
+        echo "          Check it out first (git checkout <branch>), or push without the tests: git push --no-verify" >&2
+        exit 1
+    fi
+done
+
+if [ -x .venv/bin/python ]; then
+    python=.venv/bin/python
+elif [ -x .venv/Scripts/python.exe ]; then
+    python=.venv/Scripts/python.exe
+else
+    python=python3
+fi
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX  # the tests that use git work in folders of their own
+
+echo "pre-push: running every test before the push (about 10 minutes; git push --no-verify skips them) ..."
+if "$python" -m pytest -q -x; then
+    echo "pre-push: every test passes; pushing."
+else
+    echo "pre-push: a test failed, so nothing was pushed. Fix it, or push anyway: git push --no-verify" >&2
+    exit 1
+fi

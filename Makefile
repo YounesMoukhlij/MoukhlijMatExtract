@@ -92,6 +92,7 @@ help:
 	@echo "  make dictionary     rewrite docs/DATA_DICTIONARY.md (every column of the database) from core/LocalExtraction/schema.py"
 	@echo "  make demo           the worked example: two open-access papers through every step -> resources/examples/output/"
 	@echo "  make test          every test        K=<words> (-k)  TESTS=<files or folders>  VERBOSE=1  FAST=1 (-x)  ARGS=<more pytest options>"
+	@echo "  make hooks         turn on the git hook that runs every test before each git push (git push --no-verify skips it)"
 	@echo "  make clean          remove every __pycache__ folder"
 	@echo "  make version        the version of MoukhlijMatExtract"
 	@echo "  make commands       rewrite docs/COMMANDS.md: every command with all of its options (from each one's --help)"
@@ -205,6 +206,11 @@ demo:
 
 test:
 	$(PYTHON) -m pytest $(TEST_OPTS)
+
+# The hooks of .githooks/ (pre-push: every test before git push), for this clone only.
+hooks:
+	@git config core.hooksPath .githooks && chmod +x .githooks/* && \
+	echo "Git hooks on: git push now runs every test first (git push --no-verify skips them)."
 
 clean:
 	@echo "Removing every __pycache__ folder under $(CURDIR)..."
@@ -353,7 +359,7 @@ eval-help:
 mme-help:
 	@$(PYTHON) -m mme_gui.commands --help
 
-.PHONY: demo help ml-export ml-gui app install install-locked lock dictionary commands manual test clean version gui local local-rebuild local-gui \
+.PHONY: demo help ml-export ml-gui app install install-locked lock dictionary commands manual test hooks clean version gui local local-rebuild local-gui \
         local-cathode local-anode web-cathode web-anode rank-cathode rank-anode mme-help \
         doi web web-check web-fetch web-extract \
         web-dois web-gui coverage update rank rank-gui classify classify-gui gui-help local-help local-gui-help web-help \
