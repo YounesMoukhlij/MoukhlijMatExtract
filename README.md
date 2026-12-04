@@ -334,7 +334,7 @@ that:
 | Command | Does |
 |---|---|
 | `mme-eval sheet` | draws papers at random into an annotation workbook, with a guide (correct / partly / wrong, values missed) |
-| `mme-eval score` | precision, recall and F1 per property and overall, with 95 % bootstrap intervals, at two levels (right value; right value *for the right material*), plus calibration of `confidence` and an error analysis |
+| `mme-eval score` | precision, recall, F1 and accuracy per property and overall, from the marks (TP: correct; FP: partly or wrong; FN: partly or missed), with 95 % bootstrap intervals, and an error analysis; a newer run or another tool is scored by pairing its values with the reference values |
 | `mme-eval agree` | agreement of two annotators (Cohen's κ) |
 | `mme-eval reference` | recall against OBELiX and the Liverpool Ionics Dataset |
 | `mme-eval benchmark` | MME against a keyword baseline and any other tool (ChemDataExtractor, an LLM prompt …), on the same papers, with paired differences |

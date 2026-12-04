@@ -168,8 +168,8 @@ COMMANDS: Tuple[MakeCommand, ...] = (
                 "for the values missed.",
                 "The start of any accuracy figure: a journal will ask how often the extraction is right.",
                 "make eval-sheet PAPERS=60", "SOURCE= PAPERS= SEED= OUT= FORCE=1 ALL_PAPERS=1"),
-    MakeCommand("eval-score", "measure", "Precision, recall and F1 per property, with 95 % intervals, the errors and "
-                "the calibration, from the annotated workbook.",
+    MakeCommand("eval-score", "measure", "Precision, recall, F1 and accuracy per property, with 95 % intervals, and "
+                "the errors, from the annotated workbook.",
                 "The accuracy of the extraction, to report — and to measure again after changing the program.",
                 "make eval-score", "GOLD= SOURCE= OUT= SEED= PREDICTIONS='…'"),
     MakeCommand("eval-agree", "measure", "The agreement of two annotators who annotated copies of one workbook "

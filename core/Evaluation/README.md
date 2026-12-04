@@ -53,25 +53,32 @@ mme-eval score                                   # the values the workbook was m
 mme-eval score --source LocalExtraction/local_output WebScraping/web_output   # a newer run
 ```
 
-The reference ("gold") values are the rows marked correct, the rows marked partly with their corrections,
-and the missed rows. The report gives, for each property and overall:
+The values the workbook was made from are scored straight from your marks, for each property and overall:
 
-| Level | A value counts as found when |
+| Count | What it is |
 |---|---|
-| **value** | the paper reports that number for that property |
-| **record** | … and for that material (compared by composition: Li6PS5Cl = Li12P2S10Cl2) |
+| **TP** | extracted values marked `correct` (every field right) |
+| **FP** | extracted values marked `partly` or `wrong` |
+| **FN** | values of the papers the program did not get right: marked `partly`, or in the Missed sheet |
 
-- precision, recall, F1, with **95 % bootstrap intervals** (2,000 resamplings of the papers);
-- the accuracy of the **component** (bulk / grain boundary / total) and the **origin** (experimental /
-  simulation) of the values found;
-- the **calibration** of the confidence column: share of right values per confidence bin, expected
-  calibration error, Brier score;
+- **precision** = TP / (TP + FP): of the values extracted, the share right;
+- **recall** = TP / (TP + FN): of the values in the papers, the share extracted right;
+- **F1** = 2 · precision · recall / (precision + recall);
+- **accuracy** = correct / (extracted + missed): of all the values, extracted or missed, the share the program
+  got right;
+- each with a **95 % bootstrap interval** (2,000 resamplings of the papers);
 - precision by where the value was read (text or table), and the errors the annotators named;
 - `errors.csv`: every false positive and false negative, with its paper, title and sentence.
 
-Two values are the same value within 1 % (or 0.002 eV) for activation energies, and within 2 % on a log
-scale for conductivities and diffusion coefficients. Extracted and reference values are paired so that
-as many as possible match, each used once.
+Example: 200 papers, 300 values extracted (240 correct, 30 partly, 30 wrong) and 60 missed: precision
+240/300 = 80.0 %, recall 240/330 = 72.7 %, F1 76.2 %, accuracy 240/360 = 66.7 %.
+
+A newer run (`--source`) or another tool (`--predictions`) has no marks of its own: its values are paired one
+to one with the reference values (the rows marked correct, the rows marked partly with their corrections, and
+the missed rows), for precision, recall and F1 at two levels — **value** (the paper reports that number for
+that property) and **record** (… and for that material). Two values are the same value within 1 % (or
+0.002 eV) for activation energies, and within 2 % on a log scale for conductivities and diffusion
+coefficients.
 
 ## 4 · Agreement of two annotators — `mme-eval agree`
 

@@ -2,7 +2,7 @@
 """mme-eval (python -m Evaluation): how accurate is the extraction?
 
     mme-eval sheet     a random sample of papers and their extracted values, in a workbook to annotate
-    mme-eval score     precision, recall, F1 (95 % intervals), calibration and errors, from the annotations
+    mme-eval score     precision, recall, F1 and accuracy (95 % intervals) and errors, from the annotations
     mme-eval agree     agreement of two annotators on the same papers (Cohen's kappa, F1)
     mme-eval reference recall against curated databases (OBELiX, Liverpool), on their own papers
 
@@ -62,10 +62,11 @@ def build_parser() -> argparse.ArgumentParser:
                             "you deposit")
 
     score = commands.add_parser("score", help="Score the extraction against the annotated workbook",
-                                description="Precision, recall and F1 per property and overall, at the value "
-                                "level (right number) and the record level (right number and material), with 95 % "
-                                "bootstrap intervals; the accuracy of the component and origin; the calibration of "
-                                "the confidence column; the errors. Only the papers marked done are scored.",
+                                description="Precision, recall, F1 and accuracy per property and overall, from "
+                                "the marks (TP: marked correct; FP: partly or wrong; FN: partly or missed), with 95 % "
+                                "bootstrap intervals, and the errors. A newer run (--source) or another tool "
+                                "(--predictions) is scored by pairing its values with the reference values. Only the "
+                                "papers marked done are scored.",
                                 epilog=EPILOG)
     score.add_argument("--gold", "-g", type=Path, default=DEFAULT_SHEET, metavar="FILE",
                        help="The annotated workbook (default: Evaluation/annotation.xlsx)")
@@ -211,22 +212,21 @@ def run_score(args) -> int:
 
 
 def _print_summary(metrics) -> None:
-    from .steps import fully_correct_lines, summary_rows
+    from .steps import summary_rows
 
     def pct(x):
         return "  –  " if x is None else f"{100 * x:5.1f}"
 
     print(f"{metrics['papers']} papers, {metrics['gold']} reference values, {metrics['extracted']} extracted.")
-    shares = fully_correct_lines(metrics)
-    if shares:
-        print("  Fully correct (marked correct: every field right), 95 % intervals:")
-        for line in shares:
-            print(f"    {line}")
+    if metrics.get("marks"):
+        print("  From the marks, in % (the report has the 95 % intervals):")
+    else:
+        print("  Paired with the reference values, in % (the report has the 95 % intervals):")
     rows = summary_rows(metrics)
     width = max([24] + [len(row[0]) for row in rows]) + 2  # the longest name sets the column
-    print(f"  {'':{width}}{'precision':>10}{'recall':>9}{'F1':>8}")
-    for name, precision, recall, f1 in rows:
-        print(f"  {name:{width}}{pct(precision):>10}{pct(recall):>9}{pct(f1):>8}")
+    print(f"  {'':{width}}{'precision':>10}{'recall':>9}{'F1':>8}{'accuracy':>10}")
+    for name, precision, recall, f1, accuracy in rows:
+        print(f"  {name:{width}}{pct(precision):>10}{pct(recall):>9}{pct(f1):>8}{pct(accuracy):>10}")
 
 
 def run_benchmark(args) -> int:

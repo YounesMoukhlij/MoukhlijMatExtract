@@ -478,19 +478,22 @@ class EvaluationDialog(Dialog):
         self.result.configure(state="disabled")
 
     def _show_scores(self, metrics: dict, warnings=()) -> None:
-        from .steps import fully_correct_lines, summary_rows
+        from .steps import summary_rows
         rows = summary_rows(metrics)
         width = max([22] + [len(row[0]) for row in rows]) + 2
         lines = [f"{metrics['papers']} papers checked: {metrics['gold']} values in them, {metrics['extracted']} extracted."]
-        shares = fully_correct_lines(metrics)
-        if shares:
-            lines += ["", "Fully correct (marked correct: every field right), 95 % intervals:"]
-            lines += [f"  {line}" for line in shares]
-        lines += ["", f"{'':{width}}{'precision':>11}{'recall':>9}{'F1':>9}"]
-        lines += [f"{name:{width}}{_pct(p):>11}{_pct(r):>9}{_pct(f):>9}" for name, p, r, f in rows]
-        lines += ["", "precision: of the values extracted, the share that is right · recall: of the values in the "
-                      "papers, the share extracted · record: the right value for the right material · value: the "
-                      "right value. The report has the 95 % intervals and every error."]
+        lines += ["", f"{'':{width}}{'precision':>11}{'recall':>9}{'F1':>9}{'accuracy':>11}"]
+        lines += [f"{name:{width}}{_pct(p):>11}{_pct(r):>9}{_pct(f):>9}{_pct(a):>11}" for name, p, r, f, a in rows]
+        if metrics.get("marks"):
+            lines += ["", "From your marks — TP: marked correct · FP: marked partly or wrong · FN: marked partly, or "
+                          "missed. precision = TP/(TP+FP): of the values extracted, the share right in every field · "
+                          "recall = TP/(TP+FN): of the values in the papers, the share extracted right · F1 = 2PR/(P+R) · "
+                          "accuracy = correct / (extracted + missed): of all the values, the share the program got right. "
+                          "The report has the 95 % intervals and every error."]
+        else:
+            lines += ["", "Paired with the reference values: precision: of the values extracted, the share that is right · "
+                          "recall: of the values in the papers, the share extracted · record: the right value for the "
+                          "right material · value: the right value. The report has the 95 % intervals and every error."]
         if warnings:
             lines += ["", f"{len(warnings)} warning(s) — see the report, e.g.: {warnings[0]}"]
         self._write(f"Scores — {self.workbook.name}", "\n".join(lines))

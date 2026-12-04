@@ -34,8 +34,9 @@ class StepsTests(unittest.TestCase):
         self.assertEqual(metrics["papers"], 4)
         self.assertTrue(paths["report"].exists())
         self.assertTrue((self.base / "scores" / "run_manifest.json").exists())
-        rows = dict((name, (p, r, f)) for name, p, r, f in steps.summary_rows(metrics))
-        self.assertAlmostEqual(rows["value · all"][0], 0.8)
+        rows = dict((name, (p, r, f, a)) for name, p, r, f, a in steps.summary_rows(metrics))
+        self.assertAlmostEqual(rows["all"][0], 0.6)  # precision from the marks: 3 correct of 5
+        self.assertAlmostEqual(rows["all"][3], 0.5)  # accuracy: 3 of 5 extracted + 1 missed
 
     def test_a_workbook_with_nothing_done_is_refused(self):
         from Evaluation.score import AnnotationError
@@ -115,7 +116,7 @@ class WindowTests(unittest.TestCase):
         self._until(lambda: not dialog._busy)
         text = dialog.result.get("1.0", "end")
         self.assertIn("4 papers checked", text)
-        self.assertIn("80.0 %", text)  # value-level precision
+        self.assertRegex(text, r"all\s+60\.0 %\s+60\.0 %\s+60\.0 %\s+50\.0 %")  # precision, recall, F1, accuracy
         metrics = json.loads((self.base / "Evaluation" / "scores_local" / "metrics.json").read_text())
         self.assertEqual(metrics["papers"], 4)
 

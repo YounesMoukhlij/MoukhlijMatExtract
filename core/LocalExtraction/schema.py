@@ -77,7 +77,7 @@ COLUMN: Dict[str, Tuple[str, str]] = {
     "ionic_radii_basis": ("text", "The oxidation states and coordination assumed for ionic_radii."),
     "is_known_alias": ("boolean", "The material was named by a known abbreviation (LLZO, LGPS, …)."),
     "confidence": ("0–1", "A heuristic score of the extraction (the context of the sentence and of the "
-                          "material link). Not a calibrated probability: see mme-eval for its calibration."),
+                          "material link). Not a calibrated probability."),
     "extracted_from": ("Text | Table | Figure", "The part of the paper the value was read from (a figure: its "
                                                 "caption; plotted points are not read)."),
     "page": ("integer", "The page of the PDF."),

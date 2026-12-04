@@ -6,12 +6,17 @@ rows marked partly with the annotator's corrections, and its Missed rows. The ex
 Values rows as they were when the workbook was made — or, with `sources`, the values a newer run of
 the program wrote, so a new version is measured against the same reference.
 
-Two levels, for each property and overall:
-  value   — the right number for the right property in the right paper;
-  record  — the same, for the right material too.
-Each with precision, recall, F1 and a 95 % interval from resampling the papers (bootstrap). Also the
-accuracy of the component and origin of the values found, how well the confidence column predicts
-correctness (calibration), and the kinds of errors the annotators named."""
+The values the workbook was made from are scored straight from the annotator's marks, for each property
+and overall:
+  TP = extracted values marked correct (every field right),
+  FP = extracted values marked partly or wrong,
+  FN = values of the papers the program did not get right (marked partly, or missed);
+  precision = TP/(TP+FP), recall = TP/(TP+FN), F1 = 2PR/(P+R),
+  accuracy = correct / (extracted + missed): of all the values in play, the share the program got right.
+A newer run or another tool has no marks of its own: its values are paired one to one with the reference
+values, at two levels (value: the right number for the right property in the right paper; record: the same,
+for the right material too), for precision, recall and F1. Every figure has a 95 % interval from resampling
+the papers (bootstrap). Also the precision by where the value was read and the errors the annotators named."""
 
 from __future__ import annotations
 
@@ -31,7 +36,6 @@ from .compare import max_matching, same_material, same_value, to_database_unit
 from .sheet import read_database
 
 BOOTSTRAP = 2000
-CONFIDENCE_BINS = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0000001)
 
 
 class AnnotationError(ValueError):
@@ -375,84 +379,86 @@ def _interval(per_paper: Dict[str, Dict[str, Tuple[int, int, int]]], level: str,
     return result
 
 
-def wilson(k: int, n: int, z: float = 1.959964) -> Optional[Tuple[float, float]]:
-    """The 95 % Wilson score interval of the proportion k/n (None when n is 0)."""
-    if n <= 0:
-        return None
-    p = k / n
-    denominator = 1 + z * z / n
-    centre = (p + z * z / (2 * n)) / denominator
-    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denominator
-    return max(0.0, centre - half), min(1.0, centre + half)
+MARKS_NOTE = ("from the annotator's marks: TP = extracted values marked correct (every field right: number, material, "
+              "component, origin, kind, attribution, ion); FP = extracted values marked partly or wrong; FN = values of "
+              "the papers the program did not get right (marked partly, or missed). Precision = TP/(TP+FP), recall = "
+              "TP/(TP+FN), F1 = 2PR/(P+R), accuracy = correct / (extracted + missed)")
+MARK_SCORES = ("precision", "recall", "f1", "accuracy")
 
 
-FULLY_CORRECT_NOTE = ("the share of the extracted values the annotator marked correct: every field right (number, "
-                      "material, component, origin, kind, attribution, ion); a value with any field wrong is marked "
-                      "partly")
+def _from_marks(c: Counter) -> Dict[str, Optional[float]]:
+    """Precision, recall, F1 and accuracy from the counts of correct, partly, wrong and missed values."""
+    tp, fp, fn = c["correct"], c["partly"] + c["wrong"], c["partly"] + c["missed"]
+    scores = _prf(tp, fp, fn)
+    in_play = c["correct"] + c["partly"] + c["wrong"] + c["missed"]  # every value extracted, and every value missed
+    scores["accuracy"] = tp / in_play if in_play else None
+    return scores
 
 
-def fully_correct(annotation: Annotation, seed: int = 7, rounds: int = BOOTSTRAP) -> Dict[str, Dict]:
-    """For each property and overall ("all"): how many extracted values were judged, how many marked correct, partly
-    and wrong, the share fully correct, its 95 % Wilson interval (values taken as independent) and its 95 % bootstrap
-    interval over papers (the values of one paper are not independent: the papers are resampled)."""
-    per: Dict[str, Dict[str, Counter]] = defaultdict(lambda: defaultdict(Counter))  # scope -> paper -> verdicts
+def from_marks(annotation: Annotation, seed: int = 7, rounds: int = BOOTSTRAP) -> Dict[str, Dict]:
+    """For each property and overall ("all"): the papers, the values judged and missed, TP, FP, FN, precision, recall,
+    F1 and accuracy from the annotator's marks, each with its 95 % bootstrap interval (the papers are resampled, since
+    the values of one paper are not independent)."""
+    per: Dict[str, Dict[str, Counter]] = defaultdict(lambda: defaultdict(Counter))  # scope -> paper -> counts
+    for paper in annotation.done:  # a paper checked counts, with or without values
+        per["all"][paper]
     for e in annotation.extracted:
         verdict = annotation.verdicts.get(e.row_id)
-        if verdict is None:
-            continue
-        for scope in ("all", e.prop):
-            per[scope][e.paper][verdict] += 1
+        if verdict is not None:
+            for scope in ("all", e.prop):
+                per[scope][e.paper][verdict] += 1
+    for g in annotation.gold:
+        if g.kind == "missed":
+            for scope in ("all", g.prop):
+                per[scope][g.paper]["missed"] += 1
     result: Dict[str, Dict] = {}
     for scope in ["all"] + [p for p in PROPERTIES if p in per]:
-        papers = per.get(scope, {})
+        papers = per[scope]
         totals = sum(papers.values(), Counter())
-        k, n = totals["correct"], sum(totals.values())
-        rows = [(c["correct"], sum(c.values())) for _, c in sorted(papers.items())]
-        interval = None
-        if len(rows) >= 2:
-            rng = random.Random(seed)
-            shares = []
-            for _ in range(rounds):
-                picks = [rows[rng.randrange(len(rows))] for _ in rows]
-                judged = sum(j for _, j in picks)
-                if judged:
-                    shares.append(sum(c for c, _ in picks) / judged)
-            shares.sort()
-            interval = (shares[int(0.025 * (len(shares) - 1))], shares[int(0.975 * (len(shares) - 1))])
-        result[scope] = {"judged": n, "correct": k, "partly": totals["partly"], "wrong": totals["wrong"],
-                         "papers": len(rows), "share": k / n if n else None, "wilson95": wilson(k, n),
-                         "bootstrap95": interval}
+        entry = {"papers": len(papers), "judged": totals["correct"] + totals["partly"] + totals["wrong"],
+                 "correct": totals["correct"], "partly": totals["partly"], "wrong": totals["wrong"],
+                 "missed": totals["missed"]}
+        entry.update(_from_marks(totals))
+        entry["ci95"] = _marks_interval([papers[p] for p in sorted(papers)], seed, rounds)
+        result[scope] = entry
     return result
 
 
-def _calibration(extracted: Sequence[Item], correct_rows: set) -> Dict:
-    """Does the confidence say how often a value is right? Bins, expected calibration error, Brier score."""
-    scored = [(e.confidence, id(e) in correct_rows) for e in extracted if e.confidence is not None]
-    bins = []
-    for low, high in zip(CONFIDENCE_BINS, CONFIDENCE_BINS[1:]):
-        inside = [(c, ok) for c, ok in scored if low <= c < high]
-        if inside:
-            bins.append({"from": low, "to": min(high, 1.0), "n": len(inside),
-                         "mean_confidence": sum(c for c, _ in inside) / len(inside),
-                         "precision": sum(ok for _, ok in inside) / len(inside)})
-    n = len(scored)
-    ece = sum(b["n"] / n * abs(b["precision"] - b["mean_confidence"]) for b in bins) if n else None
-    brier = sum((c - ok) ** 2 for c, ok in scored) / n if n else None
-    return {"n": n, "bins": bins, "ece": ece, "brier": brier}
+def _marks_interval(rows: List[Counter], seed: int, rounds: int) -> Dict[str, Optional[Tuple[float, float]]]:
+    """95 % percentile intervals of the four scores, resampling the papers."""
+    if len(rows) < 2:
+        return {name: None for name in MARK_SCORES}
+    rng = random.Random(seed)
+    samples: Dict[str, List[float]] = {name: [] for name in MARK_SCORES}
+    for _ in range(rounds):
+        total: Counter = Counter()
+        for _ in rows:
+            total.update(rows[rng.randrange(len(rows))])
+        scores = _from_marks(total)
+        for name in MARK_SCORES:
+            if scores[name] is not None:
+                samples[name].append(scores[name])
+    result = {}
+    for name, values in samples.items():
+        if len(values) < rounds * 0.5:
+            result[name] = None
+            continue
+        values.sort()
+        result[name] = (values[int(0.025 * (len(values) - 1))], values[int(0.975 * (len(values) - 1))])
+    return result
 
 
 def evaluate(annotation: Annotation, extracted: Optional[List[Item]] = None, seed: int = 7) -> Dict:
     """Every number of the report, as a dict (written to metrics.json)."""
-    # The verdicts judge the values the workbook was made from: the fully correct share is theirs alone, never that of
-    # a newer run or of another tool.
+    # The marks judge the values the workbook was made from: the scores from the marks are theirs alone, never those
+    # of a newer run or of another tool, which are scored by pairing their values with the reference values.
     judged = extracted is None or extracted is annotation.extracted
     extracted = annotation.extracted if extracted is None else extracted
     matches = match(extracted, annotation.gold)
     props = [p for p in PROPERTIES if any(i.prop == p for i in (*extracted, *annotation.gold))]
     result = {"papers": len(annotation.done), "gold": len(annotation.gold), "extracted": len(extracted),
-              "gold_by_kind": dict(Counter(g.kind for g in annotation.gold)), "levels": {}, "fields": {},
-              "fully_correct": fully_correct(annotation, seed) if judged else None,
-              "fully_correct_means": FULLY_CORRECT_NOTE}
+              "gold_by_kind": dict(Counter(g.kind for g in annotation.gold)), "levels": {},
+              "marks": from_marks(annotation, seed) if judged else None, "marks_means": MARKS_NOTE}
     for level in ("value", "record"):
         result["levels"][level] = {}
         for scope, scope_props in [("all", props)] + [(p, [p]) for p in props]:
@@ -462,15 +468,10 @@ def evaluate(annotation: Annotation, extracted: Optional[List[Item]] = None, see
             scores["ci95"] = _interval(per_paper, level, seed)
             result["levels"][level][scope] = scores
 
-    # Fields of the values found (record level): is the component, the origin right?
-    for name in ("component", "origin"):
-        pairs = [(e, g) for m in matches.values() for e, g in m.record if getattr(g, name)]
-        right = sum(getattr(e, name) == getattr(g, name) for e, g in pairs)
-        result["fields"][name] = {"n": len(pairs), "accuracy": right / len(pairs) if pairs else None}
-
-    correct = {id(e) for m in matches.values() for e, _ in m.record}
-    result["calibration"] = _calibration(extracted, correct)
-
+    if judged:  # right = marked correct
+        correct = {id(e) for e in extracted if annotation.verdicts.get(e.row_id) == "correct"}
+    else:  # right = paired with a reference value, material included
+        correct = {id(e) for m in matches.values() for e, _ in m.record}
     by_where = defaultdict(lambda: [0, 0])
     for e in extracted:
         where = e.extracted_from or "unknown"
@@ -537,43 +538,35 @@ def report_text(metrics: Dict, annotation: Annotation, extracted_label: str, abo
               f"- **Reference values:** {metrics['gold']} "
               f"({', '.join(f'{v} {k}' for k, v in metrics['gold_by_kind'].items()) or 'none'})",
               f"- **Extracted values in these papers:** {metrics['extracted']}", ""]
-    lines += ["## Fully correct values", ""]
-    shares = metrics.get("fully_correct")
-    if shares is None:
-        lines += ["Not given here: the verdicts judge the values the workbook was made from, not these. Score the "
-                  "workbook without --source for it.", ""]
+    marks = metrics.get("marks")
+    lines += ["## Scores from the annotator's marks", ""]
+    if marks is None:
+        lines += ["Not given here: the marks judge the values the workbook was made from, not these. Score the "
+                  "workbook without --source for them; these values are scored by pairing them with the reference "
+                  "values (below).", ""]
     else:
-        lines += [f"Fully correct: {metrics.get('fully_correct_means', FULLY_CORRECT_NOTE)}. In %, with the 95 % "
-                  "Wilson interval (values taken as independent) and the 95 % bootstrap interval over papers.", "",
-                  "| Property | Judged | Correct | Partly | Wrong | Fully correct | Wilson 95 % | Bootstrap 95 % |",
-                  "|---|---:|---:|---:|---:|---:|---|---|"]
-        for scope, s in shares.items():
+        lines += [f"Scored {metrics.get('marks_means', MARKS_NOTE)}. In %, with the 95 % bootstrap interval over papers.",
+                  "", "| Property | Papers | Extracted | Correct | Partly | Wrong | Missed | Precision | Recall | F1 | Accuracy |",
+                  "|---|---:|---:|---:|---:|---:|---:|---|---|---|---|"]
+        for scope, s in marks.items():
             name = "**All**" if scope == "all" else scope.replace("_", " ")
-            lines.append(f"| {name} | {s['judged']} | {s['correct']} | {s['partly']} | {s['wrong']} | {_pct(s['share'])} "
-                         f"|{_ci(s['wilson95']) or ' –'} |{_ci(s['bootstrap95']) or ' –'} |")
+            lines.append(f"| {name} | {s['papers']} | {s['judged']} | {s['correct']} | {s['partly']} | {s['wrong']} | "
+                         f"{s['missed']} | " + " | ".join(f"{_pct(s[k])}{_ci(s['ci95'][k])}" for k in MARK_SCORES) + " |")
         lines.append("")
-    lines += ["Precision, recall and F1 in %, with 95 % bootstrap intervals over papers.",
-              "*Value*: right number, property and paper. *Record*: and the right material.", ""]
-    for level in ("record", "value"):
-        lines += [f"## {level.capitalize()} level", "",
-                  "| Property | Extracted | Reference | Precision | Recall | F1 |", "|---|---:|---:|---|---|---|"]
-        for scope, s in metrics["levels"][level].items():
-            name = "**All**" if scope == "all" else scope.replace("_", " ")
-            lines.append(f"| {name} | {s['tp'] + s['fp']} | {s['tp'] + s['fn']} | {_pct(s['precision'])}"
-                         f"{_ci(s['ci95']['precision'])} | {_pct(s['recall'])}{_ci(s['ci95']['recall'])} | "
-                         f"{_pct(s['f1'])}{_ci(s['ci95']['f1'])} |")
-        lines.append("")
-    lines += ["## Fields of the values found (record level)", "", "| Field | Compared | Accuracy |", "|---|---:|---:|"]
-    for name, f in metrics["fields"].items():
-        lines.append(f"| {name} | {f['n']} | {_pct(f['accuracy'])} |")
-    cal = metrics["calibration"]
-    brier = "–" if cal["brier"] is None else f"{cal['brier']:.3f}"
-    lines += ["", "## Calibration of the confidence column", "",
-              f"Expected calibration error: {_pct(cal['ece'])} %; Brier score: {brier} ({cal['n']} values).", "",
-              "| Confidence | Values | Mean confidence | Share right |", "|---|---:|---:|---:|"]
-    for b in cal["bins"]:
-        lines.append(f"| {b['from']:.1f}–{b['to']:.1f} | {b['n']} | {b['mean_confidence']:.2f} | {_pct(b['precision'])} |")
-    lines += ["", "## Precision by where the value was read", "", "| Read from | Values | Precision |", "|---|---:|---:|"]
+    if marks is None:
+        lines += ["Precision, recall and F1 in %, from pairing these values one to one with the reference values, with "
+                  "95 % bootstrap intervals over papers.",
+                  "*Value*: right number, property and paper. *Record*: and the right material.", ""]
+        for level in ("record", "value"):
+            lines += [f"## {level.capitalize()} level", "",
+                      "| Property | Extracted | Reference | Precision | Recall | F1 |", "|---|---:|---:|---|---|---|"]
+            for scope, s in metrics["levels"][level].items():
+                name = "**All**" if scope == "all" else scope.replace("_", " ")
+                lines.append(f"| {name} | {s['tp'] + s['fp']} | {s['tp'] + s['fn']} | {_pct(s['precision'])}"
+                             f"{_ci(s['ci95']['precision'])} | {_pct(s['recall'])}{_ci(s['ci95']['recall'])} | "
+                             f"{_pct(s['f1'])}{_ci(s['ci95']['f1'])} |")
+            lines.append("")
+    lines += ["## Precision by where the value was read", "", "| Read from | Values | Precision |", "|---|---:|---:|"]
     for where, p in metrics["precision_by_location"].items():
         lines.append(f"| {where} | {p['n']} | {_pct(p['precision'])} |")
     lines += ["", "## Errors named by the annotators", "", "| Error | Values |", "|---|---:|"]

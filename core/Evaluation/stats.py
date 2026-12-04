@@ -1,6 +1,6 @@
 # Evaluation/stats.py
-"""The statistics of an evaluation, as charts (LocalExtraction/stats.py): precision, recall and F1 of each property
-against the annotated papers, and — once a benchmark was run — every method side by side. Read from the scores folder
+"""The statistics of an evaluation, as charts (LocalExtraction/stats.py): precision, recall, F1 and accuracy of each
+property from the annotator's marks (precision, recall and F1 by pairing, for a newer run), and — once a benchmark was run — every method side by side. Read from the scores folder
 (metrics.json) and Evaluation/benchmark/benchmark.csv, never changed."""
 
 from __future__ import annotations
@@ -23,7 +23,21 @@ def evaluation_charts(scores: Path, benchmark: Path = None) -> List[Chart]:
         metrics = json.loads((Path(scores) / "metrics.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         metrics = {}
+    marks = metrics.get("marks") or {}
+    if marks:  # from the annotator's marks
+        names = [s for s in ("all", *sorted(k for k in marks if k != "all")) if s in marks]
+        series = {label: [float(marks[s].get(measure) or 0.0) for s in names]
+                  for measure, label in (("precision", "Precision"), ("recall", "Recall"), ("f1", "F1"),
+                                         ("accuracy", "Accuracy"))}
+        overall = marks.get("all") or {}
+        charts.append(Chart("scores-marks", f"Accuracy {100 * float(overall.get('accuracy') or 0):.0f} % "
+                                            f"({metrics.get('papers', 0)} annotated papers)",
+                            "grouped", [_NAMES.get(s, s) for s in names], series=series, percent=True,
+                            note=f"From the marks in {Path(scores) / 'metrics.json'}; the 95 % intervals are in "
+                                 "report.md"))
     for level, words in (("value", "the right value"), ("record", "the right value for the right material")):
+        if marks:
+            break  # the pairing is for a newer run or another tool
         scopes = (metrics.get("levels") or {}).get(level) or {}
         names = [s for s in ("all", *sorted(k for k in scopes if k != "all")) if s in scopes]
         if not names:

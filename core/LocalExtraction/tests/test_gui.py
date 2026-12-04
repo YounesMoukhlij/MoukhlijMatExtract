@@ -448,6 +448,12 @@ class AboutTests(unittest.TestCase):
         line, = measured_accuracy(folder)
         self.assertIn("scores_web_garnet_nasicon: 60 papers, 214 reference values", line)
         self.assertIn("precision 43 % (95 % CI 31–56 %)", line)
+        (scores / "metrics.json").write_text(json.dumps({"papers": 60, "gold": 214, "marks": {"all": {
+            "precision": 0.8, "recall": 0.73, "f1": 0.76, "accuracy": 0.67,
+            "ci95": {"precision": [0.75, 0.85], "recall": [0.68, 0.78], "accuracy": [0.61, 0.72]}}}, "levels": {}}))
+        line, = measured_accuracy(folder)
+        self.assertIn("precision 80 % (95 % CI 75–85 %), recall 73 % (95 % CI 68–78 %), accuracy 67 % (95 % CI 61–72 %)",
+                      line)
 
     def test_the_citation_is_read_from_the_citation_file(self):
         from LocalExtraction.gui.about_window import citation

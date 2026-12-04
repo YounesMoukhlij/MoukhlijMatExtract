@@ -241,6 +241,13 @@ class PartChartTests(unittest.TestCase):
         self.assertIn("F1 69 %", found["scores-value"].title)
         self.assertEqual(found["benchmark"].labels, ["MME", "baseline"])
         self.assertEqual(evaluation_charts(self.root / "none"), [])
+        (scores / "metrics.json").write_text(json.dumps({"papers": 200, "marks": {
+            "all": {"precision": 0.8, "recall": 0.727, "f1": 0.762, "accuracy": 0.667}}, "levels": {
+            "value": {"all": {"precision": 0.9, "recall": 0.8, "f1": 0.85}}}}), encoding="utf-8")
+        found = {c.key: c for c in evaluation_charts(scores)}
+        self.assertEqual(list(found), ["scores-marks"])  # the marks, not the pairing
+        self.assertEqual(found["scores-marks"].series["Accuracy"], [0.667])
+        self.assertIn("Accuracy 67 % (200 annotated papers)", found["scores-marks"].title)
 
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")

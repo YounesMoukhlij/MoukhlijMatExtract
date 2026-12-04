@@ -63,7 +63,10 @@ def score_sheet(gold: Path, out: Path, sources: Optional[Sequence[Path]] = None,
     metrics = evaluate(annotation, extracted, seed=seed)
     about = {"software": f"MoukhlijMatExtract {version()}".strip(), "bootstrap seed": str(seed)}
     paths = write_report(out, metrics, annotation, label, about)
+    marks = (metrics.get("marks") or {}).get("all") or {}
     run.finish({"papers": metrics["papers"], "reference_values": metrics["gold"], "extracted_values": metrics["extracted"],
+                "precision": marks.get("precision"), "recall": marks.get("recall"), "f1": marks.get("f1"),
+                "accuracy": marks.get("accuracy"),
                 "record_f1": metrics["levels"]["record"]["all"]["f1"], "value_f1": metrics["levels"]["value"]["all"]["f1"]},
                files=[p.name for p in paths.values()])
     return metrics, paths, annotation, extracted if extracted is not None else annotation.extracted, label
@@ -80,29 +83,14 @@ def agree_sheets(first: Path, second: Path) -> Dict:
     return result
 
 
-def fully_correct_lines(metrics: Dict) -> List[str]:
-    """The fully correct share in a few lines (overall, then each property), as the terminal and the window show it;
-    [] when the scores have none (a newer run, another tool, or scores made before it was computed)."""
-    shares = metrics.get("fully_correct")
-    if not shares:
-        return []
-
-    def pct(x):
-        return "–" if x is None else f"{100 * x:.1f} %"
-
-    def interval(pair):
-        return "–" if not pair else f"{100 * pair[0]:.1f}–{100 * pair[1]:.1f} %"
-
-    lines = []
-    for scope, s in shares.items():
-        name = "all values" if scope == "all" else scope.replace("_", " ")
-        lines.append(f"{name}: {pct(s['share'])} of {s['judged']} (Wilson {interval(s['wilson95'])}, "
-                     f"bootstrap {interval(s['bootstrap95'])})")
-    return lines
-
-
-def summary_rows(metrics: Dict) -> List[Tuple[str, Optional[float], Optional[float], Optional[float]]]:
-    """(name, precision, recall, F1) for each level and property, as the report's first table: "record" is
-    the right value for the right material, "value" the right value."""
-    return [(f"{level} · {'all' if scope == 'all' else scope.replace('_', ' ')}", s["precision"], s["recall"], s["f1"])
+def summary_rows(metrics: Dict) -> List[Tuple[str, Optional[float], Optional[float], Optional[float], Optional[float]]]:
+    """(name, precision, recall, F1, accuracy) for each property and overall, as the report's first table. From the
+    annotator's marks when the scores have them; otherwise (a newer run, another tool) from pairing the values with the
+    reference values, at the record level ("record": the right value for the right material) and the value level
+    ("value": the right value), with no accuracy."""
+    marks = metrics.get("marks")
+    if marks:
+        return [("all" if scope == "all" else scope.replace("_", " "), s["precision"], s["recall"], s["f1"], s["accuracy"])
+                for scope, s in marks.items()]
+    return [(f"{level} · {'all' if scope == 'all' else scope.replace('_', ' ')}", s["precision"], s["recall"], s["f1"], None)
             for level in ("record", "value") for scope, s in metrics["levels"][level].items()]

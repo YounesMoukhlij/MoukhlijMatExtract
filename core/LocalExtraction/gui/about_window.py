@@ -84,15 +84,17 @@ def citation() -> Tuple[str, str]:
 
 def measured_accuracy(folder: Optional[Path] = None) -> List[str]:
     """One line per evaluation scored on this computer (Evaluation/scores*/metrics.json): papers checked, and the
-    precision and recall of the right value for the right material, with their 95 % intervals."""
+    precision, recall and accuracy from the annotator's marks, with their 95 % intervals (scores made before the marks
+    were scored: the precision and recall of the right value for the right material)."""
     if folder is None:
         from Evaluation.about import DEFAULT_DIR as folder
     lines = []
     for path in sorted(Path(folder).glob("scores*/metrics.json")):
         try:
             metrics = json.loads(path.read_text(encoding="utf-8"))
-            record = metrics["levels"]["record"]["all"]
-        except (OSError, ValueError, KeyError):
+            marks = (metrics.get("marks") or {}).get("all")
+            record = marks or metrics["levels"]["record"]["all"]
+        except (OSError, ValueError, KeyError, AttributeError):
             continue
 
         def pct(name: str) -> str:
@@ -100,8 +102,12 @@ def measured_accuracy(folder: Optional[Path] = None) -> List[str]:
             if value is None:
                 return "–"
             return f"{100 * value:.0f} %" + (f" (95 % CI {100 * ci[0]:.0f}–{100 * ci[1]:.0f} %)" if ci else "")
-        lines.append(f"{path.parent.name}: {metrics.get('papers', '?')} papers, {metrics.get('gold', '?')} reference "
-                     f"values — precision {pct('precision')}, recall {pct('recall')} (right value, right material)")
+        head = f"{path.parent.name}: {metrics.get('papers', '?')} papers, {metrics.get('gold', '?')} reference values — "
+        if marks:
+            lines.append(head + f"precision {pct('precision')}, recall {pct('recall')}, accuracy {pct('accuracy')} "
+                                "(from the marks)")
+        else:
+            lines.append(head + f"precision {pct('precision')}, recall {pct('recall')} (right value, right material)")
     return lines
 
 

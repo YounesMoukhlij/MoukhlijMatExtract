@@ -6,6 +6,7 @@ way twice, never overwritten), the annotations checked, and the agreement of two
 import io
 import math
 import shutil
+from collections import Counter
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -189,53 +190,63 @@ class WorkbookAndScoreTests(unittest.TestCase):
         self.assertEqual((value["tp"], value["fp"], value["fn"]), (4, 1, 1))  # PSe: right value, wrong material
         self.assertAlmostEqual(value["precision"], 0.8)
         self.assertEqual(metrics["error_types"], {"wrong ion or species": 1, "wrong material": 1})
-        self.assertEqual(metrics["fields"]["component"]["accuracy"], 1.0)
 
         out = self.base / "scores"
         paths = score.write_report(out, metrics, annotation, "test", {})
         errors = pd.read_csv(paths["errors"])
         self.assertEqual(sorted(errors["error"]), ["false positive", "false positive", "missed", "wrong material"])
         self.assertTrue(errors["title"].notna().all())
-        self.assertIn("Record level", paths["report"].read_text(encoding="utf-8"))
+        report = paths["report"].read_text(encoding="utf-8")
+        self.assertIn("## Scores from the annotator's marks", report)
+        self.assertNotIn("Record level", report)  # the pairing is for a newer run or another tool only
 
-    def test_the_fully_correct_share(self):
-        """The protocol's headline figure: the values marked correct (every field right) over all judged."""
+    def test_the_scores_from_the_marks(self):
+        """TP: marked correct; FP: marked partly or wrong; FN: marked partly, or missed; accuracy: correct over
+        every value extracted or missed."""
         annotated = self.base / "done.xlsx"
         _annotate(self.book, annotated, VERDICTS, MISSED)
         annotation = score.read_annotation(annotated)
-        shares = score.evaluate(annotation)["fully_correct"]
-        overall, ea = shares["all"], shares["activation_energy"]
-        # 5 judged: 0.31, 0.33 and 1.49e-3 correct, 0.25 partly (Na3PSe4), 2.07 wrong; a missed value is not judged
-        self.assertEqual((overall["judged"], overall["correct"], overall["partly"], overall["wrong"]), (5, 3, 1, 1))
-        self.assertAlmostEqual(overall["share"], 0.6)
-        self.assertEqual(overall["papers"], 3)  # p4 has no extracted value
-        self.assertAlmostEqual(overall["wilson95"][0], 0.2307, places=3)  # Wilson 3/5: 23.1–88.2 %
-        self.assertAlmostEqual(overall["wilson95"][1], 0.8824, places=3)
-        low, high = overall["bootstrap95"]
-        self.assertTrue(0.0 <= low <= 0.6 <= high <= 1.0)
-        self.assertEqual((ea["judged"], ea["correct"]), (4, 2))
-        self.assertAlmostEqual(ea["share"], 0.5)
-        self.assertEqual(shares["ionic_conductivity"]["share"], 1.0)
-        self.assertNotIn("electronic_conductivity", shares)  # nothing of it judged
-        self.assertEqual(score.evaluate(annotation, seed=7)["fully_correct"], shares)  # the same seed, the same figures
+        marks = score.evaluate(annotation)["marks"]
+        overall, ea, sigma = marks["all"], marks["activation_energy"], marks["ionic_conductivity"]
+        # 5 judged: 0.31, 0.33 and 1.49e-3 correct, 0.25 partly (Na3PSe4), 2.07 wrong; 1 missed (p4)
+        self.assertEqual((overall["papers"], overall["judged"], overall["correct"], overall["partly"], overall["wrong"],
+                          overall["missed"]), (4, 5, 3, 1, 1, 1))
+        self.assertEqual((overall["tp"], overall["fp"], overall["fn"]), (3, 2, 2))
+        self.assertAlmostEqual(overall["precision"], 3 / 5)
+        self.assertAlmostEqual(overall["recall"], 3 / 5)
+        self.assertAlmostEqual(overall["f1"], 0.6)
+        self.assertAlmostEqual(overall["accuracy"], 3 / 6)  # 3 right of 5 extracted + 1 missed
+        for name in score.MARK_SCORES:
+            low, high = overall["ci95"][name]
+            self.assertTrue(0.0 <= low <= overall[name] <= high <= 1.0, name)
+        self.assertEqual((ea["tp"], ea["fp"], ea["fn"]), (2, 2, 1))
+        self.assertAlmostEqual(ea["precision"], 0.5)
+        self.assertAlmostEqual(ea["recall"], 2 / 3)
+        self.assertAlmostEqual(ea["accuracy"], 2 / 4)
+        self.assertEqual((sigma["precision"], sigma["recall"], sigma["accuracy"]), (1.0, 0.5, 0.5))
+        self.assertNotIn("electronic_conductivity", marks)  # nothing of it judged or missed
+        self.assertEqual(score.evaluate(annotation, seed=7)["marks"], marks)  # the same seed, the same figures
 
         report = score.report_text(score.evaluate(annotation), annotation, "test", {})
-        self.assertIn("## Fully correct values", report)
-        self.assertIn("| **All** | 5 | 3 | 1 | 1 | 60.0 | [23.1–88.2] |", report)
+        self.assertIn("| **All** | 4 | 5 | 3 | 1 | 1 | 1 | 60.0 [", report)
+        self.assertNotIn("Wilson", report)
+        self.assertNotIn("alibration", report)
 
-        # A newer run: the verdicts judge the workbook's values, not these — no share, and the report says why.
+        # A newer run: the marks judge the workbook's values, not these — paired with the reference values instead.
         newer = score.evaluate(annotation, score.extracted_from_databases(annotation, [self.db]))
-        self.assertIsNone(newer["fully_correct"])
-        self.assertIn("without --source", score.report_text(newer, annotation, "newer", {}))
+        self.assertIsNone(newer["marks"])
+        text = score.report_text(newer, annotation, "newer", {})
+        self.assertIn("without --source", text)
+        self.assertIn("Record level", text)
 
-    def test_the_wilson_interval(self):
-        self.assertIsNone(score.wilson(0, 0))
-        low, high = score.wilson(0, 10)
-        self.assertEqual(low, 0.0)
-        self.assertAlmostEqual(high, 0.2775, places=3)
-        low, high = score.wilson(41, 100)
-        self.assertAlmostEqual(low, 0.3187, places=3)  # as scipy.stats.binomtest(41, 100).proportion_ci("wilson")
-        self.assertAlmostEqual(high, 0.5080, places=3)
+    def test_the_scores_of_a_worked_example(self):
+        """The example of the Methods: 300 extracted (240 correct, 30 partly, 30 wrong) and 60 missed."""
+        scores = score._from_marks(Counter(correct=240, partly=30, wrong=30, missed=60))
+        self.assertEqual((scores["tp"], scores["fp"], scores["fn"]), (240, 60, 90))
+        self.assertAlmostEqual(scores["precision"], 0.800)
+        self.assertAlmostEqual(scores["recall"], 240 / 330)
+        self.assertAlmostEqual(scores["f1"], 0.7619, places=4)
+        self.assertAlmostEqual(scores["accuracy"], 240 / 360)
 
     def test_only_the_papers_marked_done_count(self):
         annotated = self.base / "half.xlsx"
@@ -325,8 +336,8 @@ class CommandTests(unittest.TestCase):
         _annotate(book, done, VERDICTS, MISSED)
         code, out, _ = self._run("score", "--gold", str(done), "--out", str(self.base / "s"))
         self.assertEqual(code, 0)
-        self.assertIn("record · all", out)
-        self.assertIn("all values: 60.0 % of 5", out)  # the fully correct share
+        self.assertIn("From the marks", out)
+        self.assertRegex(out, r"all\s+60\.0\s+60\.0\s+60\.0\s+50\.0")  # precision, recall, F1, accuracy
         for name in ("report.md", "metrics.json", "errors.csv"):
             self.assertTrue((self.base / "s" / name).exists(), name)
 
