@@ -12,7 +12,8 @@ and overall:
   FP = extracted values marked partly or wrong,
   FN = values of the papers the program did not get right (marked partly, or missed);
   precision = TP/(TP+FP), recall = TP/(TP+FN), F1 = 2PR/(P+R),
-  accuracy = correct / (extracted + missed): of all the values in play, the share the program got right.
+  accuracy = TP/(TP+FP+FN), the Jaccard index of the extracted and the true values: of all the values
+  involved (extracted, true, or both), the share the program got right.
 A newer run or another tool has no marks of its own: its values are paired one to one with the reference
 values, at two levels (value: the right number for the right property in the right paper; record: the same,
 for the right material too), for precision, recall and F1. Every figure has a 95 % interval from resampling
@@ -382,7 +383,7 @@ def _interval(per_paper: Dict[str, Dict[str, Tuple[int, int, int]]], level: str,
 MARKS_NOTE = ("from the annotator's marks: TP = extracted values marked correct (every field right: number, material, "
               "component, origin, kind, attribution, ion); FP = extracted values marked partly or wrong; FN = values of "
               "the papers the program did not get right (marked partly, or missed). Precision = TP/(TP+FP), recall = "
-              "TP/(TP+FN), F1 = 2PR/(P+R), accuracy = correct / (extracted + missed)")
+              "TP/(TP+FN), F1 = 2PR/(P+R), accuracy (Jaccard index) = TP/(TP+FP+FN)")
 MARK_SCORES = ("precision", "recall", "f1", "accuracy")
 
 
@@ -390,8 +391,8 @@ def _from_marks(c: Counter) -> Dict[str, Optional[float]]:
     """Precision, recall, F1 and accuracy from the counts of correct, partly, wrong and missed values."""
     tp, fp, fn = c["correct"], c["partly"] + c["wrong"], c["partly"] + c["missed"]
     scores = _prf(tp, fp, fn)
-    in_play = c["correct"] + c["partly"] + c["wrong"] + c["missed"]  # every value extracted, and every value missed
-    scores["accuracy"] = tp / in_play if in_play else None
+    # The Jaccard index of the extracted and the true values: |A ∩ B| / |A ∪ B| = TP / (TP + FP + FN) (= F1 / (2 − F1)).
+    scores["accuracy"] = tp / (tp + fp + fn) if tp + fp + fn else None
     return scores
 
 

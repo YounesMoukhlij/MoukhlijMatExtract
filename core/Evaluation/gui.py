@@ -488,7 +488,7 @@ class EvaluationDialog(Dialog):
             lines += ["", "From your marks — TP: marked correct · FP: marked partly or wrong · FN: marked partly, or "
                           "missed. precision = TP/(TP+FP): of the values extracted, the share right in every field · "
                           "recall = TP/(TP+FN): of the values in the papers, the share extracted right · F1 = 2PR/(P+R) · "
-                          "accuracy = correct / (extracted + missed): of all the values, the share the program got right. "
+                          "accuracy = TP/(TP+FP+FN) (Jaccard index): of all the values involved, the share the program got right. "
                           "The report has the 95 % intervals and every error."]
         else:
             lines += ["", "Paired with the reference values: precision: of the values extracted, the share that is right · "

@@ -64,14 +64,14 @@ The values the workbook was made from are scored straight from your marks, for e
 - **precision** = TP / (TP + FP): of the values extracted, the share right;
 - **recall** = TP / (TP + FN): of the values in the papers, the share extracted right;
 - **F1** = 2 · precision · recall / (precision + recall);
-- **accuracy** = correct / (extracted + missed): of all the values, extracted or missed, the share the program
-  got right;
+- **accuracy** = TP / (TP + FP + FN), the Jaccard index of the extracted and the true values: of all the
+  values involved (extracted, true, or both), the share the program got right;
 - each with a **95 % bootstrap interval** (2,000 resamplings of the papers);
 - precision by where the value was read (text or table), and the errors the annotators named;
 - `errors.csv`: every false positive and false negative, with its paper, title and sentence.
 
 Example: 200 papers, 300 values extracted (240 correct, 30 partly, 30 wrong) and 60 missed: precision
-240/300 = 80.0 %, recall 240/330 = 72.7 %, F1 76.2 %, accuracy 240/360 = 66.7 %.
+240/300 = 80.0 %, recall 240/330 = 72.7 %, F1 76.2 %, accuracy 240/(240 + 60 + 90) = 61.5 %.
 
 A newer run (`--source`) or another tool (`--predictions`) has no marks of its own: its values are paired one
 to one with the reference values (the rows marked correct, the rows marked partly with their corrections, and

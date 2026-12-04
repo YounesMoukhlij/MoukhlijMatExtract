@@ -202,7 +202,7 @@ class WorkbookAndScoreTests(unittest.TestCase):
 
     def test_the_scores_from_the_marks(self):
         """TP: marked correct; FP: marked partly or wrong; FN: marked partly, or missed; accuracy: correct over
-        every value extracted or missed."""
+        the values involved (the Jaccard index, TP / (TP + FP + FN))."""
         annotated = self.base / "done.xlsx"
         _annotate(self.book, annotated, VERDICTS, MISSED)
         annotation = score.read_annotation(annotated)
@@ -215,14 +215,14 @@ class WorkbookAndScoreTests(unittest.TestCase):
         self.assertAlmostEqual(overall["precision"], 3 / 5)
         self.assertAlmostEqual(overall["recall"], 3 / 5)
         self.assertAlmostEqual(overall["f1"], 0.6)
-        self.assertAlmostEqual(overall["accuracy"], 3 / 6)  # 3 right of 5 extracted + 1 missed
+        self.assertAlmostEqual(overall["accuracy"], 3 / 7)  # Jaccard: TP / (TP + FP + FN)
         for name in score.MARK_SCORES:
             low, high = overall["ci95"][name]
             self.assertTrue(0.0 <= low <= overall[name] <= high <= 1.0, name)
         self.assertEqual((ea["tp"], ea["fp"], ea["fn"]), (2, 2, 1))
         self.assertAlmostEqual(ea["precision"], 0.5)
         self.assertAlmostEqual(ea["recall"], 2 / 3)
-        self.assertAlmostEqual(ea["accuracy"], 2 / 4)
+        self.assertAlmostEqual(ea["accuracy"], 2 / 5)
         self.assertEqual((sigma["precision"], sigma["recall"], sigma["accuracy"]), (1.0, 0.5, 0.5))
         self.assertNotIn("electronic_conductivity", marks)  # nothing of it judged or missed
         self.assertEqual(score.evaluate(annotation, seed=7)["marks"], marks)  # the same seed, the same figures
@@ -246,7 +246,8 @@ class WorkbookAndScoreTests(unittest.TestCase):
         self.assertAlmostEqual(scores["precision"], 0.800)
         self.assertAlmostEqual(scores["recall"], 240 / 330)
         self.assertAlmostEqual(scores["f1"], 0.7619, places=4)
-        self.assertAlmostEqual(scores["accuracy"], 240 / 360)
+        self.assertAlmostEqual(scores["accuracy"], 240 / 390)
+        self.assertAlmostEqual(scores["accuracy"], scores["f1"] / (2 - scores["f1"]))  # J = F1 / (2 − F1)
 
     def test_only_the_papers_marked_done_count(self):
         annotated = self.base / "half.xlsx"
@@ -337,7 +338,7 @@ class CommandTests(unittest.TestCase):
         code, out, _ = self._run("score", "--gold", str(done), "--out", str(self.base / "s"))
         self.assertEqual(code, 0)
         self.assertIn("From the marks", out)
-        self.assertRegex(out, r"all\s+60\.0\s+60\.0\s+60\.0\s+50\.0")  # precision, recall, F1, accuracy
+        self.assertRegex(out, r"all\s+60\.0\s+60\.0\s+60\.0\s+42\.9")  # precision, recall, F1, accuracy
         for name in ("report.md", "metrics.json", "errors.csv"):
             self.assertTrue((self.base / "s" / name).exists(), name)
 
