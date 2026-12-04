@@ -196,6 +196,12 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Fixed
 
+- **The keyword baseline of `mme-eval benchmark` reads electronic conductivities.** It had no rule for them, and its
+  conductivity rule took every conductivity as ionic: an electronic conductivity counted as a wrong ionic value, and
+  the baseline scored nothing for electronic conductivity. A conductivity is now electronic when the nearest of the
+  words “electronic” / “electron” and “ionic” / “ion” before the value (else the first of them in the sentence) is
+  “electronic” or “electron”, and ionic otherwise.
+
 - **A search started again showed 15 % where it had stopped at 78 %.** Nothing was searched twice (every finished
   search is in the ledger and is skipped), but the bar counted the searches source by source, so it began again at 0
   and reached the first source with searches left (one that had refused them) at 15 %.

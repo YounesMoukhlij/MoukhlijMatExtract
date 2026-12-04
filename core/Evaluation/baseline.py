@@ -4,7 +4,9 @@ MoukhlijMatExtract has a floor to be judged against. It reads each annotated pap
 takes every number with the right unit in a sentence that names the property:
 
   - activation energy: “activation energy” or “Ea” and a value in eV, meV or kJ/mol;
-  - ionic conductivity: “conductivity” and a value in S/cm or mS/cm (1.2 × 10−3, 1.2e-3 …);
+  - ionic or electronic conductivity: “conductivity” and a value in S/cm or mS/cm (1.2 × 10−3, 1.2e-3 …). The value
+    is an electronic conductivity when the nearest of the words “electronic” / “electron” and “ionic” / “ion” before
+    it (else the first of them in the sentence) is “electronic” or “electron”, and an ionic conductivity otherwise;
   - diffusion coefficient: “diffusion” / “diffusivity” and a value in cm²/s.
 
 The material is the first formula-like word of the sentence (Li7La3Zr2O12), or none. No component, origin or
@@ -24,7 +26,8 @@ from .compare import to_database_unit
 from .score import Annotation, Item
 
 DESCRIPTION = ("Keyword baseline: a number with the property's unit in a sentence that names the property "
-               "(“activation energy”/“Ea”, “conductivity”, “diffusion”); the first formula-like word of the sentence "
+               "(“activation energy”/“Ea”, “conductivity”, “diffusion”), a conductivity being electronic when the "
+               "nearest of “electronic” and “ionic” before it says so; the first formula-like word of the sentence "
                "as the material; no component, origin or attribution.")
 
 _SENTENCE = re.compile(r"(?<=[.!?;])\s+(?=[A-Z(])")
@@ -37,6 +40,7 @@ _NUMBER = _NOT_INSIDE + r"(\d+(?:[.,]\d+)?)"
 _PATTERNS = {
     "activation_energy": (re.compile(r"activation\s+energ|\bE\s?a\b", re.IGNORECASE),
                           re.compile(_NUMBER + r"\s*(meV|eV|kJ\s*/?\s*mol(?:\s*[-−–]?\s*1|⁻¹)?)(?![a-zA-Z])")),
+    # ionic or electronic: conductivity_kind() decides, value by value
     "ionic_conductivity": (re.compile(r"conductivit", re.IGNORECASE),
                            re.compile(_SCALED + r"\s*(mS|S)\s*(?:/\s*cm|cm\s*[-−–]\s*1|cm⁻¹)")),
     "diffusion_coefficient": (re.compile(r"diffusi", re.IGNORECASE),
@@ -44,6 +48,8 @@ _PATTERNS = {
 }
 _FORMULA = re.compile(r"\b((?:[A-Z][a-z]?(?:\d+(?:\.\d+)?)?){2,}(?:\([A-Z][a-z]?\d*\)\d*)*(?:[A-Z][a-z]?\d*(?:\.\d+)?)*)\b")
 _MINUS = str.maketrans({"−": "-", "–": "-"})
+# The words that say which conductivity a value is ("electronically", "electrons", "ionic", "Li-ion" …).
+_KIND = re.compile(r"\b(electronic(?:ally)?|electrons?|ionic(?:ally)?|ions?)\b", re.IGNORECASE)
 
 
 def paper_folders(source: str) -> List[Path]:
@@ -104,9 +110,19 @@ def _value(match: re.Match, prop: str) -> Optional[float]:
             number = float(plain.replace(",", "."))
             if exponent:
                 number *= 10 ** int(exponent.translate(_MINUS))
-        unit = (groups[4] + "/cm") if prop == "ionic_conductivity" else "cm2/s"
+        unit = (groups[4] + "/cm") if prop.endswith("conductivity") else "cm2/s"
     value, _ = to_database_unit(prop, repr(number), unit.replace(" ", ""))
     return value
+
+
+def conductivity_kind(sentence: str, at: int) -> str:
+    """ionic_conductivity or electronic_conductivity, for the value at position `at` of the sentence: the nearest of
+    the words electronic / electron and ionic / ion before it, else the first of them in the sentence; ionic when
+    the sentence has none ("The conductivity of LLZO is …")."""
+    words = [(m.start(), m.group(1).lower().startswith("electron")) for m in _KIND.finditer(sentence)]
+    before = [electronic for start, electronic in words if start < at]
+    electronic = before[-1] if before else (words[0][1] if words else False)
+    return "electronic_conductivity" if electronic else "ionic_conductivity"
 
 
 def material_in(sentence: str) -> str:
@@ -125,9 +141,10 @@ def find_in_text(text: str, paper: str = "", title: str = "") -> List[Item]:
             if not names.search(sentence):
                 continue
             for match in numbers.finditer(sentence):
-                value = _value(match, prop)
+                kind = conductivity_kind(sentence, match.start()) if prop == "ionic_conductivity" else prop
+                value = _value(match, kind)
                 if value is not None:
-                    items.append(Item(paper, prop, material_in(sentence), value, title=title, sentence=sentence[:300]))
+                    items.append(Item(paper, kind, material_in(sentence), value, title=title, sentence=sentence[:300]))
     return items
 
 
