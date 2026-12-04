@@ -30,7 +30,16 @@ class App(Window):
         ttk.Button(bar, text="API keys…", command=self._settings).pack(side="right")
         ttk.Button(bar, text="Coverage…", command=self._coverage).pack(side="right", padx=(0, 6))
         results_buttons(bar, "2 · Web scraping", lambda: self.panel.output.get(), extra=lambda: self.panel.results_extra(),
-                        statistics=self._statistics)
+                        statistics=self._statistics, tracking=self._tracking)
+
+    def _tracking(self):
+        """What the job chosen in the window tracks (🕘 Tracking…): its downloads, its extractions, its runs."""
+        from ..tracking import web_source
+        job = self.panel.job
+        if job is None:
+            raise ValueError("choose a job file first")
+        harvest = self.panel._harvest()  # its ledger (opened once, read from the working thread: it has a lock)
+        return web_source(job.name, job.fetch.folder, harvest.ledger, self.panel.output.get())
 
     def _statistics(self):
         """The charts of the job chosen in the window: its ledger, its downloads, its database (📊 Statistics…)."""

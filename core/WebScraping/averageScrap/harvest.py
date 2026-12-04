@@ -1032,17 +1032,33 @@ class Harvest:
         return added
 
     def _mark_extracted(self) -> None:
+        """The downloaded papers the database holds are extracted — unless the extraction found their PDF damaged
+        (LocalExtraction/filestatus.py): a damaged paper is not extracted, so that once its PDF is deleted the next
+        download gets it again. A paper marked extracted before its PDF was found damaged goes back to downloaded."""
+        from LocalExtraction import filestatus
         path = os.path.join(self.output_dir, "papers.csv")
-        if not os.path.exists(path):
-            return
         try:
-            done = set(read_table(path)["filename"])
+            known = read_table(path) if os.path.exists(path) else None
         except Exception as error:
             logging.debug(f"Could not read {path} to mark extracted papers: {error}")
             return
+        done = set(known["filename"]) if known is not None and "filename" in known.columns else set()
+        if done:
+            try:  # the files of the database checked again: an error page saved under .pdf is damaged
+                filestatus.ExtractionStatus(self.output_dir, self.folder).save(known)
+            except Exception as error:
+                logging.debug(f"The extraction status could not be brought up to date: {error}")
+        damaged = {row["file"] for row in filestatus.read(self.output_dir) if row.get("result") == filestatus.DAMAGED}
         for candidate in self.ledger.all(DOWNLOADED):
-            if candidate.file in done:
+            if candidate.file in done and candidate.file not in damaged:
                 self.ledger.update(candidate.key, status=EXTRACTED)
+        back = [c for c in self.ledger.all(EXTRACTED) if c.file in damaged]
+        for candidate in back:
+            self.ledger.update(candidate.key, status=DOWNLOADED)
+        if back:
+            logging.info(f"{len(back)} paper(s) were taken for extracted though their PDF is damaged: they count as not "
+                         f"extracted now. Delete their PDF (listed first in {filestatus.STATUS_NAME}) and the next "
+                         "“3 · Download” gets it again.")
 
     # ------------------------------------------------------------------
     # The whole run

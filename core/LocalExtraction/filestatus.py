@@ -9,7 +9,10 @@ its place).
 The file is rewritten at every save of a run, so it always says where each PDF stands now: a PDF read again
 (a damaged one, replaced by a good copy) gets its new line; a PDF already in the database keeps the line of the run
 that read it; a PDF no longer in the folder keeps its line, with pdf_in_folder "no". It holds the paths of this
-computer, so it is never part of a release (export/Release leaves it out); and it is written only when it changes."""
+computer, so it is never part of a release (export/Release leaves it out); and it is written only when it changes.
+
+extraction_log.csv, beside it, is the history: one line per PDF read, when, in which run, with what result. Lines
+are only ever added. The Tracking window (gui/tracking.py) shows both."""
 
 import csv
 import io
@@ -23,6 +26,11 @@ from .exporter import CATEGORY_FIELDS
 from .models import PaperData
 
 STATUS_NAME = "extraction_status.csv"
+# The history: one line per PDF read, every run kept (the status file holds each PDF's last result only).
+LOG_NAME = "extraction_log.csv"
+LOG_COLUMNS = ("time", "run", "file", "result", "values", "why", "paper_id")
+# Records of this computer kept next to a database, not tables of it: left out of a rebuild's archive and a release.
+RECORDS = (STATUS_NAME, LOG_NAME)
 COLUMNS = ("file", "result", "values", "materials", "why", "what_to_do", "pdf_in_folder", "paper_id", "checked_at",
            "path")
 EXTRACTED, NO_DATA, DAMAGED, FAILED, COPY = "extracted", "no data", "damaged", "failed", "copy"
@@ -44,6 +52,19 @@ def path_of(output_dir: str) -> str:
     return os.path.join(output_dir, STATUS_NAME)
 
 
+def log_path_of(output_dir: str) -> str:
+    return os.path.join(output_dir, LOG_NAME)
+
+
+def read_log(output_dir: str) -> List[Dict[str, str]]:
+    """Every line of the history, oldest first; empty when there is none yet. A line still being written is left out."""
+    try:
+        with open(log_path_of(output_dir), encoding="utf-8-sig", newline="") as f:
+            return [row for row in csv.DictReader(f) if row.get("file") and row.get("paper_id") is not None]
+    except OSError:
+        return []
+
+
 def read(output_dir: str) -> List[Dict[str, str]]:
     """Every line of the file; empty when there is none yet."""
     try:
@@ -60,6 +81,19 @@ def is_damage(error: BaseException) -> bool:
     return isinstance(error, DamagedPDF) or module.split(".")[0] in ("fitz", "pymupdf", "mupdf")
 
 
+def looks_like_pdf(path: str) -> bool:
+    """Whether the file starts as a PDF does (%PDF in its first kilobyte): a web page saved under .pdf does not."""
+    try:
+        with open(path, "rb") as f:
+            return b"%PDF" in f.read(1024)
+    except OSError:
+        return True  # not there, or not readable: nothing said of it here
+
+
+NOT_A_PDF = ("it is not a PDF (a web page or another file saved under .pdf), though it entered the database as a "
+             "paper with no data before such files were caught — download it again")
+
+
 def count_values(paper: PaperData) -> int:
     """The values found in the paper (every property, a material named or not), after any restriction of the run."""
     return sum(len(cands) for name in CATEGORY_FIELDS for cands in (getattr(paper, name, {}) or {}).values())
@@ -73,6 +107,8 @@ class ExtractionStatus:
         self.input_dir = input_dir
         self.properties = properties
         self.rows: Dict[str, Dict[str, str]] = {row["file"]: row for row in read(output_dir)}
+        self.run = datetime.now().strftime("%Y-%m-%d %H:%M:%S")  # the run each line of the history belongs to
+        self._events: List[Dict[str, str]] = []  # the lines of the history not written yet
 
     def _set(self, filename: str, path: str, result: str, why: str, values: str = "", materials: str = "",
              paper_id: str = "") -> None:
@@ -80,6 +116,9 @@ class ExtractionStatus:
                                "why": why, "what_to_do": TODO[result], "pdf_in_folder": "yes", "paper_id": paper_id,
                                "checked_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                                "path": os.path.abspath(path)}
+        row = self.rows[filename]
+        self._events.append({"time": row["checked_at"], "run": self.run, "file": filename, "result": result,
+                             "values": values, "why": why, "paper_id": paper_id})
 
     def extracted(self, filename: str, path: str, paper: PaperData) -> str:
         """Records a PDF read in full: extracted, or no data when none of the values looked for is in it."""
@@ -127,6 +166,12 @@ class ExtractionStatus:
         for row in self.rows.values():
             here = os.path.isfile(row.get("path") or "") or os.path.isfile(os.path.join(self.input_dir, row["file"]))
             row["pdf_in_folder"] = "yes" if here else "no"
+            # A file read in full with no value that is no PDF at all (an error page saved under .pdf, taken in before
+            # such files were caught): damaged, so that it is not taken for extracted — deleted, it is downloaded again.
+            if here and row["result"] in (EXTRACTED, NO_DATA) and row.get("values") in ("", "0"):
+                where = row.get("path") if os.path.isfile(row.get("path") or "") else os.path.join(self.input_dir, row["file"])
+                if not looks_like_pdf(where):
+                    row.update(result=DAMAGED, values="", why=NOT_A_PDF)
             if not here and row["result"] in (DAMAGED, FAILED):
                 row["what_to_do"] = GONE + " A web paper is downloaded again by the next “3 · Download”."
             elif not here:
@@ -137,6 +182,7 @@ class ExtractionStatus:
         order = {result: n for n, result in enumerate(ORDER)}
         rows = sorted(self.rows.values(), key=lambda r: (r.get("pdf_in_folder") != "yes",
                                                           order.get(r.get("result"), len(ORDER)), r["file"].lower()))
+        self._write_events()
         text = io.StringIO()
         writer = csv.DictWriter(text, fieldnames=COLUMNS, extrasaction="ignore")
         writer.writeheader()
@@ -154,3 +200,88 @@ class ExtractionStatus:
         with open(temporary, "wb") as f:
             f.write(content)
         os.replace(temporary, path)
+
+    def _write_events(self) -> None:
+        """Appends the PDFs read since the last save to the history (the header first, for a new one)."""
+        if not self._events:
+            return
+        os.makedirs(self.output_dir, exist_ok=True)
+        path = log_path_of(self.output_dir)
+        new = not os.path.exists(path) or os.path.getsize(path) == 0
+        with open(path, "a", encoding="utf-8-sig" if new else "utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=LOG_COLUMNS, extrasaction="ignore")
+            if new:
+                writer.writeheader()
+            writer.writerows(self._events)
+        self._events = []
+
+
+# ----------------------------------------------------------------------
+# Deleting the PDFs already extracted (their values stay in the database)
+# ----------------------------------------------------------------------
+DELETABLE = (EXTRACTED, NO_DATA)
+
+
+def _checksums(output_dir: str) -> Dict[str, str]:
+    """The checksum papers.csv recorded for each file name ("" when it recorded none)."""
+    from .exporter import read_table
+    path = os.path.join(output_dir, "papers.csv")
+    try:
+        papers = read_table(path) if os.path.exists(path) else pd.DataFrame()
+    except Exception:
+        return {}
+    if "filename" not in papers.columns:
+        return {}
+    sums = papers["file_sha256"] if "file_sha256" in papers.columns else [""] * len(papers)
+    return {name: (sha or "") for name, sha in zip(papers["filename"], sums)}
+
+
+def deletable(output_dir: str, input_dir: str, files: Optional[List[str]] = None) -> List[Dict[str, object]]:
+    """The PDFs that can be deleted without losing anything: read in full (extracted, or no data), in the database,
+    still in the folder, and the very file that was read (its checksum is the one papers.csv recorded, when it
+    recorded one). `files`: only these file names. Each one as {file, path, bytes}. Damaged, failed and not yet
+    extracted PDFs are never among them."""
+    import hashlib
+    sums = _checksums(output_dir)
+    found = []
+    for row in read(output_dir):
+        name = row["file"]
+        if files is not None and name not in files:
+            continue
+        if row.get("result") not in DELETABLE or name not in sums:
+            continue
+        path = row.get("path") if os.path.isfile(row.get("path") or "") else os.path.join(input_dir, name)
+        if not os.path.isfile(path):
+            continue
+        recorded = sums[name]
+        if len(recorded) == 64:
+            digest = hashlib.sha256()
+            with open(path, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    digest.update(chunk)
+            if digest.hexdigest() != recorded:
+                continue  # another file now under that name: it was not read
+        found.append({"file": name, "path": path, "bytes": os.path.getsize(path)})
+    return found
+
+
+def delete_extracted(output_dir: str, input_dir: str, files: Optional[List[str]] = None,
+                     chosen: Optional[List[Dict[str, object]]] = None) -> Dict[str, object]:
+    """Moves the deletable PDFs (`deletable`; `chosen`: what it gave, already checked) to the Trash (deleted for good
+    where there is none), then brings extraction_status.csv up to date. Returns {deleted, bytes, failed: [(file, why)],
+    to_trash}. A web paper whose PDF is deleted this way is not downloaded again: it is extracted."""
+    from pathlib import Path
+    from . import outputs
+    if chosen is None:
+        chosen = deletable(output_dir, input_dir, files)
+    failed = outputs.delete([Path(str(item["path"])) for item in chosen])
+    gone = {str(path) for path, _ in failed}
+    done = [item for item in chosen if str(item["path"]) not in gone]
+    from .exporter import read_table
+    papers = os.path.join(output_dir, "papers.csv")
+    try:
+        ExtractionStatus(output_dir, input_dir).save(read_table(papers) if os.path.exists(papers) else None)
+    except Exception:
+        pass  # the status is brought up to date by the next run
+    return {"deleted": len(done), "bytes": sum(int(item["bytes"]) for item in done),
+            "failed": [(os.path.basename(str(path)), why) for path, why in failed], "to_trash": outputs.TO_TRASH}

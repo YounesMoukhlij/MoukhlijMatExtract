@@ -8,6 +8,19 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **🕘 Tracking…, in Local extraction and Web scraping: everything tracked, by time.** A live window (read again by
+  itself while a step runs) with the tabs Timeline (every download and every PDF read, newest first), Downloads (web:
+  where each paper stands now), Extractions (what came of each PDF) and Runs (each download and extraction, when and
+  how long). A card per result with its count filters the lines; search, period, export of the view; double-click or
+  right-click to open the PDF, show it in its folder, open the paper's page. New record: `extraction_log.csv`, one
+  line per PDF read, every run kept.
+- **Delete the extracted PDFs…** After every extraction (its results card) and in the Tracking window: the PDFs whose
+  values are in the database go to the Trash to free the disk — only a PDF read in full whose checksum is the one
+  papers.csv recorded; damaged, failed and not yet extracted PDFs are kept. A web paper deleted this way is not
+  downloaded again.
+- **A damaged PDF taken for extracted counts as not extracted.** An error page saved under `.pdf` that entered the
+  database as a paper with no data (before such files were caught) is found damaged; its paper goes back to
+  downloaded, so that once its PDF is deleted the next download gets it again. The good copy then replaces its row.
 - **Where every PDF and every download stands, in a file you can open: `extraction_status.csv` and
   `download_status.csv`.**
   - **Extraction** (`extraction_status.csv`, next to `papers.csv`): one line per PDF — extracted (with the number

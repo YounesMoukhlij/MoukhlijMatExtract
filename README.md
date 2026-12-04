@@ -390,6 +390,13 @@ window shares the same design:
 - **Verify tab.** Check values by hand next to their sentence and page, with filters for the values flagged.
 - **📊 Statistics…** Charts of the work done in each window (the corpus funnel, sources, publishers, values,
   classes, scores), saved for articles as 300 dpi PNG and SVG in `~/MoukhlijMatExtract/Statistics/`.
+- **🕘 Tracking…** In Local extraction and Web scraping: every download and every extraction, by time, live while a
+  step runs. Tabs Timeline, Downloads, Extractions and Runs; a card per result (downloaded, not downloaded, extracted,
+  no data, damaged …) that filters the lines; search, period, export of the view. A damaged PDF is listed first:
+  delete it and the next download gets it again.
+- **Delete the extracted PDFs…** After every extraction (its results card, and the Tracking window): the PDFs whose
+  values are in the database go to the Trash, to free the disk. A web paper deleted this way is not downloaded again;
+  damaged, failed and not yet extracted PDFs are kept.
 - **Results… / Browse the CSV files…** Every table of a part, sortable and searchable, even with hundreds of thousands
   of rows. A row opens its paper at doi.org.
 - **Guides built in:**

@@ -27,6 +27,10 @@ from .study import technique
 _ILLEGAL_XML_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 # Paper-level (not tied to a single material) categorized property dicts on PaperData.
+# Records kept next to the database, not tables of it (filestatus.RECORDS): what came of each PDF, and its history.
+# A rebuild leaves them where they are.
+RECORD_FILES = ("extraction_status.csv", "extraction_log.csv")
+
 CATEGORY_FIELDS = [
     "electrochemical", "thermodynamic", "mechanical", "structural", "electronic", "thermal",
     "spectroscopy", "dft", "aimd", "ml", "synthesis", "characterization", "battery_perf", "interfaces",
@@ -368,7 +372,7 @@ class StrictExporter:
         kept = os.path.join(output_dir, "previous_" + datetime.now().strftime("%Y%m%d_%H%M%S"))
         os.makedirs(kept)
         for name in os.listdir(output_dir):
-            if name.endswith(".csv") or name in ("database.json", "database.xlsx"):
+            if (name.endswith(".csv") and name not in RECORD_FILES) or name in ("database.json", "database.xlsx"):
                 shutil.copy2(os.path.join(output_dir, name), os.path.join(kept, name))
         quantity = {table: (prop, value) for prop, table, value, _ in QUANTITY_TABLES}
         frames = {name: read_table(os.path.join(output_dir, f"{name}.csv")) for name in lacking}
@@ -443,7 +447,7 @@ class StrictExporter:
         there was nothing to move). The rebuild then brings back every paper of it — those whose
         PDF is no longer at hand too, from that sub-folder (`pending_rebuilds`, `carry_over`)."""
         files = [name for name in (os.listdir(output_dir) if os.path.isdir(output_dir) else [])
-                 if name.endswith(".csv") or name in ("database.json", "database.xlsx")]
+                 if (name.endswith(".csv") and name not in RECORD_FILES) or name in ("database.json", "database.xlsx")]
         if not files:
             return ""
         kept = os.path.join(output_dir, "previous_" + datetime.now().strftime("%Y%m%d_%H%M%S"))

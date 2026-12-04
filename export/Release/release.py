@@ -32,7 +32,7 @@ TEXT_COLUMNS = ("sentence", "context_sentence", "evidence_sentence", "caption", 
                 "transport_component_evidence", "data_origin_evidence")
 DATABASE_FILES = ("data_dictionary.csv", "run_manifest.json")
 # Records of this computer kept next to a database, not data: the paths of the PDFs read (LocalExtraction/filestatus.py).
-LOCAL_RECORDS = ("extraction_status.csv",)
+LOCAL_RECORDS = ("extraction_status.csv", "extraction_log.csv")
 
 
 def release_name(folder: Path) -> str:

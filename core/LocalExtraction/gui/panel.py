@@ -18,6 +18,7 @@ from ..runcontrol import RunControl
 from ..models import PaperData
 from .delete_outputs import delete_outputs_button
 from .outcomes import extraction_outcome, snapshot
+from .delete_pdfs import BUTTON_TEXT as DELETE_TEXT, offer_deletion
 from .result_card import ResultCard
 from .results import EnergiesView, pending_pdfs
 from .summary import final_summary, summarize_paper
@@ -230,7 +231,8 @@ class LocalPanel(Pausable, ttk.LabelFrame):
                    ("Browse every table", self.energies.browse),
                    ("Open the workbook", lambda: open_path(workbook) if os.path.exists(workbook) else None),
                    ("Open the results folder", lambda: open_path(output)),
-                   ("Show the log", lambda: self.book.select(self.activity))]
+                   ("Show the log", lambda: self.book.select(self.activity)),
+                   (DELETE_TEXT, lambda: offer_deletion(self, output, self.input_dir))]
         stopped = self.stop_event.is_set()
         self.card.show(extraction_outcome(output, getattr(self, "_before", set()), failed=getattr(self, "_failed", 0),
                                           stopped=stopped, started=getattr(self, "_started", None),

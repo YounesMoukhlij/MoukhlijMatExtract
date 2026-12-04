@@ -1688,6 +1688,49 @@ class HarvestTests(unittest.TestCase):
         self.assertEqual(self.harvest.ledger.get("10.1000/done").status, EXTRACTED)
         self.assertEqual(self.harvest.ledger.get("10.1000/bad").status, DOWNLOADED)
 
+    def test_a_damaged_pdf_taken_for_extracted_counts_as_not_extracted_and_comes_back_once_deleted(self):
+        """An error page saved under .pdf entered the database (as a paper with no data) before such files were
+        caught: it is found damaged, the paper counts as not extracted, and once its PDF is deleted it is downloaded
+        again. A good paper of the database stays extracted."""
+        from LocalExtraction import filestatus
+        from WebScraping.averageScrap import harvest as module
+        from WebScraping.averageScrap.ledger import EXTRACTED
+        folder, output = self.job.fetch.folder, self.harvest.output_dir
+        os.makedirs(folder, exist_ok=True)
+        os.makedirs(output, exist_ok=True)
+        Path(folder, "10.1000_junk.pdf").write_text("<html>Access denied</html>", encoding="utf-8")
+        Path(folder, "10.1000_fine.pdf").write_bytes(b"%PDF-1.4 a real paper")
+        Path(output, "papers.csv").write_text("paper_id,filename,n_materials\n10.1000_junk.pdf,10.1000_junk.pdf,0\n"
+                                              "10.1000_fine.pdf,10.1000_fine.pdf,2\n", encoding="utf-8")
+        for key in ("10.1000/junk", "10.1000/fine"):
+            self.harvest.ledger.add(Candidate(key=key, doi=key, title=key, status=EXTRACTED, decision="yes",
+                                              file=key.replace("/", "_") + ".pdf"))
+        tried = []
+
+        def fetch(downloader, candidate):
+            tried.append(candidate.key)
+            Path(folder, "10.1000_junk.pdf").write_bytes(b"%PDF-1.4 the good copy")
+            return Outcome(candidate.key, DOWNLOADED, service="osti", file="10.1000_junk.pdf")
+        patches = (mock.patch.object(module.Downloader, "fetch", autospec=True, side_effect=fetch),
+                   mock.patch.object(self.harvest.watcher, "wait"), mock.patch.object(self.harvest.client, "pause"))
+        with patches[0], patches[1], patches[2], self.assertLogs(level="INFO") as said:
+            self.harvest.fetch()
+        self.assertEqual(tried, [])  # its PDF is still there: nothing downloaded yet
+        self.assertIn("1 paper(s) were taken for extracted though their PDF is damaged", "\n".join(said.output))
+        self.assertEqual(self.harvest.ledger.get("10.1000/junk").status, DOWNLOADED)
+        self.assertEqual(self.harvest.ledger.get("10.1000/fine").status, EXTRACTED)
+        lines = {row["file"]: row for row in filestatus.read(output)}
+        self.assertEqual(lines["10.1000_junk.pdf"]["result"], filestatus.DAMAGED)
+        self.assertIn("not a PDF", lines["10.1000_junk.pdf"]["why"])
+        self.assertEqual(lines["10.1000_fine.pdf"]["result"], filestatus.EXTRACTED)
+
+        os.remove(os.path.join(folder, "10.1000_junk.pdf"))  # deleted by hand
+        os.remove(os.path.join(folder, "10.1000_fine.pdf"))
+        with patches[0], patches[1], patches[2]:
+            self.harvest.fetch()
+        self.assertEqual(tried, ["10.1000/junk"])  # downloaded again; the extracted one is not
+        self.assertEqual(self.harvest.ledger.get("10.1000/fine").status, EXTRACTED)
+
     def test_a_paper_only_semantic_scholar_refused_is_filed_not_held_for_the_rounds(self):
         """Semantic Scholar only adds to what the others find: its “too many requests” alone does not make a paper
         wait for the rounds at the end (900 such papers took a day). The paper is filed with what the others

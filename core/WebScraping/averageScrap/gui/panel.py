@@ -18,6 +18,7 @@ from LocalExtraction import outputs, runcontrol
 from LocalExtraction.outputs import Group
 from LocalExtraction.gui.delete_outputs import delete_outputs_button
 from LocalExtraction.gui.dialogs import DetailsDialog
+from LocalExtraction.gui.delete_pdfs import BUTTON_TEXT as DELETE_TEXT, offer_deletion
 from LocalExtraction.gui.outcomes import extraction_outcome, snapshot
 from LocalExtraction.gui.result_card import BAD, FAILED as CARD_FAILED, GOOD, GREY, NOTHING, WARNING, Outcome as Card, ResultCard, Stat, number
 from LocalExtraction.gui.results import EnergiesView, pending_pdfs
@@ -1413,4 +1414,6 @@ class WebPanel(Pausable, ttk.LabelFrame):
                      ("Check the values (Verify)", lambda: self.book.select(self.verify)),
                      ("Browse every table", self.energies.browse),
                      ("Open the workbook", lambda: open_path(workbook) if os.path.exists(workbook) else None),
-                     ("Open the results folder", lambda: open_path(output))]))
+                     ("Open the results folder", lambda: open_path(output)),
+                     (DELETE_TEXT, lambda folder=self.job.fetch.folder if self.job else "":
+                      offer_deletion(self, output, folder, web=True))]))

@@ -1,0 +1,105 @@
+# LocalExtraction/gui/delete_pdfs.py
+"""“Delete the extracted PDFs…”: after an extraction (the card of the run, the Tracking window), the PDFs whose values
+are in the database can be deleted to free the disk — never the data, never a damaged, failed or not yet extracted
+PDF (LocalExtraction/filestatus.py: `deletable`). They go to the Trash where there is one. A web paper whose PDF is
+deleted this way is not downloaded again: it is tracked as extracted.
+
+    offer_deletion(parent, output_dir, input_dir, files=None, on_done=None)
+
+The PDFs are checked (their checksum against papers.csv) and deleted on a working thread; the window never waits."""
+
+from __future__ import annotations
+
+import threading
+import tkinter as tk
+from tkinter import messagebox
+from typing import Callable, List, Optional
+
+from .. import filestatus
+
+BUTTON_TEXT = "Delete the extracted PDFs…"
+TITLE = "MoukhlijMatExtract"
+_POLL_MS = 100
+
+
+def size_text(n: float) -> str:
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return f"{n:.0f} {unit}" if unit in ("B", "KB") else f"{n:.1f} {unit}"
+        n /= 1024
+    return f"{n:.1f} GB"
+
+
+def _in_background(widget: tk.Misc, work: Callable[[], object], then: Callable[[object], None]) -> None:
+    """Runs `work` on a working thread, then `then(result)` on the window's thread (the error, if it raised)."""
+    box: List[object] = []
+
+    def run() -> None:
+        try:
+            box.append(work())
+        except Exception as error:  # said in the window, never lost on the thread
+            box.append(error)
+    threading.Thread(target=run, daemon=True, name="delete-extracted-pdfs").start()
+
+    def poll() -> None:
+        try:
+            if not widget.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        if not box:
+            widget.after(_POLL_MS, poll)
+            return
+        then(box[0])
+    widget.after(_POLL_MS, poll)
+
+
+def question(chosen: List[dict], to_trash: bool, web: bool) -> str:
+    """What the confirmation says: how many, how much room, what is kept, what becomes of them."""
+    total = sum(int(item["bytes"]) for item in chosen)
+    names = "\n".join(f"  • {item['file']}" for item in chosen[:6]) + (f"\n  … and {len(chosen) - 6} more"
+                                                                         if len(chosen) > 6 else "")
+    where = "They are moved to the Trash, so they can be got back." if to_trash else \
+        "There is no Trash here: they are deleted for good."
+    again = (" They are tracked as extracted: the next download does not get them again." if web else "")
+    return (f"Delete {len(chosen):,} extracted PDF(s) ({size_text(total)})?\n\n{names}\n\n"
+            f"Their values stay in the database. {where}{again}\n\n"
+            "Damaged, failed and not yet extracted PDFs are kept.")
+
+
+def offer_deletion(parent: tk.Misc, output_dir: str, input_dir: str, files: Optional[List[str]] = None,
+                   on_done: Optional[Callable[[dict], None]] = None, web: bool = False,
+                   confirm: Callable[..., bool] = messagebox.askyesno,
+                   tell: Callable[..., object] = messagebox.showinfo) -> None:
+    """Finds the PDFs that can go (`files`: only these file names), asks, deletes them, says what came of it, then
+    `on_done(result)`. `web`: the PDFs of a web job (the question says they are not downloaded again)."""
+    from .. import outputs
+
+    def found(chosen: object) -> None:
+        if isinstance(chosen, Exception):
+            tell(TITLE, f"The PDFs could not be checked: {chosen}", parent=parent)
+            return
+        if not chosen:
+            tell(TITLE, "No extracted PDF to delete: every PDF still in the folder is damaged, failed, not yet "
+                        "extracted, or was deleted already." if files is None else
+                        "None of the chosen PDFs can be deleted: only an extracted PDF still in the folder can.",
+                 parent=parent)
+            return
+        if not confirm(TITLE, question(chosen, outputs.TO_TRASH, web), parent=parent, icon="warning"):
+            return
+        _in_background(parent, lambda: filestatus.delete_extracted(output_dir, input_dir, chosen=chosen), deleted)
+
+    def deleted(result: object) -> None:
+        if isinstance(result, Exception):
+            tell(TITLE, f"The PDFs could not be deleted: {result}", parent=parent)
+            return
+        line = (f"{result['deleted']:,} PDF(s) deleted ({size_text(result['bytes'])} freed)"
+                + (", moved to the Trash." if result["to_trash"] else "."))
+        if result["failed"]:
+            line += f"\n\n{len(result['failed'])} could not be deleted:\n" + "\n".join(
+                f"  • {name}: {why}" for name, why in result["failed"][:5])
+        tell(TITLE, line, parent=parent)
+        if on_done is not None:
+            on_done(result)
+
+    _in_background(parent, lambda: filestatus.deletable(output_dir, input_dir, files), found)
