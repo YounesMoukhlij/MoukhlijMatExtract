@@ -57,9 +57,8 @@ def build_parser() -> argparse.ArgumentParser:
     sheet.add_argument("--force", action="store_true",
                        help="Replace an existing workbook; the old one is kept as <name>.<date>.xlsx")
     sheet.add_argument("--all-papers", action="store_true",
-                       help="Draw from every paper. By default only the papers mme-release would publish are drawn "
-                            "(a legal copy recorded, or the authors' own PDFs), so the scores describe the dataset "
-                            "you deposit")
+                       help="Draw from every paper. By default only the papers with a legal copy recorded (or your own "
+                            "PDFs, part 1) are drawn, so the scores never rest on a copy of unknown origin")
 
     score = commands.add_parser("score", help="Score the extraction against the annotated workbook",
                                 description="Precision, recall, F1 and accuracy per property and overall, from "

@@ -19,7 +19,7 @@ MAKE_TARGET = {"mme": None, "mme-gui": "gui", "mme-local": "local", "mme-local g
                "mme-classify": "classify", "mme-classify gui": "classify-gui", "mme-ml-export": "ml-export", "mme-ml-export gui": "ml-gui", "mme-eval sheet": "eval-sheet",
                "mme-eval score": "eval-score", "mme-eval agree": "eval-agree",
                "mme-eval benchmark": "eval-benchmark", "mme-eval gold": "eval-gold",
-               "mme-eval reference": "eval-reference", "mme-release": "release"}
+               "mme-eval reference": "eval-reference"}
 _OPTION = re.compile(r'(?<![\w-])(--[a-z][a-z-]+)')
 
 

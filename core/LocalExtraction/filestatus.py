@@ -9,7 +9,7 @@ its place).
 The file is rewritten at every save of a run, so it always says where each PDF stands now: a PDF read again
 (a damaged one, replaced by a good copy) gets its new line; a PDF already in the database keeps the line of the run
 that read it; a PDF no longer in the folder keeps its line, with pdf_in_folder "no". It holds the paths of this
-computer, so it is never part of a release (export/Release leaves it out); and it is written only when it changes.
+computer, so a rebuild leaves it in place (exporter.RECORD_FILES); and it is written only when it changes.
 
 extraction_log.csv, beside it, is the history: one line per PDF read, when, in which run, with what result. Lines
 are only ever added. The Tracking window (gui/tracking.py) shows both."""
@@ -29,7 +29,7 @@ STATUS_NAME = "extraction_status.csv"
 # The history: one line per PDF read, every run kept (the status file holds each PDF's last result only).
 LOG_NAME = "extraction_log.csv"
 LOG_COLUMNS = ("time", "run", "file", "result", "values", "why", "paper_id")
-# Records of this computer kept next to a database, not tables of it: left out of a rebuild's archive and a release.
+# Records of this computer kept next to a database, not tables of it: left out of a rebuild's archive.
 RECORDS = (STATUS_NAME, LOG_NAME)
 COLUMNS = ("file", "result", "values", "materials", "why", "what_to_do", "pdf_in_folder", "paper_id", "checked_at",
            "path")

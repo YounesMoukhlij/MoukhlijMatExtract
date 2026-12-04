@@ -479,7 +479,7 @@ Open a link, save the PDF into the **`by_hand/`** folder of the papers folder un
 It is then moved into the papers folder under the paper's name, with the same provenance record as a
 downloaded paper: `source_service` = "by hand (the article's page, in a browser)", `source_url` = its
 link, its license, the date and its SHA-256. It counts as a legal copy from then on, in the database
-and in the release. A PDF that matches nothing stays in `by_hand/`, and the log says why. The list
+and in the evaluation. A PDF that matches nothing stays in `by_hand/`, and the log says why. The list
 shrinks as the PDFs come in, and is removed once it is empty.
 
 ## Known limitations

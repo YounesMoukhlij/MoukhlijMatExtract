@@ -32,7 +32,7 @@ def keep_old(path: Path) -> Path:
 def make_sheet(sources: Sequence[Path], out: Path, papers: int = 60, seed: int = 7,
                legal_only: bool = True) -> Dict[str, int]:
     """Draws `papers` papers at random from the databases in `sources` and writes the workbook `out`.
-    Only the papers mme-release would publish are drawn unless `legal_only` is False."""
+    Only the papers with a legal copy recorded (or the user's own PDFs) are drawn unless `legal_only` is False."""
     from .sheet import make
     present = [Path(s) for s in sources if (Path(s) / "papers.csv").exists()]
     if not present:

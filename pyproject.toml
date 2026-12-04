@@ -70,12 +70,11 @@ mme-classify = "Classification.cli:main"
 mme-ml-export = "MLDataset.cli:main"
 mme-dois = "WebScraping.Fetch_DOIs.get_dois:main"
 mme-eval = "Evaluation.cli:main"
-mme-release = "Release.cli:main"
 
 [tool.setuptools.packages.find]
 # The packages live in three folders of the repository: core/ (the pipeline), export/ and app/.
 where = ["core", "export", "app"]
-include = ["LocalExtraction*", "WebScraping*", "SelectingTopMaterial*", "Classification*", "Evaluation*", "Release*", "MLDataset*", "mme_gui*",
+include = ["LocalExtraction*", "WebScraping*", "SelectingTopMaterial*", "Classification*", "Evaluation*", "MLDataset*", "mme_gui*",
            "mme_home*"]
 exclude = ["*.tests", "*.tests.*", "tests", "tests.*"]
 

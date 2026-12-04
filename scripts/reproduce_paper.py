@@ -4,7 +4,7 @@
     python scripts/reproduce_paper.py [--data DIR ...] [--gold FILE] [--tool NAME=CSV ...] [--out DIR]
 
 From the results folders (default: LocalExtraction/local_output and WebScraping/web_output of ~/MoukhlijMatExtract,
-whichever exist; or the databases of a release) it writes, into paper/ (or --out):
+whichever exist; or any databases given with --data) it writes, into paper/ (or --out):
 
   tables/database_summary.csv   values, unique measurements, papers and materials of each property
   tables/duplicates.csv         the values counted more than once (repeated in a paper, quoted by another)
@@ -77,7 +77,7 @@ def environment(inputs: Sequence[Path], gold: Optional[Path]) -> Dict:
         files[gold.name] = sha256(gold)
     return {
         "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "commit": _git("rev-parse", "HEAD") or os.environ.get("MME_COMMIT", ""),  # (the Docker image has no .git)
+        "commit": _git("rev-parse", "HEAD"),
         "uncommitted_changes": bool(_git("status", "--porcelain", "--untracked-files=no")),
         "python": sys.version.split()[0], "platform": platform.platform(), "machine": platform.machine(),
         "requirements_lock_sha256": sha256(lock) if lock.is_file() else "",

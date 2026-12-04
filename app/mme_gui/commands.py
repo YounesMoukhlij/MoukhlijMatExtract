@@ -7,7 +7,7 @@
     mme commands --markdown --output docs/COMMANDS.md     the same, as the reference document of the project
     mme <part> [options]      runs that part: mme local …, mme web run …, mme rank …, mme eval score …
 
-The parts: gui, local, web, dois, rank, classify, eval, release (the mme-* commands, without the "mme-"). The list
+The parts: gui, local, web, dois, rank, classify, eval, ml-export (the mme-* commands, without the "mme-"). The list
 of commands and their options come from manual.py, which asks each command for its own --help: what is printed
 here is what the installed program does."""
 
@@ -32,7 +32,6 @@ PARTS = {
     "rank": ("SelectingTopMaterial", ()),
     "classify": ("Classification", ()),
     "eval": ("Evaluation", ()),
-    "release": ("Release", ()),
     "ml-export": ("MLDataset", ()),
 }
 DOCS = "https://github.com/YounesMoukhlij/MoukhlijMatExtract/tree/main/docs"

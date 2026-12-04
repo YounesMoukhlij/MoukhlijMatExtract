@@ -4,7 +4,7 @@
 Written to Evaluation/gold_standard/<name>/:
   - gold.csv              every reference value, one per row: what a person found in the paper (correct and partly
                           correct extractions, corrected; values the program missed). The sentence is kept only for
-                          papers whose licence allows sharing (CC BY …), as mme-release does
+                          papers whose licence allows sharing (CC BY, CC0, public domain)
   - papers.csv            the papers annotated: DOI, title, year, licence, how many reference values, annotator
   - annotation_guide.md   how the values were judged: the evaluation protocol and the workbook's Guide sheet
   - agreement.json        Cohen's kappa and the F1 of two annotators (when a second workbook is given)
@@ -92,7 +92,7 @@ def _missed_pages(workbook: Path) -> Dict[Tuple[str, str, str], str]:
 
 def rows(annotation, workbook: Path, licenses: Dict[str, Tuple[str, str]]) -> Tuple[List[Dict], List[Dict], int]:
     """The rows of gold.csv and papers.csv, and how many sentences were withheld."""
-    from Release.release import shareable
+    from .legal import shareable
     papers = pd.read_excel(workbook, sheet_name="Papers", dtype=str).fillna("")
     papers = papers[papers["paper_id"].isin(annotation.done)]
     values = pd.read_excel(workbook, sheet_name="Values", dtype=str).fillna("")
@@ -237,7 +237,7 @@ def export(workbook: Path, out: Path, second: Optional[Path] = None, name: Optio
     annotation = read_annotation(workbook)
     if not annotation.done:
         raise AnnotationError(f"No paper of {workbook} is marked done yet: annotate some papers first.")
-    from Release.release import licenses_of
+    from .legal import licenses_of
     licenses = licenses_of(database_folders(annotation, sources))
     name = name or workbook.stem
     folder = Path(out) / name

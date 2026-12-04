@@ -48,7 +48,7 @@ INTEGRITY = (
     "Provenance: every PDF has a record beside it — source, URL, licence, retrieval date and SHA-256 checksum.",
     "Records of runs: each extraction, ranking, classification and evaluation adds to run_manifest.json its "
     "settings, the software versions and the checksum of every file it wrote.",
-    "Release: a published dataset leaves out every paper whose source is not recorded or not lawful.",
+    "Evaluation: papers are drawn for annotation only among those whose legal source is recorded.",
 )
 
 

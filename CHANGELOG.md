@@ -177,6 +177,15 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
   of the documents. The step-by-step guide and every option stay in `docs/MANUAL.md` and `docs/COMMANDS.md`. Links
   to the documents are absolute, so they work on PyPI too.
 
+### Removed
+
+- **The release command (`mme-release`, `make release`) and the Docker image (`Dockerfile`, `make paper-docker`).**
+  Neither is needed to extract, rank, classify, export or evaluate, and the pinned `requirements.lock`
+  (`make install-locked`) gives the exact environment. The check that only papers with a recorded legal copy are
+  drawn for annotation, with its refusal of shadow-library copies, moved to `Evaluation/legal.py`, as did the licence
+  test of the gold standard; the run-manifest and data-dictionary tests moved to `LocalExtraction/tests/`.
+  The package now installs nine commands.
+
 ### Fixed
 
 - **A search started again showed 15 % where it had stopped at 78 %.** Nothing was searched twice (every finished

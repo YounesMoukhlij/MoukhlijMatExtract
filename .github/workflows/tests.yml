@@ -91,7 +91,7 @@ jobs:
           HOME: ${{ runner.temp }}/home
         run: |
           mkdir -p "$HOME"
-          for command in mme-gui mme-local mme-web mme-dois mme-rank mme-classify mme-eval mme-release; do
+          for command in mme-gui mme-local mme-web mme-dois mme-rank mme-classify mme-eval; do
             "$RUNNER_TEMP/clean/bin/$command" --version
             "$RUNNER_TEMP/clean/bin/$command" --help > /dev/null
           done

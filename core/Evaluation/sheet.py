@@ -287,9 +287,9 @@ def _as_number(text: str) -> Optional[float]:
 
 
 def _legal_only(databases: Sequence[Database], log: Optional[Path] = None) -> int:
-    """Keeps in each database only the papers mme-release would publish (a legal copy recorded, or the
-    authors' own PDFs); returns how many were left out."""
-    from Release.release import origins_of
+    """Keeps in each database only the papers with a legal copy recorded (or the user's own PDFs, part 1);
+    returns how many were left out."""
+    from .legal import origins_of
     origins = origins_of([db.folder for db in databases], log)
     left_out = 0
     for db in databases:

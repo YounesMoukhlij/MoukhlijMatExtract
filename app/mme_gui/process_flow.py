@@ -99,9 +99,6 @@ STEPS: Tuple[Step, ...] = (
     Step("benchmark", "measure", "Benchmark · gold standard", "Terminal: mme-eval benchmark · mme-eval gold",
          "MME against a keyword baseline and other tools; the annotated papers as a public dataset.",
          "Shows it beats simpler methods, and gives others a reference set to cite."),
-    Step("release", "share", "Release the dataset", "Terminal: make release",
-         "The databases, ranking and classification, licence-checked, with a datasheet and checksums.",
-         "Upload the .zip to Zenodo and cite the dataset by its DOI."),
     Step("paper", "share", "Every table and figure", "Terminal: make paper",
          "Makes the article's tables and figures again from the data, the environment recorded.",
          "Reproducibility: a reviewer runs one command and gets your numbers."),
@@ -115,13 +112,12 @@ NODES: Dict[str, Tuple[int, int]] = {
     "review": (1, 410), "download": (2, 410), "extract": (3, 410),
     "verify": (0, 660), "rank": (1, 660), "classify": (2, 660), "ml": (3, 660),
     "evaluate": (0, 826), "score": (2, 826), "benchmark": (3, 826),
-    "release": (0, 990), "paper": (2, 990),
+    "paper": (2, 990),
 }
 PLACES: Dict[str, Tuple[int, int, int, str, str]] = {
     "database": (0, 3, 535, "Your database",
                  "LocalExtraction/local_output · WebScraping/web_output_<job> — see it with “Results…”"),
     "annotate": (1, 1, 826, "You annotate", "correct / partly / wrong, and the values missed"),
-    "zenodo": (1, 1, 990, "Zenodo deposit", "the dataset, citable by DOI"),
     "article": (3, 3, 990, "The article", "every number reproducible"),
 }
 EDGES: Tuple[Tuple[str, str], ...] = (
@@ -131,7 +127,7 @@ EDGES: Tuple[Tuple[str, str], ...] = (
     ("local", "database"), ("extract", "database"),
     ("database", "verify"), ("database", "rank"), ("database", "classify"), ("classify", "ml"),
     ("evaluate", "annotate"), ("annotate", "score"), ("score", "benchmark"),
-    ("release", "zenodo"), ("paper", "article"),
+    ("paper", "article"),
 )
 LANES = (("start", 22, 170), ("build", 188, 605), ("use", 623, 760), ("measure", 778, 922), ("share", 940, 1086))
 HEIGHT = 1100

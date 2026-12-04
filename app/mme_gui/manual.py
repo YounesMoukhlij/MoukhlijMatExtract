@@ -79,8 +79,6 @@ COMMANDS: List[Command] = [
             "the annotated papers as a public gold-standard dataset", "make eval-gold"),
     Command("mme-eval reference", "Evaluation", ("reference",), "Evaluation",
             "recall against curated databases (OBELiX, Liverpool)", "make eval-reference"),
-    Command("mme-release", "Release", (), "Release",
-            "the dataset, ready to deposit (Zenodo)", "make release"),
 ]
 
 # "§ " heading, "• " bullet, "$ " a command to type, "| " a fixed-width line, blank line a gap.
@@ -113,7 +111,6 @@ $ mme-classify --force                   classify again even when nothing change
 $ mme-eval sheet --papers 60             draw 60 papers to annotate (accuracy of the extraction)
 $ mme-eval score                         precision, recall, F1 from the annotated workbook
 $ mme-eval benchmark --tool CDE=cde.csv  MME against a keyword baseline and another tool, side by side
-$ mme-release                            the dataset in one .zip, ready for Zenodo
 $ mme commands                           every option of every command (docs/COMMANDS.md)
 """
 

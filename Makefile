@@ -77,9 +77,6 @@ EVAL_GOLD_OPTS = $(call opt,GOLD,--gold) $(call opt,SECOND,--second) $(call opt,
 EVAL_REF_OPTS = $(call list,DB,--db) $(call switch,NO_FETCH,--no-fetch) $(call opt,LIMIT,--limit) \
               $(call switch,REFRESH,--refresh) $(call opt,WORKERS,--workers) $(call list,PREDICTIONS,--predictions) \
               $(call opt,AGAINST,--against)
-RELEASE_OPTS = $(call list,SOURCE,--source) $(call list,WITH,--with) $(call switch,NO_RESULTS,--no-results) \
-              $(call opt,OUT,--out) $(call switch,KEEP_TEXT,--keep-text) $(call opt,FINISH,--finish) \
-              $(call switch,KEEP_UNRECORDED,--keep-unrecorded)
 PAPER_OPTS  = $(call list,DATA,--data) $(call opt,GOLD,--gold) $(foreach t,$(TOOL),--tool $(call quote,$(t))) \
               $(call opt,OUT,--out)
 TEST_OPTS   = $(if $(call given,K),-k $(call quote,$(K))) $(call switch,VERBOSE,-v) $(call switch,FAST,-x) \
@@ -151,7 +148,7 @@ help:
 	@echo "Evaluation — how accurate is the extraction? (python -m Evaluation)"
 	@echo "  make eval-sheet     draw papers at random, write the workbook to annotate (Evaluation/annotation.xlsx)"
 	@echo "                      SOURCE='<folder> <folder>' PAPERS=<n, default 60> SEED=<n> OUT=<file.xlsx> FORCE=1"
-	@echo "                      ALL_PAPERS=1 (draw from every paper, not only those mme-release would publish)"
+	@echo "                      ALL_PAPERS=1 (draw from every paper, not only those with a recorded legal copy)"
 	@echo "  make eval-score     precision, recall, F1 (95 % intervals), calibration, errors -> Evaluation/scores/"
 	@echo "                      GOLD=<annotated.xlsx> SOURCE='<folder> ...' (score a newer run) OUT=<folder> SEED=<n>"
 	@echo "                      PREDICTIONS='<other_tool.csv> ...' (other tools scored the same way, compared side by side)"
@@ -166,19 +163,12 @@ help:
 	@echo "                      DB='obelix liverpool' NO_FETCH=1 LIMIT=<papers> REFRESH=1 WORKERS=<n>"
 	@echo "                      PREDICTIONS='<other_tool.csv> ...' (other tools scored the same way, side by side)"
 	@echo ""
-	@echo "Release — the dataset, ready to deposit (python -m Release)"
-	@echo "  make release        databases + ranking + classification, license-checked, with datasheet and SHA256SUMS -> Release/"
-	@echo "                      SOURCE='<folder> ...' WITH='<folder> ...' NO_RESULTS=1 OUT=<folder> KEEP_TEXT=1"
-	@echo "                      KEEP_UNRECORDED=1 (keep papers with no record of a legal copy: private copies only)"
-	@echo "  make release FINISH=<release folder>    after completing its README: SHA256SUMS and .zip again"
-	@echo ""
 	@echo "The article — every table and figure made again from the data (scripts/reproduce_paper.py)"
 	@echo "  make paper          tables, figures, ranking, classification, scores, benchmark + environment -> paper/"
 	@echo "                      DATA='<folder> ...' GOLD=<annotated.xlsx> TOOL='NAME=file.csv ...' OUT=<folder>"
-	@echo "  make paper-docker   the same inside the pinned Docker image (Dockerfile; needs Docker)"
 	@echo ""
 	@echo "Each command's own help: make gui-help, local-help, local-gui-help, web-help, web-gui-help, doi-help,"
-	@echo "rank-help, rank-gui-help, classify-help, classify-gui-help, eval-help, release-help, mme-help"
+	@echo "rank-help, rank-gui-help, classify-help, classify-gui-help, eval-help, mme-help"
 	@echo "Installed without this folder: the same commands as mme <part> …  (mme help, mme commands)"
 
 # ---- Set up and look after ------------------------------------------------------------------------
@@ -330,17 +320,9 @@ eval-agree:
 	@test -n "$(FIRST)" -a -n "$(SECOND)" || { echo "make eval-agree FIRST=<a.xlsx> SECOND=<b.xlsx>"; exit 2; }
 	$(PYTHON) -m Evaluation agree $(call quote,$(FIRST)) $(call quote,$(SECOND))
 
-# ---- Release ----------------------------------------------------------------------------------------
-release:
-	$(PYTHON) -m Release $(RELEASE_OPTS)
-
 # ---- The article ------------------------------------------------------------------------------------
 paper:
 	$(PYTHON) scripts/reproduce_paper.py $(PAPER_OPTS)
-
-paper-docker:
-	docker build --build-arg MME_COMMIT=$$(git rev-parse HEAD 2>/dev/null) -t moukhlijmatextract .
-	docker run --rm -v "$$HOME/MoukhlijMatExtract:/data/MoukhlijMatExtract" moukhlijmatextract
 
 # ---- Each command's own help ------------------------------------------------------------------------
 gui-help:
@@ -368,8 +350,6 @@ eval-help:
 	 $(PYTHON) -m Evaluation score --help; echo; $(PYTHON) -m Evaluation agree --help; echo; \
 	 $(PYTHON) -m Evaluation benchmark --help; echo; $(PYTHON) -m Evaluation gold --help; echo; \
 	 $(PYTHON) -m Evaluation reference --help
-release-help:
-	@$(PYTHON) -m Release --help
 mme-help:
 	@$(PYTHON) -m mme_gui.commands --help
 
@@ -378,10 +358,10 @@ mme-help:
         doi web web-check web-fetch web-extract \
         web-dois web-gui coverage update rank rank-gui classify classify-gui gui-help local-help local-gui-help web-help \
         web-gui-help doi-help rank-help rank-gui-help classify-help classify-gui-help eval-sheet eval-score \
-        eval-agree eval-benchmark eval-gold eval-reference eval-help release release-help paper paper-docker
+        eval-agree eval-benchmark eval-gold eval-reference eval-help paper
 
 # Every target that runs the program first makes sure .venv knows the package as it is now ($(STAMP)).
-test demo dictionary commands manual gui local local-rebuild local-gui local-cathode local-anode doi web web-check web-fetch web-extract web-dois web-gui coverage update web-cathode web-anode rank rank-gui rank-cathode rank-anode classify classify-gui eval-sheet eval-score eval-reference eval-agree eval-benchmark eval-gold release paper: | $(STAMP)
+test demo dictionary commands manual gui local local-rebuild local-gui local-cathode local-anode doi web web-check web-fetch web-extract web-dois web-gui coverage update web-cathode web-anode rank rank-gui rank-cathode rank-anode classify classify-gui eval-sheet eval-score eval-reference eval-agree eval-benchmark eval-gold paper: | $(STAMP)
 
 # ---- 5 · ML datasets ----------------------------------------------------------------------------------
 ml-export:  ## a dataset for machine learning: make ml-export FAMILY=garnet TARGET=Ea COMPONENT=bulk ORIGIN=experimental

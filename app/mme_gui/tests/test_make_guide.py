@@ -43,8 +43,8 @@ class ContentTests(unittest.TestCase):
         for a, b in guide.EDGES:
             self.assertIn(a, steps)
             self.assertIn(b, steps)
-        # the flow reaches its two ends: the deposit and the article
-        self.assertIn(("release", "zenodo"), guide.EDGES)
+        # the flow reaches its two ends: the deposit of the gold standard and the article
+        self.assertIn(("eval-gold", "zenodo"), guide.EDGES)
         self.assertIn(("paper", "article"), guide.EDGES)
 
 
@@ -85,7 +85,6 @@ class WindowTests(unittest.TestCase):
             self.assertIn(f"make {command.target}\n", listing)
         self.win.search.set("zenodo")
         found = self.win.listing.get("1.0", "end")
-        self.assertIn("make release", found)
         self.assertIn("make eval-gold", found)
         self.assertNotIn("make rank\n", found)
 

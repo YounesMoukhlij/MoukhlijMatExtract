@@ -51,7 +51,7 @@ and builds a **structured, traceable database of their ion-transport data**. The
 | **Context of each value** | material (formula and parsed composition), temperature, pressure, transport component (bulk / grain boundary / total / surface), measured or computed, the paper's own result or a cited one, mobile ion, kind of energy |
 | **Provenance** | paper, page, section, sentence, table row and column, or figure caption, for **every** value |
 | **Inputs** | your own PDFs, and/or papers found on the web from **25 search sources** and downloaded from **17 legal copy sources** |
-| **Outputs** | CSV, Excel and JSON databases; per-component rankings with an HTML report; one database per structure class; ML-ready datasets; a release folder ready for Zenodo |
+| **Outputs** | CSV, Excel and JSON databases; per-component rankings with an HTML report; one database per structure class; ML-ready datasets |
 | **Quality control** | `needs_check` and `confidence` on every value, plausibility ranges, duplicate detection, a Verify tab for checking by hand, and a full evaluation suite (precision, recall, F1, benchmark, gold standard) |
 | **Interfaces** | a desktop application (Tkinter) with a window per part, and ten terminal commands with the same options |
 | **Platforms** | macOS, Linux and Windows, Python 3.11 to 3.13, tested on each by continuous integration |
@@ -128,7 +128,7 @@ flowchart LR
     DB --> C["4 · Classification<br/>mme-classify"]
     C --> M["5 · ML datasets<br/>mme-ml-export"]
     DB --> V["Evaluation<br/>mme-eval"]
-    DB --> P["Release · paper<br/>mme-release, make paper"]
+    DB --> P["The article's tables and figures<br/>make paper"]
     R --> R2(["Ranked materials<br/>+ HTML report"])
     C --> C2(["One database<br/>per class"])
     M --> M2(["dataset.csv<br/>+ datasheet"])
@@ -144,7 +144,6 @@ flowchart LR
 | 4 | **Classification** | `mme-classify` | one or more databases | one database per crystal-structure type, per structure family, and per property branch |
 | 5 | **ML datasets** | `mme-ml-export` | a class of part 4, or a database | `dataset.csv` (one row per material), every value behind it, a datasheet |
 | — | **Evaluation** | `mme-eval` | a database and a person's checks | precision, recall and F1 with intervals; recall against curated databases; benchmark; gold standard |
-| — | **Release** | `mme-release` | every result | one license-checked folder and `.zip`, with datasheet and checksums |
 
 Every part runs from its own window or from the terminal. A part never redoes finished work: it skips a PDF already
 extracted, a search run in the last 30 days, or a ranking whose inputs did not change. Each part has a switch to redo
@@ -346,13 +345,12 @@ that:
 
 - **Exact environment.**
   - `requirements.lock` pins every package version (`make install-locked`).
-  - A **Dockerfile** pins the same environment, with Tesseract.
 - **How each result was made.** Every run appends to `run_manifest.json` in its results folder:
   - the command and settings;
   - the version and git commit;
   - the language model, Tesseract, Python and package versions;
   - the counts, and the rows and SHA-256 of every file written.
-- **The article, made again from the data.** `make paper` (or `make paper-docker`) rebuilds every table and figure
+- **The article, made again from the data.** `make paper` rebuilds every table and figure
   into `~/MoukhlijMatExtract/paper/`, with fixed seeds:
   - the database summary and the duplicates;
   - the figures;
@@ -360,14 +358,6 @@ that:
   - the scores and the benchmark.
 
   `environment.json` records the commit, the package versions, the lock hash and the input checksums.
-- **The dataset, ready to deposit.** `mme-release` writes one folder and one `.zip`. It holds:
-  - every value and bibliographic field;
-  - the text quoted from papers, only where their license allows (CC BY, CC0, public domain);
-  - the data dictionary, the run manifests and the lock file;
-  - a datasheet and `SHA256SUMS`.
-
-  Papers without a record of a legal source are left out and listed in `excluded.csv`. Zenodo gives the archive a
-  DOI.
 - **A worked example.** `make demo` takes two CC BY papers through extraction, ranking and classification, offline,
   in about a minute. A test checks that the values stay the same.
 
@@ -423,7 +413,6 @@ The terminal gives the same parts with the same options:
 | `mme-classify` | 4 · classify by structure and property |
 | `mme-ml-export` | 5 · a dataset for machine learning |
 | `mme-eval` | measure the accuracy |
-| `mme-release` | the dataset, ready to deposit |
 
 `mme-local`, `mme-web`, `mme-rank`, `mme-classify` and `mme-ml-export` open their own window with `gui` (for example
 `mme-rank gui`). Add `--help` to any command for its options. From the source code, `make help` lists every `make` shortcut.
@@ -461,7 +450,7 @@ make gui
 On Windows, run the steps of `make install` by hand: `pip install -r requirements.txt`, then `pip install -e .`, then
 the spaCy model.
 
-**For an exact reproduction:** `make install-locked`, or the Docker image (`make paper-docker`).
+**For an exact reproduction:** `make install-locked`.
 
 ---
 
@@ -482,7 +471,6 @@ mme-rank --open                             # 3 · rank, and open the HTML repor
 mme-classify                                # 4 · classify
 mme-ml-export --family garnet --target Ea --component bulk --origin experimental   # 5 · an ML dataset
 mme-eval sheet && mme-eval score            # measure the accuracy (after annotating the workbook)
-mme-release                                 # the dataset, ready for Zenodo
 ```
 
 Cathodes and anodes use their own job file and database, for example
@@ -512,7 +500,6 @@ it on first start; **Restore the job files** brings back a missing one without t
 ├── Classification/               crystal_structure/, structure_families/, by_property/
 ├── Ready for ML/                 the ML datasets
 ├── Evaluation/                   annotation workbooks, scores, benchmark, gold standard
-├── Release/                      the datasets ready to deposit
 └── paper/                        every table and figure of the article (make paper)
 ```
 
@@ -539,8 +526,7 @@ MoukhlijMatExtract/
 │   ├── Classification/           4 · Sort them by structure type, family and property
 │   └── Evaluation/               accuracy: annotation sheet, scores, benchmark, gold standard
 ├── export/
-│   ├── MLDataset/                5 · Datasets for machine learning
-│   └── Release/                  the dataset ready to deposit (Zenodo), with legal checks
+│   └── MLDataset/                5 · Datasets for machine learning
 ├── app/
 │   ├── mme_gui/                  the desktop application: main window, manual, process flow
 │   └── mme_home/                 creates ~/MoukhlijMatExtract on first start
@@ -551,8 +537,8 @@ MoukhlijMatExtract/
 │   └── paper/                    the article (paper.md, paper.bib), methodology, data descriptor
 ├── scripts/                      reproduce_paper.py (make paper), audit and job-file tools
 ├── Makefile                      every task in one word: make install, demo, test, paper …
-├── requirements.lock · Dockerfile  the exact environment
-├── pyproject.toml                the package and its ten commands (mme, mme-local, mme-web …)
+├── requirements.lock           the exact environment
+├── pyproject.toml                the package and its nine commands (mme, mme-local, mme-web …)
 ├── CITATION.cff · .zenodo.json   how to cite it, and its archive record
 └── .github/workflows/            the tests on every push, and publishing to PyPI
 ```
@@ -590,8 +576,7 @@ The folder names inside `core/`, `export/` and `app/` are the Python packages (`
 make install-locked   # the exact package versions of the article (requirements.lock)
 make test             # the whole test suite
 make demo             # two CC BY papers → database, ranking, classes (compare with resources/examples/expected_values.csv)
-make paper PAPER_OPTS="--data <unzipped dataset>"   # every table and figure of the article, from the deposited data
-                                                    # (make paper-docker: the same in the pinned Docker image)
+make paper PAPER_OPTS="--data <results folder>"     # every table and figure of the article, from the databases
 ```
 
 **From a claim of the article to the code and its test:**
@@ -609,7 +594,7 @@ make paper PAPER_OPTS="--data <unzipped dataset>"   # every table and figure of 
 | Materials are ranked by fixed criteria | [selection.py](core/SelectingTopMaterial/selection.py), [criteria.toml](core/SelectingTopMaterial/criteria.toml) | [core/SelectingTopMaterial/tests/](core/SelectingTopMaterial/tests/) |
 | Materials are sorted by structure and family | [classify.py](core/Classification/classify.py), [branches.py](core/Classification/branches.py) | [core/Classification/tests/](core/Classification/tests/) |
 | The accuracy figures | [score.py](core/Evaluation/score.py), [compare.py](core/Evaluation/compare.py), [benchmark.py](core/Evaluation/benchmark.py), [baseline.py](core/Evaluation/baseline.py), [reference.py](core/Evaluation/reference.py) | [core/Evaluation/tests/](core/Evaluation/tests/) |
-| The released dataset holds only legally obtained papers | [release.py](export/Release/release.py) (papers without a legal source go to `excluded.csv`) | [export/Release/tests/](export/Release/tests/) |
+| Papers are annotated only from legally obtained copies | [legal.py](core/Evaluation/legal.py) | [core/Evaluation/tests/test_legal.py](core/Evaluation/tests/test_legal.py) |
 | The article's tables and figures | [scripts/reproduce_paper.py](scripts/reproduce_paper.py) | [core/LocalExtraction/tests/test_demo.py](core/LocalExtraction/tests/test_demo.py) (the demo's values) |
 
 **Read next:** [docs/paper/methodology.md](docs/paper/methodology.md) (the method),
@@ -623,7 +608,7 @@ make paper PAPER_OPTS="--data <unzipped dataset>"   # every table and figure of 
 The test suite has about 940 tests. They cover:
 - the extraction rules, on real sentences and tables;
 - every source adapter and every shipped job file;
-- the ranking, the classification, the ML export, the evaluation and the release;
+- the ranking, the classification, the ML export and the evaluation;
 - every window, which a harness opens, clicks through, and checks for cut-off text and contrast in light and dark
   mode.
 
@@ -676,5 +661,5 @@ WARRANTY.
 The AGPL is required because MME reads PDFs with [PyMuPDF](https://pymupdf.readthedocs.io), which is AGPL-3.0. Every
 other dependency is permissive (MIT, BSD, Apache-2.0).
 
-The license covers the software, not the data it extracts. What a released dataset may hold, and under which terms,
-is set out in its own README (see `mme-release`).
+The license covers the software, not the data it extracts. Text quoted from a paper keeps that paper's own licence:
+share it only where the licence allows (CC BY, CC0, public domain).

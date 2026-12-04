@@ -20,8 +20,7 @@ class ContentTests(unittest.TestCase):
         for a, b in flow.EDGES:
             self.assertIn(a, known)
             self.assertIn(b, known)
-        self.assertIn(("release", "zenodo"), flow.EDGES)   # the ends of the process
-        self.assertIn(("paper", "article"), flow.EDGES)
+        self.assertIn(("paper", "article"), flow.EDGES)   # the end of the process
 
     def test_each_step_says_where_what_and_why(self):
         for step in flow.STEPS:

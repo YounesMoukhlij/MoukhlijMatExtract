@@ -190,20 +190,13 @@ COMMANDS: Tuple[MakeCommand, ...] = (
                 "A second, independent accuracy figure that needs no annotation by hand.", "make eval-reference",
                 "AGAINST= DB= NO_FETCH=1 LIMIT= REFRESH=1 WORKERS= PREDICTIONS="),
     # 5 · Share and publish
-    MakeCommand("release", "share", "The databases, the ranking and the classification in one folder and .zip, "
-                "licence-checked (only legal copies), with a datasheet and SHA256SUMS, into Release/.",
-                "To deposit the dataset on Zenodo and cite it by DOI in the article.", "make release",
-                "SOURCE= WITH= NO_RESULTS=1 OUT= KEEP_TEXT=1 FINISH="),
     MakeCommand("paper", "share", "Makes every table and figure of the article again from the data, with the "
                 "environment recorded (environment.json) and RESULTS.md, into paper/.",
                 "Reproducibility: a reviewer runs one command and gets your numbers. Run it before submitting.",
                 "make paper", "DATA= GOLD= TOOL= OUT="),
-    MakeCommand("paper-docker", "share", "The same as make paper, inside the pinned Docker image.",
-                "The strongest reproducibility: the same operating system and packages on any computer.",
-                "make paper-docker"),
     # Look after the project
     MakeCommand("lock", "care", "Writes requirements.lock: the exact package versions of this environment.",
-                "Before a release: it freezes the environment your results were made with.", "make lock"),
+                "Before sharing results: it freezes the environment they were made with.", "make lock"),
     MakeCommand("commands", "care", "Rewrites docs/COMMANDS.md: every command with all of its options.",
                 "After changing an option: the documentation stays exact.", "make commands"),
     MakeCommand("manual", "care", "Prints every command at a glance, with the typical runs (= mme help).",
@@ -227,7 +220,6 @@ COMMANDS: Tuple[MakeCommand, ...] = (
     _help("classify-help", "the classification"),
     _help("classify-gui-help", "the classification's window"),
     _help("eval-help", "the evaluation commands"),
-    _help("release-help", "the release"),
     _help("mme-help", "the mme command"),
 )
 BY_TARGET: Dict[str, MakeCommand] = {c.target: c for c in COMMANDS}
@@ -244,7 +236,7 @@ NODES: Dict[str, Tuple[int, int]] = {
     "rank": (0, 690), "classify": (1, 690), "ml-export": (2, 690),
     "eval-sheet": (0, 900), "eval-score": (2, 900), "eval-benchmark": (3, 900),
     "eval-reference": (0, 1035), "eval-agree": (1, 1035), "eval-gold": (2, 1035),
-    "release": (0, 1215), "paper": (2, 1215),
+    "paper": (2, 1215),
 }
 # What each box says under its command.
 SHORT: Dict[str, str] = {
@@ -256,7 +248,7 @@ SHORT: Dict[str, str] = {
     "ml-export": "a clean dataset for ML", "eval-sheet": "papers drawn → a workbook",
     "eval-score": "precision · recall · F1", "eval-benchmark": "MME vs baseline and tools",
     "eval-reference": "recall vs curated databases", "eval-agree": "two annotators: kappa",
-    "eval-gold": "the public gold standard", "release": "the dataset, licence-checked",
+    "eval-gold": "the public gold standard",
     "paper": "every table and figure",
 }
 CHIPS: Dict[str, Tuple[str, ...]] = {
@@ -264,14 +256,14 @@ CHIPS: Dict[str, Tuple[str, ...]] = {
     "local": ("local-gui", "local-rebuild", "local-cathode", "local-anode"),
     "web": ("web-gui", "web-fetch", "web-extract", "web-dois", "web-cathode", "web-anode"),
     "rank": ("rank-gui", "rank-cathode", "rank-anode"),
-    "classify": ("classify-gui",), "ml-export": ("ml-gui",), "paper": ("paper-docker",),
+    "classify": ("classify-gui",), "ml-export": ("ml-gui",),
 }
 # Steps that are not commands: what you do by hand, and what the commands make.
 PLACES: Dict[str, Tuple[int, int, int, str, str]] = {  # key -> (column, last column, y, title, line)
     "database": (0, 3, 575, "Your database",
                  "LocalExtraction/local_output · WebScraping/web_output_<job> — one table per property"),
     "annotate": (1, 1, 900, "You annotate", "mark each value correct, partly or wrong; add the missed ones"),
-    "zenodo": (1, 1, 1215, "Zenodo deposit", "the dataset and the gold standard, citable by DOI"),
+    "zenodo": (1, 1, 1215, "Zenodo deposit", "the gold standard, citable by DOI"),
     "article": (3, 3, 1215, "The article", "every number reproducible"),
 }
 EDGES: Tuple[Tuple[str, str], ...] = (
@@ -281,12 +273,12 @@ EDGES: Tuple[Tuple[str, str], ...] = (
     ("database", "rank"), ("database", "classify"), ("classify", "ml-export"),
     ("eval-sheet", "annotate"), ("annotate", "eval-score"),
     ("eval-score", "eval-benchmark"), ("annotate", "eval-agree"), ("annotate", "eval-gold"),
-    ("eval-gold", "zenodo"), ("release", "zenodo"), ("paper", "article"), ("eval-benchmark", "article"),
+    ("eval-gold", "zenodo"), ("paper", "article"), ("eval-benchmark", "article"),
 )
 LANES = (("setup", 22, 205), ("build", 222, 640), ("use", 658, 840), ("measure", 858, 1150), ("share", 1168, 1330))
 CARE = ("commands", "manual", "dictionary", "version", "clean", "help")
 HELPS = ("gui-help", "local-help", "local-gui-help", "web-help", "web-gui-help", "doi-help", "rank-help",
-         "rank-gui-help", "classify-help", "classify-gui-help", "eval-help", "release-help", "mme-help")
+         "rank-gui-help", "classify-help", "classify-gui-help", "eval-help", "mme-help")
 CARE_TOP = 1348
 HEIGHT = 1540
 
