@@ -43,6 +43,21 @@ class BaselineTests(unittest.TestCase):
             self.assertEqual(found[0].material, material, text)
             self.assertAlmostEqual(found[0].value, value, delta=value * 1e-6, msg=text)
 
+    def test_a_conductivity_is_ionic_or_electronic_by_the_nearest_word_before_it(self):
+        cases = [("The electronic conductivity of Li7La3Zr2O12 is 1.2 × 10−8 S cm−1.",
+                  [("electronic_conductivity", 1.2e-8)]),
+                 ("Its ionic conductivity is 1e-3 S/cm and its electronic conductivity 2e-9 S/cm.",
+                  [("ionic_conductivity", 1e-3), ("electronic_conductivity", 2e-9)]),
+                 ("A conductivity of 3 × 10−9 S cm−1 shows that it is an electronic insulator.",
+                  [("electronic_conductivity", 3e-9)]),
+                 ("The total conductivity reached 0.5 mS/cm.", [("ionic_conductivity", 5e-4)]),
+                 ("Li-ion conductivity of 1.1 mS cm−1 at 25 °C.", [("ionic_conductivity", 1.1e-3)])]
+        for text, expected in cases:
+            found = [(i.prop, i.value) for i in baseline.find_in_text(text)]
+            self.assertEqual([p for p, _ in found], [p for p, _ in expected], text)
+            for (_, value), (_, wanted) in zip(found, expected):
+                self.assertAlmostEqual(value, wanted, delta=wanted * 1e-6, msg=text)
+
     def test_an_exponent_is_never_read_as_a_value(self):
         for text in ("The conductivity is 10−10–10−12 S cm−1.", "No conductivity was measured.",
                      "The band gap is 3.1 eV."):
