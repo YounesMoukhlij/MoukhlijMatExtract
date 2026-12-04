@@ -55,7 +55,7 @@ and builds a **structured, traceable database of their ion-transport data**. The
 | **Quality control** | `needs_check` and `confidence` on every value, plausibility ranges, duplicate detection, a Verify tab for checking by hand, and a full evaluation suite (precision, recall, F1, benchmark, gold standard) |
 | **Interfaces** | a desktop application (Tkinter) with a window per part, and ten terminal commands with the same options |
 | **Platforms** | macOS, Linux and Windows, Python 3.11 to 3.13, tested on each by continuous integration |
-| **License** | GNU AGPL-3.0-or-later |
+| **License** | GNU AGPL-3.0-or-later, with the author-attribution terms of [`NOTICE`](NOTICE) |
 
 ---
 
@@ -639,7 +639,7 @@ make test K="stop" FAST=1 # a selection, quickly
 | [docs/EVALUATION_PROTOCOL.md](https://github.com/YounesMoukhlij/MoukhlijMatExtract/blob/main/docs/EVALUATION_PROTOCOL.md) | the held-out evaluation, written before the draw |
 | [docs/FAMILIES.md](https://github.com/YounesMoukhlij/MoukhlijMatExtract/blob/main/docs/FAMILIES.md) | the families of solid electrolytes and their job files |
 | [docs/PUBLISHING.md](https://github.com/YounesMoukhlij/MoukhlijMatExtract/blob/main/docs/PUBLISHING.md) | publishing a release |
-| [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | history, how to contribute, community rules |
+| [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | history, bug reports (no outside changes are accepted), community rules |
 
 ---
 
@@ -654,9 +654,17 @@ repository** button on GitHub.
 
 **License.** Copyright © 2026 Younes Moukhlij.
 
-MoukhlijMatExtract is free software: you can redistribute it and/or modify it under the terms of the
-[GNU Affero General Public License](LICENSE), version 3 or (at your option) any later version. It comes WITHOUT ANY
+MoukhlijMatExtract is licensed under the [GNU Affero General Public License](LICENSE), version 3 or (at your option)
+any later version, with the additional terms of [`NOTICE`](NOTICE) that its section 7 permits. It comes WITHOUT ANY
 WARRANTY.
+
+- **The official version is the author's.** It is a professional and academic project: only the author changes
+  this repository and the package on PyPI, and no outside change is accepted ([`CONTRIBUTING.md`](CONTRIBUTING.md)).
+- **The author's name stays with the code.** Every copy keeps `NOTICE`, the copyright notice, the author's name and
+  `CITATION.cff`.
+- **A modified copy must say so.** It is marked as modified, with who changed it and when; it is never presented
+  as the original or as endorsed by the author, and it may not be called MoukhlijMatExtract or MME. Results from a
+  modified copy must say that the program was modified.
 
 The AGPL is required because MME reads PDFs with [PyMuPDF](https://pymupdf.readthedocs.io), which is AGPL-3.0. Every
 other dependency is permissive (MIT, BSD, Apache-2.0).
