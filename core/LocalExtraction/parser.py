@@ -52,6 +52,10 @@ _TABLE_NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _LONG_WORD = re.compile(r"[A-Za-z]{4,}")
 
 
+class DamagedPDF(ValueError):
+    """The file cannot be read as a PDF: damaged, cut short, or not a PDF at all (a web page saved as .pdf)."""
+
+
 class DocumentParser:
     """
     Intelligently parses scientific PDFs.
@@ -77,11 +81,14 @@ class DocumentParser:
         try:
             doc = fitz.open(self.filepath)
         except Exception:  # not a PDF at all (an HTML page saved as .pdf, a file cut short at its start)
-            raise ValueError("it does not open as a PDF — the file is damaged or is not a PDF; download it "
+            raise DamagedPDF("it does not open as a PDF — the file is damaged or is not a PDF; download it "
                              "again") from None
+        if not doc.is_pdf:  # PyMuPDF also opens a web page or a text file saved under .pdf, as a document of its own
+            doc.close()
+            raise DamagedPDF("it is not a PDF (a web page or another file saved under .pdf) — download it again")
         if doc.page_count == 0:
             # A download that stopped part-way: kept out of the database (it would enter it empty).
-            raise ValueError("no page of it can be read — the file is damaged or incomplete; download it again")
+            raise DamagedPDF("no page of it can be read — the file is damaged or incomplete; download it again")
 
         metadata = self._extract_advanced_metadata(doc)
 

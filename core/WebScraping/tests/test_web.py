@@ -35,6 +35,7 @@ from WebScraping.averageScrap.job import (ExtractConfig, FetchConfig, Job, Scree
                      save_env)
 from WebScraping.averageScrap.ledger import (APPROVED, CLOSED, DOWNLOADED, FAILED, REJECTED, SCREENED, Candidate, Ledger)
 from WebScraping.averageScrap.resolve import FetchOption, Resolver
+from LocalExtraction.parser import DamagedPDF
 from WebScraping.averageScrap.sidecar import read_provenance
 from WebScraping.averageScrap.sources.arxiv import ArXiv, build_query, parse_feed
 from WebScraping.averageScrap.sources.openalex import OpenAlex, abstract_from_index, candidate_from_work
@@ -1633,6 +1634,59 @@ class HarvestTests(unittest.TestCase):
         everything = download_log.read(self.job.fetch.folder)
         self.assertIn(first_run, {row["run"] for row in everything})  # the earlier run is kept
         self.assertEqual([row["key"] for row in download_log.last_run(everything)], ["10.1000/shut"])
+
+    def test_a_deleted_pdf_is_downloaded_again_unless_it_was_extracted(self):
+        """download_status.csv: where every paper stands now. A PDF deleted before it was extracted (a damaged one,
+        pointed out by extraction_status.csv) is downloaded again; one extracted already is not."""
+        import csv
+        from LocalExtraction import filestatus
+        from WebScraping.averageScrap import download_log
+        from WebScraping.averageScrap import harvest as module
+        from WebScraping.averageScrap.ledger import EXTRACTED
+        folder = self.job.fetch.folder
+        os.makedirs(folder, exist_ok=True)
+        for key, status in (("10.1000/broken", DOWNLOADED), ("10.1000/done", EXTRACTED), ("10.1000/kept", DOWNLOADED),
+                            ("10.1000/bad", DOWNLOADED), ("10.1000/shut", FAILED)):
+            name = key.replace("/", "_") + ".pdf"
+            self.harvest.ledger.add(Candidate(key=key, doi=key, title=f"Paper {key[8:]}", status=status, decision="yes",
+                                              file=name if status != FAILED else "", error="publisher: HTTP 403",
+                                              attempts=1))
+            if key in ("10.1000/kept", "10.1000/bad"):
+                Path(folder, name).write_bytes(b"%PDF-1.4")
+        status = filestatus.ExtractionStatus(self.harvest.output_dir, folder)
+        status.failed("10.1000_bad.pdf", os.path.join(folder, "10.1000_bad.pdf"), DamagedPDF("cut short"))
+        status.save()
+        with self.assertLogs(level="INFO") as said:
+            self.harvest.write_status()
+        with open(os.path.join(folder, download_log.STATUS_NAME), encoding="utf-8-sig", newline="") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual([(row["key"], row["status"]) for row in rows],
+                         [("10.1000/bad", download_log.DAMAGED), ("10.1000/shut", download_log.MISSED),
+                          ("10.1000/broken", download_log.PDF_DELETED), ("10.1000/kept", download_log.GOT),
+                          ("10.1000/done", download_log.EXTRACTED_GONE)])
+        self.assertIn("Delete the PDF", rows[0]["what_to_do"])
+        self.assertEqual(rows[1]["what_to_do"], by_hand.REASONS[by_hand.BLOCKED])
+        self.assertIn("not downloaded again", rows[-1]["what_to_do"])
+        self.assertIn("1 damaged, 1 not downloaded, 1 PDF deleted, 1 downloaded, 1 extracted, PDF deleted",
+                      "\n".join(said.output))
+
+        tried = []
+
+        def fetch(downloader, candidate):
+            tried.append(candidate.key)
+            name = candidate.key.replace("/", "_") + ".pdf"
+            Path(folder, name).write_bytes(b"%PDF-1.4")
+            return Outcome(candidate.key, DOWNLOADED, service="osti", file=name)
+        os.remove(os.path.join(folder, "10.1000_bad.pdf"))  # the damaged one, deleted by hand
+        with mock.patch.object(module.Downloader, "fetch", autospec=True, side_effect=fetch), \
+                mock.patch.object(self.harvest.watcher, "wait"), mock.patch.object(self.harvest.client, "pause"), \
+                self.assertLogs(level="INFO") as said:
+            self.harvest.fetch()
+        self.assertEqual(sorted(tried), ["10.1000/bad", "10.1000/broken", "10.1000/shut"])
+        self.assertIn("2 downloaded paper(s) whose PDF was deleted", "\n".join(said.output))
+        self.assertIn("1 extracted paper(s) whose PDF was deleted", "\n".join(said.output))
+        self.assertEqual(self.harvest.ledger.get("10.1000/done").status, EXTRACTED)
+        self.assertEqual(self.harvest.ledger.get("10.1000/bad").status, DOWNLOADED)
 
     def test_a_paper_only_semantic_scholar_refused_is_filed_not_held_for_the_rounds(self):
         """Semantic Scholar only adds to what the others find: its “too many requests” alone does not make a paper

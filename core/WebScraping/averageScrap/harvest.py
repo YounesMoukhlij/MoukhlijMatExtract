@@ -726,6 +726,8 @@ class Harvest:
         taken = self.taken_in = by_hand.take_in(self.folder, self.ledger, self.hand_list_path)
         if taken:
             logging.info(f"By hand: {taken} PDF(s) of {self.by_hand_folder} taken in, with their source recorded.")
+        self._mark_extracted()  # a PDF extracted already is never downloaded again, even once deleted
+        self.deleted_pdfs()
         for candidate in self.ledger.all(DOWNLOADED, EXTRACTED):
             logging.info(f"Already fetched: {candidate.key} ({candidate.file or 'in the folder'}) — skipped.")
         watched = {row["item"] for row in self.watcher.pending(DOWNLOAD)}
@@ -742,6 +744,7 @@ class Harvest:
         if not todo:
             logging.info("Nothing to fetch.")
             self.write_hand_list()
+            self.write_status()
             return {DOWNLOADED: 0, CLOSED: 0, FAILED: 0, "waiting": 0}
         logging.info(f"Fetching {len(todo)} paper(s) into {self.folder} ...")
         tried = {c.key for c in todo}
@@ -804,6 +807,7 @@ class Harvest:
         if self.not_entitled:
             logging.warning(NOT_ENTITLED_ADVICE.format(n=self.not_entitled))
         self.write_hand_list()
+        self.write_status()
         self.log_report()
         self.log_pipeline()
         return results
@@ -824,6 +828,44 @@ class Harvest:
     @property
     def hand_list_path(self) -> str:
         return os.path.join(self.folder, HAND_LIST)
+
+    def deleted_pdfs(self) -> int:
+        """The downloaded papers whose PDF was deleted from the papers folder before it was extracted (a damaged one,
+        say, that extraction_status.csv pointed out) are downloaded again: back to approved, their tries counted
+        afresh. The papers already extracted are not: their values are in the database. Returns how many go back."""
+        again = 0
+        for c in self.ledger.all(DOWNLOADED):
+            if os.path.isfile(os.path.join(self.folder, download_log.file_of(c))):
+                continue
+            self.ledger.update(c.key, status=APPROVED, file="", sha256="", source_used="", source_url="",
+                               retrieved_at="", error="", attempts=0)
+            again += 1
+        if again:
+            logging.info(f"{again} downloaded paper(s) whose PDF was deleted from {self.folder} before it was "
+                         "extracted (damaged, say): they are downloaded again.")
+        gone = sum(not os.path.isfile(os.path.join(self.folder, download_log.file_of(c)))
+                   for c in self.ledger.all(EXTRACTED))
+        if gone:
+            logging.info(f"{gone} extracted paper(s) whose PDF was deleted: their values are in the database — not "
+                         "downloaded again.")
+        return again
+
+    @property
+    def status_path(self) -> str:
+        return os.path.join(self.folder, download_log.STATUS_NAME)
+
+    def write_status(self) -> Dict[str, int]:
+        """Writes download_status.csv in the papers folder: where every paper to download stands now
+        (download_log.write_status). A file that cannot be written is said, not fatal."""
+        try:
+            counts = download_log.write_status(self.folder, self.ledger, self.output_dir)
+        except Exception as error:
+            logging.warning(f"The download status could not be written to {self.status_path}: {error}")
+            return {}
+        if counts:
+            logging.info("Every paper's download: " + ", ".join(
+                f"{counts[s]} {s}" for s in download_log.STATUS_ORDER if counts.get(s)) + f" — in {self.status_path}.")
+        return counts
 
     def write_hand_list(self) -> int:
         """Writes every paper the downloads could not get (HAND_LIST, in the papers folder): its link, why it was
@@ -986,6 +1028,7 @@ class Harvest:
             origin="web", lookup=True, domain=self.job.extract.domain)
         added = pipeline.execute(max_workers=max_workers, stop_event=stop_event, progress_callback=progress_callback)
         self._mark_extracted()
+        self.write_status()
         return added
 
     def _mark_extracted(self) -> None:

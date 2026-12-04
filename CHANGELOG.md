@@ -8,6 +8,19 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **Where every PDF and every download stands, in a file you can open: `extraction_status.csv` and
+  `download_status.csv`.**
+  - **Extraction** (`extraction_status.csv`, next to `papers.csv`): one line per PDF — extracted (with the number
+    of values), no data, damaged, failed, or a copy of another PDF — with what to do, its path and whether it is still
+    in the folder. The damaged ones come first. A web page or another file saved under `.pdf` is now said to be
+    damaged (PyMuPDF opened it as a document, and it entered the database as a paper with no data).
+  - **Download** (`download_status.csv`, in the papers folder): one line per paper to download — damaged, not
+    downloaded (why, and what to do), waiting, PDF deleted, to download, downloaded, extracted — the ones that need
+    you first.
+  - **A deleted PDF is downloaded again only when it was never extracted.** Delete a damaged PDF and the next
+    “3 · Download” gets it again; a paper already extracted is not downloaded again when its PDF is deleted (its
+    values are in the database). Before, every downloaded paper was skipped, its PDF there or not.
+
 - **“📊 Statistics…” in every window that has statistics**: a window of charts about the work done, read from that
   window's own files (never changed), each chart's finding in its title (“1 in 229 papers found yields an activation
   energy”), the numbers on the bars, light or dark like the windows. **Refresh** reads the files again (a running

@@ -2,7 +2,12 @@
 """The record of every download: one line per paper tried, in download_log.csv of the job's papers folder — when,
 in which run, what came of it in plain words (downloaded, not downloaded, waiting), where the copy came from or why
 there is none, and what can be done. Written by every download, from the window or the terminal; read by the
-Downloads tab of the Web scraping window. Lines are only ever added: the record of earlier runs is kept."""
+Downloads tab of the Web scraping window. Lines are only ever added: the record of earlier runs is kept.
+
+Next to it, download_status.csv says where every paper to download stands now, one line each (`write_status`):
+downloaded, extracted, damaged, not downloaded (why, and what to do), waiting, to download, or its PDF deleted. A
+paper whose PDF is deleted before it is extracted (a damaged one) is downloaded again by the next download; one
+already extracted is not (its values are in the database)."""
 
 import csv
 import os
@@ -11,7 +16,8 @@ from datetime import datetime
 from typing import Dict, List, Optional
 
 from WebScraping.averageScrap import by_hand
-from WebScraping.averageScrap.ledger import CLOSED, DOWNLOADED, EXTRACTED, FAILED, Candidate
+from WebScraping.averageScrap.ids import file_stem
+from WebScraping.averageScrap.ledger import APPROVED, CLOSED, DOWNLOADED, EXTRACTED, FAILED, Candidate, Ledger
 
 LOG_NAME = "download_log.csv"
 COLUMNS = ("time", "run", "result", "doi", "title", "year", "journal", "source", "why", "what_to_do", "file",
@@ -85,3 +91,81 @@ def last_run(rows: List[Dict[str, str]]) -> List[Dict[str, str]]:
         if row["run"] == run:
             latest[row["key"]] = row
     return list(latest.values())
+
+
+# ----------------------------------------------------------------------
+# download_status.csv: where every paper to download stands now
+# ----------------------------------------------------------------------
+STATUS_NAME = "download_status.csv"
+STATUS_COLUMNS = ("status", "doi", "title", "year", "journal", "file", "extraction", "why", "what_to_do", "source",
+                  "link", "key")
+DAMAGED, PDF_DELETED, EXTRACTED_GONE, TO_DOWNLOAD = "damaged", "PDF deleted", "extracted, PDF deleted", "to download"
+# The order of the file: what needs a person first.
+STATUS_ORDER = (DAMAGED, MISSED, WAITING, PDF_DELETED, TO_DOWNLOAD, GOT, "extracted", EXTRACTED_GONE)
+
+
+def file_of(c: Candidate) -> str:
+    """The name of the paper's PDF in the papers folder."""
+    return c.file or f"{file_stem(c.key)}.pdf"
+
+
+def status_rows(folder: str, ledger: Ledger, output_dir: str = "") -> List[Dict[str, str]]:
+    """One line per paper approved for download, as it stands now. The extraction's result of each PDF is read
+    from extraction_status.csv of `output_dir` (LocalExtraction/filestatus.py), when there is one."""
+    from LocalExtraction import filestatus  # the extraction's record of each PDF
+    extraction = {row["file"]: row for row in filestatus.read(output_dir)} if output_dir else {}
+    rows = []
+    for c in ledger.all(APPROVED, DOWNLOADED, EXTRACTED, FAILED, CLOSED):
+        name = file_of(c)
+        here = os.path.isfile(os.path.join(folder, name))
+        read = extraction.get(name, {}) if c.status in (DOWNLOADED, EXTRACTED) else {}
+        result, why, todo = "", "", ""
+        if c.status == APPROVED:
+            result, why, todo = TO_DOWNLOAD, "approved, not tried yet", "Nothing: the next “3 · Download” gets it."
+        elif c.status in (FAILED, CLOSED):
+            result = result_of(c)
+            line = entry(c, "")
+            why, todo = line["why"], line["what_to_do"]
+        elif c.status == DOWNLOADED and not here:
+            result, why = PDF_DELETED, "its PDF is no longer in the papers folder, and it was not extracted"
+            todo = "Nothing: the next “3 · Download” gets it again."
+        elif c.status == DOWNLOADED and read.get("result") == filestatus.DAMAGED:
+            result, why = DAMAGED, read.get("why", "the file cannot be read")
+            todo = "Delete the PDF from the papers folder: the next “3 · Download” gets it again."
+        elif c.status == DOWNLOADED:
+            result, todo = GOT, ("Nothing: tried again by the next extraction." if read.get("result") == filestatus.FAILED
+                                 else "Nothing: the next extraction reads it.")
+            why = read.get("why", "") if read.get("result") == filestatus.FAILED else ""
+        elif not here:
+            result, why = EXTRACTED_GONE, "its PDF was deleted after it was extracted"
+            todo = "Nothing: its values are in the database; it is not downloaded again."
+        else:
+            result = "extracted"
+            why = read.get("why", "")
+            todo = filestatus.TODO.get(read.get("result", ""), "Nothing: its values are in the database.")
+        rows.append({"status": result, "doi": c.doi, "title": c.title, "year": str(c.year or ""), "journal": c.journal,
+                     "file": name if c.status in (DOWNLOADED, EXTRACTED) else "",
+                     "extraction": read.get("result", ""), "why": why, "what_to_do": todo,
+                     "source": c.source_used if c.status in (DOWNLOADED, EXTRACTED) else "",
+                     "link": f"https://doi.org/{c.doi}" if c.doi else (c.landing_url or ""), "key": c.key})
+    order = {status: n for n, status in enumerate(STATUS_ORDER)}
+    rows.sort(key=lambda r: (order.get(r["status"], len(STATUS_ORDER)), r["doi"] or r["key"]))
+    return rows
+
+
+def write_status(folder: str, ledger: Ledger, output_dir: str = "") -> Dict[str, int]:
+    """Writes download_status.csv in the papers folder; returns how many papers are in each status."""
+    rows = status_rows(folder, ledger, output_dir)
+    path = os.path.join(folder, STATUS_NAME)
+    os.makedirs(folder, exist_ok=True)
+    temporary = path + ".tmp"
+    with _lock:
+        with open(temporary, "w", encoding="utf-8-sig", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=STATUS_COLUMNS, extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(rows)
+        os.replace(temporary, path)
+    counts: Dict[str, int] = {}
+    for row in rows:
+        counts[row["status"]] = counts.get(row["status"], 0) + 1
+    return counts

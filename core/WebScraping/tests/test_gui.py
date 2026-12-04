@@ -637,15 +637,17 @@ class WindowTests(WindowTest):
 
         def slow_fetch(downloader, candidate):
             runcontrol.sleep(0.4)
-            return Outcome(candidate.key, DOWNLOADED, file=candidate.key.replace("/", "_") + ".pdf", sha256="x",
-                           service="pmc", url="u")
+            name = candidate.key.replace("/", "_") + ".pdf"
+            Path(downloader.folder, name).write_bytes(b"%PDF-1.4")  # a download leaves its PDF in the folder
+            return Outcome(candidate.key, DOWNLOADED, file=name, sha256="x", service="pmc", url="u")
         web = self.app.panel
         web.then_extract.set(False)
         harvest = web._harvest()
         harvest.ledger.add_new([Candidate(key=f"10.9/p{i}", doi=f"10.9/p{i}", title=f"P{i}", decision="yes",
                                           status=SCREENED) for i in range(8)])
         harvest.ledger.write_review(harvest.review_path)
-        downloaded = lambda: harvest.ledger.counts().get(DOWNLOADED, 0)  # noqa: E731
+        # A paper the database already holds is marked extracted by the download: it counts as downloaded too.
+        downloaded = lambda: sum(harvest.ledger.counts().get(s, 0) for s in (DOWNLOADED, "extracted"))  # noqa: E731
         with mock.patch("WebScraping.averageScrap.harvest.Downloader.fetch", slow_fetch):
             web.download()
             self.assertTrue(self.pump(until=lambda: downloaded() >= 3))

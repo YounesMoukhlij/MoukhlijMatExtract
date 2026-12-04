@@ -98,7 +98,10 @@ class ReleaseTests(unittest.TestCase):
             self.assertFalse(release.shareable(text), text)
 
     def test_values_kept_text_withheld_by_license(self):
+        (self.db / "extraction_status.csv").write_text("file,result,path\nopen.pdf,extracted,/Users/someone/open.pdf\n",
+                                                       encoding="utf-8")
         report = release.make([self.db], [], self.base / "out", "1.2.3")
+        self.assertFalse((report.folder / "web_output" / "extraction_status.csv").exists())  # this computer's paths
         table = pd.read_csv(report.folder / "web_output" / "activation_energy.csv", dtype=str).set_index("paper_id")
         self.assertEqual(table.activation_energy_eV.tolist(), ["0.3", "0.31", "0.32"])  # every value
         self.assertTrue(table.loc["open.pdf", "sentence"].startswith("The Ea"))

@@ -31,6 +31,8 @@ SHAREABLE = re.compile(r"^(?:cc[- ]?by(?:[- ]?\d(?:\.\d)?)?|cc0|public[- ]domain
 TEXT_COLUMNS = ("sentence", "context_sentence", "evidence_sentence", "caption", "rows", "headers",
                 "transport_component_evidence", "data_origin_evidence")
 DATABASE_FILES = ("data_dictionary.csv", "run_manifest.json")
+# Records of this computer kept next to a database, not data: the paths of the PDFs read (LocalExtraction/filestatus.py).
+LOCAL_RECORDS = ("extraction_status.csv",)
 
 
 def release_name(folder: Path) -> str:
@@ -158,7 +160,8 @@ def _copy_tree(source: Path, target: Path, licenses, report: Report, keep_text: 
     its data dictionary and run manifest as they are. Earlier databases (previous_<date>/) are left out."""
     for path in sorted(source.rglob("*")):
         inside = path.relative_to(source)
-        if not path.is_file() or any(part.startswith((".", "previous_")) for part in inside.parts):
+        if not path.is_file() or any(part.startswith((".", "previous_")) for part in inside.parts) \
+                or path.name in LOCAL_RECORDS:
             continue
         out = target / inside
         if path.suffix == ".csv" and path.name != "data_dictionary.csv":

@@ -185,6 +185,7 @@ Each project fills its own folder — `LocalExtraction/local_output/` for the ar
 
 | File | Contents |
 |---|---|
+| `extraction_status.csv` | What came of every PDF, one line each, the damaged ones first: extracted (how many values), no data (read in full, none of the values looked for), damaged (the file cannot be read: delete it, and the web part downloads it again; or put a good copy in its place), failed (tried again next run), copy (the same file as another PDF), with what to do, the PDF's path and whether it is still in the folder. Rewritten at every save of a run |
 | `papers.csv` | One row per paper: title, authors, journal, DOI, year and where they come from (`metadata_basis`), counts, and its provenance — the source, URL, license, retrieval date, checksum and OpenAlex id (for a PDF of this computer: the file itself, its date and checksum). See [What each paper is](#what-each-paper-is-paperscsv) |
 | `materials.csv` | Every material found: its formula as the paper wrote it (`raw_formula`) and in one spelling per composition (`normalized_formula`), `elements` (the composition), `structure` with its `structure_basis`, and `ionic_radii`, each with how it is known |
 | `activation_energy.csv` | The activation energies, in one numeric column in eV — whatever the paper called it: see [One activation energy](#one-activation-energy) |

@@ -13,7 +13,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Set
 
 import pandas as pd
 
-from . import metadata, runcontrol
+from . import filestatus, metadata, runcontrol
 from .exporter import CATEGORY_FIELDS, StrictExporter, read_table
 from .extractor import ExtractorEngine, warn_if_no_language_model
 from .models import ExtractedField, PaperData
@@ -87,6 +87,9 @@ class NaLiXPipeline:
         # while OpenAlex is down) keeps what an earlier run found.
         self.cache = metadata.Cache(os.path.join(output_dir, metadata.CACHE_NAME)) if lookup else None
         self.skipped = 0  # PDFs found already extracted by the last plan()
+        # What came of each PDF of a run (filestatus.py: extraction_status.csv), and why a PDF gave no paper.
+        self.status: Optional[filestatus.ExtractionStatus] = None
+        self.errors: Dict[str, BaseException] = {}
 
     def known_papers(self) -> pd.DataFrame:
         """The papers the database already has (papers.csv). Raises UnreadableTable when it cannot be
@@ -132,8 +135,10 @@ class NaLiXPipeline:
                 continue
             sha = file_sha256(path)
             if sha in by_content:
-                self._already(filename, "" if namesakes or by_content[sha] == filename
-                              else f"the same file as {by_content[sha]}")
+                why = "" if namesakes or by_content[sha] == filename else f"the same file as {by_content[sha]}"
+                self._already(filename, why)
+                if why and self.status is not None:
+                    self.status.copy(filename, path, why)
                 continue
             by_content[sha] = filename
             own = f"{filename}#{sha[:8]}"
@@ -283,6 +288,7 @@ class NaLiXPipeline:
             return paper
         except Exception as e:
             logging.error(f"Failed {filename}: {str(e)}")
+            self.errors[filename] = e  # read by the run: damaged file, or another failure (extraction_status.csv)
             return None
 
     def _complete(self, filepath: str, raw_meta: Dict[str, str], extra: Dict[str, str], first_page: str) -> Dict[str, str]:
@@ -369,9 +375,12 @@ class NaLiXPipeline:
             "require_material": self.require_material, "domain": self.domain})
         known = self.known_papers()
         rebuilt_from = StrictExporter.pending_rebuilds(self.output_dir)
+        status = self.status = filestatus.ExtractionStatus(self.output_dir, self.input_dir, self.properties)
+        self.errors = {}
         work = self.plan(known, rebuilt_from)
 
         if not work:
+            self._save_status(status)
             if rebuilt_from:
                 self._bring_back(rebuilt_from)
             elif not any(f.lower().endswith(".pdf") for f in os.listdir(self.input_dir)):
@@ -400,6 +409,7 @@ class NaLiXPipeline:
                 logging.info(f"Saved {added} paper(s) to the database so far.")
             if self.cache is not None:
                 self.cache.save()
+            self._save_status(status, quiet=True)
 
         # 3. Process only the new files (spaCy/pint/pymatgen are safe to share read-only
         # across these worker threads — see the module-level notes in extractor.py/normalizer.py).
@@ -427,8 +437,10 @@ class NaLiXPipeline:
                     elif item.namesakes:
                         logging.info(f"{filename}: the database already has another paper of that name; this one is {r.paper_id}.")
                     pending.append(r)
+                    status.extracted(filename, item.path, r)
                 else:
-                    logging.warning(f"No data extracted from {filename} (parse/extraction failed).")
+                    result = status.failed(filename, item.path, self.errors.pop(filename, None))
+                    logging.warning(f"No data extracted from {filename} ({'the file is damaged' if result == filestatus.DAMAGED else 'parse/extraction failed'}).")
                 if progress_callback is not None:
                     try:
                         progress_callback(filename, r)
@@ -452,12 +464,31 @@ class NaLiXPipeline:
         if added:
             exporter.export_excel()
             logging.info(f"Successfully added {added} new papers to the database.")
+        self._save_status(status)
         try:  # what this run did, with what — appended to <output>/run_manifest.json
             run.finish({"pdfs_new": len(new_pdfs), "already_extracted": self.skipped, "papers_added": added},
                        status="stopped" if stopped else "finished")
         except OSError as error:
             logging.warning(f"The run could not be recorded in {self.output_dir}: {error}")
         return added
+
+    def _save_status(self, status: "filestatus.ExtractionStatus", quiet: bool = False) -> None:
+        """Writes extraction_status.csv (what came of every PDF); a file that cannot be written is said, not fatal."""
+        try:
+            status.save(self.known_papers())
+        except Exception as error:
+            logging.warning(f"The extraction status could not be written to {filestatus.path_of(self.output_dir)}: {error}")
+            return
+        if quiet:
+            return
+        counts = status.counts()
+        if counts:
+            logging.info("Every PDF's result: " + ", ".join(f"{counts[r]} {r}" for r in filestatus.ORDER if counts.get(r))
+                         + f" — in {filestatus.path_of(self.output_dir)}.")
+        if counts.get(filestatus.DAMAGED):
+            logging.warning(f"{counts[filestatus.DAMAGED]} PDF(s) are damaged (listed first in "
+                            f"{filestatus.STATUS_NAME}): delete them, and the next “3 · Download” of the web part gets "
+                            "them again.")
 
     def _bring_back(self, archives: List[str], excel: bool = True) -> int:
         """The end of a rebuild: the papers of the archived databases that are still not in the new one

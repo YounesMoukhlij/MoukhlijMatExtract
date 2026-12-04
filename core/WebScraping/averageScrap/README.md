@@ -201,6 +201,8 @@ extraction.
 | `WebScraping/papers/<doi>.json` | Its provenance: DOI, title, source, URL, license, retrieval date, SHA-256, page count, how well the title matched |
 | `WebScraping/papers/ledger.sqlite` | One row per paper ever found, with its status: new → screened → approved/rejected → downloaded/closed/failed → extracted |
 | `WebScraping/papers/candidates.csv` | The review list |
+| `WebScraping/papers/download_status.csv` | Where every paper to download stands now, one line each, the ones that need you first: damaged (delete its PDF: the next download gets it again), not downloaded (why, what to do), waiting, PDF deleted (downloaded again by the next download), to download, downloaded, extracted, extracted with its PDF deleted (not downloaded again: its values are in the database). Rewritten after every download and extraction |
+| `WebScraping/papers/download_log.csv` | The history: one line per paper tried, every run kept |
 | `WebScraping/papers/to_download_by_hand.csv` | Every paper the downloads could not get: DOI, title, journal, open-access status, reason, what to do, link |
 | `WebScraping/papers/by_hand/` | Where you save the PDFs of that list from your browser; the next download takes them in |
 | `WebScraping/web_output/` | The database of the web papers. In its `papers.csv`, `origin` = `web`, with `source_service`, `source_url`, `license`, `retrieved_at`, `file_sha256`, `openalex_id` and `metadata_basis` |
