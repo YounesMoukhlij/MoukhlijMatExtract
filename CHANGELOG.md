@@ -177,6 +177,14 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
   of the documents. The step-by-step guide and every option stay in `docs/MANUAL.md` and `docs/COMMANDS.md`. Links
   to the documents are absolute, so they work on PyPI too.
 
+- **The author's terms, under the AGPL (`NOTICE`).** The code stays under the GNU AGPL-3.0-or-later, with the
+  additional terms its section 7 permits: every copy keeps the author's name, the copyright notice and
+  `CITATION.cff` (7(b)); a modified version is marked as modified, with who changed it and when, and is never
+  presented as the original or as endorsed by the author (7(c)); the names MoukhlijMatExtract and MME are not
+  granted to modified versions (7(e)). `CONTRIBUTING.md` now says that the official version accepts no outside
+  changes (bug reports and suggestions stay welcome), and `.github/CODEOWNERS` makes the author the reviewer of
+  every change. `NOTICE` ships with the package.
+
 ### Removed
 
 - **The release command (`mme-release`, `make release`) and the Docker image (`Dockerfile`, `make paper-docker`).**

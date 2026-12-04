@@ -1,5 +1,6 @@
 # The source archive keeps the job files and the documents: the build copies them into the package (setup.py).
 include setup.py
+include NOTICE
 recursive-include resources/configs *.yaml
 include docs/*.md
 # The program's icon, drawn by scripts/make_icon.py.
