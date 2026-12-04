@@ -159,6 +159,11 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Changed
 
+- **A short README, for someone who installs MME with pip.** What it does, how to install it, the five steps (window
+  and terminal), setting up the web search, one example value, where the files go, where to get help, and the
+  citation and licence. Every link is a full address, so it also works on the PyPI page; the links to `docs/`, which
+  is no longer in the repository, are gone.
+
 - **The repository in six folders** (from seventeen at its root):
   - `core/`: the pipeline (LocalExtraction, WebScraping, SelectingTopMaterial, Classification, Evaluation);
   - `export/`: MLDataset and Release;
