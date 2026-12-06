@@ -28,6 +28,19 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
   The eight largest families get a colour each; the smaller ones are summed up as *Other families*, and the materials
   of no known crystal family are a grey slice of their own. The same two rings are among the charts of
   📊 Statistics… (a new chart kind, `donut`), saved with the others as 300 dpi PNG and SVG.
+- **The ranking by ionic conductivity, beside the ranking by activation energy.** `mme-rank --rank-by
+  ionic-conductivity`, or **Rank by** in the Ranking window; activation energy stays the default.
+  - **Classes:** those of the new `criteria_conductivity.toml`: Superionic σ ≥ 1×10⁻³ S/cm, Performant ≥ 1×10⁻⁴,
+    Acceptable ≥ 1×10⁻⁵, the highest first.
+  - **Room temperature only (20–30 °C):** a value at 573 K takes no part, and the line of each folder counts those
+    left out. A conductivity quoted without a temperature is taken to be at room temperature and marked
+    `room temperature assumed`; `--stated-temperature-only` (a box in the window) leaves those out.
+  - **On a log scale:** the median of a material's conductivities, the borderline margin (0.1 decade), the rank
+    intervals and the report's axis.
+  - **Its own files:** `SelectingTopMaterial/results_ionic_conductivity/`, with the columns `ionic_conductivity_S_cm`,
+    `sigma_min_S_cm`, `sigma_max_S_cm`; the statistics charts read it too, and “Delete outputs…” offers it.
+  - **Of activation energies only:** `--kind` and `--verified-only` are refused for it; in the window they are greyed
+    out.
 - **Two more legal sources of PDFs: preprint servers and the Wayback Machine.**
   - **`preprint`:** the preprint of a journal article on the server its authors posted it to (Research Square, OSF,
     Authorea, TechRxiv, EGUsphere, …), found through Crossref, which links a preprint to its article

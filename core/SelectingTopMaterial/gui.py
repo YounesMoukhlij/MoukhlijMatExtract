@@ -28,12 +28,12 @@ from LocalExtraction.gui.result_card import NOTHING, Outcome, ResultCard, Stat, 
 from . import loader
 from LocalExtraction.about import command_name, enter_project_home
 
-from .about import DEFAULT_RESULTS, NAME, PROJECT_ROOT
-from .cli import (ENERGY_KINDS, FORMATS, ranking_run, ranking_settings, ranking_stamp, record_ranking, source_folder,
-                  write_rankings)
+from .about import DEFAULT_RESULTS, NAME, PROJECT_ROOT, results_folder
+from .cli import (ENERGY_KINDS, FORMATS, RANK_BY, ranking_run, ranking_settings, ranking_stamp, record_ranking,
+                  source_folder, write_rankings)
 from .console import origin_summary
 from .exporters import rank_interval
-from .criteria import DOMAIN_CRITERIA, POLICIES, Criteria, CriteriaError, format_energy
+from .criteria import (DOMAIN_CRITERIA, POLICIES, QUANTITIES, Criteria, CriteriaError, Quantity, criteria_file)
 from .models import COMPONENTS, Filters, RankedMaterial, Selection, component_word
 from .palette import REJECTED, class_colours
 from .selection import select_from_each
@@ -74,9 +74,13 @@ def elements(text: str) -> tuple[str, ...]:
 
 
 class App:
-    def __init__(self, root: tk.Tk, sources: Sequence[Path] | None = None, out_dir: Path = DEFAULT_RESULTS,
-                 criteria_path: str | None = None):
+    def __init__(self, root: tk.Tk, sources: Sequence[Path] | None = None, out_dir: Path | None = None,
+                 criteria_path: str | None = None, quantity: str = "activation_energy"):
         self.root = root
+        # What the materials are ranked by: activation energy (the lowest first) or ionic conductivity at room
+        # temperature (the highest first), as mme-rank --rank-by.
+        self.rank_by_var = tk.StringVar(master=root, value=quantity)
+        out_dir = out_dir or results_folder(quantity)
         from LocalExtraction.gui import theme
         theme.apply(root)  # buttons that light up under the mouse
         root.title(f"MoukhlijMatExtract (MME) · {NAME} · Ranking the materials")
@@ -106,8 +110,8 @@ class App:
     def _build(self, folders: list[Path], out_dir: Path, ticked_missing: bool) -> None:
         from LocalExtraction.gui import design
         from LocalExtraction.gui.about_window import open_about
-        design.header(self.root, "Ranking the materials", "by activation energy, one ranking per transport component",
-                      compact=True)
+        design.header(self.root, "Ranking the materials",
+                      "by activation energy or ionic conductivity, one ranking per transport component", compact=True)
         # “‹ Back” during a ranking (seconds, its files written in one go): it goes back once the ranking is done.
         self.root._mme_busy = lambda: getattr(self, "_ranking", False)
         self.root._mme_finish_first = True
@@ -125,6 +129,13 @@ class App:
         settings = ttk.Frame(top, padding=(12, 4, 12, 4))
         settings.pack(fill="x")
         self._settings = settings
+        by = ttk.Frame(settings)
+        by.pack(fill="x", pady=(0, 4))
+        ttk.Label(by, text="Rank by").pack(side="left")
+        for key, text in (("activation_energy", "activation energy (the lowest first)"),
+                          ("ionic_conductivity", "ionic conductivity at room temperature (the highest first)")):
+            ttk.Radiobutton(by, text=text, value=key, variable=self.rank_by_var,
+                            command=self._rank_by_changed).pack(side="left", padx=(10, 0))
         # The two columns side by side, with a line to drag between them: widen the one you are reading.
         columns = ttk.PanedWindow(settings, orient="horizontal")
         columns.pack(fill="x")
@@ -135,7 +146,7 @@ class App:
         self._sources_frame = sources
         self.sources: list[tuple[Path, tk.BooleanVar, tk.StringVar]] = []
         for folder in folders:
-            self._add_source(folder, ticked=ticked_missing or ((folder / loader.TABLE).is_file()
+            self._add_source(folder, ticked=ticked_missing or ((folder / self.quantity.table).is_file()
                                                                and folder not in self._other_jobs))
         ttk.Button(sources, text="Add a folder…", command=self._pick_source).grid(
             row=999, column=0, sticky="w", pady=(6, 0))
@@ -158,7 +169,8 @@ class App:
         self.flagged_var = tk.BooleanVar(value=False)
         self.verified_var = tk.BooleanVar(value=False)
 
-        ttk.Label(options, text="Ea of a material").grid(row=0, column=0, sticky="w")
+        self.policy_label = tk.StringVar(value="Ea of a material")
+        ttk.Label(options, textvariable=self.policy_label).grid(row=0, column=0, sticky="w")
         policy = ttk.Combobox(options, values=tuple(POLICIES), textvariable=self.policy_var, state="readonly", width=13)
         policy.grid(row=0, column=1, sticky="w", padx=4)
         self.policy_meaning = tk.StringVar()
@@ -194,18 +206,28 @@ class App:
                         command=self._fill_tables).grid(row=5, column=0, columnspan=5, sticky="w", pady=(2, 0))
 
         ttk.Label(options, text="Kind of Ea").grid(row=6, column=0, sticky="w", pady=(6, 0))
-        ttk.Combobox(options, values=(_ANY, *ENERGY_KINDS), textvariable=self.kind_var, state="readonly",
-                     width=17).grid(row=6, column=1, sticky="w", padx=4, pady=(6, 0))
+        self.kind_box = ttk.Combobox(options, values=(_ANY, *ENERGY_KINDS), textvariable=self.kind_var,
+                                     state="readonly", width=17)
+        self.kind_box.grid(row=6, column=1, sticky="w", padx=4, pady=(6, 0))
         ttk.Label(options, text="Classes of").grid(row=6, column=2, sticky="e", pady=(6, 0))
-        ttk.Combobox(options, values=tuple(DOMAIN_CRITERIA), textvariable=self.domain_var, state="readonly",
-                     width=11).grid(row=6, column=3, sticky="w", padx=4, pady=(6, 0))
+        self.domain_box = ttk.Combobox(options, values=tuple(DOMAIN_CRITERIA), textvariable=self.domain_var,
+                                       state="readonly", width=11)
+        self.domain_box.grid(row=6, column=3, sticky="w", padx=4, pady=(6, 0))
         ttk.Label(options, text="(arrhenius = measured)", foreground="#8c8c8c").grid(
             row=6, column=4, sticky="w", pady=(6, 0))
         # One per line: side by side they made the frame wider than the window (its right was cut off).
         ttk.Checkbutton(options, text="Include the values the extraction flagged (out of range, not an electrolyte, …)",
                         variable=self.flagged_var).grid(row=7, column=0, columnspan=5, sticky="w", pady=(2, 0))
-        ttk.Checkbutton(options, text="Verified values only (the Verify tab)", variable=self.verified_var).grid(
-            row=8, column=0, columnspan=5, sticky="w", pady=(2, 0))
+        self.verified_box = ttk.Checkbutton(options, text="Verified values only (the Verify tab)",
+                                            variable=self.verified_var)
+        self.verified_box.grid(row=8, column=0, columnspan=5, sticky="w", pady=(2, 0))
+        # A conductivity quoted without a temperature is taken to be at room temperature (and marked so): a value of a
+        # high-temperature phase can be among them.
+        self.stated_var = tk.BooleanVar(value=False)
+        self.stated_box = ttk.Checkbutton(
+            options, text="Only conductivities whose temperature the paper states (not those quoted without one)",
+            variable=self.stated_var)
+        self.stated_box.grid(row=9, column=0, columnspan=5, sticky="w", pady=(2, 0))
 
         # Where the ranking is written, and the buttons
         actions = ttk.Frame(top, padding=(12, 6, 12, 4))
@@ -255,6 +277,7 @@ class App:
             self._ranking_tab(component)
         self.book.select(0)
         self.book.bind("<<NotebookTabChanged>>", lambda event: self._buttons())
+        self._fields_for_quantity()
 
     def _materials_project_row(self, parent: ttk.Frame) -> None:
         """The person's own Materials Project key (typed hidden, saved with the other keys in
@@ -345,6 +368,47 @@ class App:
         self.tabs[component] = {"frame": frame, "table": table, "caption": caption, "shown": []}
         return self.tabs[component]
 
+    # ------------------------------------------------------------------
+    # What is ranked: activation energy or ionic conductivity
+    # ------------------------------------------------------------------
+    @property
+    def quantity(self) -> Quantity:
+        return QUANTITIES[self.rank_by_var.get()]
+
+    def _fields_for_quantity(self) -> None:
+        """The fields that hold for what is ranked: the kind of energy, the checks by hand and the classes of a kind
+        of material are of activation energies; the temperature stated, of conductivities."""
+        q = self.quantity
+        energy = not q.higher_is_better
+        self.policy_label.set(f"{q.symbol} of a material")
+        for box, on in ((self.kind_box, energy), (self.domain_box, energy)):
+            box.configure(state="readonly" if on else "disabled")
+        self.verified_box.configure(state="normal" if energy else "disabled")
+        self.stated_box.configure(state="disabled" if energy else "normal")
+        for tab in self.tabs.values():
+            tab["table"].heading("ea", text=f"{q.symbol} ({q.unit})")
+            tab["table"].heading("range", text=f"range ({q.unit})")
+        for folder, _, status in self.sources:
+            status.set(self._source_status(folder))
+
+    def _rank_by_changed(self) -> None:
+        """Another quantity: its fields, its default folder (unless another was chosen), and its ranking at once."""
+        q = self.quantity
+        other = next(k for k in QUANTITIES if k != q.key)
+        if Path(self.out_var.get()).expanduser() == results_folder(other):
+            self.out_var.set(str(results_folder(q.key)))
+        self.policy_var.set("")  # the default policy of the new criteria
+        self._fields_for_quantity()
+        self.selections, self.written, self.written_by = {}, [], {}
+        self.rank(write=False)
+
+    def _source_status(self, folder: Path) -> str:
+        if not (folder / self.quantity.table).is_file():
+            return f"no {self.quantity.table} in it yet"
+        if folder in getattr(self, "_other_jobs", ()):
+            return "another job's database: tick it to rank it"
+        return ""
+
     # The component of the tab in front, and its ranking.
     @property
     def component(self) -> str:
@@ -369,14 +433,11 @@ class App:
         ticked_var, status = tk.BooleanVar(value=ticked), tk.StringVar()
         ttk.Checkbutton(self._sources_frame, text=_shown(folder), variable=ticked_var).grid(row=row, column=0, sticky="w")
         ttk.Label(self._sources_frame, textvariable=status, foreground="#8c8c8c").grid(row=row, column=1, sticky="w", padx=8)
-        if not (folder / loader.TABLE).is_file():
-            status.set("no activation_energy.csv in it yet")
-        elif folder in getattr(self, "_other_jobs", ()):
-            status.set("another job's database: tick it to rank it")
+        status.set(self._source_status(folder))
         self.sources.append((folder, ticked_var, status))
 
     def _pick_source(self) -> None:
-        chosen = filedialog.askdirectory(parent=self.root, title="A results folder (it holds activation_energy.csv)",
+        chosen = filedialog.askdirectory(parent=self.root, title=f"A results folder (it holds {self.quantity.table})",
                                          initialdir=str(PROJECT_ROOT), mustexist=True)
         if chosen:
             self._add_source(Path(chosen), ticked=True)
@@ -402,17 +463,24 @@ class App:
         if not 0 <= confidence <= 1:
             raise ValueError("Confidence: a number between 0 and 1")
         origin, attribution = self.origin_var.get(), self.attribution_var.get()
-        kind = self.kind_var.get()
+        energy = not self.quantity.higher_is_better
+        kind = self.kind_var.get() if energy else _ANY  # the kind of energy, the checks by hand: of activation energies
         return Filters(min_confidence=confidence, origin="" if origin == _ANY else origin,
                        attribution="" if attribution == _ANY else attribution,
                        component=self.component_var.get().strip(), elements=elements(self.elements_var.get()),
                        kind="" if kind == _ANY else kind, include_flagged=self.flagged_var.get(),
-                       verified_only=self.verified_var.get())
+                       verified_only=self.verified_var.get() and energy,
+                       stated_temperature=self.stated_var.get() and not energy)
 
     def criteria(self) -> Criteria:
-        """The classes of the domain chosen (as mme-rank --domain), or of the criteria file the window was given.
-        Raises CriteriaError."""
-        return Criteria.load(self.criteria_path or DOMAIN_CRITERIA[self.domain_var.get()])
+        """The classes of what is ranked — by activation energy, those of the domain chosen (as mme-rank --domain) —
+        or of the criteria file the window was given (it must rank by the same). Raises CriteriaError."""
+        q = self.quantity
+        criteria = Criteria.load(self.criteria_path or criteria_file(q.key, self.domain_var.get()))
+        if criteria.quantity != q.key:
+            raise CriteriaError(f"{criteria.source} ranks by {criteria.q.name}, not by {q.name}: choose “Rank by "
+                                f"{criteria.q.name}”, or open the window without --criteria.")
+        return criteria
 
     def top(self) -> int | None:
         text = self.top_var.get().strip()
@@ -450,7 +518,7 @@ class App:
             return
         out_dir = Path(self.out_var.get()).expanduser()
         write = self.write_var.get() if write is None else write
-        if write and (out_dir / loader.TABLE).exists():
+        if write and loader.is_database(out_dir):
             messagebox.showerror(NAME, f"{out_dir} is a database of MoukhlijMatExtract: the ranking is not written "
                                        "into a folder it reads. Choose another folder.", parent=self.root)
             return
@@ -595,12 +663,13 @@ class App:
             superionic = next((selection.count(c) for c in selection.criteria.classes if c.accepted), 0)
             best = selection.materials[0] if selection.materials else None
             first_class = selection.criteria.classes[0].name
+            q = selection.quantity
             stats.append(Stat(number(len(selection.materials)), f"{word} materials",
                               class_colours(1)[0] if selection.materials else REJECTED,
-                              f"{superionic} {first_class} · best {best.material} {format_energy(best.energy_eV)} eV"
+                              f"{superionic} {first_class} · best {best.material} {q.text(best.energy_eV)}"
                               if best else "no value of this component"))
             for m in selection.top[:2]:
-                highlights.append(f"{word.capitalize()} #{m.rank}: {m.material} — {format_energy(m.energy_eV)} eV "
+                highlights.append(f"{word.capitalize()} #{m.rank}: {m.material} — {q.text(m.energy_eV)} "
                                   f"({m.energy_class.name}), from {len(m.papers)} paper{'s' if len(m.papers) != 1 else ''}: "
                                   f"{m.evidence.paper_title}")
             first = selection.materials[:selection.top_n]
@@ -619,7 +688,9 @@ class App:
             actions.append(("Open the Materials Project entries", lambda: open_path(self._mp_entries)))
         ranked = any(s.materials for s in self.selections.values())
         self.summary_label.pack_forget()  # its text is the card's detail
-        self.card.show(Outcome("Ranking done — one ranking per transport component" if ranked else "Nothing to rank",
+        first = next(iter(self.selections.values()))
+        self.card.show(Outcome(f"Ranking by {first.quantity.name} done — one ranking per transport component"
+                               if ranked else "Nothing to rank",
                                "done" if ranked else NOTHING, self.summary.get(), stats if ranked else [],
                                highlights[:6], actions))
 
@@ -641,13 +712,14 @@ class App:
         first = next(iter(self.selections.values()), None)
         if first is None:
             return
+        q = first.quantity
         if any(s.materials for s in self.selections.values()):
             text = ("; ".join(parts) + f". From {sum(s.values_used for s in self.selections.values())} of the "
-                    f"{first.values_read} values read, Ea of a material: {first.policy}.")
+                    f"{first.values_read} values read, {q.symbol} of a material: {first.policy}.")
         elif first.values_read:
             text = f"None of the {first.values_read} values read passes the filters."
         else:
-            text = "No activation energy to rank in the folders ticked above."
+            text = f"No {q.name} to rank in the folders ticked above."
         if self.written:
             text += f"  Written to {_shown(self._out_dir)}: one folder per component, and summary.csv."
         for note in first.notes:
@@ -672,18 +744,23 @@ class App:
 
         shown = list(selection.top[:self._top]) + (list(selection.rejected) if self.rejected_var.get() else [])
         tab["shown"] = shown
+        q = selection.quantity
+        table.heading("ea", text=f"{q.symbol} ({q.unit})")
+        table.heading("range", text=f"range ({q.unit})")
         for index, m in enumerate(shown):
-            spread = (f"{format_energy(m.energy_min_eV)} – {format_energy(m.energy_max_eV)}"
-                      if len(m.values) > 1 else format_energy(m.energy_min_eV))
+            spread = (f"{q.fmt(m.energy_min_eV)} – {q.fmt(m.energy_max_eV)}"
+                      if len(m.values) > 1 else q.fmt(m.energy_min_eV))
             table.insert("", "end", iid=str(index), tags=(m.energy_class.name, *(("stripe",) if index % 2 else ())), values=(
-                m.rank, m.material, m.energy_class.name, format_energy(m.energy_eV), spread, len(m.values),
+                m.rank, m.material, m.energy_class.name, q.fmt(m.energy_eV), spread, len(m.values),
                 len(m.papers), rank_interval(m) or "–", m.evidence_tier + (f" ✓{m.verified}" if m.verified else ""),
                 origin_summary(m), " | ".join(m.checks) or "ok"))
         self.book.tab(tab["frame"], text=f"{word.capitalize()} ({len(selection.materials)})")
         tab["caption"].set(
-            f"The materials ranked by their {word} activation energy only — {selection.values_used} values, "
-            f"{selection.papers_used} papers. Double-click a material for its values." if selection.materials else
-            f"No {word} activation energy in the folders ticked above"
+            f"The materials ranked by their {word} {q.name} only"
+            + (" at room temperature, the highest first" if q.higher_is_better else "")
+            + f" — {selection.values_used} values, {selection.papers_used} papers. Double-click a material for its "
+              "values." if selection.materials else
+            f"No {word} {q.name} in the folders ticked above"
             + ("" if selection.filters.describe() == f"{word} transport" else " with these filters") + ".")
 
 
@@ -691,12 +768,18 @@ class App:
         selection = self.selection
         if selection is None:
             return
-        criteria = selection.criteria
-        lines = [f"The rule ({criteria.source})", ""]
+        criteria, q = selection.criteria, selection.quantity
+        lines = [f"The rule ({criteria.source}): ranked by {q.name}, "
+                 + ("the highest first" if q.higher_is_better else "the lowest first"), ""]
         lines += [f"    {c.name:<12} {c.rule}" for c in criteria.classes]
-        lines += ["", f"Ea of a material: {selection.policy} — {POLICIES[selection.policy]}",
+        if q.higher_is_better:
+            lines += ["", f"Temperature: room temperature only ({criteria.room_temperature_text()}), or stated — or, "
+                          "with no temperature given, assumed — to be room temperature (marked “room temperature "
+                          "assumed”)"]
+        margin = f"{criteria.borderline_margin:g} {q.margin_unit}" + ("" if q.margin_unit == "eV" else "s")
+        lines += ["", f"{q.symbol} of a material: {selection.policy} — {POLICIES[selection.policy]}",
                   f"Values: {selection.filters.describe()}",
-                  f"Checks: within {criteria.borderline_margin:g} eV of a limit is borderline; "
+                  f"Checks: within {margin} of a limit is borderline; "
                   f"a confidence under {criteria.low_confidence:g} is low", "", "The data", ""]
         lines += [f"    {report.path:<36} {loader.describe(report)}" for report in selection.databases]
         lines += ["", *selection.notes]
@@ -715,7 +798,8 @@ class App:
 
     def details(self, m: RankedMaterial) -> tk.Toplevel:
         window = tk.Toplevel(self.root)
-        window.title(f"{m.material}: {format_energy(m.energy_eV)} eV ({m.energy_class.name})")
+        q = self.selection.quantity if self.selection else QUANTITIES["activation_energy"]
+        window.title(f"{m.material}: {q.text(m.energy_eV)} ({m.energy_class.name})")
         from LocalExtraction.gui import layout
         layout.place(window, (820, 560), (520, 320), parent=self.root)
         window.transient(self.root)
@@ -727,7 +811,7 @@ class App:
         text.tag_configure("dim", foreground="#8c8c8c")
         votes = ", ".join(f"{name} {count}" for name, count in m.votes)
         text.insert("end", f"#{m.rank}  {m.material} — {m.energy_class.name}\n", "head")
-        text.insert("end", f"Ea {format_energy(m.energy_eV)} eV ({self.selection.policy if self.selection else ''}) · "
+        text.insert("end", f"{q.symbol} {q.text(m.energy_eV)} ({self.selection.policy if self.selection else ''}) · "
                            f"its values: {votes} · checks: {' | '.join(m.checks) or 'ok'}\n")
         if m.rank_high:
             text.insert("end", f"Rank {m.rank}, 95 % interval {rank_interval(m)} · in the top 10 in "
@@ -735,9 +819,10 @@ class App:
                                f"{m.verified} of {len(m.values)} values checked by hand\n", "dim")
         text.insert("end", "\n")
         for v in m.values:
-            text.insert("end", f"{format_energy(v.energy_eV)} eV — {v.reported_as}\n", "head")
-            text.insert("end", f"{v.data_origin} · {v.transport_component} · {v.attribution} · {v.temperature} · "
-                               f"confidence {v.confidence:g}\n", "dim")
+            text.insert("end", f"{q.text(v.energy_eV)} — {v.reported_as}\n", "head")
+            text.insert("end", f"{v.data_origin} · {v.transport_component} · {v.attribution} · {v.temperature}"
+                               + (" (assumed)" if v.temperature_assumed else "") + f" · confidence {v.confidence:g}\n",
+                        "dim")
             text.insert("end", f"{v.paper_title or v.paper_id} ({v.year}) {v.doi} — page {v.page}, {v.extracted_from}, "
                                f"from {v.database}\n", "dim")
             if v.verification or v.arrhenius_text:
@@ -794,16 +879,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--source", "-s", nargs="+", action="extend", metavar="DIR",
                         help="Results folder(s) to offer, the most trusted first (default: "
                              + ", ".join(loader.KNOWN_DATABASES) + ")")
-    parser.add_argument("--out", "-o", default=str(DEFAULT_RESULTS), metavar="DIR",
-                        help="Folder to write the ranking into (default: SelectingTopMaterial/results)")
-    parser.add_argument("--criteria", metavar="FILE", help="Criteria file to use instead of criteria.toml")
+    parser.add_argument("--rank-by", choices=tuple(RANK_BY), default="activation-energy",
+                        help="What the window ranks by first: activation-energy or ionic-conductivity (it can be "
+                             "changed in the window)")
+    parser.add_argument("--out", "-o", metavar="DIR",
+                        help="Folder to write the ranking into (default: SelectingTopMaterial/results, or "
+                             "results_ionic_conductivity for a ranking by conductivity)")
+    parser.add_argument("--criteria", metavar="FILE", help="Criteria file to use instead of the one shipped")
     args = parser.parse_args(argv)
     enter_project_home("rank")  # after the options are read: --help makes no folder
     root = tk.Tk()
     from LocalExtraction.crashlog import watch
     watch(root)  # a window's own errors: written to a crash file, and said
     App(root, sources=[source_folder(name) for name in args.source] if args.source else None,
-        out_dir=Path(args.out).expanduser(), criteria_path=args.criteria)
+        out_dir=Path(args.out).expanduser() if args.out else None, criteria_path=args.criteria,
+        quantity=RANK_BY[args.rank_by])
     from LocalExtraction.crashlog import run
     run(root)  # the loop, then the window closed cleanly
     return 0

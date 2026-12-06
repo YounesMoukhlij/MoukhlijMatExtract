@@ -1,0 +1,45 @@
+# criteria_conductivity.toml
+# The classes a material is sorted into by its ionic conductivity at room temperature (σ, in S/cm), best first:
+#   python -m SelectingTopMaterial --rank-by ionic-conductivity
+# A material belongs to the first class whose `above` its σ reaches (σ ≥ above); a material that reaches none of
+# them is rejected. Change the numbers here, not in the code — or keep this file and point the program at another
+# one:  python -m SelectingTopMaterial --criteria my_criteria.toml
+#
+# Numbers are written with a point; powers of ten as 1e-3 (= 0.001 S/cm = 1 mS/cm).
+
+quantity = "ionic_conductivity"
+
+[[class]]
+name = "Superionic"
+above = 1e-3     # 1 mS/cm and more: as a liquid electrolyte
+
+[[class]]
+name = "Performant"
+above = 1e-4     # 0.1 mS/cm: the usual threshold for a working solid electrolyte
+
+[[class]]
+name = "Acceptable"
+above = 1e-5
+
+[rejected]
+name = "Rejected"
+
+[temperature]
+# A conductivity changes by orders of magnitude with temperature: only the values at room temperature are compared,
+# those whose temperature is in this range (°C), and those stated — or, with no temperature given, assumed — to be
+# at room temperature. A material that rests on an assumed temperature is marked so.
+room_temperature_C = [20, 30]
+
+[material]
+# A material often has several conductivities (several papers, samples, methods). Which one stands for it:
+#   consensus     the confidence-weighted median of its values — one outlier does not decide
+#   optimistic    its highest reported value
+#   conservative  its lowest reported value
+policy = "consensus"
+
+[checks]
+# A material whose σ lies this close to a limit, in decades (0.1 decade: about 26 %), is marked "borderline": the
+# spread of conductivities measured on samples of one composition is of that order.
+borderline_margin = 0.1
+# A material whose values have a mean extraction confidence below this is marked "low confidence".
+low_confidence = 0.5

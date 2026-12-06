@@ -2,7 +2,9 @@
 
 A part of [MoukhlijMatExtract (MME)](../../README.md) · Author: Younes Moukhlij
 
-Reads the activation energies MoukhlijMatExtract extracted and ranks the materials by them.
+Reads the activation energies MoukhlijMatExtract extracted and ranks the materials by them — or, with
+`--rank-by ionic-conductivity` (*Rank by* in the window), by their ionic conductivity at room temperature
+([below](#ranking-by-ionic-conductivity)).
 
 | | |
 |---|---|
@@ -90,6 +92,45 @@ and checks; a double click shows every value behind it with its paper, page and 
 folders hold as soon as it opens, and writes nothing until *Rank* is pressed. `gui --source DIR`,
 `--out DIR` and `--criteria FILE` work as below.
 
+## Ranking by ionic conductivity
+
+```
+python -m SelectingTopMaterial --rank-by ionic-conductivity
+python -m SelectingTopMaterial --rank-by ionic-conductivity --stated-temperature-only
+```
+
+In the window: **Rank by** → *ionic conductivity at room temperature*. The conductivities are read from
+`ionic_conductivity.csv` (in S/cm), the highest first, into the classes of
+[criteria_conductivity.toml](criteria_conductivity.toml):
+
+| Ionic conductivity | Class |
+|---|---|
+| σ ≥ 1×10⁻³ S/cm (1 mS/cm) | **Superionic** |
+| 1×10⁻⁴ ≤ σ < 1×10⁻³ S/cm | **Performant** |
+| 1×10⁻⁵ ≤ σ < 1×10⁻⁴ S/cm | **Acceptable** |
+| σ < 1×10⁻⁵ S/cm | Rejected |
+
+A value on a limit reaches it: 1×10⁻³ S/cm is Superionic.
+
+- **Room temperature only.** A conductivity changes by orders of magnitude with temperature, so only those at
+  20–30 °C take part: those given at 293–303 K, and those the paper says are at room temperature. The others
+  (a value at 573 K) are left out and counted in the line of each folder.
+- **A temperature assumed.** A conductivity a paper quotes without a temperature is taken to be at room
+  temperature, and the material is marked `room temperature assumed (1 of 2 values)`. Such a value can be that
+  of a high-temperature phase (Na2B12H12 conducts 0.1 S/cm above 530 K). In the web database, 70 % of the
+  room-temperature conductivities are of this kind. `--stated-temperature-only` (*Only conductivities whose
+  temperature the paper states* in the window) leaves them out.
+- **On a log scale.** Conductivities span orders of magnitude: the median of a material's values is taken on
+  a log scale (that of 2 and 4 mS/cm is 2.8 mS/cm), *borderline* means within 0.1 decade (about 26 %) of a
+  limit, and the report draws them on a log axis. `optimistic` takes a material's highest value,
+  `conservative` its lowest.
+- **Its own files.** The ranking is written to `SelectingTopMaterial/results_ionic_conductivity/` (the same
+  folders and files as above), so the ranking by activation energy in `results/` stays. Its columns are
+  `ionic_conductivity_S_cm`, `sigma_min_S_cm`, `sigma_max_S_cm`, and `best_sigma_S_cm` in `summary.csv`.
+- **What is of activation energies only:** `--kind` (the kind of energy), `--verified-only` (the checks of the
+  Verify tab, which are of activation energies) and `--domain` (the criteria of cathodes and anodes). A ranking
+  by conductivity refuses the first two; in the window they are greyed out.
+
 ## How a material gets its class
 
 **One material, one composition.** The values are grouped by composition, so
@@ -151,6 +192,7 @@ No cell is empty: what the database does not say is written `not reported`.
 ## Options
 
 ```
+python -m SelectingTopMaterial --rank-by ionic-conductivity   by room-temperature conductivity (see above)
 python -m SelectingTopMaterial --origin experimental     measured values only
 python -m SelectingTopMaterial --origin simulation       computed values only
 python -m SelectingTopMaterial --attribution this-work   the papers' own results, not what they cite
@@ -179,6 +221,11 @@ python -m SelectingTopMaterial --criteria my_criteria.toml
 
 Classes are listed best first with rising limits; a file that breaks that is refused with the
 reason. Decimals are written with a point (`0.25`).
+
+The classes of the ranking by conductivity are in [criteria_conductivity.toml](criteria_conductivity.toml):
+`quantity = "ionic_conductivity"`, each class with an `above` limit in S/cm (best first, limits falling),
+the room temperature range (`[temperature] room_temperature_C = [20, 30]`) and the borderline margin in
+decades. A criteria file given with `--criteria` must rank by what `--rank-by` asks for.
 
 ## From Python
 

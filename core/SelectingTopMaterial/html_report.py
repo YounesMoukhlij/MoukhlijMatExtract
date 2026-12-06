@@ -38,9 +38,12 @@ def render(selection: Selection) -> str:
     if template.count(_PLACEHOLDER) != 1:  # none: nowhere to put the data; two: one of them is not the data block
         raise ValueError(f"{TEMPLATE.name} must hold the mark {_PLACEHOLDER} once, where the data goes")
     page = template.replace(_PLACEHOLDER, text)
-    if selection.component:  # the page names the component it ranks
-        page = page.replace("Top materials by activation energy",
-                            f"Top materials by {component_word(selection.component)} activation energy")
+    q = selection.quantity  # the page names what it ranks by, and the component
+    what = f"{component_word(selection.component)} {q.name}" if selection.component else q.name
+    page = page.replace("Top materials by activation energy",
+                        f"Top materials by {what}" + (" at room temperature" if q.higher_is_better else ""))
+    page = page.replace("<h2>Activation energy of each material</h2>",
+                        f"<h2>{q.name[0].upper() + q.name[1:]} of each material</h2>")
     return page
 
 

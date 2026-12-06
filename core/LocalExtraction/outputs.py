@@ -70,8 +70,10 @@ PARTS: Dict[str, Tuple[str, Tuple[Group, ...]]] = {
         Group("database", "The extracted web database (tables, workbook, look-up cache)",
               os.path.join("WebScraping", "web_output")))),
     "rank": ("3 · Ranking", (
-        Group("results", "The ranking (tables, workbook, report)",
-              os.path.join("SelectingTopMaterial", "results"), _RANKING),)),
+        Group("results", "The ranking by activation energy (tables, workbook, report)",
+              os.path.join("SelectingTopMaterial", "results"), _RANKING),
+        Group("results_conductivity", "The ranking by ionic conductivity (tables, workbook, report)",
+              os.path.join("SelectingTopMaterial", "results_ionic_conductivity"), _RANKING))),
     "classify": ("4 · Classification", (
         Group("classes", "The class databases (crystal_structure/, structure_families/, all_materials.csv)",
               "Classification", _CLASSES),)),

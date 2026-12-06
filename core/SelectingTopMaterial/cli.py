@@ -2,6 +2,7 @@
 """The command line of the selection.
 
     python -m SelectingTopMaterial                          every results folder of the project
+    python -m SelectingTopMaterial --rank-by ionic-conductivity    by room-temperature conductivity, the highest first
     python -m SelectingTopMaterial --source WebScraping/web_output      one folder only
     python -m SelectingTopMaterial --origin experimental    measured values only
     python -m SelectingTopMaterial --policy conservative    a material is as good as its worst value
@@ -27,14 +28,16 @@ from LocalExtraction.done import already_done, fingerprint, mark_done
 from LocalExtraction.provenance import Run
 
 from . import console, exporters, html_report, loader
-from .about import DEFAULT_RESULTS, NAME, PROJECT_ROOT
-from .criteria import DOMAIN_CRITERIA, POLICIES, Criteria, CriteriaError
+from .about import NAME, PROJECT_ROOT, results_folder
+from .criteria import DOMAIN_CRITERIA, POLICIES, QUANTITIES, Criteria, CriteriaError, criteria_file
 from .models import COMPONENTS, Filters, component_word
 from .selection import BOOTSTRAP, SEED, select_from_each
 
 FORMATS = ("csv", "xlsx", "json", "html")
 # The kinds of energy a value can be (LocalExtraction's energy_kind): --kind and the window rank one of them.
 ENERGY_KINDS = ("arrhenius", "migration_barrier", "bvse", "local_hop", "vtf", "unspecified")
+# What a ranking can be made by (--rank-by), as the command spells it → the quantity of the criteria.
+RANK_BY = {"activation-energy": "activation_energy", "ionic-conductivity": "ionic_conductivity"}
 
 
 def ranking_settings(databases: Sequence[Path], criteria: Criteria, policy: str | None, by_phase: bool,
@@ -79,26 +82,35 @@ def _record(run: Run, selections) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=command_name("mme-rank", NAME),
-        description="Ranks the materials of the MoukhlijMatExtract database by activation energy and sorts them "
-                    "into the classes of criteria.toml (Superionic, Performant, Acceptable, Rejected) — one "
-                    "ranking per transport component: bulk, grain boundary and total.",
+        description="Ranks the materials of the MoukhlijMatExtract database by activation energy (the lowest first, "
+                    "the default) or by ionic conductivity at room temperature (the highest first, --rank-by "
+                    "ionic-conductivity) and sorts them into the classes of the criteria file (Superionic, Performant, "
+                    "Acceptable, Rejected) — one ranking per transport component: bulk, grain boundary and total.",
         epilog="The database is only read. Each component's ranking is written into a folder of its own — "
-               "SelectingTopMaterial/results/bulk/, grain_boundary/, total/ — with summary.csv beside them. "
+               "SelectingTopMaterial/results/bulk/, grain_boundary/, total/ (results_ionic_conductivity/ for a "
+               "ranking by conductivity) — with summary.csv beside them. "
                f"The window: {command_name('mme-rank', NAME)} gui ({command_name('mme-rank', NAME)} gui --help "
                "for its options). "
                "MoukhlijMatExtract (MME) — Created by Younes Moukhlij.")
     parser.add_argument("--source", "-s", nargs="+", action="extend", metavar="DIR",
                         help="Results folder(s) to read, the most trusted first (default: "
                              "LocalExtraction/local_output and WebScraping/web_output, whichever exist)")
-    parser.add_argument("--out", "-o", default=str(DEFAULT_RESULTS), metavar="DIR",
-                        help="Folder to write the ranking into (default: SelectingTopMaterial/results)")
+    parser.add_argument("--rank-by", choices=tuple(RANK_BY), default="activation-energy",
+                        help="What the materials are ranked by: activation-energy (the lowest first, classes of "
+                             "criteria.toml) or ionic-conductivity (at room temperature, the highest first, classes of "
+                             "criteria_conductivity.toml). Default: activation-energy")
+    parser.add_argument("--out", "-o", metavar="DIR",
+                        help="Folder to write the ranking into (default: SelectingTopMaterial/results, or "
+                             "SelectingTopMaterial/results_ionic_conductivity for a ranking by conductivity)")
     parser.add_argument("--criteria", metavar="FILE",
-                        help="Criteria file to use instead of SelectingTopMaterial/criteria.toml")
+                        help="Criteria file to use instead of the one shipped (its `quantity` must be what --rank-by "
+                             "asks for)")
     parser.add_argument("--domain", choices=tuple(DOMAIN_CRITERIA), default="electrolyte",
-                        help="What the materials are: electrolyte (criteria.toml), cathode (criteria_cathode.toml) or "
-                             "anode (criteria_anode.toml), unless --criteria names a file (default: electrolyte)")
+                        help="What the materials are, for a ranking by activation energy: electrolyte (criteria.toml), "
+                             "cathode (criteria_cathode.toml) or anode (criteria_anode.toml), unless --criteria names "
+                             "a file (default: electrolyte)")
     parser.add_argument("--policy", choices=tuple(POLICIES),
-                        help="Which activation energy stands for a material that has several: "
+                        help="Which value stands for a material that has several: "
                              + "; ".join(f"{name} = {meaning}" for name, meaning in POLICIES.items())
                              + " (default: the one of the criteria file)")
     parser.add_argument("--by-phase", action="store_true",
@@ -129,6 +141,11 @@ def build_parser() -> argparse.ArgumentParser:
     values.add_argument("--verified-only", action="store_true",
                         help="Rank only the values a person checked (the Verify tab of windows 1 and 2): correct or "
                              "corrected. Values marked wrong never take part, with or without this option")
+    values.add_argument("--stated-temperature-only", action="store_true",
+                        help="Ranking by ionic conductivity: only the conductivities whose temperature the paper states "
+                             "(at room temperature). By default those quoted without a temperature take part too, taken "
+                             "to be at room temperature and marked \"room temperature assumed\" (a value of a "
+                             "high-temperature phase can be among them)")
     values.add_argument("--include-flagged", action="store_true",
                         help="Also rank the values the extraction flagged (plausibility \"check: …\"): outside "
                              "0.05–1.5 eV, or the transport of electrons or of another element than a conducting "
@@ -163,25 +180,37 @@ def _main(argv: Sequence[str] | None = None) -> int:
     enter_project_home("rank")  # after the options are read: --help makes no folder
     _keep_printing(sys.stdout, sys.stderr)
 
+    wanted = RANK_BY[args.rank_by]
     try:
-        criteria = Criteria.load(args.criteria or DOMAIN_CRITERIA[args.domain])
+        criteria = Criteria.load(args.criteria or criteria_file(wanted, args.domain))
     except CriteriaError as error:
         return _fail(str(error), code=2)
+    if criteria.quantity != wanted:
+        return _fail(f"{criteria.source} ranks by {criteria.q.name}, not by {QUANTITIES[wanted].name} (--rank-by "
+                     f"{args.rank_by}): name a criteria file of {QUANTITIES[wanted].name}, or leave --criteria out.",
+                     code=2)
+    q = criteria.q
+    if not q.higher_is_better and args.stated_temperature_only:
+        return _fail("--stated-temperature-only is for a ranking by ionic conductivity (--rank-by ionic-conductivity).",
+                     code=2)
+    if q.higher_is_better and (args.kind or args.verified_only):
+        return _fail(f"{'--kind' if args.kind else '--verified-only'} is for activation energies (the kind of energy, "
+                     "the checks of the Verify tab): leave it out of a ranking by ionic conductivity.", code=2)
 
-    databases = [source_folder(name) for name in args.source] if args.source else loader.discover(PROJECT_ROOT)
+    databases = [source_folder(name) for name in args.source] if args.source else loader.discover(PROJECT_ROOT, q)
     if not databases:
-        return _fail(f"no results folder with {loader.TABLE} in {PROJECT_ROOT} "
+        return _fail(f"no results folder with {q.table} in {PROJECT_ROOT} "
                      f"(looked for {', '.join(name + '/' for name in loader.KNOWN_DATABASES)}).\n"
                      f"Run the extraction first (python -m LocalExtraction or python -m WebScraping), or name a folder with --source.")
-    out_dir = Path(args.out).expanduser()
-    if not args.no_files and (out_dir / loader.TABLE).exists():
+    out_dir = Path(args.out).expanduser() if args.out else results_folder(q.key)
+    if not args.no_files and loader.is_database(out_dir):
         return _fail(f"{out_dir} is a database of MoukhlijMatExtract: the ranking is not written into a folder it "
                      f"reads. Choose another --out.", code=2)
 
     filters = Filters(min_confidence=args.min_confidence, origin=args.origin or "",
                       attribution=(args.attribution or "").replace("-", " "), component=args.component or "",
                       kind=args.kind or "", elements=tuple(dict.fromkeys(args.element or ())), include_flagged=args.include_flagged,
-                      verified_only=args.verified_only)
+                      verified_only=args.verified_only, stated_temperature=args.stated_temperature_only)
     # The same databases, criteria, options and code as the ranking already in --out: already done.
     settings = ranking_settings(databases, criteria, args.policy, args.by_phase, filters, args.top,
                                 args.format or FORMATS, args.bootstrap)
@@ -226,7 +255,7 @@ def _main(argv: Sequence[str] | None = None) -> int:
                     selection, top=args.top, written=written_by.get(component, []),
                     out_dir=_shown(out_dir / component), colour=colour, width=console.terminal_width(stream)))
             else:
-                stream.write(f"  No {component_word(component)} activation energy in the databases"
+                stream.write(f"  No {component_word(component)} {q.name} in the databases"
                              + ("" if selection.filters.describe() == f"{component_word(component)} transport"
                                 else f" with these filters ({selection.filters.describe()})") + ".\n")
         if written_by.get("summary"):
@@ -237,7 +266,7 @@ def _main(argv: Sequence[str] | None = None) -> int:
         for report in first.databases:  # what each folder gave, and why nothing when nothing
             print(f"  Read {report.path}: {loader.describe(report)}", file=sys.stderr)
         print(f"\n{NAME}: none of the {first.values_read} values read passes the filters ({others})."
-              if first.values_read else f"\n{NAME}: no activation energy to rank in these folders.", file=sys.stderr)
+              if first.values_read else f"\n{NAME}: no {q.name} to rank in these folders.", file=sys.stderr)
         return 1
 
     written = [p for paths in written_by.values() for p in paths]

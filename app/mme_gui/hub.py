@@ -49,9 +49,10 @@ MoukhlijMatExtract of your home folder (~/MoukhlijMatExtract), whatever folder y
       Central, …) into  WebScraping/papers/ .
     - 4 · Extract — reads them into a database at  WebScraping/web_output/ .
     - “Search settings…” changes what it looks for (searches, years, sources, words).
-• 3 · Ranking — ranks the materials by activation energy: Superionic, Performant, Acceptable or
-  Rejected — one ranking for each transport component (bulk, grain boundary, total), never mixed.
-  Each is written to its own folder in  SelectingTopMaterial/results/ .
+• 3 · Ranking — ranks the materials by activation energy (the lowest first) or by ionic conductivity
+  at room temperature (the highest first): Superionic, Performant, Acceptable or Rejected — one
+  ranking for each transport component (bulk, grain boundary, total), never mixed. Each is written
+  to its own folder in  SelectingTopMaterial/results/  (results_ionic_conductivity/ by conductivity).
 • 4 · Classification — sorts the materials by crystal family (NASICON, garnet, …) and by structure
   family (oxide, sulfide, halide, …), one database per class in  Classification/ .
 • 5 · ML datasets — prepares a dataset for machine learning, step by step: the family, the property,
@@ -238,7 +239,7 @@ PARTS = (
     ("1 · Local extraction", "Your own PDFs (~/MoukhlijMatExtract/LocalExtraction/papers/) into a database.",
      open_local, "local"),
     ("2 · Web scraping", "Search the open sources, download the legal copies and extract them.", open_web, "web"),
-    ("3 · Ranking", "Rank the materials by activation energy.", open_rank, "rank"),
+    ("3 · Ranking", "Rank the materials by activation energy or ionic conductivity.", open_rank, "rank"),
     ("4 · Classification", "Sort the materials by crystal family and structure family.", open_classify, "classify"),
     ("5 · ML datasets", "Filter the data and prepare datasets for machine learning (Ready for ML/).", open_ml, "ml"),
 )

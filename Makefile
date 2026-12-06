@@ -47,6 +47,7 @@ DOI_OPTS    = $(call opt,COUNT,--count) $(call opt,JOB,--job) $(call opt,MAX,--m
               $(call switch,REFRESH,--refresh) $(call switch,NO_EXPAND,--no-expand) \
               $(if $(call given,KEYWORDS),$(KEYWORDS))
 RANK_OPTS   = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call opt,CRITERIA,--criteria) \
+              $(call opt,RANK_BY,--rank-by) $(call switch,STATED_TEMPERATURE_ONLY,--stated-temperature-only) \
               $(call opt,DOMAIN,--domain) $(call opt,KIND,--kind) \
               $(call opt,POLICY,--policy) $(call switch,BY_PHASE,--by-phase) $(call opt,ORIGIN,--origin) \
               $(call opt,ATTRIBUTION,--attribution) $(call opt,COMPONENT,--component) \
@@ -55,7 +56,8 @@ RANK_OPTS   = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call opt,CRIT
               $(call switch,MATERIALS_PROJECT,--materials-project) \
               $(call opt,BOOTSTRAP,--bootstrap) $(call list,FORMAT,--format) $(call switch,NO_FILES,--no-files) $(call switch,OPEN,--open) \
               $(call switch,QUIET,--quiet) $(call switch,NO_COLOR,--no-color) $(call switch,FORCE,--force)
-RANK_GUI_OPTS = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call opt,CRITERIA,--criteria)
+RANK_GUI_OPTS = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call opt,CRITERIA,--criteria) \
+                $(call opt,RANK_BY,--rank-by)
 CLASSIFY_OPTS = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call switch,FORCE,--force) \
                 $(call switch,MATERIALS_PROJECT,--materials-project)
 CLASSIFY_GUI_OPTS = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call switch,NO_WRITE,--no-write)
@@ -132,7 +134,7 @@ help:
 	@echo "  make web-anode      the whole run for anodes:   configs/anode.yaml -> WebScraping/web_output_anode (every web option)"
 	@echo ""
 	@echo "3 · Ranking (python -m SelectingTopMaterial)"
-	@echo "  make rank           rank the materials by activation energy"
+	@echo "  make rank           rank the materials by activation energy (RANK_BY=ionic-conductivity: by conductivity)"
 	@echo "                      SOURCE='<folder> <folder>' OUT=<folder> CRITERIA=<file.toml> POLICY=consensus|optimistic|conservative"
 	@echo "                      BY_PHASE=1 ORIGIN=experimental|simulation ATTRIBUTION=this-work|cited"
 	@echo "                      COMPONENT=bulk|grain_boundary|total ELEMENT='Li Na' MIN_CONFIDENCE=<0-1> TOP=<n> INCLUDE_FLAGGED=1"
