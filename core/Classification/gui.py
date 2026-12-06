@@ -36,7 +36,7 @@ from LocalExtraction.about import command_name, enter_project_home
 from .about import CRYSTAL_STRUCTURE, DEFAULT_OUT, DEFAULT_SOURCES, NAME, PROJECT_ROOT
 from .classify import COMPONENT_WORDS, COMPONENTS, NO_FAMILY
 
-# The one button: the classes, then every family ▸ property ▸ type ▸ origin (branches.py).
+# The one button: the classes, then every family ▸ property ▸ mobile ion ▸ type ▸ origin (branches.py).
 CLASSIFY_ALL = "▶  Classify everything"
 from .database import (AXES, Classified, Source, class_groups, class_kind, classify, component_stats,
                        conductivities_of, energies_of, material_rows, partly_rebuilt, read, write)
@@ -96,7 +96,7 @@ def run(folders: Sequence[Path], out_dir: Path | None, progress=None) -> Result:
     if out_dir is not None:
         say(0.35, f"Step 3 of {steps} · writing one database per class …", "write")
         write(classified, out_dir)
-        from .branches import write_all  # every family ▸ property ▸ type ▸ origin, one table each
+        from .branches import write_all  # every family ▸ property ▸ mobile ion ▸ type ▸ origin, one table each
         write_all(out_dir, progress=lambda done, total, name: say(
             0.50 + 0.50 * done / max(total, 1),
             f"Step 4 of {steps} · classification by property — family {min(done + 1, total)} of {total}: {name}",
@@ -273,7 +273,7 @@ class App:
         self.delete_button = delete_outputs_button(buttons, "classify", after=self._outputs_deleted)
         self.delete_button.pack(side="right")
         # The views of the classes on a line of their own (the line above is full at the window's smallest):
-        # how “Classify everything” works, drawn (family ▸ property ▸ type ▸ origin ▸ one table per branch), and the
+        # how “Classify everything” works, drawn (family ▸ property ▸ mobile ion ▸ type ▸ origin ▸ one table per branch), and the
         # statistics of the classes.
         views = ttk.Frame(top)
         views.pack(fill="x", pady=(4, 0))
@@ -370,7 +370,8 @@ class App:
             caption.pack(anchor="w")
             materials = Table(lower, [
                 ("material", "material", 190), ("crystal_structure", "crystal structure", 130),
-                ("structure_family", "family", 90), ("basis", "how its structure is known", 260),
+                ("structure_family", "family", 90), ("mobile_ions", "mobile ions", 90),
+                ("basis", "how its structure is known", 260),
                 ("n_papers", "papers", 56), ("bulk", "bulk Ea min", 90), ("grain_boundary", "grain-boundary Ea min", 140),
                 ("total", "total Ea min", 90), ("Ea_min", "lowest Ea", 80), ("sigma", "σ max (S/cm)", 100)],
                 on_open=self.details, stretch="basis", height=12)
@@ -380,7 +381,7 @@ class App:
                       foreground="#8c8c8c").pack(anchor="w", pady=(2, 0))
             pane.add(lower, weight=2)
             self.classes[axis], self.trees[axis], self.materials[axis], self.captions[axis] = table, tree, materials, caption
-        # The classification by property (family ▸ property ▸ type ▸ origin), first: what “Classify everything” makes.
+        # The classification by property (family ▸ property ▸ mobile ion ▸ type ▸ origin), first: what “Classify everything” makes.
         from .branches_view import BranchesView
         self.by_property = BranchesView(self.book, lambda: _folder(self.out.get()))
         self.book.insert(0, self.by_property, text="  By property  ")
@@ -778,10 +779,11 @@ class App:
         for key in keys:
             row = self._rows[key]
             rows.append((key, [row["material"], row["crystal_structure"], row["structure_family"],
+                               row["mobile_ions"] if classified.materials[key].mobile_ions else NO_VALUE,
                                row["crystal_structure_basis"], str(row["n_papers"]),
                                *(_cell(row[f"Ea_{c}_min_eV"]) for c in COMPONENTS), _cell(row["Ea_min_eV"]),
                                _cell(row["sigma_max_S_cm"])], []))
-        by = 5 + COMPONENTS.index(component) if component in COMPONENTS else 8  # the lowest Ea of the component shown
+        by = 6 + COMPONENTS.index(component) if component in COMPONENTS else 9  # the lowest Ea of the component shown
         rows.sort(key=lambda r: (r[1][by] == NO_VALUE, float(r[1][by]) if r[1][by] != NO_VALUE else 0.0, r[1][0].casefold()))
         self.materials[axis].fill(rows)
         what = " and ".join(chosen) if chosen else "every class"

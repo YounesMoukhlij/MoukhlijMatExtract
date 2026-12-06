@@ -143,6 +143,8 @@ def rule_rows(selection: Selection) -> list[tuple[str, Any]]:
     rows: list[tuple[str, Any]] = [(c.name, f"{c.rule} — {_count(selection.count(c), 'material')}")
                                    for c in criteria.classes]
     rows += [("Ranked by", f"{q.name} ({q.unit}), " + ("the highest first" if q.higher_is_better else "the lowest first"))]
+    if selection.mobile_ion:
+        rows += [("Mobile ion", f"{selection.mobile_ion} only: each conducting ion is ranked apart")]
     if q.higher_is_better:
         rows += [("Temperature", f"room temperature only: {criteria.room_temperature_text()}, or stated (or, with no "
                                  "temperature given, assumed) to be room temperature")]
@@ -227,7 +229,7 @@ def write_csv(selection: Selection, out_dir: Path, top: int | None = None) -> li
     return written
 
 
-SUMMARY_COLUMNS = ("component", "materials", "superionic", "performant", "acceptable", "rejected", "best_material",
+SUMMARY_COLUMNS = ("mobile_ion", "component", "materials", "superionic", "performant", "acceptable", "rejected", "best_material",
                    "best_Ea_eV", "best_class", "best_article", "values", "papers", "folder")
 
 
@@ -236,13 +238,14 @@ def summary_columns(quantity: Quantity = ACTIVATION_ENERGY) -> tuple[str, ...]:
 
 
 def summary_row(component: str, selection: Selection, folder: str) -> dict[str, Any]:
-    """One line of summary.csv: a component's ranking in a few numbers, and its best material."""
+    """One line of summary.csv: the ranking of an ion and a component in a few numbers, and its best material."""
     counts = {c.name.casefold(): selection.count(c) for c in selection.criteria.classes}
     best = selection.materials[0] if selection.materials else None
     q = selection.quantity
     none = f"no {q.name} of this component"
     return {
-        "component": component_word(component), "materials": len(selection.materials),
+        "mobile_ion": selection.mobile_ion or "every ion",
+        "component": component_word(selection.component or component), "materials": len(selection.materials),
         **{name: counts.get(name, 0) for name in ("superionic", "performant", "acceptable", "rejected")},
         "best_material": best.material if best else none,
         q.best_column: best.energy_eV if best else none,
@@ -254,8 +257,8 @@ def summary_row(component: str, selection: Selection, folder: str) -> dict[str, 
 
 
 def write_summary(selections: dict[str, Selection], out_dir: Path) -> Path:
-    """summary.csv: the rankings of the components side by side."""
-    rows = [summary_row(component, selection, f"{component}/") for component, selection in selections.items()]
+    """summary.csv: the rankings of the ions and the components side by side."""
+    rows = [summary_row(key, selection, f"{key}/") for key, selection in selections.items()]
     first = next(iter(selections.values()), None)
     columns = summary_columns(first.quantity if first is not None else ACTIVATION_ENERGY)
 

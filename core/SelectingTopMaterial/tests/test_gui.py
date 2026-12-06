@@ -133,14 +133,14 @@ class WindowTests(unittest.TestCase):
     def test_rank_writes_the_files_and_opens_them(self):
         self.app.rank()
         self.app.wait_ranked()
-        self.assertTrue((self.out / "total" / "top_materials.csv").is_file())  # one folder per component
-        self.assertTrue((self.out / "total" / "report.html").is_file())
+        self.assertTrue((self.out / "Li" / "total" / "top_materials.csv").is_file())  # one folder per component
+        self.assertTrue((self.out / "Li" / "total" / "report.html").is_file())
         self.assertTrue((self.out / "summary.csv").is_file())
         self.assertIn("Written to", self.app.summary.get())
         self.assertEqual(str(self.app.open_report_button["state"]), "normal")
         with mock.patch.object(gui, "open_path") as opened:
             self.app._open(".html")
-        opened.assert_called_once_with(self.out / "total" / "report.html")
+        opened.assert_called_once_with(self.out / "Li" / "total" / "report.html")
 
     def test_the_fields_choose_the_values(self):
         self.app.origin_var.set("experimental")
@@ -234,7 +234,7 @@ class WindowTests(unittest.TestCase):
         self.app.wait_ranked()
         stamp = json.loads((self.out / STAMP).read_text())["rank"]
         self.assertNotEqual(stamp["fingerprint"], "the command's")
-        self.assertIn("total/top_materials.csv", stamp["written"])
+        self.assertIn("Li/total/top_materials.csv", stamp["written"])
         run = json.loads((self.out / "run_manifest.json").read_text())["runs"][-1]
         self.assertEqual(run["part"], "ranking")
         self.assertIn("origin='experimental'", run["settings"]["filters"])

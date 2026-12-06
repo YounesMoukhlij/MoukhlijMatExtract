@@ -9,7 +9,7 @@ Reads the activation energies MoukhlijMatExtract extracted and ranks the materia
 | | |
 |---|---|
 | **Input** | `activation_energy.csv` and `papers.csv` of `LocalExtraction/local_output/` and `WebScraping/web_output/` (whichever exist) — or of any folder named with `--source`, such as a class of [Crystal and Structure Classification](../Classification/README.md) |
-| **Output** | `SelectingTopMaterial/results/` — one ranking per transport component: `bulk/`, `grain_boundary/`, `total/`, and `summary.csv` |
+| **Output** | `SelectingTopMaterial/results/` — one ranking per mobile ion and transport component: `Li/bulk/`, `Li/grain_boundary/`, `Li/total/`, `Na/total/`, …, and `summary.csv` |
 | **Command** | `python -m SelectingTopMaterial` (the window: `python -m SelectingTopMaterial gui`) |
 
 | Activation energy | Class |
@@ -61,19 +61,33 @@ is ranked once among the bulk values, once among the grain-boundary values and o
 values — each ranking with its own ranks and classes. A material with values of one component only
 is in that ranking only.
 
-The terminal shows, for each component, what was read, how many materials each class holds, and the
-materials that pass, best first. Each ranking is written into a folder of its own:
+**And each mobile ion apart.** A Li+ conductor is never compared with a Na+ one: each conducting ion
+(Li+, Na+, K+, Ag+, Cu+, Mg2+, Zn2+, Ca2+, Al3+, Cs+, Rb+, H+, O2-, F-, the `mobile_ion` of each value)
+has its own rankings, one per component. A material with values of two ions (AgI: Ag+, and one value
+of Li+) is in the ranking of each, with the values of that ion only. A value no conducting ion carries
+(`mobile_ion` electron, or an element such as Co) is in no ranking. `--ion Li+` ranks one ion only.
+
+The terminal shows, for each ion and component, what was read, how many materials each class holds,
+and the materials that pass, best first. Each ranking is written into a folder of its own:
 
 ```
 SelectingTopMaterial/results/
-├── bulk/              ← the ranking of the bulk activation energies
-├── grain_boundary/    ← … of the grain-boundary ones
-├── total/             ← … of the total ones
-└── summary.csv        ← the components side by side: how many materials, how many in each class, the best one and its article
+├── Li/                ← the Li+ conductors
+│   ├── bulk/          ← the ranking of their bulk activation energies
+│   ├── grain_boundary/   ← … of their grain-boundary ones
+│   └── total/         ← … of their total ones
+├── Na/                ← the Na+ conductors: bulk/, grain_boundary/, total/
+├── …                  ← every other ion with values (K, Ag, Mg2, H, O2-, …)
+└── summary.csv        ← the ions and components side by side: how many materials, how many in each class, the best one and its article
 ```
 
-A component the databases hold no value of has no folder (summary.csv says so). Another component a
-paper names (surface) gets a folder of its own too. Each folder holds:
+A component or an ion the databases hold no value of has no folder (summary.csv says so), and a folder
+left by an earlier ranking for it is taken away — so is `results/bulk/` of earlier versions, which
+ranked every ion together. Another component a paper names (surface) gets a folder of its own too. The
+classes are those of the criteria file for every ion: they were set for Li+ and Na+ conductors, and an
+oxide-ion (O2-) or proton (H+) conductor, whose activation energies are higher, mostly falls in the
+lower classes. In the window, *Show the rankings of the mobile ion* chooses the ion the tabs show. Each
+folder holds:
 
 | File | What it holds |
 |---|---|
@@ -197,6 +211,7 @@ python -m SelectingTopMaterial --origin experimental     measured values only
 python -m SelectingTopMaterial --origin simulation       computed values only
 python -m SelectingTopMaterial --attribution this-work   the papers' own results, not what they cite
 python -m SelectingTopMaterial --component bulk          one transport component only (bulk, grain_boundary, total)
+python -m SelectingTopMaterial --ion Na+                 one mobile ion only (Li+, Na+, K+, …; Na is enough)
 python -m SelectingTopMaterial --element Na              the sodium conductors
 python -m SelectingTopMaterial --min-confidence 0.5      leave out the least sure extractions
 python -m SelectingTopMaterial --policy conservative     a material is as good as its worst value

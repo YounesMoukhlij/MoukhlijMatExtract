@@ -126,21 +126,21 @@ class FilesTests(Folder):
         selections = select_from_each([self.database], self.criteria, bootstrap=20)
         out = self.tmp / "out"
         written = cli.write_rankings(selections, out, cli.FORMATS, None)
-        with (out / "total" / "all_materials.csv").open(encoding="utf-8-sig") as handle:
+        with (out / "Li" / "total" / "all_materials.csv").open(encoding="utf-8-sig") as handle:
             materials = list(csv.DictReader(handle))
         self.assertEqual(list(materials[0])[3:6], ["ionic_conductivity_S_cm", "sigma_min_S_cm", "sigma_max_S_cm"])
         self.assertNotIn("activation_energy_eV", materials[0])
-        with (out / "total" / "values.csv").open(encoding="utf-8-sig") as handle:
+        with (out / "Li" / "total" / "values.csv").open(encoding="utf-8-sig") as handle:
             values = list(csv.DictReader(handle))
         self.assertIn("temperature_assumed", values[0])
         with (out / "summary.csv").open(encoding="utf-8-sig") as handle:
             self.assertIn("best_sigma_S_cm", next(csv.DictReader(handle)))
-        page = (out / "total" / "report.html").read_text(encoding="utf-8")
-        self.assertIn("Top materials by total ionic conductivity at room temperature", page)
+        page = (out / "Li" / "total" / "report.html").read_text(encoding="utf-8")
+        self.assertIn("Top Li+ conductors by total ionic conductivity at room temperature", page)
         self.assertIn('"log":true', page)
-        data = exporters.payload(selections["total"])
+        data = exporters.payload(selections["Li/total"])
         self.assertEqual(data["criteria"]["classes"][0]["below"], None)  # Superionic: no upper end
-        self.assertIn("report.html", [p.name for p in written["total"]])
+        self.assertIn("report.html", [p.name for p in written["Li/total"]])
 
 
 class CommandTests(Folder):
@@ -156,7 +156,7 @@ class CommandTests(Folder):
         self.assertEqual(code, 0)
         self.assertIn("materials ranked by ionic conductivity at room temperature", said)
         self.assertIn("σ (S/cm)", said)
-        self.assertTrue((self.tmp / "sigma" / "total" / "all_materials.csv").exists())
+        self.assertTrue((self.tmp / "sigma" / "Li" / "total" / "all_materials.csv").exists())
         self.assertEqual(results_folder("ionic_conductivity").name, "results_ionic_conductivity")
 
     def test_what_is_for_activation_energies_is_refused(self):
@@ -187,7 +187,7 @@ class WindowTests(Folder):
         with mock.patch("tkinter.messagebox.showerror"), mock.patch("tkinter.messagebox.showinfo"):
             app = gui.App(root, sources=[self.database], out_dir=self.tmp / "results")
             self.assertTrue(app.wait_ranked())
-            self.assertEqual(app.selections["total"].materials[0].energy_eV, 0.2)  # by activation energy first
+            self.assertEqual(app.selections["Li/total"].materials[0].energy_eV, 0.2)  # by activation energy first
             app.rank_by_var.set("ionic_conductivity")
             app._rank_by_changed()
             self.assertTrue(app.wait_ranked())

@@ -82,10 +82,11 @@ STEPS: Tuple[Step, ...] = (
          "Marks extracted activation energies correct, corrected or wrong.",
          "Optional, and worth it: the ranking and the ML datasets apply your checks.", "local"),
     Step("rank", "use", "③ Ranking", "Main window › 3 · Ranking › Rank",
-         "Ranks the materials by activation energy, one ranking per transport component.",
+         "Ranks the materials by activation energy or ionic conductivity, one ranking per mobile ion and transport "
+         "component.",
          "The best candidates in the database, with the evidence behind each rank.", "rank"),
     Step("classify", "use", "④ Classification", "Main window › 4 · Classification › ▶ Classify everything",
-         "Sorts the materials by crystal family and chemical family, then by property, type and origin.",
+         "Sorts the materials by crystal family and chemical family, then by property, mobile ion, type and origin.",
          "Compare like with like; it makes the families the ML datasets are built from.", "classify"),
     Step("ml", "use", "⑤ ML datasets", "Main window › 5 · ML datasets",
          "Family → property → type → origin → filters → Generate: a clean dataset in “Ready for ML”.",

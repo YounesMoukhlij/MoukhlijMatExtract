@@ -1,7 +1,7 @@
 # SelectingTopMaterial/stats.py
-"""The statistics of a ranking, as charts (LocalExtraction/stats.py): for each transport component (bulk, grain
-boundary, total), how many materials fall in each class, the best materials, and how much evidence each rank rests on.
-Read from the ranking's results folder (results/<component>/all_materials.csv), never changed — a ranking by
+"""The statistics of a ranking, as charts (LocalExtraction/stats.py): for each mobile ion and transport component (Li+
+bulk, Li+ total, Na+ total, …), how many materials fall in each class, the best materials, and how much evidence each
+rank rests on. Read from the ranking's results folder (results/<ion>/<component>/all_materials.csv), never changed — a ranking by
 activation energy (the lowest first) or by ionic conductivity (results_ionic_conductivity/, the highest first)."""
 
 from __future__ import annotations
@@ -19,13 +19,17 @@ _TIERS = (("A", "A · 3+ values, 2+ papers"), ("B", "B · 2+ values"), ("C", "C 
 
 def ranking_charts(results: Path) -> List[Chart]:
     """The charts of a ranking's results folder; [] when it holds no ranking yet."""
+    from LocalExtraction.species import ION_ORDER, ion_folder
     results = Path(results)
     charts: List[Chart] = []
-    for key, name in COMPONENTS:
+    places = [(f"{ion_folder(ion)}/{key}", f"{ion} {name}") for ion in ION_ORDER for key, name in COMPONENTS]
+    places += [(key, name) for key, name in COMPONENTS]  # a ranking of earlier versions: every ion at once
+    for key, name in places:
         materials = rows(results / key / "all_materials.csv")
         if not materials:
             continue
         note = f"From the ranking, {name} component ({results / key / 'all_materials.csv'})"
+        key = key.replace("/", "-")
         conductivity = "ionic_conductivity_S_cm" in materials[0]
         column = "ionic_conductivity_S_cm" if conductivity else "activation_energy_eV"
         energies: Dict[str, List[float]] = defaultdict(list)

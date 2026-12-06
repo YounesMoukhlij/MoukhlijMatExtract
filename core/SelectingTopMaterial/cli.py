@@ -30,7 +30,7 @@ from LocalExtraction.provenance import Run
 from . import console, exporters, html_report, loader
 from .about import NAME, PROJECT_ROOT, results_folder
 from .criteria import DOMAIN_CRITERIA, POLICIES, QUANTITIES, Criteria, CriteriaError, criteria_file
-from .models import COMPONENTS, Filters, component_word
+from .models import COMPONENTS, NOT_REPORTED, Filters, component_key, component_word, ranking_title
 from .selection import BOOTSTRAP, SEED, select_from_each
 
 FORMATS = ("csv", "xlsx", "json", "html")
@@ -85,10 +85,11 @@ def build_parser() -> argparse.ArgumentParser:
         description="Ranks the materials of the MoukhlijMatExtract database by activation energy (the lowest first, "
                     "the default) or by ionic conductivity at room temperature (the highest first, --rank-by "
                     "ionic-conductivity) and sorts them into the classes of the criteria file (Superionic, Performant, "
-                    "Acceptable, Rejected) — one ranking per transport component: bulk, grain boundary and total.",
-        epilog="The database is only read. Each component's ranking is written into a folder of its own — "
-               "SelectingTopMaterial/results/bulk/, grain_boundary/, total/ (results_ionic_conductivity/ for a "
-               "ranking by conductivity) — with summary.csv beside them. "
+                    "Acceptable, Rejected) — one ranking per mobile ion (Li+, Na+, …) and per transport component (bulk, "
+                    "grain boundary, total), never mixed.",
+        epilog="The database is only read. Each ranking is written into a folder of its own — "
+               "SelectingTopMaterial/results/Li/bulk/, Li/grain_boundary/, Li/total/, Na/bulk/, … "
+               "(results_ionic_conductivity/ for a ranking by conductivity) — with summary.csv beside them. "
                f"The window: {command_name('mme-rank', NAME)} gui ({command_name('mme-rank', NAME)} gui --help "
                "for its options). "
                "MoukhlijMatExtract (MME) — Created by Younes Moukhlij.")
@@ -122,6 +123,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Only measured values, or only computed ones")
     values.add_argument("--attribution", choices=("this-work", "cited"),
                         help="Only the papers' own results, or only the values they cite")
+    values.add_argument("--ion", type=_ion, metavar="ION",
+                        help="Rank one mobile ion only: Li+, Na+, K+, Ag+, Cu+, Mg2+, Zn2+, Ca2+, Al3+, Cs+, Rb+, H+, O2-, "
+                             "F- (Li or Na is enough). By default each ion is ranked on its own, into a folder of its own")
     values.add_argument("--component", metavar="NAME",
                         help="Rank one transport component only: bulk, grain_boundary (or \"grain boundary\"), "
                              "total. By default each is ranked on its own, into a folder of its own")
@@ -210,7 +214,8 @@ def _main(argv: Sequence[str] | None = None) -> int:
     filters = Filters(min_confidence=args.min_confidence, origin=args.origin or "",
                       attribution=(args.attribution or "").replace("-", " "), component=args.component or "",
                       kind=args.kind or "", elements=tuple(dict.fromkeys(args.element or ())), include_flagged=args.include_flagged,
-                      verified_only=args.verified_only, stated_temperature=args.stated_temperature_only)
+                      verified_only=args.verified_only, stated_temperature=args.stated_temperature_only,
+                      mobile_ion=args.ion or "")
     # The same databases, criteria, options and code as the ranking already in --out: already done.
     settings = ranking_settings(databases, criteria, args.policy, args.by_phase, filters, args.top,
                                 args.format or FORMATS, args.bootstrap)
@@ -220,7 +225,7 @@ def _main(argv: Sequence[str] | None = None) -> int:
         if not args.quiet:
             print(f"\n  Already ranked: nothing has changed since the last ranking ({when}) — skipped.\n"
                   f"  The ranking is in {_shown(out_dir)} (add --force to rank again).")
-        report = next((out_dir / c / "report.html" for c in COMPONENTS if (out_dir / c / "report.html").exists()), None)
+        report = next(iter(sorted(out_dir.glob("*/*/report.html"))), None)
         if args.open and report is not None:
             webbrowser.open(report.resolve().as_uri())
         return 0
@@ -248,21 +253,22 @@ def _main(argv: Sequence[str] | None = None) -> int:
     if not args.quiet or not ranked:
         stream = sys.stdout if ranked else sys.stderr
         colour = console.use_colour(stream, False if args.no_color else None)
-        for component, selection in selections.items():
-            stream.write(f"\n{'═' * 3} {component_word(component).capitalize()} transport {'═' * 40}\n")
+        for key, selection in selections.items():
+            stream.write(f"\n{'═' * 3} {ranking_title(selection)[0].upper() + ranking_title(selection)[1:]} {'═' * 40}\n")
             if selection.materials:
                 stream.write(console.render(
-                    selection, top=args.top, written=written_by.get(component, []),
-                    out_dir=_shown(out_dir / component), colour=colour, width=console.terminal_width(stream)))
+                    selection, top=args.top, written=written_by.get(key, []),
+                    out_dir=_shown(out_dir / key), colour=colour, width=console.terminal_width(stream)))
             else:
-                stream.write(f"  No {component_word(component)} {q.name} in the databases"
-                             + ("" if selection.filters.describe() == f"{component_word(component)} transport"
-                                else f" with these filters ({selection.filters.describe()})") + ".\n")
+                plain = Filters(component=selection.component, mobile_ion=selection.mobile_ion).describe()
+                stream.write(f"  No {component_word(selection.component)} {q.name} of {selection.mobile_ion} in the "
+                             "databases" + ("" if selection.filters.describe() == plain
+                                            else f" with these filters ({selection.filters.describe()})") + ".\n")
         if written_by.get("summary"):
-            stream.write(f"\n  The components side by side: {_shown(out_dir)}summary.csv\n")
+            stream.write(f"\n  The ions and components side by side: {_shown(out_dir)}summary.csv\n")
     if not ranked:
         first = next(iter(selections.values()))
-        others = replace(first.filters, component="").describe()
+        others = replace(first.filters, component="", mobile_ion="").describe()
         for report in first.databases:  # what each folder gave, and why nothing when nothing
             print(f"  Read {report.path}: {loader.describe(report)}", file=sys.stderr)
         print(f"\n{NAME}: none of the {first.values_read} values read passes the filters ({others})."
@@ -284,27 +290,41 @@ RANKING_FILES = ("top_materials.csv", "all_materials.csv", "values.csv", "select
 
 
 def write_rankings(selections: dict, out_dir: Path, formats: Sequence[str], top: int | None) -> dict[str, list[Path]]:
-    """Each component's ranking in a folder of its own — results/bulk/, results/grain_boundary/,
-    results/total/ — and summary.csv beside them. A component with nothing to rank has no folder
-    (one left by an earlier ranking is taken away), and the one ranking earlier versions wrote at
-    the top of the folder is taken away too: it mixed the components. Returns the files by
-    component, and under "summary" the summary."""
+    """Each ranking in a folder of its own, by ion and component — results/Li/bulk/, results/Li/grain_boundary/,
+    results/Li/total/, results/Na/bulk/, … — and summary.csv beside them. A ranking with nothing in it has no folder,
+    and the folders of rankings not made this time are taken away (one left by an earlier ranking, or by earlier
+    versions, which wrote results/bulk/ for every ion at once, or one ranking at the top of the folder). Returns the
+    files by ranking key, and under "summary" the summary."""
     written: dict[str, list[Path]] = {}
-    for component, selection in selections.items():
-        folder = out_dir / component
+    for key, selection in selections.items():
         if selection.materials:
-            written[component] = write_files(selection, folder, formats, top)
-        elif folder.is_dir():
-            for name in RANKING_FILES:
-                (folder / name).unlink(missing_ok=True)
-            try:
-                folder.rmdir()
-            except OSError:  # something else is in it: it stays
-                pass
+            written[key] = write_files(selection, out_dir / key, formats, top)
+    kept = {(out_dir / key).resolve() for key in written}
+    for folder in _ranking_folders(out_dir):
+        if folder.resolve() in kept:
+            continue
+        for name in RANKING_FILES:
+            (folder / name).unlink(missing_ok=True)
+        for empty in (folder, folder.parent):
+            if empty != out_dir:
+                try:
+                    empty.rmdir()
+                except OSError:  # something else is in it: it stays
+                    pass
     for name in RANKING_FILES:
         (out_dir / name).unlink(missing_ok=True)
     written["summary"] = [exporters.write_summary(selections, out_dir)]
     return written
+
+
+def _ranking_folders(out_dir: Path) -> list[Path]:
+    """The folders of rankings in `out_dir`: <ion>/<component>/, and <component>/ of earlier versions — only those
+    named so, holding a file of a ranking."""
+    from LocalExtraction.species import ION_ORDER, ion_folder
+    components = {*COMPONENTS, "surface", component_key(NOT_REPORTED)}
+    places = [out_dir / c for c in components]
+    places += [out_dir / ion_folder(ion) / c for ion in ION_ORDER for c in components]
+    return [p for p in places if p.is_dir() and any((p / name).exists() for name in RANKING_FILES)]
 
 
 def write_files(selection, out_dir: Path, formats: Sequence[str], top: int | None) -> list[Path]:
@@ -322,6 +342,15 @@ def write_files(selection, out_dir: Path, formats: Sequence[str], top: int | Non
     if "html" in formats:
         written.append(html_report.write_html(selection, out_dir))
     return written
+
+
+def _ion(text: str) -> str:
+    """--ion: a conducting ion in one spelling (li, Li+ → Li+)."""
+    from LocalExtraction.species import ION_ORDER, conducting_ion
+    ion = conducting_ion(text)
+    if not ion:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a conducting ion: choose {', '.join(ION_ORDER)}")
+    return ion
 
 
 def source_folder(name: str) -> Path:

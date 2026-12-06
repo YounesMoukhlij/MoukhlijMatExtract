@@ -42,6 +42,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 from LocalExtraction.chemistry import ChemistryEngine, _nominal
+from LocalExtraction.species import ion_position
 
 from .about import UNCLASSIFIED
 
@@ -393,6 +394,8 @@ class Material:
     structure_type_basis: str = ""
     family: str = UNCLASSIFIED
     compound_class: str = ""
+    # The conducting ions its transport values are of (LocalExtraction.species.conducting_ion), with how many values each.
+    mobile_ions: Counter = field(default_factory=Counter)
 
     @property
     def name(self) -> str:
@@ -508,6 +511,8 @@ class Material:
             "composition_type": self.kind(),
             "structure_family": self.family,
             "compound_class": self.compound_class or self.family,
+            "mobile_ions": " | ".join(ion for ion, _ in sorted(self.mobile_ions.items(), key=lambda i: (-i[1], ion_position(i[0]))))
+                           or "no transport value of a conducting ion",
             "crystal_systems": joined(self.systems),
             "polymorphs": joined(self.polymorphs),
             "space_groups": joined(self.space_groups),

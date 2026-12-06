@@ -51,14 +51,16 @@ MoukhlijMatExtract of your home folder (~/MoukhlijMatExtract), whatever folder y
     - “Search settings…” changes what it looks for (searches, years, sources, words).
 • 3 · Ranking — ranks the materials by activation energy (the lowest first) or by ionic conductivity
   at room temperature (the highest first): Superionic, Performant, Acceptable or Rejected — one
-  ranking for each transport component (bulk, grain boundary, total), never mixed. Each is written
-  to its own folder in  SelectingTopMaterial/results/  (results_ionic_conductivity/ by conductivity).
+  ranking for each mobile ion (Li+, Na+, …) and each transport component (bulk, grain boundary,
+  total), never mixed. Each is written to its own folder in  SelectingTopMaterial/results/<ion>/
+  (results_ionic_conductivity/ by conductivity).
 • 4 · Classification — sorts the materials by crystal family (NASICON, garnet, …) and by structure
-  family (oxide, sulfide, halide, …), one database per class in  Classification/ .
-• 5 · ML datasets — prepares a dataset for machine learning, step by step: the family, the property,
+  family (oxide, sulfide, halide, …), one database per class in  Classification/ ; “By property”
+  then splits each family by property, mobile ion, transport component and origin.
+• 5 · ML datasets — prepares datasets for machine learning, step by step: the family, the property,
   the transport component, measured or computed, the filters, then “Generate the dataset for ML”.
-  It is written into  Ready for ML/ : one row per material, every value with its sentence and page,
-  what was left out and why, and a datasheet.
+  They are written into  Ready for ML/ , one per mobile ion (…_Li, …_Na): one row per material, every
+  value with its sentence and page, what was left out and why, and a datasheet.
 
 § Where your files go
 Everything lands in  ~/MoukhlijMatExtract , the main results folder:  LocalExtraction/ ,

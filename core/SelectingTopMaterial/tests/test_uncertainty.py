@@ -78,7 +78,7 @@ class CheckedValueTests(unittest.TestCase):
 
     def ranked(self, **filters):
         return select_from_each([self.db], Criteria.load(), filters=Filters(component="total", **filters),
-                                verifications=self.home, bootstrap=50)["total"]
+                                verifications=self.home, bootstrap=50)["Li/total"]
 
     def test_a_value_marked_wrong_takes_no_part_and_a_corrected_one_takes_part_as_corrected(self):
         store = Verifications.of(self.db, self.home)

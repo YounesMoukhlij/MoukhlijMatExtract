@@ -21,6 +21,7 @@ from pathlib import Path
 import pandas as pd
 
 from LocalExtraction.exporter import COLUMNS, article_title
+from LocalExtraction.species import conducting_ion
 
 from .about import CRYSTAL_STRUCTURE, STRUCTURE_FAMILIES, UNCLASSIFIED
 from .classify import (COMPONENT_WORDS, COMPONENTS, NO_FAMILY, Material, classify_the_rest, composition, material_key,
@@ -91,6 +92,16 @@ def classify(sources: list[Source]) -> Classified:
             material = materials.setdefault(key, Material(key, amounts))
             material.add(source.name, row.get("paper_id", ""), formula, row.get("structure", ""))
             link[(source.name, row.get("paper_id", ""), row.get("material_id", ""))] = key
+    for source in sources:  # the conducting ions each material's transport values are of
+        for table in TRANSPORT_TABLES:
+            frame = source.tables.get(table)
+            if frame is None or frame.empty or "mobile_ion" not in frame:
+                continue
+            for paper, material_id, species in zip(frame.get("paper_id", ""), frame.get("material_id", ""),
+                                                   frame["mobile_ion"]):
+                key, ion = link.get((source.name, paper, material_id)), conducting_ion(species)
+                if key and ion:
+                    materials[key].mobile_ions[ion] += 1
     for material in materials.values():
         material.classify()
     classify_the_rest(list(materials.values()))

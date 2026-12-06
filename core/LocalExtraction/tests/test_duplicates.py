@@ -98,7 +98,7 @@ class MLExportCountsOnceTests(unittest.TestCase):
         chosen = export.select(self.settings(), self.home)
         self.assertEqual(len(chosen.kept), 2)
         self.assertEqual(chosen.reasons(), {"the same measurement, repeated in its paper": 1})
-        folder = export.generate(self.settings(name="once"), self.home)
+        folder, = export.generate(self.settings(name="once"), self.home)
         row = next(csv.DictReader(open(folder / "dataset.csv", encoding="utf-8-sig")))
         self.assertEqual((row["n_values"], row["n_measurements"], row["n_papers"]), ("2", "2", "2"))
         self.assertIn("counted once", (folder / "README.md").read_text(encoding="utf-8"))
@@ -106,7 +106,7 @@ class MLExportCountsOnceTests(unittest.TestCase):
     def test_kept_when_asked(self):
         chosen = export.select(self.settings(keep_duplicates=True), self.home)
         self.assertEqual(len(chosen.kept), 3)
-        folder = export.generate(self.settings(keep_duplicates=True, name="all"), self.home)
+        folder, = export.generate(self.settings(keep_duplicates=True, name="all"), self.home)
         row = next(csv.DictReader(open(folder / "dataset.csv", encoding="utf-8-sig")))
         self.assertEqual((row["n_values"], row["n_measurements"]), ("3", "2"))
         kinds = [r["duplicate_kind"] for r in csv.DictReader(open(folder / "values.csv", encoding="utf-8-sig"))]

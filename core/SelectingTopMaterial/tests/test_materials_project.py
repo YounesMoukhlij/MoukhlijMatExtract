@@ -84,7 +84,7 @@ class CommandTests(unittest.TestCase):
             code, said, _ = harness.run_cli("--source", str(harness.database), "--out", str(harness.out),
                                             "--materials-project")
             self.assertEqual(code, 0)
-            self.assertEqual(calls, [(["bulk", "grain_boundary", "total"], harness.out)])
+            self.assertEqual(calls, [(["Li/bulk", "Li/grain_boundary", "Li/total"], harness.out)])
             self.assertIn("Materials Project entries:", said)
             harness.run_cli("--source", str(harness.database), "--out", str(harness.out), "--force")
         self.assertEqual(len(calls), 1)  # not asked without the option

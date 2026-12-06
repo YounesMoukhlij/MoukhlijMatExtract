@@ -34,7 +34,7 @@ from .cli import (ENERGY_KINDS, FORMATS, RANK_BY, ranking_run, ranking_settings,
 from .console import origin_summary
 from .exporters import rank_interval
 from .criteria import (DOMAIN_CRITERIA, POLICIES, QUANTITIES, Criteria, CriteriaError, Quantity, criteria_file)
-from .models import COMPONENTS, Filters, RankedMaterial, Selection, component_word
+from .models import COMPONENTS, Filters, RankedMaterial, Selection, component_word, ranking_key
 from .palette import REJECTED, class_colours
 from .selection import select_from_each
 
@@ -80,6 +80,7 @@ class App:
         # What the materials are ranked by: activation energy (the lowest first) or ionic conductivity at room
         # temperature (the highest first), as mme-rank --rank-by.
         self.rank_by_var = tk.StringVar(master=root, value=quantity)
+        self.ion_var = tk.StringVar(master=root, value="")  # the mobile ion whose rankings the tabs show
         out_dir = out_dir or results_folder(quantity)
         from LocalExtraction.gui import theme
         theme.apply(root)  # buttons that light up under the mouse
@@ -91,7 +92,7 @@ class App:
         # what it can show (layout.minimum), and the settings scroll.
         layout.place(root, (1320, 820), (1280, 720))
         self.criteria_path = criteria_path
-        self.selections: dict[str, Selection] = {}   # one ranking per transport component
+        self.selections: dict[str, Selection] = {}   # one ranking per mobile ion and component, by ranking_key
         self.written: list[Path] = []
         self.written_by: dict[str, list[Path]] = {}
         self.tabs: dict[str, dict] = {}                # component → its tab: frame, table, materials shown
@@ -111,7 +112,8 @@ class App:
         from LocalExtraction.gui import design
         from LocalExtraction.gui.about_window import open_about
         design.header(self.root, "Ranking the materials",
-                      "by activation energy or ionic conductivity, one ranking per transport component", compact=True)
+                      "by activation energy or ionic conductivity, one ranking per mobile ion and transport component",
+                      compact=True)
         # “‹ Back” during a ranking (seconds, its files written in one go): it goes back once the ranking is done.
         self.root._mme_busy = lambda: getattr(self, "_ranking", False)
         self.root._mme_finish_first = True
@@ -136,6 +138,11 @@ class App:
                           ("ionic_conductivity", "ionic conductivity at room temperature (the highest first)")):
             ttk.Radiobutton(by, text=text, value=key, variable=self.rank_by_var,
                             command=self._rank_by_changed).pack(side="left", padx=(10, 0))
+        # Each conducting ion is ranked apart (a Li+ conductor is never compared with a Na+ one): the tabs show one.
+        self.ion_box = ttk.Combobox(by, textvariable=self.ion_var, values=(), state="readonly", width=7)
+        self.ion_box.pack(side="right")
+        self.ion_box.bind("<<ComboboxSelected>>", lambda event: self._ion_changed())
+        ttk.Label(by, text="Show the rankings of the mobile ion").pack(side="right", padx=(0, 6))
         # The two columns side by side, with a line to drag between them: widen the one you are reading.
         columns = ttk.PanedWindow(settings, orient="horizontal")
         columns.pack(fill="x")
@@ -409,16 +416,49 @@ class App:
             return "another job's database: tick it to rank it"
         return ""
 
-    # The component of the tab in front, and its ranking.
+    # The component of the tab in front, and its ranking (of the mobile ion shown).
     @property
     def component(self) -> str:
         current = self.book.select()
         return next((c for c, tab in self.tabs.items() if str(tab["frame"]) == current),
                     next(iter(self.tabs)))
 
+    def _key(self, component: str) -> str:
+        """The ranking of a component for the mobile ion shown: "Li/bulk"."""
+        return ranking_key(self.ion_var.get(), component)
+
+    @property
+    def ions(self) -> list[str]:
+        """The mobile ions ranked, in their order (Li+, Na+, …)."""
+        return list(dict.fromkeys(s.mobile_ion for s in self.selections.values()))
+
+    def _of_ion(self, ion: str | None = None) -> dict[str, Selection]:
+        """The rankings of one mobile ion (the one shown by default), by component."""
+        ion = self.ion_var.get() if ion is None else ion
+        return {s.component: s for s in self.selections.values() if s.mobile_ion == ion}
+
     @property
     def selection(self) -> Selection | None:
-        return self.selections.get(self.component) or next((s for s in self.selections.values() if s.materials), None)
+        return self.selections.get(self._key(self.component)) or next(
+            (s for s in self._of_ion().values() if s.materials),
+            next((s for s in self.selections.values() if s.materials), None))
+
+    def _ion_changed(self) -> None:
+        """Another mobile ion: its rankings in the tabs, the tab in front one that has materials."""
+        self._fill_tables()
+        self._fill_about()
+        self._front()
+        self._buttons()
+        self.show_outcome()
+
+    def _front(self) -> None:
+        """The tab in front: the one it was on if it has a ranking of the ion shown, else the first that has one."""
+        mine = self._of_ion()
+        here = mine.get(self.component)
+        if here is None or not here.materials:
+            best = next((c for c, s in mine.items() if s.materials and c in self.tabs), None)
+            if best:
+                self.book.select(self.tabs[best]["frame"])
 
     @property
     def table(self) -> ttk.Treeview:
@@ -636,19 +676,21 @@ class App:
             # the whole of it is in the “Rule and data” tab.
             parts = loader.describe(report).split(" · ")
             status.set(" · ".join(parts[:2]) + (" …" if len(parts) > 2 else ""))
-        for component in selections:
-            if component not in self.tabs:  # surface, or a component the paper does not state
-                self._ranking_tab(component)
+        for selection in selections.values():
+            if selection.component not in self.tabs:  # surface, or a component the paper does not state
+                self._ranking_tab(selection.component)
         self.selections, self.written_by, self._top = selections, written_by, top
         self.written = [p for paths in written_by.values() for p in paths]
         self._out_dir = out_dir
+        # The mobile ion shown: the one it was, if it is still ranked; else the first that has materials.
+        ions = self.ions
+        self.ion_box.configure(values=ions)
+        if self.ion_var.get() not in ions or not any(s.materials for s in self._of_ion().values()):
+            self.ion_var.set(next((ion for ion in ions if any(s.materials for s in self._of_ion(ion).values())),
+                                  ions[0] if ions else ""))
         self._fill_tables()
         self._fill_about()
-        # The tab in front: the one it was on if it has a ranking, else the first that has one.
-        if not self.selections.get(self.component, first).materials:
-            best = next((c for c, s in selections.items() if s.materials), None)
-            if best:
-                self.book.select(self.tabs[best]["frame"])
+        self._front()
         self._buttons()
         self.show_outcome()
 
@@ -658,8 +700,9 @@ class App:
         if not self.selections:
             return
         stats, highlights = [], []
-        for component, selection in self.selections.items():
-            word = component_word(component)
+        ion = self.ion_var.get()
+        for component, selection in self._of_ion().items():
+            word = f"{ion} {component_word(component)}"
             superionic = next((selection.count(c) for c in selection.criteria.classes if c.accepted), 0)
             best = selection.materials[0] if selection.materials else None
             first_class = selection.criteria.classes[0].name
@@ -669,18 +712,26 @@ class App:
                               f"{superionic} {first_class} · best {best.material} {q.text(best.energy_eV)}"
                               if best else "no value of this component"))
             for m in selection.top[:2]:
-                highlights.append(f"{word.capitalize()} #{m.rank}: {m.material} — {q.text(m.energy_eV)} "
+                highlights.append(f"{word} #{m.rank}: {m.material} — {q.text(m.energy_eV)} "
                                   f"({m.energy_class.name}), from {len(m.papers)} paper{'s' if len(m.papers) != 1 else ''}: "
                                   f"{m.evidence.paper_title}")
             first = selection.materials[:selection.top_n]
             if selection.bootstrap and first:
                 stable = sum(1 for m in first if m.p_top >= 0.9)
                 single = sum(1 for m in first if m.evidence_tier == "C")
-                highlights.insert(0, f"{word.capitalize()}: {stable} of the first {len(first)} stay in the top "
+                highlights.insert(0, f"{word}: {stable} of the first {len(first)} stay in the top "
                                      f"{selection.top_n} in 90 % of the resamplings or more; {single} rest on a single "
                                      "value")
+        others = [other for other in self.ions if other != ion
+                  and any(s.materials for s in self._of_ion(other).values())]
+        if others:
+            stats.append(Stat(number(len(others)), "other mobile ions", hint=", ".join(
+                f"{other} {max(len(s.materials) for s in self._of_ion(other).values())}" for other in others[:4])
+                + (" …" if len(others) > 4 else "") + " materials (largest ranking)"))
         actions = [(f"Show {component_word(c)}", lambda c=c: self.book.select(self.tabs[c]["frame"]))
-                   for c, s in self.selections.items() if s.materials]
+                   for c, s in self._of_ion().items() if s.materials and c in self.tabs]
+        actions += [(f"Show {other}", lambda other=other: (self.ion_var.set(other), self._ion_changed()))
+                    for other in others[:2]]
         if self.written:
             actions += [("Open the report", lambda: self._open(".html")), ("Browse the files", self._browse),
                         ("Open the folder", self._open_folder)]
@@ -689,14 +740,14 @@ class App:
         ranked = any(s.materials for s in self.selections.values())
         self.summary_label.pack_forget()  # its text is the card's detail
         first = next(iter(self.selections.values()))
-        self.card.show(Outcome(f"Ranking by {first.quantity.name} done — one ranking per transport component"
+        self.card.show(Outcome(f"Ranking by {first.quantity.name} done — one ranking per mobile ion and component"
                                if ranked else "Nothing to rank",
                                "done" if ranked else NOTHING, self.summary.get(), stats if ranked else [],
                                highlights[:6], actions))
 
     def _buttons(self) -> None:
         """The file buttons: on when the ranking of the tab in front was written."""
-        mine = self.written_by.get(self.component, [])
+        mine = self.written_by.get(self._key(self.component), [])
         for button, suffix in ((self.open_report_button, ".html"), (self.open_workbook_button, ".xlsx")):
             button.configure(state="normal" if any(p.suffix == suffix for p in mine) else "disabled")
         # The results folder can be opened and browsed whenever it exists (an earlier ranking's too).
@@ -705,10 +756,16 @@ class App:
         for component in self.tabs:
             self._fill_table(component)
         parts = []
-        for component, selection in self.selections.items():
+        ion = self.ion_var.get()
+        for component, selection in self._of_ion().items():
             counts = " · ".join(f"{c.name} {selection.count(c)}" for c in selection.criteria.classes)
-            parts.append(f"{component_word(component).capitalize()}: {len(selection.materials)} materials — {counts}"
-                         if selection.materials else f"{component_word(component).capitalize()}: none")
+            word = f"{ion} {component_word(component)}"
+            parts.append(f"{word}: {len(selection.materials)} materials — {counts}" if selection.materials
+                         else f"{word}: none")
+        others = [f"{other} ({max(len(s.materials) for s in self._of_ion(other).values())})" for other in self.ions
+                  if other != ion and any(s.materials for s in self._of_ion(other).values())]
+        if others:
+            parts.append("also ranked, each apart: " + ", ".join(others) + " materials (the choice above shows them)")
         first = next(iter(self.selections.values()), None)
         if first is None:
             return
@@ -721,7 +778,7 @@ class App:
         else:
             text = f"No {q.name} to rank in the folders ticked above."
         if self.written:
-            text += f"  Written to {_shown(self._out_dir)}: one folder per component, and summary.csv."
+            text += f"  Written to {_shown(self._out_dir)}: one folder per mobile ion and component, and summary.csv."
         for note in first.notes:
             text += f"  Note: {note}"
         self.summary.set(text)
@@ -731,11 +788,12 @@ class App:
         tab = self.tabs[component]
         table = tab["table"]
         table.delete(*table.get_children())
-        selection = self.selections.get(component)
+        selection = self.selections.get(self._key(component))
         word = component_word(component)
-        if selection is None:
+        if selection is None:  # a component another ion has (surface), this one not
             tab["shown"] = []
-            tab["caption"].set("")
+            tab["caption"].set(f"No {self.ion_var.get()} {word} ranking." if self.ion_var.get() else "")
+            self.book.tab(tab["frame"], text=f"{word.capitalize()} (0)")
             return
         accepted = [c for c in selection.criteria.classes if c.accepted]
         for energy_class, colour in zip(accepted, class_colours(len(accepted))):
@@ -755,13 +813,15 @@ class App:
                 len(m.papers), rank_interval(m) or "–", m.evidence_tier + (f" ✓{m.verified}" if m.verified else ""),
                 origin_summary(m), " | ".join(m.checks) or "ok"))
         self.book.tab(tab["frame"], text=f"{word.capitalize()} ({len(selection.materials)})")
+        plain = Filters(component=selection.component, mobile_ion=selection.mobile_ion).describe()
+        word = f"{selection.mobile_ion} {word}" if selection.mobile_ion else word
         tab["caption"].set(
             f"The materials ranked by their {word} {q.name} only"
             + (" at room temperature, the highest first" if q.higher_is_better else "")
             + f" — {selection.values_used} values, {selection.papers_used} papers. Double-click a material for its "
               "values." if selection.materials else
             f"No {word} {q.name} in the folders ticked above"
-            + ("" if selection.filters.describe() == f"{word} transport" else " with these filters") + ".")
+            + ("" if selection.filters.describe() == plain else " with these filters") + ".")
 
 
     def _fill_about(self) -> None:
@@ -847,7 +907,7 @@ class App:
 
     def _open(self, suffix: str) -> None:
         """A file of the ranking of the tab in front (else of the first component that has one)."""
-        mine = self.written_by.get(self.component, []) + self.written
+        mine = self.written_by.get(self._key(self.component), []) + self.written
         path = next((p for p in mine if p.suffix == suffix), None)
         if path is not None and path.exists():
             open_path(path)

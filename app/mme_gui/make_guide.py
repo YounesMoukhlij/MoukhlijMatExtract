@@ -142,10 +142,10 @@ COMMANDS: Tuple[MakeCommand, ...] = (
                 "make coverage"),
     # 3 · Use the database
     MakeCommand("rank", "use", "Ranks the materials by activation energy and sorts them into classes (Superionic, "
-                "Performant, Acceptable, Rejected), one ranking per transport component.",
+                "Performant, Acceptable, Rejected), one ranking per mobile ion and transport component.",
                 "To find the best candidates in the database, with the evidence behind each rank.",
                 "make rank COMPONENT=bulk TOP=20",
-                "SOURCE= OUT= CRITERIA= POLICY= ORIGIN= ATTRIBUTION= COMPONENT= ELEMENT= TOP= KIND= FORMAT= …"),
+                "SOURCE= OUT= CRITERIA= POLICY= ORIGIN= ATTRIBUTION= COMPONENT= ION= ELEMENT= TOP= KIND= FORMAT= …"),
     MakeCommand("rank-gui", "use", "The ranking in its window, with the filters and the table.",
                 "The same as make rank, when you want to try filters and look at the result at once.", "make rank-gui"),
     MakeCommand("rank-cathode", "use", "Ranks the cathode database with the cathode criteria.",
@@ -153,7 +153,7 @@ COMMANDS: Tuple[MakeCommand, ...] = (
     MakeCommand("rank-anode", "use", "Ranks the anode database with the anode criteria.",
                 "Anodes have their own criteria too.", "make rank-anode"),
     MakeCommand("classify", "use", "Classifies the materials by crystal family (garnet, NASICON …) and chemical family "
-                "(oxide, sulfide …), then by property, type and origin: one table per branch.",
+                "(oxide, sulfide …), then by property, mobile ion, type and origin: one table per branch.",
                 "To compare like with like — a garnet's bulk activation energy with other garnets' — and to make the "
                 "families the ML datasets are built from.", "make classify FORCE=1", "SOURCE= OUT= FORCE=1"),
     MakeCommand("classify-gui", "use", "The classification in its window, with the tree of branches and the flow.",

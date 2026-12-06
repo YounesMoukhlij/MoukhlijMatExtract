@@ -7,6 +7,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from LocalExtraction.species import conducting_ion
+
 from .criteria import Criteria, EnergyClass, Quantity
 
 # What a cell says when the database does not answer it. The database's own word for that is
@@ -23,6 +25,18 @@ _COMPONENT_WORDS = {"bulk": "bulk", "grain_boundary": "grain boundary", "total":
 def component_key(text: str) -> str:
     """One spelling of a component: "Grain boundary", "grain-boundary" → "grain_boundary"."""
     return re.sub(r"[\s\-]+", "_", (text or "").strip().casefold())
+
+
+def ranking_key(ion: str, component: str) -> str:
+    """Where one ranking goes, and its key: the ranking of the bulk Li+ transport → "Li/bulk" (results/Li/bulk/)."""
+    from LocalExtraction.species import ion_folder
+    return f"{ion_folder(ion)}/{component}" if ion else component
+
+
+def ranking_title(selection: "Selection") -> str:
+    """A ranking in words: "Li+ · bulk transport"."""
+    word = f"{component_word(selection.component)} transport" if selection.component else "every component"
+    return f"{selection.mobile_ion} · {word}" if selection.mobile_ion else word
 
 
 def component_word(key: str) -> str:
@@ -90,6 +104,9 @@ class Filters:
     # A conductivity: only those whose temperature the paper states, not those quoted without one (taken to be at room
     # temperature, which a value of a high-temperature phase is not).
     stated_temperature: bool = False
+    # One conducting ion only ("Li+", "Na+": LocalExtraction.species.conducting_ion): a Li+ conductor and a Na+ conductor
+    # are ranked apart, as the components are. A value carried by no conducting ion (electron, Co) is in no ranking of one.
+    mobile_ion: str = ""
 
     def keeps(self, value: Measurement) -> bool:
         return ((self.include_flagged or not value.plausibility.startswith("check"))
@@ -100,11 +117,14 @@ class Filters:
                 and (not self.kind or value.energy_kind.casefold() == self.kind.casefold())
                 and (not self.verified_only or bool(value.verification))
                 and (not self.stated_temperature or not value.temperature_assumed)
+                and (not self.mobile_ion or conducting_ion(value.mobile_ion) == self.mobile_ion)
                 and all(element in value.elements for element in self.elements))
 
     def describe(self) -> str:
         """The filters in words: "experimental values · confidence ≥ 0.5"; "all values in range" when none is set."""
         parts = []
+        if self.mobile_ion:
+            parts.append(f"{self.mobile_ion} transport")
         if self.origin:
             parts.append(f"{self.origin} values")
         if self.attribution:
@@ -230,6 +250,11 @@ class Selection:
     def component(self) -> str:
         """The transport component this ranking is of ("bulk", "grain_boundary", "total"); "" for all."""
         return component_key(self.filters.component)
+
+    @property
+    def mobile_ion(self) -> str:
+        """The conducting ion this ranking is of ("Li+", "Na+"); "" for all."""
+        return self.filters.mobile_ion
 
     @property
     def quantity(self) -> Quantity:

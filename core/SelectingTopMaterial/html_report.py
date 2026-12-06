@@ -40,8 +40,9 @@ def render(selection: Selection) -> str:
     page = template.replace(_PLACEHOLDER, text)
     q = selection.quantity  # the page names what it ranks by, and the component
     what = f"{component_word(selection.component)} {q.name}" if selection.component else q.name
+    who = f"{selection.mobile_ion} conductors" if selection.mobile_ion else "materials"
     page = page.replace("Top materials by activation energy",
-                        f"Top materials by {what}" + (" at room temperature" if q.higher_is_better else ""))
+                        f"Top {who} by {what}" + (" at room temperature" if q.higher_is_better else ""))
     page = page.replace("<h2>Activation energy of each material</h2>",
                         f"<h2>{q.name[0].upper() + q.name[1:]} of each material</h2>")
     return page

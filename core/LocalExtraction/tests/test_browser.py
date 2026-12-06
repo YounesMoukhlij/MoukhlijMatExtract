@@ -45,9 +45,11 @@ class PartTests(Home):
         web = [label for label, _ in part_tables("web", self.home)[2]]
         self.assertIn("Candidates of the search", web)
         rank = [label for label, _ in part_tables("rank", self.home)[2]]
-        self.assertEqual(rank[:4], ["Summary of the components", "Bulk — top materials", "Bulk — all materials",
-                                    "Bulk — values"])
-        self.assertIn("Grain boundary — top materials", rank)
+        self.assertEqual(rank[:4], ["Summary of the ions and components", "Li+ bulk — top materials",
+                                    "Li+ bulk — all materials", "Li+ bulk — values"])
+        self.assertIn("Li+ grain boundary — top materials", rank)
+        (self.home / "SelectingTopMaterial/results/Na/total").mkdir(parents=True)  # a Na+ ranking: its tables too
+        self.assertIn("Na+ total — values", [label for label, _ in part_tables("rank", self.home)[2]])
         self.assertIn("Crystal families", [label for label, _ in part_tables("classify", self.home)[2]])
 
     def test_a_part_with_nothing_yet(self):

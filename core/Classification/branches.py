@@ -1,15 +1,18 @@
 # Classification/branches.py
 """The classification by property, written by the same click as the classes: every family, then every property
-alone, then every transport component, then every origin — one table per branch, never two quantities mixed.
+alone, then every mobile ion, then every transport component, then every origin — one table per branch, never two
+quantities, nor two ions, mixed.
 
     ① family      crystal (garnet, NASICON …) and chemical (oxide, sulfide …) — the class folders just written
     ② property    activation energy · ionic conductivity · diffusion coefficient · electronic conductivity
-    ③ type        bulk · grain boundary · total
-    ④ origin      experimental · simulation
-    ⑤ quality     the defaults of the ML datasets: the papers' own results, the values the extraction flagged
+    ③ mobile ion  Li+ · Na+ · K+ · Ag+ · … · H+ · O2- · F- (LocalExtraction.species.conducting_ion): a Li+ garnet and
+                  a Na+ one are apart; a value no conducting ion carries (electrons, Co) is in no branch
+    ④ type        bulk · grain boundary · total
+    ⑤ origin      experimental · simulation
+    ⑥ quality     the defaults of the ML datasets: the papers' own results, the values the extraction flagged
                   left out, Arrhenius activation energies only, conductivities and diffusion coefficients at room
                   temperature, the checks of the Verify tab applied
-    ⑥ a table     Classification/by_property/<axis>/<family>/<property>/<type>/<origin>/
+    ⑦ a table     Classification/by_property/<axis>/<family>/<property>/<ion>/<type>/<origin>/ (<ion>: Li, Na, Mg2 …)
                   dataset.csv (one row per material) and values.csv (every value, with its sentence and page)
 
 A branch no value reaches is not written. by_property/tree.csv lists every branch written, with its counts and its
@@ -25,6 +28,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
 from MLDataset import export
+from LocalExtraction.species import ion_folder
 from MLDataset.export import ANY, PROPERTIES, Family, Settings
 
 FOLDER = "by_property"
@@ -35,7 +39,7 @@ PLURAL = {"crystal_structure": "Crystal families", "structure_families": "Chemic
 BEST_IS_LOW = {"Ea": True, "sigma": False, "sigma_e": True, "D": False}
 COMPONENTS = ("bulk", "grain_boundary", "total")
 ORIGINS = ("experimental", "simulation")
-TREE_COLUMNS = ("axis", "family", "property", "unit", "component", "origin", "n_materials", "n_values", "n_papers",
+TREE_COLUMNS = ("axis", "family", "property", "unit", "mobile_ion", "component", "origin", "n_materials", "n_values", "n_papers",
                 "min", "median", "max", "best_material", "folder")
 _WORDS = {"bulk": "bulk", "grain_boundary": "grain boundary", "total": "total", "experimental": "experimental",
           "simulation": "simulation"}
@@ -46,6 +50,7 @@ class Branch:
     axis: str
     family: str
     target: str
+    ion: str
     component: str
     origin: str
     materials: int
@@ -60,15 +65,16 @@ class Branch:
     def row(self) -> Dict[str, object]:
         prop = PROPERTIES[self.target]
         return {"axis": self.axis, "family": self.family, "property": prop.label, "unit": prop.unit,
-                "component": self.component, "origin": self.origin, "n_materials": self.materials,
+                "mobile_ion": self.ion, "component": self.component, "origin": self.origin, "n_materials": self.materials,
                 "n_values": self.values, "n_papers": self.papers, "min": f"{self.low:.6g}",
                 "median": f"{self.middle:.6g}", "max": f"{self.high:.6g}", "best_material": self.best_material,
                 "folder": self.folder}
 
 
-def settings_for(family: Family, target: str, component: str, origin: str) -> Settings:
-    """The settings of one branch: the ML datasets' defaults (⑤)."""
-    return Settings(family=family.key, target=target, component=component, origin=origin, attribution="this work",
+def settings_for(family: Family, target: str, ion: str, component: str, origin: str) -> Settings:
+    """The settings of one branch: the ML datasets' defaults (⑥)."""
+    return Settings(family=family.key, target=target, mobile_ion=ion, component=component, origin=origin,
+                    attribution="this work",
                     energy_kind="arrhenius" if target == "Ea" else ANY,
                     temperature=ANY if target == "Ea" else "room", plausible_only=True)
 
@@ -104,26 +110,28 @@ def write_all(out_dir: Path, home: Optional[Path] = None,
             rows = export.read_rows(family, target)
             if not rows:
                 continue
-            for component in COMPONENTS:
-                for origin in ORIGINS:
-                    chosen = export.select(settings_for(family, target, component, origin), home, family=family,
-                                           rows=rows)
-                    if not chosen.kept:
-                        continue  # ⑥ a branch no value reaches is not written
-                    relative = Path(axis) / family.name / prop.table / component / origin
-                    folder = staging / relative
-                    folder.mkdir(parents=True)
-                    values = [export._value_row(row, prop) for row in chosen.kept]
-                    per_material = export._per_material(values, prop)
-                    export._write(folder / "values.csv", export.VALUE_COLUMNS, values)
-                    export._write(folder / "dataset.csv", export.DATASET_COLUMNS, per_material)
-                    numbers = sorted(float(r["target"]) for r in per_material)
-                    pick = min if BEST_IS_LOW[target] else max
-                    best = pick(per_material, key=lambda r: float(r["target"]))
-                    branches.append(Branch(axis, family.name, target, component, origin, len(per_material),
-                                           len(values), chosen.papers(), numbers[0], statistics.median(numbers),
-                                           numbers[-1], best["material_formula"] or best["material"],
-                                           str(Path(FOLDER) / relative)))
+            # Each ion's values apart first: every branch then reads only its own (as fast as before the ions).
+            by_ion = {ion: [r for r in rows if export.conducting_ion(r.get("mobile_ion", "")) == ion]
+                      for ion in export.ions_of(rows)}
+            for ion, component, origin in ((i, c, o) for i in by_ion for c in COMPONENTS for o in ORIGINS):
+                chosen = export.select(settings_for(family, target, ion, component, origin), home, family=family,
+                                       rows=by_ion[ion])
+                if not chosen.kept:
+                    continue  # ⑦ a branch no value reaches is not written
+                relative = Path(axis) / family.name / prop.table / ion_folder(ion) / component / origin
+                folder = staging / relative
+                folder.mkdir(parents=True)
+                values = [export._value_row(row, prop) for row in chosen.kept]
+                per_material = export._per_material(values, prop)
+                export._write(folder / "values.csv", export.VALUE_COLUMNS, values)
+                export._write(folder / "dataset.csv", export.DATASET_COLUMNS, per_material)
+                numbers = sorted(float(r["target"]) for r in per_material)
+                pick = min if BEST_IS_LOW[target] else max
+                best = pick(per_material, key=lambda r: float(r["target"]))
+                branches.append(Branch(axis, family.name, target, ion, component, origin, len(per_material),
+                                       len(values), chosen.papers(), numbers[0], statistics.median(numbers),
+                                       numbers[-1], best["material_formula"] or best["material"],
+                                       str(Path(FOLDER) / relative)))
     if progress is not None and every:
         progress(len(every), len(every), every[-1].name)
     export._write(staging / "tree.csv", TREE_COLUMNS, [b.row() for b in branches])
@@ -146,7 +154,8 @@ def read_tree(out_dir: Path) -> List[Dict[str, str]]:
 
 def overview(branches: List[Branch]) -> str:
     lines = ["# Classification by property", "",
-             "Every family, every property alone, every transport component, every origin: one table per branch "
+             "Every family, every property alone, every mobile ion, every transport component, every origin: one table "
+             "per branch "
              "(`dataset.csv`: one row per material; `values.csv`: every value with its sentence and page).", "",
              "Quality: the papers' own results; values the extraction flagged left out; Arrhenius activation energies "
              "only; conductivities and diffusion coefficients at room temperature; the checks of the Verify tab "
@@ -163,10 +172,11 @@ def overview(branches: List[Branch]) -> str:
                 if not of:
                     continue
                 lines.append(f"  - {prop.label} ({prop.unit})")
-                for b in of:
-                    lines.append(f"    - {_WORDS[b.component]} · {_WORDS[b.origin]}: {b.materials} materials, "
-                                 f"{b.values} values, {b.papers} papers · {b.low:.3g}–{b.high:.3g} "
-                                 f"(best: {b.best_material})")
+                for ion in dict.fromkeys(b.ion for b in of):
+                    lines.append(f"    - {ion}")
+                    lines += [f"      - {_WORDS[b.component]} · {_WORDS[b.origin]}: {b.materials} materials, "
+                              f"{b.values} values, {b.papers} papers · {b.low:.3g}–{b.high:.3g} "
+                              f"(best: {b.best_material})" for b in of if b.ion == ion]
         lines.append("")
     if not branches:
         lines.append("No branch: no value passes the quality filters yet.")

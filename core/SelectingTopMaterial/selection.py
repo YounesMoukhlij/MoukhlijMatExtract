@@ -23,10 +23,12 @@ from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
+from LocalExtraction.species import conducting_ion, ion_position
+
 from . import loader
 from .criteria import ACTIVATION_ENERGY, POLICIES, Criteria, Quantity
 from .models import (COMPONENTS, NOT_REPORTED, DatabaseReport, Filters, Measurement, RankedMaterial, Selection,
-                     component_key)
+                     component_key, ranking_key)
 
 _PRECISION = 6
 BOOTSTRAP, SEED, TOP_N = 1000, 20261116, 10  # the rank intervals: resamplings, their seed, the top they count
@@ -182,25 +184,44 @@ def components_in(values: Iterable[Measurement]) -> list[str]:
     return [*COMPONENTS, *others, *([component_key(NOT_REPORTED)] if component_key(NOT_REPORTED) in found else [])]
 
 
+def ions_in(values: Iterable[Measurement], filters: Filters | None = None) -> list[str]:
+    """The conducting ions to rank apart: those of the values the filters keep (the component aside), in the order of
+    LocalExtraction.species.ION_ORDER — Li+, Na+, K+, …; a value carried by no conducting ion (electron, Co) gives none.
+    When no value passes, the first ion of all of them (Li+ when there is none), so that the rankings say so."""
+    filters = replace(filters or Filters(), component="", mobile_ion="")
+    values = list(values)
+    found = {conducting_ion(v.mobile_ion) for v in values if filters.keeps(v)} - {""}
+    if not found:
+        found = {min((conducting_ion(v.mobile_ion) for v in values if conducting_ion(v.mobile_ion)),
+                     key=ion_position, default="Li+")}
+    return sorted(found, key=ion_position)
+
+
 def select_each(values: Iterable[Measurement], criteria: Criteria, *, policy: str | None = None,
                 by_phase: bool = False, filters: Filters | None = None, databases: Sequence[DatabaseReport] = (),
                 notes: Sequence[str] = (), bootstrap: int = BOOTSTRAP) -> dict[str, Selection]:
-    """One ranking per transport component — bulk, grain boundary, total — each with its own ranks
-    and classes: a material's bulk Ea is compared with bulk Ea only. A component named in the
-    filters gives that ranking alone."""
+    """One ranking per conducting ion and per transport component — Li+ bulk, Li+ grain boundary, Li+ total, Na+ bulk,
+    … — each with its own ranks and classes: a material's bulk Li+ Ea is compared with bulk Li+ Ea only, never with a Na+
+    one. An ion or a component named in the filters gives those rankings alone. Keyed by ranking_key ("Li/bulk")."""
     filters = filters or Filters()
     values = list(values)
-    wanted = [component_key(filters.component)] if filters.component else components_in(values)
-    return {component: select(values, criteria, policy=policy, by_phase=by_phase,
-                              filters=replace(filters, component=component), databases=databases, notes=notes,
-                              bootstrap=bootstrap)
-            for component in wanted}
+    ions = [filters.mobile_ion] if filters.mobile_ion else ions_in(values, filters)
+
+    def components(ion: str) -> list[str]:
+        """Bulk, grain boundary and total for every ion; another component (surface) only for an ion that has it."""
+        if filters.component:
+            return [component_key(filters.component)]
+        return components_in(v for v in values if conducting_ion(v.mobile_ion) == ion)
+    return {ranking_key(ion, component): select(values, criteria, policy=policy, by_phase=by_phase,
+                                                filters=replace(filters, component=component, mobile_ion=ion),
+                                                databases=databases, notes=notes, bootstrap=bootstrap)
+            for ion in ions for component in components(ion)}
 
 
 def select_from_each(databases: Sequence[Path], criteria: Criteria, *, root: Path | None = None,
                      policy: str | None = None, by_phase: bool = False, filters: Filters | None = None,
                      bootstrap: int = BOOTSTRAP, verifications: Path | None = None) -> dict[str, Selection]:
-    """One ranking per transport component of what the results folders hold (their activation energies, or their
+    """One ranking per conducting ion and transport component of what the results folders hold (their activation energies, or their
     conductivities at room temperature: the quantity of the criteria)."""
     values, reports = loader.load(databases, root=root, verifications=verifications, quantity=criteria.q,
                                   room_temperature=criteria.at_room_temperature)
