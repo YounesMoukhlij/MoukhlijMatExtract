@@ -198,6 +198,19 @@ class Outcome:
     # Every site that had this paper was skipped, being blocked for the run (SiteBlocks): the paper itself
     # was not asked for, so the try does not count against it.
     not_asked: bool = False
+    # The folder of another job its PDF was copied from (elsewhere.py): nothing was downloaded.
+    copied_from: str = ""
+
+
+def has_legal_record(path: str) -> bool:
+    """Whether a PDF came with the record of the legal source it was downloaded from (its sidecar names one). A PDF
+    without one — put in a folder by hand, or by an earlier tool — is not taken as fetched."""
+    try:
+        with open(sidecar_path(path), encoding="utf-8") as f:
+            service = str(json.load(f).get("source_service") or "").strip()
+    except (OSError, ValueError, AttributeError):
+        return False
+    return service not in UNRECORDED_SOURCES
 
 
 def _host(url: str) -> str:
@@ -206,8 +219,9 @@ def _host(url: str) -> str:
 
 class Downloader:
     def __init__(self, folder: str, client: PoliteClient, resolver: Resolver, max_mb: int = 60,
-                 blocks: Optional[SiteBlocks] = None):
+                 blocks: Optional[SiteBlocks] = None, elsewhere=None):
         self.folder, self.client, self.resolver = folder, client, resolver
+        self.elsewhere = elsewhere  # what the other jobs of the main folder hold (elsewhere.Elsewhere), or None
         self.max_bytes = max_mb * 1024 * 1024
         self._disabled = set()
         self._lock = threading.Lock()
@@ -319,12 +333,41 @@ class Downloader:
         """Whether a PDF in the folder came with the record of the legal source it was downloaded from
         (its sidecar names one). A PDF without one — put there by hand, or by an earlier tool — is not
         taken as fetched: a legal copy is looked for, and replaces it when one is found."""
+        return has_legal_record(path)
+
+    def _copied(self, candidate: Candidate) -> Optional[Outcome]:
+        """The paper's PDF copied from another job's folder (elsewhere.py), with the record of its legal source and
+        where it was copied from: nothing is downloaded. None when no other job has a copy that is the paper."""
+        known = self.elsewhere.copy_of(candidate.key) if self.elsewhere is not None else None
+        if known is None:
+            return None
         try:
-            with open(sidecar_path(path), encoding="utf-8") as f:
-                service = str(json.load(f).get("source_service") or "").strip()
-        except (OSError, ValueError, AttributeError):
-            return False
-        return service not in UNRECORDED_SOURCES
+            with open(known.path, "rb") as f:
+                data = f.read()
+            with open(sidecar_path(known.path), encoding="utf-8") as f:
+                record = json.load(f)
+        except (OSError, ValueError) as error:
+            logging.debug(f"{known.path} could not be read to copy it: {error}")
+            return None
+        check = check_pdf(data, candidate.title)
+        if not check.ok:
+            return None
+        os.makedirs(self.folder, exist_ok=True)
+        path = os.path.join(self.folder, f"{file_stem(candidate.key)}.pdf")
+        part = path + ".part"
+        with open(part, "wb") as f:
+            f.write(data)
+        os.replace(part, path)  # the PDF appears whole or not at all
+        sha256 = hashlib.sha256(data).hexdigest()
+        record.update({"key": candidate.key, "sha256": sha256, "bytes": len(data), "copied_from": known.path,
+                       "copied_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+        write_sidecar(path, record)
+        service, url = str(record.get("source_service") or ""), str(record.get("source_url") or "")
+        logging.info(f"Already downloaded by another job: {candidate.key} copied from {known.where} — not downloaded "
+                     "again.")
+        return Outcome(candidate.key, DOWNLOADED, file=os.path.basename(path), sha256=sha256, service=service, url=url,
+                       license=str(record.get("license") or "") or candidate.license, pages=check.pages,
+                       title_match=check.title_match, copied_from=known.where)
 
     def fetch(self, candidate: Candidate, resume: Optional[Outcome] = None) -> Outcome:
         """The paper's PDF from the first of its options that gives it. A site that wants time (DEFER_SECONDS, or
@@ -345,6 +388,9 @@ class Downloader:
                 from LocalExtraction.fileurls import file_url  # a link right on every system
                 return self._save(candidate, FetchOption("already in the folder", file_url(existing)), data,
                                   check, path=existing)
+        copied = self._copied(candidate)
+        if copied is not None:
+            return copied
         return self._walk(candidate, self.resolver.options(candidate), patient=False, tried=[], offered=False, skipped=0)
 
     def _walk(self, candidate: Candidate, options, patient: bool, tried: List[str], offered: bool, skipped: int,

@@ -28,6 +28,11 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
   The eight largest families get a colour each; the smaller ones are summed up as *Other families*, and the materials
   of no known crystal family are a grey slice of their own. The same two rings are among the charts of
   📊 Statistics… (a new chart kind, `donut`), saved with the others as 300 dpi PNG and SVG.
+- **A paper another job downloaded is copied, not downloaded again.** Before a download, each paper's DOI is looked up
+  in the ledgers of the other jobs and in every database of `~/MoukhlijMatExtract` (web jobs and Local extraction). A
+  PDF still in another job's folder, with the record of its legal source, is copied with that record (and where it was
+  copied from); one another job extracted whose PDF is gone is downloaded for this job, and said. The other jobs'
+  ledgers are opened read-only.
 - **Delete the extracted PDFs…** After every extraction (its results card) and in the Tracking window: the PDFs whose
   values are in the database go to the Trash to free the disk — only a PDF read in full whose checksum is the one
   papers.csv recorded; damaged, failed and not yet extracted PDFs are kept. A web paper deleted this way is not
@@ -215,6 +220,10 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Fixed
 
+- **A paper marked extracted that is no longer in the database counts as not extracted again.** Deleting a job's
+  database (or taking papers out of it) left them marked extracted: with their PDF deleted too, they were never
+  downloaded again and their values were lost. They are now extracted again while their PDF is there, downloaded
+  again once it is gone.
 - **The keyword baseline of `mme-eval benchmark` reads electronic conductivities.** It had no rule for them, and its
   conductivity rule took every conductivity as ionic: an electronic conductivity counted as a wrong ionic value, and
   the baseline scored nothing for electronic conductivity. A conductivity is now electronic when the nearest of the

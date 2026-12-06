@@ -60,6 +60,20 @@ run the same command again after a crash, a Ctrl-C or a review and it carries on
 paper twice. The same steps are buttons in [the window](#the-window), with the review done in a
 table instead of a spreadsheet.
 
+Each job keeps its own ledger and its own database, but a download also asks the rest of
+`~/MoukhlijMatExtract` about each paper, by its DOI (`elsewhere.py`): the ledgers of the other jobs
+(`WebScraping/papers*/`, and the folder of each job file of `configs/`) and every database
+(`WebScraping/web_output*/papers.csv`, `LocalExtraction/*/papers.csv`). A paper whose PDF is still in
+another job's folder, with the record of its legal source, is **copied** from there (its sidecar keeps
+that source and says where it was copied from), not downloaded again; one another job extracted but
+whose PDF is gone there is downloaded for this job, and the log says so. The other jobs are only read.
+
+What happens to a PDF you delete: before it was extracted, it is downloaded again (or copied from
+another job); after it was extracted, it is not — its values are in the database. If the database
+itself is deleted (or a paper is taken out of it), the paper counts as not extracted again: extracted
+again while its PDF is there, downloaded again if it is gone. Delete the PDFs to free room, but keep
+`ledger.sqlite`: deleting the papers folder with it (*Delete outputs…*) makes the job start afresh.
+
 Your e-mail and keys (Elsevier, Wiley, CORE, Springer Nature, NASA ADS, ...), all optional and all
 free, go in `~/MoukhlijMatExtract/.env` — or in **API keys…** in the window (one card per
 organization), which writes that file. The file

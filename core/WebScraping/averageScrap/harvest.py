@@ -736,6 +736,7 @@ class Harvest:
         todo = self.ledger.all(APPROVED) + retry
         if limit is not None:
             todo = todo[:limit]
+        self.elsewhere = self._elsewhere(todo)
         self.email_problem = ""
         self.not_entitled = 0  # papers a publisher refused: the subscription is not reached from here
         self.blocks = SiteBlocks()  # the sites that refuse programs (HTTP 403), left alone for the rest of this run
@@ -811,6 +812,30 @@ class Harvest:
         self.log_report()
         self.log_pipeline()
         return results
+
+    def _elsewhere(self, todo: List[Candidate]):
+        """What the other jobs and databases of the main folder know of the papers to fetch (elsewhere.py), said in
+        the log: those another job has a PDF of are copied, not downloaded; those another job extracted whose PDF is
+        gone are downloaded for this job. None when it cannot be read (every paper is then downloaded)."""
+        if not todo:
+            return None
+        from WebScraping.averageScrap.elsewhere import Elsewhere
+        try:
+            elsewhere = Elsewhere(self.folder, self.output_dir)
+        except Exception as error:  # what the other jobs know must never stop a download
+            logging.info(f"What the other jobs of the main folder hold could not be read: {error}")
+            return None
+        copies = [c for c in todo if elsewhere.copy_of(c.key)]
+        gone = [c for c in todo if c not in copies and elsewhere.extracted_by(c.key)]
+        if copies:
+            folders = sorted({elsewhere.copy_of(c.key).where for c in copies})
+            self.notice(f"{len(copies)} of the papers to fetch are in the folder of another job "
+                        f"({', '.join(folders)}): copied from there with their source, not downloaded again.")
+        if gone:
+            where = sorted({w for c in gone for w in elsewhere.extracted_by(c.key)})
+            self.notice(f"{len(gone)} of the papers to fetch were extracted already by {', '.join(where)}, but no PDF "
+                        "of them is left there: downloaded again for this job's database.")
+        return elsewhere
 
     def notice(self, text: str) -> None:
         """What the download says of the papers a busy service refused: in the log, and in a line of the window."""
@@ -907,7 +932,8 @@ class Harvest:
         resolver = Resolver(self.client, self.job.fetch.sources, self.job.email(), self.elsevier, self.wiley)
         if self.blocks is None:
             self.blocks = SiteBlocks()
-        downloader = Downloader(self.folder, self.client, resolver, self.job.fetch.max_pdf_mb, blocks=self.blocks)
+        downloader = Downloader(self.folder, self.client, resolver, self.job.fetch.max_pdf_mb, blocks=self.blocks,
+                                elsewhere=getattr(self, "elsewhere", None))
         missed = 0
         try:  # Semantic Scholar asked about every paper at once (500 a request), not paper by paper
             resolver.prefetch([c for c in todo if not (stop_event is not None and stop_event.is_set())])
@@ -929,7 +955,9 @@ class Harvest:
                 download_log.add(self.folder, download_log.entry(recorded, getattr(self, "run_id", "")))
             except Exception as error:  # the record must not stop the download
                 logging.warning(f"download_log.csv could not be written: {error}")
-            detail = (f"via {outcome.service}" if outcome.status == DOWNLOADED else
+            detail = (f"copied from {outcome.copied_from} (downloaded there via {outcome.service or 'a known source'})"
+                      if outcome.status == DOWNLOADED and outcome.copied_from else
+                      f"via {outcome.service}" if outcome.status == DOWNLOADED else
                       "set aside for a site that asked for time — stopped before its turn, asked first next download"
                       if outcome.later else
                       f"refused by {', '.join(outcome.refused)} — tried again at the end of this download"
@@ -1055,6 +1083,16 @@ class Harvest:
         back = [c for c in self.ledger.all(EXTRACTED) if c.file in damaged]
         for candidate in back:
             self.ledger.update(candidate.key, status=DOWNLOADED)
+        # A paper marked extracted that the database no longer holds (the database deleted, or emptied of it) is not
+        # extracted any more: back to downloaded — extracted again while its PDF is there, downloaded again (by
+        # deleted_pdfs) once it is gone. Else its values would be lost for good.
+        lost = [c for c in self.ledger.all(EXTRACTED) if c.file not in done] if self.output_dir else []
+        for candidate in lost:
+            self.ledger.update(candidate.key, status=DOWNLOADED)
+        if lost:
+            logging.info(f"{len(lost)} paper(s) marked extracted are not in the database {path} (it was deleted, or "
+                         "they were taken out of it): they count as not extracted now — extracted again while their PDF "
+                         f"is in {self.folder}, downloaded again if it is gone.")
         if back:
             logging.info(f"{len(back)} paper(s) were taken for extracted though their PDF is damaged: they count as not "
                          f"extracted now. Delete their PDF (listed first in {filestatus.STATUS_NAME}) and the next "

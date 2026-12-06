@@ -1488,6 +1488,10 @@ class HarvestTests(unittest.TestCase):
             extract=ExtractConfig(properties=["Activation_Energy"], require_material=True))
         self.harvest = Harvest(self.job, os.path.join(self.root, "output"), client=client_for(self.session))
         self.addCleanup(self.harvest.ledger.close)
+        # The main folder whose other jobs a download looks in (elsewhere.py): this test's own, empty.
+        home = mock.patch("WebScraping.averageScrap.elsewhere._home", return_value=Path(self.root, "home"))
+        home.start()
+        self.addCleanup(home.stop)
 
     def run_stage(self, **kwargs):
         out = io.StringIO()
@@ -1656,6 +1660,8 @@ class HarvestTests(unittest.TestCase):
         status = filestatus.ExtractionStatus(self.harvest.output_dir, folder)
         status.failed("10.1000_bad.pdf", os.path.join(folder, "10.1000_bad.pdf"), DamagedPDF("cut short"))
         status.save()
+        with open(os.path.join(self.harvest.output_dir, "papers.csv"), "w", encoding="utf-8", newline="") as f:
+            f.write("paper_id,filename\n10.1000_done.pdf,10.1000_done.pdf\n")  # its values are in the database
         with self.assertLogs(level="INFO") as said:
             self.harvest.write_status()
         with open(os.path.join(folder, download_log.STATUS_NAME), encoding="utf-8-sig", newline="") as f:
