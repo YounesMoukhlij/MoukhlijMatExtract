@@ -69,6 +69,11 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Folder to write the classes into (default: Classification/)")
     parser.add_argument("--force", "-f", action="store_true",
                         help="Classify again even when the databases have not changed since the last run")
+    parser.add_argument("--materials-project", action="store_true",
+                        help="Then check each material against its experimentally observed structure in Materials "
+                             "Project: its family there in the columns mp_family, mp_check, mp_id, mp_space_group, "
+                             "icsd_ids of all_materials.csv and in materials_project.csv (the family the papers give "
+                             "is kept). Needs MP_API_KEY (free); answers are cached")
     return parser
 
 
@@ -128,13 +133,15 @@ def _main(argv: Sequence[str] | None = None) -> int:
     if when:
         print(f"\n  Already classified: the databases have not changed since the last run ({when}) — skipped.\n"
               f"  The classes are in {_shown(out_dir)}/ (add --force to classify again).")
-        return 0
+        return _materials_project(out_dir) if args.materials_project else 0
 
     run = classify_run(sources, out_dir)
     classified = classify(sources)
     summaries = write(classified, out_dir)
     from .branches import FOLDER, write_all  # every family ▸ property ▸ type ▸ origin, one table each
     branches = write_all(out_dir)
+    from .materials_project import merge  # the Materials Project check of an earlier run, kept beside
+    merge(out_dir)
     record_classes(out_dir, sources, run, classified)
     print(f"\n  {len(classified.materials)} materials classified into {_shown(out_dir)}/")
     print(f"  {len(branches)} branches by property (family ▸ property ▸ type ▸ origin) in {_shown(out_dir)}/{FOLDER}/\n")
@@ -159,6 +166,29 @@ def _main(argv: Sequence[str] | None = None) -> int:
                       f"structure family, with their composition type")
         print()
     print(f"  Every material with its two classes: {_shown(out_dir / 'all_materials.csv')}")
+    return _materials_project(out_dir) if args.materials_project else 0
+
+
+def _materials_project(out_dir: Path) -> int:
+    """--materials-project: the check against Materials Project, and what it found."""
+    import logging
+    from WebScraping.averageScrap.job import load_env
+    from .materials_project import FILE, run as check
+    load_env()  # MP_API_KEY, from ~/MoukhlijMatExtract/.env
+    logging.basicConfig(level=logging.INFO, format="  %(message)s")
+    print("\n  Materials Project: the family of each material's observed structure …")
+    last = {"phase": ""}
+
+    def say(phase: str, done: int, total: int) -> None:
+        if phase != last["phase"] or done >= total:
+            print(f"    {phase}: {done}/{total}", flush=True)
+            last["phase"] = phase
+    counts = check(out_dir, progress=say)
+    if counts is None:
+        return 1
+    print(f"\n  Materials Project check ({_shown(out_dir / FILE)}):")
+    for said, count in sorted(counts.items(), key=lambda item: -item[1]):
+        print(f"    {count:>5}  {said}")
     return 0
 
 

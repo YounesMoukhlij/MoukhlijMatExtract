@@ -532,7 +532,8 @@ class ChemistryEngine:
     @staticmethod
     def structure_family(elements: Dict[str, Amount]) -> Optional[str]:
         """The structure family the well-known electrolyte and electrode compositions crystallise
-        in, read off the composition alone: Li7La3Zr2O12 and its doped variants are garnets,
+        in, read off the composition alone: Li7La3Zr2O12 and its doped variants are garnets, as are the
+        silicates Ca3Al2(SiO4)3, Ca3Cr2(SiO4)3 …,
         Li6PS5X argyrodites, A(1+x)M2(PO4)3 NASICONs ... None for everything else — a family is
         only named where the composition leaves no doubt about it (not for Li3PS4, whose
         polymorphs differ, or for the halides Li3MX6)."""
@@ -553,6 +554,13 @@ class ChemistryEngine:
             if "La" in present and lithium and 2.4 <= f * count("La", "Ca", "Sr", "Ba", "Y", "Nd", "Pr", "Sm", "Gd") <= 3.1 \
                     and 1.5 <= f * count("Zr", "Ta", "Nb", "Hf", "Sn", "Te", "W", "Sb", "Bi", "Mo", "Ce", "Ti") <= 2.2 \
                     and 3.0 <= f * lithium <= 7.6:
+                return "garnet"
+            # The garnet silicates A3B2(SiO4)3 (grossular Ca3Al2, andradite Ca3Fe2, uvarovite Ca3Cr2, pyrope Mg3Al2 …):
+            # all silicon, no alkali, five cations for twelve O. A NASICON M2(XO4)3 holds an alkali (or, for a
+            # Mg0.5Zr2(PO4)3, half an alkaline earth) — never three divalent ions in place of it.
+            if "Si" in present and not present & {"P", "As", "S"} and 2.9 <= f * count("Si") <= 3.1 \
+                    and f * alkali <= 0.1 and f * count("Ca", "Mg", "Mn", "Fe") >= 2.5 \
+                    and 4.8 <= f * count("Ca", "Mg", "Mn", "Fe", "Al", "Cr", "V", "Ga", "Ti", "Zr", "Sc", "Y") <= 5.2:
                 return "garnet"
             if present & {"P", "Si"} and 2.9 <= f * count("P", "Si", "S", "As") <= 3.1 \
                     and 1.8 <= f * count("Ti", "Zr", "Ge", "Hf", "Sn", "Al", "Sc", "V", "Fe", "Cr", "In", "Y", "Lu",

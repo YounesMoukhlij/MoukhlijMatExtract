@@ -13,6 +13,7 @@ from urllib.parse import unquote, urlsplit
 import requests
 
 from LocalExtraction import runcontrol  # waits that Pause holds and Stop ends
+from WebScraping.averageScrap import ratelimit  # the pace of a host shared by every process of the program
 
 PRODUCT = "MoukhlijMatExtract"
 VERSION = "1.0.0"
@@ -23,8 +24,9 @@ VERSION = "1.0.0"
 _MIN_INTERVAL = {
     "api.openalex.org": 0.2, "export.arxiv.org": 3.0, "api.unpaywall.org": 0.25,
     "api.elsevier.com": 0.5, "api.crossref.org": 0.25,
-    # Wiley allows 60 requests in 10 minutes; Semantic Scholar one a second, shared by everyone without a key.
-    "api.wiley.com": 10.0, "api.semanticscholar.org": 1.1,
+    # Wiley allows 60 requests in 10 minutes. Semantic Scholar 1 a second, cumulative across all its endpoints: kept
+    # over every process of the program too (ratelimit.SHARED).
+    "api.wiley.com": 10.0, "api.semanticscholar.org": ratelimit.SHARED["api.semanticscholar.org"],
     "www.ebi.ac.uk": 0.3, "pmc-oa-opendata.s3.amazonaws.com": 0.2, "storage.googleapis.com": 0.2, "api.archives-ouvertes.fr": 0.3,
     "api.openaire.eu": 0.6,
     # The search services added to OpenAlex and arXiv: their own stated limits, or a polite pace.
@@ -201,12 +203,17 @@ class PoliteClient:
                          f"request every {relieved:g} s).")
         if slot > now:
             self._sleep(slot - now)
+        # A host whose limit counts every request of the user: its turn among all the processes of the program too
+        # (two windows, a window and a command), the pace of the 429s included.
+        if ratelimit.shared_interval(host):
+            ratelimit.wait_turn(host, self._sleep, interval)
 
     def wait_for(self, host: str) -> float:
         """The seconds before the next request to `host` may be sent (0: now). The download asks before it waits:
         a host that wants time is left for later, and other sites are asked meanwhile."""
         with self._lock:
-            return max(0.0, self._next.get(host, 0.0) - self._clock())
+            own = max(0.0, self._next.get(host, 0.0) - self._clock())
+        return max(own, ratelimit.pending(host)) if ratelimit.shared_interval(host) else own
 
     # ------------------------------------------------------------------
     # robots.txt (RFC 9309: no robots.txt or a 4xx = everything allowed; a 5xx or no answer = nothing)

@@ -56,7 +56,8 @@ RANK_OPTS   = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call opt,CRIT
               $(call opt,BOOTSTRAP,--bootstrap) $(call list,FORMAT,--format) $(call switch,NO_FILES,--no-files) $(call switch,OPEN,--open) \
               $(call switch,QUIET,--quiet) $(call switch,NO_COLOR,--no-color) $(call switch,FORCE,--force)
 RANK_GUI_OPTS = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call opt,CRITERIA,--criteria)
-CLASSIFY_OPTS = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call switch,FORCE,--force)
+CLASSIFY_OPTS = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call switch,FORCE,--force) \
+                $(call switch,MATERIALS_PROJECT,--materials-project)
 CLASSIFY_GUI_OPTS = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call switch,NO_WRITE,--no-write)
 GUI_OPTS = $(call switch,INSTALL_APP,--install-app)
 ML_OPTS = $(call switch,LIST,--list) $(call opt,SETTINGS,--settings) $(call opt,FAMILY,--family) \
@@ -143,7 +144,7 @@ help:
 	@echo "  make rank-anode     rank WebScraping/web_output_anode with the anode criteria -> SelectingTopMaterial/results_anode"
 	@echo ""
 	@echo "4 · Classification (python -m Classification)"
-	@echo "  make classify       classify the materials by structure     SOURCE='<folder> <folder>' OUT=<folder> FORCE=1"
+	@echo "  make classify       classify the materials by structure     SOURCE='<folder> <folder>' OUT=<folder> FORCE=1 MATERIALS_PROJECT=1"
 	@echo "  make classify-gui   the window                    SOURCE= OUT= NO_WRITE=1"
 	@echo ""
 	@echo "Evaluation — how accurate is the extraction? (python -m Evaluation)"

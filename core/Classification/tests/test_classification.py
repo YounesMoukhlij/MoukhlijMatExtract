@@ -178,6 +178,26 @@ class ClassifyTests(unittest.TestCase):
         self.assertTrue(alone.structure_type_basis.startswith("none of the known crystal families"))
         self.assertIn("its composition type is A2MX3 oxide", alone.structure_type_basis)
 
+    def test_an_analogue_has_the_large_and_small_cations_of_the_other(self):
+        """DyGaO3 (a perovskite, one large and one small cation per three O) shares its ions and its composition type
+        (M2X3) with the garnet Gd3Ga5O12 (three large, five small per twelve O): it is no analogue of it. A dopant on
+        either kind of site still is (Li6.25Al0.25La3Zr2O12 of Li7La3Zr2O12)."""
+        from Classification.classify import analogous, classify_the_rest, site_contents
+        extra = {"DyGaO3": {"Dy": 1.0, "Ga": 1.0, "O": 3.0}, "Gd3Ga5O12": {"Gd": 3.0, "Ga": 5.0, "O": 12.0},
+                 "Yb3Ga5O12": {"Yb": 3.0, "Ga": 5.0, "O": 12.0},
+                 "Li6.25Al0.25La3Zr2O12": {"Li": 6.25, "Al": 0.25, "La": 3.0, "Zr": 2.0, "O": 12.0}}
+        COMPOSITIONS.update(extra)
+        for name in extra:
+            self.addCleanup(COMPOSITIONS.pop, name)
+        self.assertEqual(tuple(round(v, 3) for v in site_contents(extra["DyGaO3"])), (0.333, 0.333))
+        self.assertEqual(tuple(round(v, 3) for v in site_contents(extra["Gd3Ga5O12"])), (0.25, 0.417))
+        garnets = [self.material(name, ["garnet", "garnet"]) for name in ("Gd3Ga5O12", "Yb3Ga5O12", "Li7La3Zr2O12")]
+        perovskite, doped = self.material("DyGaO3", ["NONE"]), self.material("Li6.25Al0.25La3Zr2O12", ["NONE"])
+        self.assertFalse(analogous(perovskite, garnets[0]))
+        self.assertTrue(analogous(doped, garnets[2]))
+        classify_the_rest([*garnets, perovskite, doped])
+        self.assertEqual(perovskite.structure_type, NO_FAMILY)  # before: "garnet", the type of its analogues
+
     def test_a_state_is_not_handed_on_to_an_analogue(self):
         from Classification.classify import classify_the_rest
         COMPOSITIONS["Li3Y0.9Er0.1Cl6"] = {"Cl": 6.0, "Er": 0.1, "Li": 3.0, "Y": 0.9}

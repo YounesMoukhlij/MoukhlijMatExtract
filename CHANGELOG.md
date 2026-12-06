@@ -28,6 +28,20 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
   The eight largest families get a colour each; the smaller ones are summed up as *Other families*, and the materials
   of no known crystal family are a grey slice of their own. The same two rings are among the charts of
   📊 Statistics… (a new chart kind, `donut`), saved with the others as 300 dpi PNG and SVG.
+- **🔎 Materials Project check, in Classification: the family of each material's observed structure.** In the
+  window (beside 📋 Summary…) or `mme-classify --materials-project`. Each material of a plain, whole-number formula
+  is looked up in Materials Project; only its entries matched to an experimental (ICSD) structure count, a computed
+  structure alone being no evidence. That structure is compared with the reference structures of the families
+  (LLZO for garnet, LiZr2(PO4)3 for NASICON, Li6PS5Cl for argyrodite …, pinned by formula and space group) by
+  pymatgen's StructureMatcher, on the arrangement of the sites: the mobile cations, the framework cations by their
+  coordination, the anions. Polymorphs within 0.03 eV/atom of the most stable one that are of another family make it
+  *ambiguous*. Written to `materials_project.csv` and in five columns beside `crystal_structure` in
+  `all_materials.csv` (`mp_family`, `mp_check`, `mp_id`, `mp_space_group`, `icsd_ids`), kept by the next
+  classification. `crystal_structure` is never changed: `mp_check` says whether Materials Project agrees, differs
+  (check it), finds a family the classification did not, or has nothing to say (doped, no observed entry, another
+  structure type). Uses the key `MP_API_KEY`; the answers are cached for 180 days. On the web database (4,918
+  materials): 121 agree, 44 found by Materials Project only, 4 differ, 6 ambiguous; the doped and non-stoichiometric
+  ones (2,709) are not looked up.
 - **A paper another job downloaded is copied, not downloaded again.** Before a download, each paper's DOI is looked up
   in the ledgers of the other jobs and in every database of `~/MoukhlijMatExtract` (web jobs and Local extraction). A
   PDF still in another job's folder, with the record of its legal source, is copied with that record (and where it was
@@ -220,6 +234,20 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Fixed
 
+- **Semantic Scholar is asked at most once a second, by the whole program.** It allows 1 request per second,
+  cumulative across all its endpoints. Each client spaced its own requests, but Fetch DOIs asked the next keyword
+  at once, its retries were not spaced, and two runs at the same time (two windows, a window and a command, Fetch
+  DOIs during a download) each kept their own pace. Every request to it now waits its turn, shared by every process
+  through `~/MoukhlijMatExtract/.rate_limits/`: one every 1.1 s at most, retries included.
+- **A garnet silicate is no longer taken for a NASICON.** The composition rule took any A3M2(SiO4)3-like formula for
+  a NASICON: Ca3Cr2(SiO4)3, Mg3Al2(SiO4)3 (uvarovite, pyrope) were NASICONs. A silicate with three Si, almost no
+  alkali, at least 2.5 Ca/Mg/Mn/Fe and five framework cations per formula is now a garnet; Na4Zr2(SiO4)3 is still a
+  NASICON.
+- **An analogue has the large and small cations of the material it is the analogue of.** Classification step 7
+  compared the anions, mobile cations and a framework cation in common, not how many of each: DyGaO3 was a garnet
+  like Gd3Ga5O12. The large (rare earths, alkaline earths) and small framework cations per anion now have to agree
+  within 15 %. On the web database 117 materials change class; checked against Materials Project, the new class is
+  right for 36 of the 40 it can judge, the old one for 2.
 - **A paper marked extracted that is no longer in the database counts as not extracted again.** Deleting a job's
   database (or taking papers out of it) left them marked extracted: with their PDF deleted too, they were never
   downloaded again and their values were lost. They are now extracted again while their PDF is there, downloaded

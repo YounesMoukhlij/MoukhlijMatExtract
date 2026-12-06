@@ -404,7 +404,9 @@ class FormulaTests(unittest.TestCase):
                                 ("Li5.5PS4.5Cl1.5", "argyrodite"), ("Li10GeP2S12", "LGPS-type"), ("Na3Zr2Si2PO12", "NASICON"),
                                 ("Li1.3Al0.3Ti1.7(PO4)3", "NASICON"), ("Li0.33La0.557TiO3", "perovskite"), ("Li3OCl", "anti-perovskite"),
                                 ("LiFePO4", "olivine"), ("LiMn2O4", "spinel"), ("Li4Ti5O12", "spinel"), ("LiCoO2", "layered"),
-                                ("LiCl", "rock-salt"), ("Li2S", "anti-fluorite"),
+                                ("LiCl", "rock-salt"), ("Li2S", "anti-fluorite"), ("Ca3Cr2(SiO4)3", "garnet"),
+                                ("Mg3Al2(SiO4)3", "garnet"), ("Ca3Fe2Si3O12", "garnet"), ("Na4Zr2(SiO4)3", "NASICON"),
+                                ("Mg0.5Zr2(PO4)3", "NASICON"),
                                 ("Li3PS4", None), ("Li3YCl6", None), ("Li7P3S11", None), ("LiTa2PO8", None), ("Li3.25Ge0.25P0.75S4", None)):
             with self.subTest(formula=formula):
                 material, = ChemistryEngine.find_materials(formula)

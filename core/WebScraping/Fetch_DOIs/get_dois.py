@@ -44,7 +44,7 @@ import threading
 from datetime import datetime, timezone
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlsplit
 
 import requests
 import yaml
@@ -53,6 +53,7 @@ if not __package__:  # run as a script (python core/WebScraping/Fetch_DOIs/get_d
     sys.path[0:0] = [str(Path(__file__).resolve().parents[3] / group) for group in ("core", "export", "app")]
 
 from LocalExtraction import runcontrol  # noqa: E402
+from WebScraping.averageScrap import ratelimit  # noqa: E402  (a host's pace shared by every process of the program)
 from LocalExtraction.about import PROJECT_HOME, command_name, enter_project_home, found_here, version_text  # noqa: E402
 
 HERE = Path(__file__).resolve().parent            # WebScraping/Fetch_DOIs (where the code lives)
@@ -164,8 +165,12 @@ def _retry_wait(attempt, response=None):
 
 def get(url, params=None, headers=None):
     """GET, asked again up to RETRIES times on a rate limit, a busy server or a dropped connection.
-    The waits are made here, not inside requests, so that Pause holds them and Stop (or Ctrl-C) ends them."""
+    The waits are made here, not inside requests, so that Pause holds them and Stop (or Ctrl-C) ends them. A host
+    whose limit counts every request of the user (Semantic Scholar: 1 a second across all its endpoints) is asked in
+    its turn among all the requests of the program, a retry too, whatever else is running (ratelimit.py)."""
+    host = urlsplit(url).netloc.lower()
     for attempt in range(RETRIES + 1):
+        ratelimit.wait_turn(host, runcontrol.sleep)
         try:
             response = SESSION.get(url, params=params, headers=headers, timeout=30)
         except (requests.ConnectionError, requests.Timeout):
@@ -303,8 +308,7 @@ def from_semantic_scholar(keyword, limit, years):
                                     paper.get("venue"), "given by Semantic Scholar"))
         offset += len(papers)
         if not papers or "next" not in data:
-            break
-        runcontrol.sleep(1)  # one request a second
+            break  # the next page waits its turn in get(): one request a second, across the whole program
     return found
 
 

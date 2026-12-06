@@ -46,6 +46,7 @@ python -m Classification                                   # both databases
 python -m Classification --source WebScraping/web_output   # one database only
 python -m Classification --out some/folder                 # write somewhere else
 python -m Classification gui                               # the window (see below)
+python -m Classification --materials-project              # and the Materials Project check (see below)
 ```
 
 Run it again after an extraction: the two class folders are written anew (a class left with no
@@ -56,6 +57,7 @@ material disappears). The databases it reads are never changed.
 ```
 Classification/
 ├── all_materials.csv              every material with its two classes and why
+├── materials_project.csv          the Materials Project check, when it was run (see below)
 ├── crystal_structure/
 │   ├── summary.csv                one line per class: materials, papers, activation energies, lowest Ea —
 │   │                              and the bulk, grain-boundary and total activation energies apart
@@ -177,6 +179,8 @@ It classifies the databases when it opens — and writes the class folders, as t
   papers they come from and its lowest activation energy (and whose). Past eight families, the smaller
   ones are summed up as *Other families*; the materials of no known crystal family are a grey slice of
   their own.
+- **🔎 Materials Project check** gives each material the family of its observed structure in
+  Materials Project, beside the classification's (see below), and offers to open `materials_project.csv`.
 - **Databases**: the two extractions' folders, ticked when they exist; *Add a database…* for
   another one (a class folder of an earlier run too).
 
@@ -186,7 +190,8 @@ It classifies the databases when it opens — and writes the class folders, as t
 says which:
 
 1. **The composition**, where it leaves no doubt: Li7La3Zr2O12 and its doped variants are garnets,
-   Li6PS5X argyrodites, A(1+x)M2(PO4)3 NASICONs … (the rule the extraction itself uses,
+   Li6PS5X argyrodites, A(1+x)M2(PO4)3 NASICONs, Ca3Al2(SiO4)3 and Mg3Al2(SiO4)3 garnets (a silicate
+   is a NASICON only with alkali in it: Na4Zr2(SiO4)3) … (the rule the extraction itself uses,
    `LocalExtraction/chemistry.py`, `structure_family`). Basis: `known for this composition`. The
    rule also knows Li10GeP2S12 as LGPS-type — a structure of its own, not a family: such a material
    is given no family from its formula or its analogues (steps 5 and 7), only from what its papers state.
@@ -202,10 +207,12 @@ says which:
 6. **A family or a state stated by fewer of its papers** than in steps 3 and 4. Basis: `stated by only 1 of the 13 paper(s)`.
 7. **Its analogues** — the doped or substituted variants of a material classified by steps 1–5:
    the same family and stoichiometry (A, M and X per formula unit within 15%), the same anions and
-   mobile cations, the same polyanion centres (P, Si, Ge, …) and a main framework cation in common —
+   mobile cations, the same polyanion centres (P, Si, Ge, …), a main framework cation in common and
+   as many large (rare earths, alkaline earths) and small framework cations per anion, within 15% —
    when at least two thirds of them agree on a family. A state (amorphous, glass-ceramic) is never
    handed on. Basis: `inferred: the type of its analogues …`. So a doped spinel is a spinel, but
-   ZrO2 is not a NASICON like a zirconium phosphate.
+   ZrO2 is not a NASICON like a zirconium phosphate, nor DyGaO3 (one large cation for one small) a
+   garnet like Gd3Ga5O12 (three for five).
 8. **Otherwise: `no known crystal family`.** Its basis says why — none of the known families is
    stated by its papers, known for its composition or shared by its analogues — what it is (its
    composition type, an element, an intermetallic, a mixture whose shares are open), and a type named
@@ -234,6 +241,50 @@ starts with `inferred`.
 | element_or_alloy | no anion: metals and alloys |
 
 The kind of compound is kept in `compound_class` (thiophosphate, chloride, phosphate, …).
+
+## The Materials Project check
+
+The classes above come from the papers and the compositions. The check sets beside them the family
+of each material's **observed** structure, from [Materials Project](https://next-gen.materialsproject.org):
+
+```bash
+python -m Classification --materials-project    # or the window's 🔎 Materials Project check
+```
+
+It needs a Materials Project key (free, from your account there) as `MP_API_KEY` in
+`~/MoukhlijMatExtract/.env` — the same key the ranking uses, saved in the Ranking window or among the
+API keys of the Web scraping window.
+
+- **Looked up**: a material of a plain, whole-number formula (Li7La3Zr2O12, Li6PS5Cl). A doped or
+  non-stoichiometric one (Li6.4La3Zr1.4Ta0.6O12) has no entry of its own and is not looked up.
+- **Observed only**: an entry counts only when Materials Project matched it to an experimental (ICSD)
+  structure. A computed structure alone is no evidence.
+- **Compared**: that structure against the reference structures of each family (Li7La3Zr2O12 for
+  garnet, LiZr2(PO4)3 for NASICON, Li6PS5Cl for argyrodite, Li3PO4 for LISICON …, each pinned by its
+  formula and space group), with pymatgen's StructureMatcher, on the arrangement of the sites: the mobile
+  cations, the framework cations by their coordination, the anions — so LaAlO3 is a perovskite like
+  SrTiO3. A family is given only when the most stable observed structure matches one; observed
+  polymorphs of another family within 0.03 eV/atom make it *ambiguous*.
+
+`crystal_structure` is **never changed**. Five columns go beside it in `all_materials.csv`, and stay
+there when you classify again (the check is then given for the new class):
+
+| Column | |
+|---|---|
+| `mp_family` | the family of its observed structure ("" when none) |
+| `mp_check` | `agrees`, `differs: check it`, `found by Materials Project only`, or why there is nothing to compare: not looked up, no observed structure, of none of the families, polymorphs of several families |
+| `mp_id` | the Materials Project entry (`materials_project.csv` has its link) |
+| `mp_space_group` | its space group |
+| `icsd_ids` | the ICSD structures it was matched to |
+
+`materials_project.csv` has a line per material with also the reference it matched (`mp_like`) and
+the rival polymorphs. The answers are cached (`.materials_project_cache.json.gz`, 180 days): the first
+check of a database of 5,000 materials asks for about 140 pages in five minutes, a check again takes
+about a minute and asks for nothing.
+
+On the web database (4,918 materials): 121 agree, 44 are found by Materials Project only, 4 differ,
+6 are ambiguous; 2,709 are not looked up and 1,272 have no observed structure. Read a *differs* line
+before trusting either side.
 
 ## Tests
 

@@ -1,0 +1,473 @@
+# Classification/materials_project.py
+"""The crystal family of each material from its experimentally observed structure in Materials Project — a check
+beside the classification, never in place of it: the family the papers give stays in `crystal_structure`, this one
+goes to columns of its own (`mp_family`, `mp_check`, `mp_id`, `mp_space_group`, `icsd_ids`) and to
+materials_project.csv.
+
+    mme-classify --materials-project          # after the classification; needs MP_API_KEY (free)
+
+For each material with a plain whole-number formula (a doped or non-stoichiometric composition has no entry):
+
+  1. its entries in Materials Project, matched by reduced composition; only those matched to a measured structure
+     of the ICSD are kept (`theoretical` false) — a structure computed alone is no evidence of a family;
+  2. the most stable of them is compared, with pymatgen's StructureMatcher at its default tolerances, with the
+     reference structures of each family (REFERENCES: canonical compounds, each pinned by its formula and the space
+     group of the right polymorph). What is compared is the arrangement, not the chemistry: every mobile cation
+     (Li, Na, K, Rb, Cs, Ag, Cu) is one stand-in, every anion another, and every other cation one of three by its coordination (tetrahedral,
+     octahedral, larger: CrystalNN) — so SrTiO3 and LaAlO3 match, and corundum (Fe2O3) does not pass for a
+     perovskite, nor a wolframite or a rutile for a fluorite;
+  3. a family is given only when exactly one family matches, and no other observed polymorph within 0.03 eV/atom is
+     of another family (ZnSe, CdS: zinc blende and wurtzite alike — no family).
+
+Measured on the materials whose family the papers state, it agreed for 117 of 128 materials; of the 11 others, 10
+were mistakes of the classification (garnet silicates taken for NASICON, perovskites for garnets …) that it found. It
+answers for few materials: most compositions of the literature are doped, and many compounds are of no family here.
+
+What was asked is kept in .materials_project_cache.json.gz in the classification folder: a second run asks nothing
+again (entries older than CACHE_DAYS are asked again)."""
+
+from __future__ import annotations
+
+import csv
+import gzip
+import json
+import logging
+import os
+import re
+import warnings
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable, Dict, Iterable, List, Optional, Tuple
+
+from .about import UNCLASSIFIED
+from .classify import _ANIONS, _MOBILE, NO_FAMILY  # the mobile cations and the anions, counted as classify.py does
+
+STATES = ("amorphous", "glass-ceramic")  # what the papers may state in place of a structure
+
+BASE = "https://api.materialsproject.org/materials/summary/"
+PAGE = "https://next-gen.materialsproject.org/materials/"
+KEY = "MP_API_KEY"
+FIELDS = "material_id,formula_pretty,energy_above_hull,symmetry,theoretical,database_IDs"
+FILE = "materials_project.csv"
+CACHE = ".materials_project_cache.json.gz"
+CACHE_DAYS = 180
+WINDOW_EV = 0.03  # eV/atom: an observed polymorph this close to the most stable one is as likely the paper's
+BATCH_FORMULAS, BATCH_IDS = 40, 25
+
+# What the check says of a material (`mp_check`).
+AGREES = "agrees"
+DIFFERS = "differs: check it"
+MP_ONLY = "found by Materials Project only"
+STATED_STATE = "the papers state no crystal structure; Materials Project has a crystalline one"
+OTHER_TYPE = "its observed structure is of none of the families"
+AMBIGUOUS = "observed polymorphs of several families"
+NO_ENTRY = "no observed structure in Materials Project"
+NOT_LOOKED_UP = "doped, non-stoichiometric or no plain formula: not looked up"
+NOT_ASKED = "not asked"
+WITH_FAMILY = (AGREES, DIFFERS, MP_ONLY, STATED_STATE)  # the checks of a material that has a family in Materials Project
+ADDED_COLUMNS = ("mp_family", "mp_check", "mp_id", "mp_space_group", "icsd_ids")
+COLUMNS = ("material", "material_key", "formula", "crystal_structure", "mp_family", "mp_check", "mp_like", "mp_id",
+           "mp_url", "mp_space_group", "icsd_ids", "energy_above_hull_eV", "rivals")
+
+# The reference structures of each family: (formula, the space groups of the right polymorph). The entry of
+# Materials Project of that composition and one of those space groups — measured if there is one, else the most
+# stable computed one (Li6PS5Cl and Li3OCl are disordered: only their ordered models are computed) — is taken.
+REFERENCES: Dict[str, List[Tuple[str, str]]] = {
+    "garnet": [("Ca3Al2(SiO4)3", "Ia-3d"), ("Y3Al5O12", "Ia-3d"), ("Li5La3Ta2O12", "Ia-3d I4_1/acd"),
+               ("Li7La3Zr2O12", "I4_1/acd Ia-3d"), ("Li3Nd3Te2O12", "Ia-3d"), ("Li5La3Nb2O12", "Ia-3d I4_1/acd"),
+               ("Gd3Ga5O12", "Ia-3d")],
+    "NASICON": [("LiTi2(PO4)3", "R-3c"), ("NaZr2(PO4)3", "R-3c"), ("Na3Zr2Si2PO12", "C2/c R-3c"),
+                ("LiGe2(PO4)3", "R-3c"), ("Na3V2(PO4)3", "R-3c C2/c"), ("LiZr2(PO4)3", "R-3c C2/c"),
+                ("NaTi2(PO4)3", "R-3c")],
+    "perovskite": [("SrTiO3", "Pm-3m"), ("CaTiO3", "Pnma"), ("BaTiO3", "P4mm R3m Pm-3m Amm2"), ("LaAlO3", "R-3c"),
+                   ("KNbO3", "Amm2 R3m P4mm Pm-3m"), ("NaNbO3", "Pbcm Pnma R3c"), ("KMgF3", "Pm-3m"),
+                   ("LaGaO3", "Pnma"), ("GdFeO3", "Pnma"), ("CsPbI3", "Pm-3m Pnma")],
+    "anti-perovskite": [("Li3OCl", "Pm-3m"), ("Li3OBr", "Pm-3m"), ("Na3OCl", "Pm-3m"), ("Na3OBr", "Pm-3m")],
+    "spinel": [("MgAl2O4", "Fd-3m"), ("LiMn2O4", "Fd-3m"), ("LiTi2O4", "Fd-3m"), ("ZnAl2O4", "Fd-3m"),
+               ("Co3O4", "Fd-3m"), ("Fe3O4", "Fd-3m"), ("Li4Ti5O12", "Fd-3m C2/m P4_332"), ("MgCr2O4", "Fd-3m")],
+    "olivine": [("LiFePO4", "Pnma"), ("Mg2SiO4", "Pnma"), ("LiMnPO4", "Pnma"), ("LiCoPO4", "Pnma"),
+                ("Fe2SiO4", "Pnma"), ("LiNiPO4", "Pnma")],
+    "rock-salt": [("NaCl", "Fm-3m"), ("MgO", "Fm-3m"), ("LiF", "Fm-3m"), ("LiCl", "Fm-3m"), ("NiO", "Fm-3m R-3m"),
+                  ("KCl", "Fm-3m"), ("LiBr", "Fm-3m"), ("CaO", "Fm-3m")],
+    "fluorite": [("CaF2", "Fm-3m"), ("CeO2", "Fm-3m"), ("SrF2", "Fm-3m"), ("BaF2", "Fm-3m"), ("UO2", "Fm-3m"),
+                 ("ThO2", "Fm-3m"), ("ZrO2", "Fm-3m"), ("HfO2", "Fm-3m")],
+    "anti-fluorite": [("Li2O", "Fm-3m"), ("Li2S", "Fm-3m"), ("Na2S", "Fm-3m"), ("Na2O", "Fm-3m"),
+                      ("Li2Se", "Fm-3m"), ("K2O", "Fm-3m")],
+    "zinc-blende": [("ZnS", "F-43m"), ("GaAs", "F-43m"), ("CuCl", "F-43m"), ("CdTe", "F-43m"), ("AlP", "F-43m")],
+    "wurtzite": [("ZnO", "P6_3mc"), ("GaN", "P6_3mc"), ("AlN", "P6_3mc"), ("CdS", "P6_3mc"), ("ZnS", "P6_3mc")],
+    "argyrodite": [("Li6PS5Cl", "F-43m"), ("Li6PS5Br", "F-43m"), ("Li6PS5I", "F-43m"), ("Li7PS6", "F-43m Pna2_1"),
+                   ("Ag8GeS6", "Pna2_1"), ("Li7PSe6", "F-43m Pna2_1")],
+    "LISICON": [("Li3PO4", "Pnma Pmn2_1"), ("Li14Zn(GeO4)4", "Pnma"), ("Li4GeO4", "Cmcm Pnma"),
+                ("Li3VO4", "Pmn2_1 Pnma"), ("Li3AsO4", "Pmn2_1 Pnma")],
+    "thio-LISICON": [("Li3PS4", "Pnma Pmn2_1"), ("Li4GeS4", "Pnma"), ("Li4SnS4", "Pnma"), ("Li3AsS4", "Pmn2_1 Pnma")],
+    "tavorite": [("LiFeSO4F", "P-1"), ("LiVPO4F", "P-1 C2/c"), ("LiAlPO4F", "P-1"), ("LiFePO4OH", "P-1"),
+                 ("LiVPO4O", "P-1")],
+    "layered": [("LiCoO2", "R-3m"), ("LiNiO2", "R-3m C2/m"), ("NaCoO2", "P6_3/mmc R-3m"), ("NaFeO2", "R-3m"),
+                ("LiCrO2", "R-3m"), ("LiVO2", "R-3m"), ("NaCrO2", "R-3m"), ("LiTiS2", "P-3m1")],
+}
+# A family that holds one kind of anion only: LISICON is an oxide, thio-LISICON a sulfide or selenide.
+FAMILY_ANIONS = {"LISICON": {"O"}, "thio-LISICON": {"S", "Se"}}
+_STAND_IN = {"tet": "Si", "oct": "Al", "big": "Ca"}
+_PLAIN = re.compile(r"(?:[A-Z][a-z]?(?:\d+(?:\.\d+)?)?|[()\[\]](?:\d+(?:\.\d+)?)?)+")
+
+
+def whole_formula(material: str) -> Optional[str]:
+    """The reduced formula of a compound written with whole numbers ("Li12P2S10Cl2" → "Li6PS5Cl"); None for a doped
+    or non-stoichiometric composition, an element, a name or a mixture."""
+    text = "".join(str(material or "").split())
+    if not _PLAIN.fullmatch(text):
+        return None
+    try:
+        from pymatgen.core import Composition, Element
+        if not all(Element.is_valid_symbol(s) for s in re.findall(r"[A-Z][a-z]?", text)):
+            return None
+        composition = Composition(text)
+    except Exception:  # pymatgen raises several kinds for a text that is not a formula
+        return None
+    if composition.num_atoms == 0 or len(composition.elements) < 2 \
+            or any(abs(v - round(v)) > 1e-6 for v in composition.values()):
+        return None
+    return composition.reduced_formula
+
+
+def _canonical(formula: str) -> str:
+    from pymatgen.core import Composition
+    return Composition(formula).reduced_formula
+
+
+# ---------------------------------------------------------------------------------------------------- asking
+class Lookup:
+    """Materials Project, asked through the polite client (spaced, retried), with every answer kept in the cache."""
+
+    def __init__(self, client, key: str, cache_path: Optional[Path] = None):
+        self.client, self.key = client, key
+        self.cache_path = Path(cache_path) if cache_path else None
+        self.cache = {"summaries": {}, "structures": {}}
+        if self.cache_path and self.cache_path.exists():
+            try:
+                with gzip.open(self.cache_path, "rt", encoding="utf-8") as f:
+                    self.cache.update(json.load(f))
+            except (OSError, ValueError) as error:
+                logging.info(f"The Materials Project cache {self.cache_path} could not be read ({error}): asked again.")
+        self.asked = 0
+
+    def save(self) -> None:
+        if not self.cache_path:
+            return
+        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+        part = self.cache_path.with_name(self.cache_path.name + ".part")
+        with gzip.open(part, "wt", encoding="utf-8") as f:
+            json.dump(self.cache, f)
+        part.replace(self.cache_path)
+
+    def _get(self, params: Dict[str, str]) -> List[dict]:
+        self.asked += 1
+        data = self.client.get_json(BASE, params=params, headers={"X-API-KEY": self.key})
+        return (data or {}).get("data") or []
+
+    @staticmethod
+    def _fresh(record: dict) -> bool:
+        try:
+            when = datetime.fromisoformat(record["asked"])
+        except (KeyError, ValueError):
+            return False
+        return (datetime.now(timezone.utc) - when).days < CACHE_DAYS
+
+    def summaries(self, formulas: Iterable[str],
+                  progress: Optional[Callable[[int, int], None]] = None) -> Dict[str, List[dict]]:
+        """The entries of each composition (by reduced formula)."""
+        wanted = list(dict.fromkeys(_canonical(f) for f in formulas))
+        known = self.cache["summaries"]
+        todo = [f for f in wanted if not (f in known and self._fresh(known[f]))]
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        for start in range(0, len(todo), BATCH_FORMULAS):
+            chunk = todo[start:start + BATCH_FORMULAS]
+            found: Dict[str, List[dict]] = {f: [] for f in chunk}
+            for entry in self._get({"formula": ",".join(chunk), "_fields": FIELDS, "_limit": 1000}):
+                name = _canonical(entry.get("formula_pretty") or "")
+                if name in found:
+                    found[name].append(entry)
+            for name, entries in found.items():
+                known[name] = {"asked": now, "entries": entries}
+            if progress:
+                progress(min(start + BATCH_FORMULAS, len(todo)), len(todo))
+        return {f: known.get(f, {}).get("entries", []) for f in wanted}
+
+    def structures(self, ids: Iterable[str]) -> Dict[str, Optional[dict]]:
+        known = self.cache["structures"]
+        wanted = list(dict.fromkeys(ids))
+        todo = [i for i in wanted if i not in known]
+        for start in range(0, len(todo), BATCH_IDS):
+            chunk = todo[start:start + BATCH_IDS]
+            for entry in self._get({"material_ids": ",".join(chunk), "_fields": "material_id,structure",
+                                    "_limit": str(len(chunk))}):
+                known[entry["material_id"]] = entry.get("structure")
+        return {i: known.get(i) for i in wanted}
+
+
+# --------------------------------------------------------------------------------------------------- matching
+def coordination(structure) -> List[str]:
+    """The coordination class of every site — tetrahedral (≤4 neighbours), octahedral (5–6) or larger (≥7) — by
+    CrystalNN, worked out once per set of symmetry-equivalent sites."""
+    from pymatgen.analysis.local_env import CrystalNN
+    from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
+    finder = CrystalNN()
+    try:
+        symmetric = SpacegroupAnalyzer(structure, symprec=0.1).get_symmetrized_structure()
+        groups, base = symmetric.equivalent_indices, symmetric
+    except Exception:  # symmetry not found: every site on its own
+        groups, base = [[i] for i in range(len(structure))], structure
+    classes = ["oct"] * len(structure)
+    for group in groups:
+        try:
+            with warnings.catch_warnings():  # no oxidation states on the sites: CrystalNN says so for each one
+                warnings.simplefilter("ignore")
+                n = finder.get_cn(base, group[0])
+        except Exception:
+            n = 6
+        for index in group:
+            classes[index] = "tet" if n <= 4 else "oct" if n <= 6 else "big"
+    return classes
+
+
+def arrangement(structure):
+    """The structure with its chemistry replaced by roles: mobile cations → Li, anions → O, other cations → Si, Al or
+    Ca by their coordination; hydrogen left out. None when fewer than two roles are left."""
+    from pymatgen.core import Structure
+    symbols = {e.symbol for e in structure.composition.elements}
+    anions = (_ANIONS & symbols) or ({"P", "As", "Sb"} & symbols)  # a phosphide: Li3P
+    classes = coordination(structure)
+    species, coords = [], []
+    for site, kind in zip(structure, classes):
+        symbol = site.specie.symbol
+        if symbol == "H":
+            continue
+        species.append("O" if symbol in anions else "Li" if symbol in _MOBILE else _STAND_IN[kind])
+        coords.append(site.frac_coords)
+    if len(set(species)) < 2:
+        return None
+    return Structure(structure.lattice, species, coords)
+
+
+class Families:
+    """The reference structures, as arrangements, ready to be compared with."""
+
+    def __init__(self, references: Dict[str, List[Tuple[str, object]]]):
+        from pymatgen.analysis.structure_matcher import StructureMatcher
+        self.matcher = StructureMatcher(primitive_cell=True, scale=True, attempt_supercell=True)
+        self.by_formula: Dict[str, List[Tuple[str, str, object]]] = {}
+        for family, items in references.items():
+            for formula, structure in items:
+                shape = arrangement(structure)
+                if shape is not None:
+                    self.by_formula.setdefault(shape.composition.reduced_formula, []).append((family, formula, shape))
+
+    def match(self, structure) -> Dict[str, str]:
+        """The families whose references the structure matches → the reference matched first."""
+        shape = arrangement(structure)
+        if shape is None:
+            return {}
+        anions = {e.symbol for e in structure.composition.elements} & _ANIONS
+        found: Dict[str, str] = {}
+        for family, formula, reference in self.by_formula.get(shape.composition.reduced_formula, []):
+            if family in found or (FAMILY_ANIONS.get(family) and not FAMILY_ANIONS[family] & anions):
+                continue
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    if self.matcher.fit(shape, reference):
+                        found[family] = formula
+            except Exception as error:  # a structure the matcher cannot handle: no match
+                logging.debug(f"StructureMatcher failed on {formula}: {error}")
+        return found
+
+
+def reference_structures(lookup: Lookup) -> Dict[str, List[Tuple[str, object]]]:
+    """family → [(formula, Structure)] for the references Materials Project has."""
+    from pymatgen.core import Structure
+    entries = lookup.summaries(f for items in REFERENCES.values() for f, _ in items)
+    chosen: Dict[str, List[Tuple[str, dict]]] = {}
+    for family, items in REFERENCES.items():
+        for formula, groups in items:
+            fitting = [e for e in entries.get(_canonical(formula), [])
+                       if (e.get("symmetry") or {}).get("symbol") in groups.split()]
+            if fitting:
+                best = min(fitting, key=lambda e: (bool(e.get("theoretical")), e.get("energy_above_hull") or 0.0))
+                chosen.setdefault(family, []).append((formula, best))
+    structures = lookup.structures(e["material_id"] for items in chosen.values() for _, e in items)
+    return {family: [(formula, Structure.from_dict(structures[e["material_id"]])) for formula, e in items
+                     if structures.get(e["material_id"])]
+            for family, items in chosen.items()}
+
+
+# ------------------------------------------------------------------------------------------------- the check
+@dataclass
+class Verdict:
+    family: str = ""         # the family of its observed structure ("" when none)
+    why: str = ""            # when there is no family: NO_ENTRY, OTHER_TYPE, AMBIGUOUS, NOT_LOOKED_UP …
+    like: str = ""           # the reference it matched
+    mp_id: str = ""
+    space_group: str = ""
+    icsd: str = ""
+    above_hull: Optional[float] = None
+    rivals: str = ""
+
+
+def check_text(crystal_structure: str, verdict: Verdict) -> str:
+    """What the check says, beside the family the classification gave."""
+    if not verdict.family:
+        return verdict.why
+    if crystal_structure == verdict.family:
+        return AGREES
+    if crystal_structure in ("", NO_FAMILY, UNCLASSIFIED):
+        return MP_ONLY
+    if crystal_structure in STATES:
+        return STATED_STATE
+    return DIFFERS
+
+
+def judge(formula: str, entries: List[dict], structures: Dict[str, Optional[dict]], families: Families) -> Verdict:
+    """The family of a composition from its observed entries (see the module's steps 2 and 3)."""
+    from pymatgen.core import Structure
+    observed = [e for e in entries if not e.get("theoretical") and structures.get(e["material_id"])]
+    if not observed:
+        return Verdict(why=NO_ENTRY)
+    observed.sort(key=lambda e: e.get("energy_above_hull") or 0.0)
+    best = observed[0]
+    verdict = Verdict(mp_id=best["material_id"], space_group=(best.get("symmetry") or {}).get("symbol", ""),
+                      icsd="; ".join(str(i) for i in ((best.get("database_IDs") or {}).get("icsd") or [])[:3]),
+                      above_hull=best.get("energy_above_hull"))
+    found = families.match(Structure.from_dict(structures[best["material_id"]]))
+    if len(found) != 1:
+        verdict.why = OTHER_TYPE if not found else AMBIGUOUS
+        return verdict
+    family, like = next(iter(found.items()))
+    lowest = best.get("energy_above_hull") or 0.0
+    rivals = []
+    for other in observed[1:]:
+        if (other.get("energy_above_hull") or 0.0) - lowest > WINDOW_EV:
+            break
+        theirs = families.match(Structure.from_dict(structures[other["material_id"]]))
+        if theirs and set(theirs) != {family}:
+            rivals.append(f"{'/'.join(theirs)} ({other['material_id']}, "
+                          f"{(other.get('symmetry') or {}).get('symbol', '')})")
+    if rivals:
+        verdict.why, verdict.rivals = AMBIGUOUS, "; ".join(rivals)
+        return verdict
+    verdict.family, verdict.like = family, like
+    return verdict
+
+
+def check(materials: List[Dict[str, str]], lookup: Lookup,
+          progress: Optional[Callable[[str, int, int], None]] = None) -> List[Dict[str, object]]:
+    """One row per material of all_materials.csv: its family in Materials Project, and how it stands beside the
+    classification's."""
+    say = progress or (lambda *args: None)
+    formulas = {row.get("material_key", ""): whole_formula(row.get("material", "")) for row in materials}
+    say("references", 0, 1)
+    families = Families(reference_structures(lookup))
+    names = sorted({f for f in formulas.values() if f})
+    entries = lookup.summaries(names, lambda done, total: say("entries", done, total))
+    wanted = [e["material_id"] for f in names for e in entries.get(f, []) if not e.get("theoretical")]
+    structures: Dict[str, Optional[dict]] = {}
+    for start in range(0, len(wanted), 250):  # in parts: the progress shows, the cache is saved as it goes
+        structures.update(lookup.structures(wanted[start:start + 250]))
+        say("structures", min(start + 250, len(wanted)), len(wanted))
+        lookup.save()
+    verdicts: Dict[str, Verdict] = {}
+    for index, name in enumerate(names):
+        verdicts[name] = judge(name, entries.get(name, []), structures, families)
+        if index % 25 == 0:
+            say("comparing", index, len(names))
+    rows = []
+    for row in materials:
+        formula = formulas.get(row.get("material_key", ""))
+        verdict = verdicts.get(formula) if formula else Verdict(why=NOT_LOOKED_UP)
+        rows.append({"material": row.get("material", ""), "material_key": row.get("material_key", ""),
+                     "formula": formula or "", "crystal_structure": row.get("crystal_structure", ""),
+                     "mp_family": verdict.family, "mp_check": check_text(row.get("crystal_structure", ""), verdict),
+                     "mp_like": verdict.like, "mp_id": verdict.mp_id,
+                     "mp_url": PAGE + verdict.mp_id if verdict.mp_id else "", "mp_space_group": verdict.space_group,
+                     "icsd_ids": verdict.icsd,
+                     "energy_above_hull_eV": "" if verdict.above_hull is None else f"{verdict.above_hull:.4f}",
+                     "rivals": verdict.rivals})
+    return rows
+
+
+def _read(path: Path) -> List[Dict[str, str]]:
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def _write(path: Path, columns: Iterable[str], rows: List[Dict[str, object]]) -> None:
+    part = path.with_name(path.name + ".part")
+    with open(part, "w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(columns), extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+    part.replace(path)
+
+
+def merge(out_dir: Path) -> int:
+    """The columns of the check added to all_materials.csv, from materials_project.csv — after every classification
+    too, so that classifying again keeps them (the check is said again for the family the classification gives now).
+    Returns how many materials have a family in Materials Project; 0 when there is no check yet."""
+    out_dir = Path(out_dir)
+    checked, every = out_dir / FILE, out_dir / "all_materials.csv"
+    if not checked.exists() or not every.exists():
+        return 0
+    found = {row["material_key"]: row for row in _read(checked)}
+    rows = _read(every)
+    if not rows:
+        return 0
+    columns = [c for c in rows[0] if c not in ADDED_COLUMNS]
+    columns[columns.index("crystal_structure") + 1:columns.index("crystal_structure") + 1] = list(ADDED_COLUMNS)
+    with_family = 0
+    for row in rows:
+        mine = found.get(row.get("material_key", ""))
+        if mine is None:
+            row.update({c: "" for c in ADDED_COLUMNS})
+            row["mp_check"] = NOT_ASKED  # a material new since the check: the next check asks
+            continue
+        verdict = Verdict(family=mine.get("mp_family", ""),
+                          why=mine.get("mp_check", "") if not mine.get("mp_family") else "")
+        row.update({"mp_family": verdict.family, "mp_check": check_text(row.get("crystal_structure", ""), verdict),
+                    "mp_id": mine.get("mp_id", ""), "mp_space_group": mine.get("mp_space_group", ""),
+                    "icsd_ids": mine.get("icsd_ids", "")})
+        with_family += bool(verdict.family)
+    _write(every, columns, rows)
+    return with_family
+
+
+def run(out_dir: Path, client=None, key: Optional[str] = None,
+        progress: Optional[Callable[[str, int, int], None]] = None) -> Optional[Dict[str, int]]:
+    """The check of the classification in `out_dir`: materials_project.csv written, its columns added to
+    all_materials.csv. Returns how many materials stand how (mp_check → count); None — nothing asked — without a key
+    or a classification."""
+    out_dir = Path(out_dir)
+    key = os.environ.get(KEY, "") if key is None else key
+    if not key:
+        logging.warning(f"Materials Project: no {KEY} — set one (free: https://next-gen.materialsproject.org/api) in "
+                        "the API keys window or ~/MoukhlijMatExtract/.env; nothing was asked.")
+        return None
+    every = out_dir / "all_materials.csv"
+    if not every.exists():
+        logging.warning(f"Materials Project: no classification in {out_dir} (all_materials.csv): classify first.")
+        return None
+    if client is None:
+        from WebScraping.averageScrap.http import PoliteClient
+        client = PoliteClient(os.environ.get("MME_EMAIL", ""))
+    lookup = Lookup(client, key, out_dir / CACHE)
+    try:
+        rows = check(_read(every), lookup, progress)
+    finally:
+        lookup.save()
+    _write(out_dir / FILE, COLUMNS, rows)
+    merge(out_dir)
+    counts: Dict[str, int] = {}
+    for row in rows:
+        counts[str(row["mp_check"])] = counts.get(str(row["mp_check"]), 0) + 1
+    logging.info(f"Materials Project: {sum(1 for r in rows if r['mp_family'])} of {len(rows)} materials have a family "
+                 f"in their observed structure ({lookup.asked} request(s)) — {out_dir / FILE}")
+    return counts

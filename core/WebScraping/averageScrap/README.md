@@ -445,7 +445,10 @@ anywhere and the subscribed ones from your university's network, at no more than
 Every service is used through the interface it offers to programs, with your contact address in
 the User-Agent when you give one. Requests are spaced per host (arXiv: 3 s for its API; 15 s
 between PDF downloads, as its `robots.txt` asks of generic crawlers — `Crawl-delay` is obeyed for
-every site), retried with back-off, and `robots.txt` is honoured for every file or page, as RFC 9309
+every site). Semantic Scholar allows 1 request per second, cumulative across all its endpoints: every request to
+it (the search, the download's lookups and its batch of DOIs, the abstracts, Fetch DOIs, a retry) waits its turn in
+`~/MoukhlijMatExtract/.rate_limits/`, shared by every window and command running at once, so that together they ask
+at most once every 1.1 s (`ratelimit.py`). Requests are retried with back-off, and `robots.txt` is honoured for every file or page, as RFC 9309
 reads it (its `*` and `$` wildcards, the longest rule winning); a service
 that keeps answering "too many requests" is left alone for the rest of the run. Nothing here
 bypasses a paywall, a login, a bot check or a refusal, and shadow libraries (Sci-Hub and the like)

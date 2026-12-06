@@ -42,6 +42,7 @@ from .database import (AXES, Classified, Source, class_groups, class_kind, class
                        conductivities_of, energies_of, material_rows, partly_rebuilt, read, write)
 
 TITLE = f"MoukhlijMatExtract (MME) · {NAME}"
+MP_BUTTON = "🔎 Materials Project check"
 ORIGINS = {"measured and computed": "", "measured only": "experiment", "computed only": "simul"}
 # How the classes are listed: each class with its sub-classes under it (NASICON → bulk, grain
 # boundary, total), or bulk, grain boundary and total side by side on one line per class.
@@ -100,6 +101,8 @@ def run(folders: Sequence[Path], out_dir: Path | None, progress=None) -> Result:
             0.50 + 0.50 * done / max(total, 1),
             f"Step 4 of {steps} · classification by property — family {min(done + 1, total)} of {total}: {name}",
             "by_property", done, total))
+        from .materials_project import merge  # the Materials Project check of an earlier run, kept beside
+        merge(out_dir)
         record_classes(out_dir, sources, record, classified)
         result.written = out_dir
     return result
@@ -280,6 +283,8 @@ class App:
         from LocalExtraction.gui.totals import totals_button
         totals_button(views, "4 · Classification", self._summary, side="left",
                       subtitle="the share of each family, crystal and structure")
+        self.mp_button = ttk.Button(views, text=MP_BUTTON, command=self.check_materials_project)
+        self.mp_button.pack(side="left", padx=(6, 0))
         outputs.register("classify", self.busy, "a classification is running")
 
         line = ttk.Frame(top)
@@ -445,6 +450,72 @@ class App:
         from .totals import classification_sections
         folder = _folder(self.out.get())
         return "classification", lambda: classification_sections(folder)
+
+    def check_materials_project(self) -> None:
+        """Each material of the classification beside its experimentally observed structure in Materials Project
+        (materials_project.py), on a working thread: its family there goes to columns of its own in all_materials.csv
+        and to materials_project.csv; the family the papers give is kept."""
+        if self._busy:
+            return
+        import os
+        folder = _folder(self.out.get())
+        if not (folder / "all_materials.csv").exists():
+            messagebox.showinfo(TITLE, "Classify first: the check reads all_materials.csv.", parent=self.root)
+            return
+        from WebScraping.averageScrap.job import load_env
+        load_env()  # MP_API_KEY, from ~/MoukhlijMatExtract/.env
+        if not os.environ.get("MP_API_KEY", "").strip():
+            messagebox.showinfo(TITLE, "The check needs a Materials Project API key (free): log in at "
+                                "https://next-gen.materialsproject.org/api, copy the key, and put it in "
+                                "“API keys…” of 2 · Web scraping (Materials Project), or as MP_API_KEY in "
+                                "~/MoukhlijMatExtract/.env.", parent=self.root)
+            return
+        from .materials_project import FILE, WITH_FAMILY, run as check
+        self._busy = True
+        for button in (self.mp_button, self.classify_button, self.delete_button):
+            button.configure(state="disabled")
+        self.status.configure(text="Materials Project: reading the observed structures …")
+        said: "queue.Queue" = queue.Queue()
+
+        def work() -> None:
+            try:
+                said.put(("done", check(folder, progress=lambda *step: said.put(("step", *step)))))
+            except Exception as error:  # the key refused, the site down: said, the window stays
+                said.put(("error", f"{type(error).__name__}: {error}"))
+
+        words = {"references": "the reference structures", "entries": "the entries of each composition",
+                 "structures": "their observed structures", "comparing": "comparing the structures"}
+
+        def poll() -> None:
+            while True:
+                try:
+                    message = said.get_nowait()
+                except queue.Empty:
+                    self.root.after(150, poll)
+                    return
+                if message[0] == "step":
+                    _, phase, done, total = message
+                    self.status.configure(text=f"Materials Project: {words.get(phase, phase)} — {done:,} of {total:,} …")
+                    continue
+                self._busy = False
+                for button in (self.mp_button, self.classify_button, self.delete_button):
+                    button.configure(state="normal")
+                if message[0] == "error" or message[1] is None:
+                    why = message[1] if message[0] == "error" else "no key, or no classification (see the log)"
+                    self.status.configure(text=f"Materials Project check not done: {why}")
+                    return
+                counts = message[1]
+                found = sum(counts.get(k, 0) for k in WITH_FAMILY)
+                self.status.configure(text=f"Materials Project: {found:,} materials have a family in their observed "
+                                           f"structure — {_shown(folder / FILE)}")
+                lines = "\n".join(f"{n:>6,}   {k}" for k, n in sorted(counts.items(), key=lambda kv: -kv[1]))
+                if messagebox.askyesno(TITLE, f"The Materials Project check:\n\n{lines}\n\nIts columns are in "
+                                       f"all_materials.csv (mp_family, mp_check …). Open {FILE}?", parent=self.root):
+                    open_path(str(folder / FILE))
+                return
+
+        threading.Thread(target=work, daemon=True, name="materials-project").start()
+        self.root.after(150, poll)
 
     def show_flow(self) -> tk.Toplevel:
         """The window that draws the classification flow, with the numbers of the last classification."""

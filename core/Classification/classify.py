@@ -39,6 +39,7 @@ import math
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from LocalExtraction.chemistry import ChemistryEngine, _nominal
 
@@ -289,18 +290,55 @@ def roles(amounts: dict[str, float | str]) -> tuple[frozenset, frozenset, frozen
     return (frozenset(e for e in numbers if e in _MOBILE), frozenset(main), frozenset(e for e in numbers if e in anions))
 
 
+# Framework cations at least this large (pymatgen's average cationic radius, Å) sit on the large sites of a structure
+# (the dodecahedra of a garnet, the A site of a perovskite): La, the rare earths, Y, Ca, Sr, Ba, Bi, Pb. The others
+# (Al, Ga, In, Sc, Zr, Ti, Nb, Ta, the transition metals, Mg, Zn …) on its small sites.
+LARGE_CATION = 0.98
+
+
+@lru_cache(maxsize=None)
+def _large(symbol: str) -> bool:
+    try:
+        from pymatgen.core import Element
+        return float(Element(symbol).average_cationic_radius) >= LARGE_CATION
+    except Exception:  # no radius known: taken as small
+        return False
+
+
+def site_contents(amounts: dict[str, float | str]) -> tuple[float, float]:
+    """The large and the small framework cations per anion (mobile cations and H aside; the centres of the polyanions
+    are small ones): 1/3 and 1/3 for DyGaO3, 1/4 and 5/12 for Gd3Ga5O12 — two compositions of one composition type
+    (M2X3), two structures."""
+    numbers = _amounts(amounts)
+    mobile, _, anions = roles(amounts)
+    x = sum(numbers[e] for e in anions)
+    if not x:
+        return 0.0, 0.0
+    framework = {e: v for e, v in numbers.items() if e not in mobile | anions and e != "H"}
+    large = sum(v for e, v in framework.items() if _large(e))
+    return large / x, (sum(framework.values()) - large) / x
+
+
 def analogous(a: "Material", b: "Material") -> bool:
     """Whether two materials are analogues — a doped or substituted variant of the other: the same
     composition type and family, the same stoichiometry (A, M and X per formula unit within 15%),
-    the same anions and mobile cations, the same polyanion centres (P, Si, Ge, ...) and a main
-    framework cation in common. Na2.88Sb0.88W0.12S4 is one of Na3SbS4, Li3Er0.6In0.4Cl6 of
+    the same large and small framework cations per anion (within 15%, or a tenth of the framework and at least
+    0.03: a dopant aside), the same anions and mobile cations, the same polyanion centres (P, Si, Ge, ...) and a main
+    framework cation in common. Na2.88Sb0.88W0.12S4 is one of Na3SbS4, Li3Er0.6Y0.4Cl6 of
     Li3ErCl6; ZrO2 is none of a zirconium phosphate, LiBiO2 none of a garnet, LixMn2O4 none of a
-    perovskite titanate — and Li3ScCl6 none of Li3YCl6, as the Li3MX6 halides change structure with
-    the size of M (only the symmetry their papers state tells them apart: step 5)."""
+    perovskite titanate, DyGaO3 (a perovskite) none of the garnet Gd3Ga5O12 — and Li3ScCl6 none of Li3YCl6, as the
+    Li3MX6 halides change structure with the size of M (only the symmetry their papers state tells them apart:
+    step 5)."""
     kind_a, kind_b = composition_type(a.amounts), composition_type(b.amounts)
     if not kind_a or not kind_b or a.kind() != b.kind():
         return False
     if any(abs(u - v) > 0.15 * max(u, v, 0.1) for u, v in zip(kind_a[1:], kind_b[1:])):
+        return False
+    # The large and the small sites filled alike: CaFeSi2O6 (a pyroxene) has the cations of the garnet Ca3Fe2(SiO4)3,
+    # and the composition type, but not their proportions.
+    sites_a, sites_b = site_contents(a.amounts), site_contents(b.amounts)
+    room = max(0.1 * max(sum(sites_a), sum(sites_b)), 0.03)  # a dopant: up to a tenth of the framework
+    if any(abs(u - v) > max(0.15 * max(u, v), room) for u, v in zip(sites_a, sites_b)):
         return False
     (mobile_a, main_a, anions_a), (mobile_b, main_b, anions_b) = roles(a.amounts), roles(b.amounts)
     centres_a, centres_b = (main_a & _POLYANION_CENTRES) - anions_a, (main_b & _POLYANION_CENTRES) - anions_b
