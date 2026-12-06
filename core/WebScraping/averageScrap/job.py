@@ -130,7 +130,10 @@ ABSTRACT_SOURCES = ("openaire", "crossref", "europepmc", "semanticscholar", "spr
 # "unpaywall" wants a contact email; "core" and "ads" their keys; every other source needs nothing but a
 # network connection.
 RESOLVERS = ("elsevier", "wiley", "springeroa", "aps", "openalex", "unpaywall", "publisher", "arxiv", "pmc", "osti", "hal",
-             "zenodo", "datacite", "semanticscholar", "ads", "openaire", "core", "crossref")
+             "zenodo", "datacite", "semanticscholar", "ads", "openaire", "core", "crossref", "preprint", "wayback")
+# The fetch sources the program had before a job file recorded them (fetch.sources_known): a job written then that
+# used them all gets every source added since, a job that left some out gets none (load_job).
+FIRST_RESOLVERS = RESOLVERS[:RESOLVERS.index("crossref") + 1]
 # How the window names them.
 LABELS = {
     "openalex": "OpenAlex", "arxiv": "arXiv", "crossref": "Crossref", "semanticscholar": "Semantic Scholar",
@@ -142,6 +145,7 @@ LABELS = {
     "osf": "OSF Preprints", "lareferencia": "LA Referencia", "thesesfr": "theses.fr", "lens": "The Lens", "base": "BASE",
     "dimensions": "Dimensions", "publisher": "Publisher's page (open-access journals)",
     "springeroa": "Springer Nature (open access)",
+    "preprint": "Preprint servers (Research Square, OSF, Authorea, …)", "wayback": "Wayback Machine (open copies gone)",
 }
 # The setting of the .env file a source or a copy source cannot work without (all the others need none).
 NEEDS = {
@@ -220,6 +224,9 @@ class ScreenConfig:
 class FetchConfig:
     folder: str = DEFAULT_FOLDER
     sources: List[str] = field(default_factory=lambda: list(RESOLVERS))
+    # The fetch sources the program had when the file was written. A source added since is turned on for a job that
+    # used every one of them, and left off for one that left some out; once saved, an unticked new source stays off.
+    sources_known: List[str] = field(default_factory=lambda: list(RESOLVERS))
     workers: int = 3
     max_pdf_mb: int = 60
 
@@ -529,6 +536,12 @@ def load_job(path: str) -> Job:
     bad = [name for name in f.sources if name not in RESOLVERS]
     if bad:
         raise ValueError(f"fetch.sources: unknown {bad}; known: {list(RESOLVERS)}")
+    known = _words(f.sources_known, "fetch.sources_known") if "sources_known" in (sections["fetch"] or {}) \
+        else list(FIRST_RESOLVERS)
+    added = [name for name in RESOLVERS if name not in known and name not in f.sources]
+    if added and all(name in f.sources for name in known if name in RESOLVERS):
+        f.sources += added  # a source added since the file was written, for a job that used them all
+    f.sources_known = list(RESOLVERS)
     for where, value, limit in (("search.max_per_query", s.max_per_query, "max_per_query"),
                                 ("search.snowball_citing", s.snowball_citing, "snowball_citing"),
                                 ("search.fulltext_max", s.fulltext_max, "fulltext_max"),

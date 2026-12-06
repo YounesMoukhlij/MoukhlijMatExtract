@@ -368,7 +368,7 @@ screen:
 fetch:
   folder: WebScraping/papers_lgps
   sources: [elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
-            semanticscholar, ads, openaire, core, crossref]
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
   workers: 4
   max_pdf_mb: 60
 

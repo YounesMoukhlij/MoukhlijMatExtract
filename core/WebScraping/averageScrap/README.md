@@ -390,11 +390,18 @@ nothing that could be kept.
 | `openaire` | The copies in the university and national repositories OpenAIRE harvests | — |
 | `core` | The copies CORE harvested from the world's repositories | `CORE_API_KEY` (free) |
 | `crossref` | The links publishers register with Crossref for text mining (Springer, IOP and the Electrochemical Society, ...), followed like any page: robots.txt and a refusal are respected | — |
+| `preprint` | The preprint of the article, on the server its authors posted it to (Research Square, OSF, Authorea, TechRxiv, EGUsphere, …), which Crossref links to the article; newest version first, its page's PDF under the server's robots.txt. Not ChemRxiv (it answers programs with a bot check), SSRN (its terms forbid automated downloads) or Preprints.org (it refuses programs) | — |
+| `wayback` | The Internet Archive's copy of the open-access PDF of a paper under a Creative Commons licence, whose own link no longer gives it (moved, the site gone or down): the file as archived, unpacked when it is kept compressed | — |
 
-The last ten look a paper up by its DOI, which is how a paper the search calls closed can still
+The last twelve look a paper up by its DOI, which is how a paper the search calls closed can still
 arrive: its authors' manuscript sits in a repository (`screen.propose_closed`). What a repository
 holds is usually that accepted manuscript — the same text and numbers as the journal's version,
-not its layout. `source_service` in `papers.csv` says where each file came from.
+not its layout. A preprint (`preprint`, `arxiv`) is the version before peer review: its numbers may
+differ from the published ones, so it is asked after every source of the published article.
+
+A job file written before `preprint` and `wayback` existed gets them when it used every source of its
+time; one that left sources out gets none. The job file now records the sources it knew
+(`fetch.sources_known`): a new source you untick stays off. `source_service` in `papers.csv` says where each file came from.
 
 `python -m WebScraping --check` shows which of these can be reached from where
 you are and whether your keys work.

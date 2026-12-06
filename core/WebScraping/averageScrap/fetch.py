@@ -13,6 +13,7 @@ import re
 import threading
 import time
 import unicodedata
+import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from html.parser import HTMLParser
@@ -125,6 +126,18 @@ def _title_overlap(title: str, text: str) -> float:
         return 1.0  # too little to judge by
     body = _fold(text)
     return sum(1 for w in words if w in body) / len(words)
+
+
+def gunzipped(data: bytes, max_bytes: int) -> Tuple[Optional[bytes], str]:
+    """A gzip-compressed file unpacked, or (None, why not): damaged, or larger than `max_bytes` once unpacked."""
+    unpack = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    try:
+        out = unpack.decompress(data, max_bytes + 1)
+    except zlib.error:
+        return None, "a compressed file that cannot be unpacked"
+    if len(out) > max_bytes or unpack.unconsumed_tail:
+        return None, f"larger than {max_bytes // (1024 * 1024)} MB once unpacked"
+    return out, ""
 
 
 def check_pdf(data: bytes, title: str = "") -> PdfCheck:
@@ -297,6 +310,10 @@ class Downloader:
                 return None, f"network error ({type(error).__name__})"
             if body is None:
                 return None, why
+            if body[:2] == b"\x1f\x8b":  # a file kept gzip-compressed (the Wayback Machine keeps many PDFs so)
+                body, why = gunzipped(body, self.max_bytes)
+                if body is None:
+                    return None, why
             if "xml" in kind or "json" in kind:
                 return None, (f"answered with {kind.split(';')[0]}, not a PDF (a reader for it is not built yet)"
                               if option.service == "elsevier" else f"answered with {kind.split(';')[0]}, not a PDF")

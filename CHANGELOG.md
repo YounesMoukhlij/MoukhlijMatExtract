@@ -28,6 +28,21 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
   The eight largest families get a colour each; the smaller ones are summed up as *Other families*, and the materials
   of no known crystal family are a grey slice of their own. The same two rings are among the charts of
   📊 Statistics… (a new chart kind, `donut`), saved with the others as 300 dpi PNG and SVG.
+- **Two more legal sources of PDFs: preprint servers and the Wayback Machine.**
+  - **`preprint`:** the preprint of a journal article on the server its authors posted it to (Research Square, OSF,
+    Authorea, TechRxiv, EGUsphere, …), found through Crossref, which links a preprint to its article
+    ("is-preprint-of"); the newest version first, under the server's robots.txt. ChemRxiv (a bot check for
+    programs), SSRN (its terms forbid automated downloads) and Preprints.org (it refuses programs) are left out.
+    Asked after every source of the published article: a preprint is the version before peer review.
+  - **`wayback`:** the Internet Archive's copy of the open-access PDF of a paper under a Creative Commons licence,
+    when its own link no longer gives it. Found in the Wayback Machine's index (captures that were a file and
+    answered 200); a PDF archived gzip-compressed is unpacked. Asked last.
+  - **Your job files:** a job that used every fetch source gets the two new ones; one that left sources out does
+    not. Job files now record the sources they knew (`fetch.sources_known`), so a new source you untick stays off.
+  - **Open-access journals read from their own page** also include, by DOI, Communications Materials,
+    Communications Chemistry and the Royal Society of Chemistry's Chemical Science, Materials Advances, Nanoscale
+    Advances and EES Batteries, for every year to 2029. RSC Advances and Energy Advances articles of 2026 were left
+    out (their DOIs start with d6).
 - **🔎 Materials Project check, in Classification: the family of each material's observed structure.** In the
   window (beside 📋 Summary…) or `mme-classify --materials-project`. Each material of a plain, whole-number formula
   is looked up in Materials Project; only its entries matched to an experimental (ICSD) structure count, a computed

@@ -15,7 +15,11 @@ Three kinds of source:
     `openaire` (Europe), `core` (the world's repositories; a free key) — and `semanticscholar` and
     `ads` (a free token), which know the arXiv version of a journal paper;
   - `publisher`: the article's own page at an open-access journal (MDPI, Frontiers, PLOS, Copernicus,
-    BMC, …), which declares its PDF for search engines and robots alike.
+    BMC, …), which declares its PDF for search engines and robots alike;
+  - `preprint`: the preprint of a journal article on the server its authors posted it to (Research Square, OSF,
+    Authorea, TechRxiv, EGUsphere, …), which Crossref links to the article ("is-preprint-of");
+  - `wayback`: the Internet Archive's copy of an open-access PDF whose own link no longer gives it, for a paper under
+    a Creative Commons licence (which lets anyone share it).
 A source is only asked once the ones before it gave nothing that could be kept, so these lookups
 cost nothing for a paper whose first link works."""
 
@@ -113,6 +117,18 @@ APS = "https://harvest.aps.org/v2/journals/articles"
 DOI_HANDLE = "https://doi.org/api/handles"  # where a DOI points, without visiting the page
 ZENODO = "https://zenodo.org/api/records"
 DATACITE = "https://api.datacite.org/dois"
+# The Wayback Machine's index of what it archived of a link (its CDX server, for programs): asked for the captures that
+# were a file (a PDF, or one served as "octet-stream") and answered 200. Its "available" lookup gives up on its own
+# side after 5 s and then answers that it has nothing.
+WAYBACK = "https://web.archive.org/cdx/search/cdx"
+WAYBACK_FILE = "https://web.archive.org/web/{timestamp}id_/{url}"  # id_: the file as archived, not the page around it
+# Preprint servers whose copy a program may not have: ChemRxiv answers programs with a bot check (Cloudflare), SSRN's
+# terms forbid automated downloading, Preprints.org refuses them (HTTP 403). Their preprints are not offered.
+PREPRINT_REFUSED = ("10.26434/",   # ChemRxiv
+                    "10.2139/",    # SSRN
+                    "10.20944/")   # Preprints.org
+_MAX_PREPRINTS = 3
+_VERSION = re.compile(r"[/.-]v(\d+)$", re.IGNORECASE)  # ".../rs-1487053/v2", "chemrxiv.9031346.v3"
 # Journals whose every article is open access (by DOI prefix): their page is asked for its PDF even
 # when no index has said the paper is open.
 OPEN_PUBLISHERS = ("10.3390/",       # MDPI
@@ -127,8 +143,11 @@ OPEN_PUBLISHERS = ("10.3390/",       # MDPI
                    "10.21468/",      # SciPost
                    "10.1038/s41467-", "10.1038/s41598-", "10.1038/s41524-", "10.1038/s41699-",  # Nature Communications, Scientific Reports, npj
                    "10.1107/s2052252",  # IUCrJ
-                   "10.1039/d0ra", "10.1039/d1ra", "10.1039/d2ra", "10.1039/d3ra", "10.1039/d4ra", "10.1039/d5ra",  # RSC Advances
-                   "10.1039/d0ya", "10.1039/d1ya", "10.1039/d2ya", "10.1039/d3ya", "10.1039/d4ya", "10.1039/d5ya",  # Energy Advances
+                   "10.1038/s43246-", "10.1038/s42004-",  # Communications Materials, Communications Chemistry
+                   # The Royal Society of Chemistry's open-access journals, by the year letter and digit of their DOIs
+                   # (d0… for 2020, d6… for 2026): RSC Advances, Energy Advances, Chemical Science, Materials Advances,
+                   # Nanoscale Advances, EES Batteries.
+                   *(f"10.1039/d{year}{journal}" for year in range(10) for journal in ("ra", "ya", "sc", "ma", "na", "eb")),
                    "10.1149/2754-2734",  # ECS Advances
                    )
 _OPEN_COLOURS = {"gold", "hybrid", "bronze", "diamond"}  # open at the publisher's site (green is a repository copy)
@@ -487,6 +506,51 @@ class Resolver:
                     copies.append(url)
         for url in copies[:_MAX_COPIES]:
             yield FetchOption("datacite", url, landing=not url.lower().endswith(".pdf"))
+
+    def _preprint(self, c: Candidate) -> Iterator[FetchOption]:
+        """The preprint of a journal article, on the server its authors posted it to (Research Square, OSF, Authorea,
+        TechRxiv, EGUsphere, …): Crossref records which preprint is a preprint of the article ("is-preprint-of"). Its
+        page declares its PDF, followed under the server's own robots.txt; the newest version first. A preprint may
+        differ from the published article: the record of the copy says it came from here (source_service "preprint",
+        and the preprint's address). Asked last but one: a copy of the published article comes first."""
+        if not c.doi:
+            return
+        params: Dict[str, Any] = {"filter": f"relation.type:is-preprint-of,relation.object:{c.doi}",
+                                  "select": "DOI,license,relation,resource", "rows": 10}
+        if self.contact:
+            params["mailto"] = self.contact
+        data = self._ask("Crossref", CROSSREF, params)
+        preprints: List[Tuple[int, str, str]] = []
+        for item in ((data or {}).get("message") or {}).get("items") or []:
+            doi = normalize_doi(item.get("DOI") or "")
+            of = {normalize_doi(r.get("id") or "") for r in (item.get("relation") or {}).get("is-preprint-of") or []
+                  if (r.get("id-type") or "doi").lower() == "doi"}
+            if not doi or c.doi not in of or doi.startswith(PREPRINT_REFUSED):
+                continue
+            page = ((item.get("resource") or {}).get("primary") or {}).get("URL") or f"https://doi.org/{doi}"
+            licence = next((_license(e.get("URL") or "") for e in item.get("license") or []
+                            if _license(e.get("URL") or "").startswith("cc")), "")
+            version = _VERSION.search(doi)
+            preprints.append((int(version.group(1)) if version else 0, page, licence))
+        preprints.sort(key=lambda p: -p[0])
+        for _, page, licence in preprints[:_MAX_PREPRINTS]:
+            yield FetchOption("preprint", page, license=licence, landing=True)
+
+    def _wayback(self, c: Candidate) -> Iterator[FetchOption]:
+        """The Internet Archive's copy of the open-access PDF of a paper whose own link no longer gives it (moved, the
+        site gone or down). Only for a paper under a Creative Commons licence, which lets anyone share it, and only
+        for the links an open index gave as its open copy; the archived file itself. Asked last: only for a paper
+        no other source gave."""
+        if not c.license.lower().startswith("cc"):
+            return
+        for url in c.oa_urls[:2]:
+            rows = self._ask("Wayback Machine", WAYBACK, {
+                "url": url, "output": "json", "fl": "timestamp,original", "limit": -2,  # its newest captures
+                "filter": ["statuscode:200", "mimetype:application/(pdf|x-pdf|octet-stream)"]})
+            captures = [row for row in (rows if isinstance(rows, list) else [])[1:]  # the first row names the fields
+                        if isinstance(row, list) and len(row) == 2 and str(row[0]).isdigit() and row[1]]
+            for timestamp, original in reversed(captures):
+                yield FetchOption("wayback", WAYBACK_FILE.format(timestamp=timestamp, url=original), license=c.license)
 
     def _arxiv(self, c: Candidate) -> Iterator[FetchOption]:
         if c.arxiv_id:

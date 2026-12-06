@@ -208,7 +208,7 @@ class JobTests(unittest.TestCase):
         # Every source is tried unless the job names its own; closed papers are not proposed unless it says so.
         self.assertEqual(job.fetch.sources, ["elsevier", "wiley", "springeroa", "aps", "openalex", "unpaywall", "publisher", "arxiv", "pmc",
                                              "osti", "hal", "zenodo", "datacite", "semanticscholar", "ads", "openaire", "core",
-                                             "crossref"])
+                                             "crossref", "preprint", "wayback"])
         # Every search source too (one whose key is missing is skipped), and every service asked for a missing abstract.
         self.assertEqual(job.search.sources[:2], ["openalex", "arxiv"])
         self.assertEqual(len(job.search.sources), 25)

@@ -14,7 +14,7 @@ from WebScraping.averageScrap.elsevier import Elsevier
 from WebScraping.averageScrap.http import HttpError, PoliteClient
 from WebScraping.averageScrap.job import KEY_SIGNUP, Job
 from WebScraping.averageScrap.ledger import Candidate
-from WebScraping.averageScrap.resolve import APS, HAL, OPENAIRE, OSTI, PMC_CLOUD, SEMANTIC_SCHOLAR
+from WebScraping.averageScrap.resolve import APS, HAL, OPENAIRE, OSTI, PMC_CLOUD, SEMANTIC_SCHOLAR, WAYBACK
 from WebScraping.averageScrap.sources.openalex import BASE as OPENALEX
 from WebScraping.averageScrap.wiley import Wiley
 
@@ -32,6 +32,7 @@ _PROBES = {
     "semanticscholar": ("Semantic Scholar", f"{SEMANTIC_SCHOLAR}/DOI:{_TEST_DOI}", {"fields": "externalIds"}),
     "openaire": ("OpenAIRE", OPENAIRE, {"pid": _TEST_DOI}),
     "aps": ("APS (open-access articles)", f"{APS}/10.1103/PhysRevResearch.6.043210", None),
+    "wayback": ("Wayback Machine (Internet Archive)", WAYBACK, {"url": "arxiv.org", "output": "json", "limit": 1}),
 }
 
 
