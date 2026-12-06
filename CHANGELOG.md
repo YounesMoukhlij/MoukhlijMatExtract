@@ -28,6 +28,12 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
   The eight largest families get a colour each; the smaller ones are summed up as *Other families*, and the materials
   of no known crystal family are a grey slice of their own. The same two rings are among the charts of
   📊 Statistics… (a new chart kind, `donut`), saved with the others as 300 dpi PNG and SVG.
+- **The class folders split by mobile ion: `garnet/Li/`, `garnet/Na/`, …** Each class folder keeps every value of
+  the class; inside it, one folder per mobile ion is the database of the class's values of that ion alone (its
+  materials with their values of that ion, the tables of values, properties and papers), and the sub-classes by
+  transport component move inside it: `garnet/Li/bulk/`, `garnet/Li/total/` in place of `garnet/bulk/`, which mixed
+  the ions. `activation_energy_by_component.csv` has one line per class, ion and component (a `mobile_ion` column),
+  `summary.csv` a `mobile_ions` column (materials per ion), and the terminal shows the ions under each class.
 - **Each mobile ion apart: Li+ conductors with Li+ conductors, Na+ with Na+, …** — in the ranking, the classification
   and the ML datasets, as the transport components already were. The ion of a value is its `mobile_ion`, in one
   spelling (Li+, Na+, K+, Ag+, Cu+, Mg2+, Zn2+, Ca2+, Al3+, Cs+, Rb+, H+, O2-, F-); a value no conducting ion carries

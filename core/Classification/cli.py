@@ -153,12 +153,18 @@ def _main(argv: Sequence[str] | None = None) -> int:
         for row in rows:
             print(f"    {row[column]:<26} {_count(row['n_materials'], 'material')}  {row['n_activation_energies']:>4} Ea  "
                   f"{_count(row['n_papers'], 'paper')}")
-            mine = subs[subs[column] == row[column]].to_dict("records")
-            for index, sub in enumerate(mine):  # its sub-classes: bulk, grain boundary, total
-                branch = "└─" if index == len(mine) - 1 else "├─"
-                word = COMPONENT_WORDS.get(sub["component"], sub["component"])
-                lowest = f"lowest {sub['min_eV']} eV ({sub['min_material']})" if sub["n_values"] else "no activation energy"
-                print(f"      {branch} {word:<21} {_count(sub['n_materials'], 'material')}  {sub['n_values']:>4} Ea  {lowest}")
+            mine = subs[subs[column] == row[column]]
+            ions = [ion for ion in dict.fromkeys(mine["mobile_ion"]) if ion != "no conducting ion"]
+            for ion in ions:  # its sub-classes: each mobile ion, and in it bulk, grain boundary, total
+                print(f"      {ion}")
+                of_ion = mine[mine["mobile_ion"] == ion].to_dict("records")
+                for index, sub in enumerate(of_ion):
+                    branch = "└─" if index == len(of_ion) - 1 else "├─"
+                    word = COMPONENT_WORDS.get(sub["component"], sub["component"])
+                    lowest = (f"lowest {sub['min_eV']} eV ({sub['min_material']})" if sub["n_values"]
+                              else "no activation energy")
+                    print(f"        {branch} {word:<19} {_count(sub['n_materials'], 'material')}  {sub['n_values']:>4} Ea  "
+                          f"{lowest}")
         if axis == CRYSTAL_STRUCTURE:
             none = sum(1 for m in classified.materials.values() if m.structure_type == NO_FAMILY)
             if none:
