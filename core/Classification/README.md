@@ -172,6 +172,11 @@ It classifies the databases when it opens — and writes the class folders, as t
 - **Which activation energies count**: measured and computed, or one of them; the papers' own
   results only (not the values they cite); only those whose component the paper states. Every
   number of the window follows the choice; the files written are those of the command (all values).
+- **📋 Summary…** shows the share of each family as a ring: one for the crystal families, one for the
+  structure families. Each family has its own colour, its number of materials and its percentage, the
+  papers they come from and its lowest activation energy (and whose). Past eight families, the smaller
+  ones are summed up as *Other families*; the materials of no known crystal family are a grey slice of
+  their own.
 - **Databases**: the two extractions' folders, ticked when they exist; *Add a database…* for
   another one (a class folder of an earlier run too).
 

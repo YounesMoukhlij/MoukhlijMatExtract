@@ -30,7 +30,17 @@ class App(Window):
         ttk.Button(bar, text="API keys…", command=self._settings).pack(side="right")
         ttk.Button(bar, text="Coverage…", command=self._coverage).pack(side="right", padx=(0, 6))
         results_buttons(bar, "2 · Web scraping", lambda: self.panel.output.get(), extra=lambda: self.panel.results_extra(),
-                        statistics=self._statistics, tracking=self._tracking)
+                        statistics=self._statistics, tracking=self._tracking, summary=self._summary)
+
+    def _summary(self):
+        """How many papers of the job chosen in the window stand where (📋 Summary…): its downloads (downloaded,
+        damaged, to download by hand, missed …), then their extraction."""
+        from ..totals import web_sections
+        job = self.panel.job
+        if job is None:
+            raise ValueError("choose a job file first")
+        ledger, output = self.panel._harvest().ledger, self.panel.output.get()  # as the Tracking window reads it
+        return f"web-{job.name}", lambda: web_sections(job.fetch.folder, ledger, output)
 
     def _tracking(self):
         """What the job chosen in the window tracks (🕘 Tracking…): its downloads, its extractions, its runs."""

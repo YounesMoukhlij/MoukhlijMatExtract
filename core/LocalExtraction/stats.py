@@ -20,14 +20,15 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 csv.field_size_limit(2 ** 31 - 1)  # a sentence or a table cell can be long
 
-KINDS = ("bar", "barh", "hist", "funnel", "grouped", "line")
+KINDS = ("bar", "barh", "hist", "funnel", "grouped", "line", "donut")
 
 
 @dataclass
 class Chart:
     """One chart: its kind, its numbers and the finding its title states (with its number).
 
-    bar / barh / funnel / line: `labels` and `values`, one each; grouped: `labels` and `series` (name → one value per
+    bar / barh / funnel / line / donut: `labels` and `values`, one each (donut: a ring, each value a slice of its
+    share, `unit` under the total in its middle, the legend beside it); grouped: `labels` and `series` (name → one value per
     label); hist: `values` are the samples, cut into bins `bin_width` wide (`log10`: the samples are powers of ten,
     drawn as their logarithm). `accent` is the bar the title is about (the others stay grey); `marks` are reference
     lines (value, label) a reader checks the data against; `note` says where the numbers come from.

@@ -99,6 +99,8 @@ def _wrapped(labels: Sequence[str], width: int = 14) -> List[str]:
 
 
 def _height(chart: Chart) -> float:
+    if chart.kind == "donut":
+        return max(3.6, 0.3 * len(chart.labels) + 1.4)
     if chart.kind in ("barh", "funnel"):
         return max(3.0, 0.34 * len(chart.labels) + 1.6)
     if chart.kind == "grouped":
@@ -130,6 +132,8 @@ def figure(chart: Chart, dark: bool = False, width: float = WIDTH):
         _histogram(ax, chart, t, colour(chart.hue, t, dark) if chart.hue else t["grey"])
     elif chart.kind == "grouped":
         _grouped(ax, chart, t, [colour(c, t, dark) for c in chart.series_colours])
+    elif chart.kind == "donut":
+        _donut(ax, chart, colours, t)
     elif chart.kind == "line":
         ax.plot(range(len(chart.values)), chart.values, color=colour(chart.hue, t, dark) if chart.hue else t["accent"],
                 linewidth=2)
@@ -151,6 +155,10 @@ def _fit(fig, ax, title: str, chart: Chart) -> None:
     top = 1 - (0.32 + 0.2 * title.count("\n") + above) / height - 0.04
     lines = max((l.count("\n") for l in _wrapped(chart.labels)), default=0) if chart.kind in ("bar", "line") else 0
     bottom = (0.62 + 0.14 * lines + (0.12 if chart.note and len(chart.note) > 130 else 0)) / height
+    if chart.kind == "donut":  # the ring on the left, its legend beside it
+        size = max(top - bottom, 0.2)
+        ax.set_position((0.03, bottom, min(size * height / fig.get_figwidth(), 0.45), size))
+        return
     left = 0.30 if chart.kind in ("barh", "funnel", "grouped") else 0.08
     ax.set_position((left, bottom, 0.95 - left, max(top - bottom, 0.2)))
 
@@ -160,6 +168,34 @@ def _x_labels(ax, labels: Sequence[str]) -> None:
     shown = _wrapped(labels)
     ax.set_xticks(range(0, len(labels), every))
     ax.set_xticklabels([shown[i] for i in range(0, len(labels), every)], ha="center", linespacing=1.1)
+
+
+def _donut(ax, chart: Chart, colours: List[str], t: Dict[str, str]) -> None:
+    """A ring, a slice per value clockwise from the top; its share written on each slice wide enough, the total and
+    the unit in the middle; beside it the legend: each label with its count and share."""
+    from matplotlib.patches import Patch
+    total = sum(chart.values)
+    kept = [(label, value, fill) for label, value, fill in zip(chart.labels, chart.values, colours) if value > 0]
+    if not kept:
+        return
+    labels, values, fills = zip(*kept)
+    wedges, _ = ax.pie(values, colors=fills, startangle=90, counterclock=False,
+                       wedgeprops={"width": 0.36, "edgecolor": t["bg"], "linewidth": 1.4})
+    for wedge, value in zip(wedges, values):
+        if value / total >= 0.06:
+            angle = math.radians((wedge.theta1 + wedge.theta2) / 2)
+            ax.text(0.82 * math.cos(angle), 0.82 * math.sin(angle), f"{100 * value / total:.0f}%", ha="center",
+                    va="center", fontsize=8, fontweight="bold", color="#ffffff")
+    ax.text(0, 0.08, _count(total), ha="center", va="center", fontsize=15, fontweight="bold", color=t["ink"])
+    ax.text(0, -0.2, chart.unit, ha="center", va="center", fontsize=8.5, color=t["muted"])
+    ax.set_aspect("equal")
+    shares = [f"{100 * v / total:.0f} %" if 100 * v / total >= 1 else "<1 %" for v in values]
+    legend = ax.legend([Patch(facecolor=f, edgecolor="none") for f in fills],
+                       [f"{label}   {_count(value)} · {share}" for label, value, share in zip(labels, values, shares)],
+                       loc="center left", bbox_to_anchor=(1.08, 0.5), frameon=False, fontsize=9, handlelength=1.1,
+                       handleheight=1.1, labelspacing=0.55)
+    for text in legend.get_texts():
+        text.set_color(t["ink"])
 
 
 def _bars(ax, chart: Chart, colours: List[str], t: Dict[str, str]) -> None:

@@ -25,7 +25,13 @@ class App(Window):
     def header_buttons(self, bar: ttk.Frame) -> None:
         from .csv_browser import results_buttons  # its folder is read when a button is pressed
         results_buttons(bar, "1 · Local extraction", lambda: self.panel.output_dir, statistics=self._statistics,
-                        tracking=self._tracking)
+                        tracking=self._tracking, summary=self._summary)
+
+    def _summary(self):
+        """How many PDFs of the window's folder stand where (📋 Summary…): extracted, damaged, not read yet …"""
+        from ..totals import local_sections
+        input_dir, output_dir = self.panel.input_dir, self.panel.output_dir
+        return "local", lambda: local_sections(input_dir, output_dir)
 
     def _tracking(self):
         """What the window tracks (🕘 Tracking…): every PDF of its folder read into its database, by time."""

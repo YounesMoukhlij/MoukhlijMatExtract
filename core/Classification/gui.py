@@ -277,6 +277,9 @@ class App:
         ttk.Button(views, text="Classification flow…", command=self.show_flow).pack(side="left")
         from LocalExtraction.gui.statistics import statistics_button
         statistics_button(views, "4 · Classification", self._statistics, side="left")
+        from LocalExtraction.gui.totals import totals_button
+        totals_button(views, "4 · Classification", self._summary, side="left",
+                      subtitle="the share of each family, crystal and structure")
         outputs.register("classify", self.busy, "a classification is running")
 
         line = ttk.Frame(top)
@@ -436,6 +439,12 @@ class App:
         from .stats import classification_charts
         folder = _folder(self.out.get())
         return "classification", lambda: classification_charts(folder)
+
+    def _summary(self):
+        """The share of each family of the classification in the window's folder, as rings (📋 Summary…)."""
+        from .totals import classification_sections
+        folder = _folder(self.out.get())
+        return "classification", lambda: classification_sections(folder)
 
     def show_flow(self) -> tk.Toplevel:
         """The window that draws the classification flow, with the numbers of the last classification."""

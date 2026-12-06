@@ -14,6 +14,20 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
   how long). A card per result with its count filters the lines; search, period, export of the view; double-click or
   right-click to open the PDF, show it in its folder, open the paper's page. New record: `extraction_log.csv`, one
   line per PDF read, every run kept.
+- **📋 Summary…, in Local extraction and Web scraping: how many papers stand where.** Beside 🕘 Tracking…, a window with
+  one section per stage of the part, each count with its share and what to do. Local extraction: the extraction —
+  extracted, no data, damaged files, failed, copies, not read yet. Web scraping: the downloads — downloaded, damaged
+  files, to download by hand (the site refuses programs, a subscription is needed, or no open copy), missed (tried
+  again by the next download), waiting, still to download — then the extraction. Both parts end with the values in the
+  database: activation energy, ionic conductivity, electronic conductivity and diffusion coefficient, each with its
+  number of papers and materials, its median and how many values need a check. Counted from the records the Tracking
+  window reads, so both agree; it follows a running step and copies as text.
+- **📋 Summary…, in Classification: the share of each family, as rings.** One ring for the crystal families (NASICON,
+  garnet, argyrodite …), one for the structure families (oxide, sulfide, halide …), each family a slice in its own
+  colour with its percentage. Beside the ring, each family's materials, share, papers and lowest activation energy.
+  The eight largest families get a colour each; the smaller ones are summed up as *Other families*, and the materials
+  of no known crystal family are a grey slice of their own. The same two rings are among the charts of
+  📊 Statistics… (a new chart kind, `donut`), saved with the others as 300 dpi PNG and SVG.
 - **Delete the extracted PDFs…** After every extraction (its results card) and in the Tracking window: the PDFs whose
   values are in the database go to the Trash to free the disk — only a PDF read in full whose checksum is the one
   papers.csv recorded; damaged, failed and not yet extracted PDFs are kept. A web paper deleted this way is not

@@ -104,6 +104,9 @@ class SavingTests(unittest.TestCase):
                        marks=[(-3, "1 mS/cm")]),
                  Chart("e", "Grouped", "grouped", ["p", "q"], series={"A": [0.5, 0.7], "B": [0.6, 0.2]}, percent=True),
                  Chart("f", "Line", "line", ["1", "2", "3"], [1, 4, 2]),
+                 Chart("h", "Ring", "donut", ["x", "y", "z"], [60, 30, 0], unit="materials",
+                       colours=["blue", "orange", "grey"]),
+                 Chart("i", "A whole ring", "donut", ["x"], [5]),
                  Chart("g", "Empty", "bar")]
         for chart in kinds:
             for dark in (False, True):
@@ -214,6 +217,12 @@ class PartChartTests(unittest.TestCase):
         found = {c.key: c for c in classification_charts(self.root)}
         self.assertEqual(found["crystal-structures"].labels, ["garnet", "NASICON"])
         self.assertEqual(found["family-energies"].labels, ["oxide (4)"])
+        # The share of each family as a ring, as the Summary groups it.
+        ring = found["crystal-families-share"]
+        self.assertEqual((ring.kind, ring.labels, ring.values), ("donut", ["garnet", "NASICON"], [3.0, 1.0]))
+        self.assertEqual(ring.colours, ["blue", "orange"])
+        self.assertIn("garnet: the largest crystal family (75 % of 4 materials)", ring.title)
+        self.assertEqual(found["structure-families-share"].labels, ["oxide"])
 
     def test_an_ml_dataset(self):
         from MLDataset.stats import dataset_charts, latest_dataset

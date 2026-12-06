@@ -36,11 +36,12 @@ _QUIET = "#8c8c8c"
 # ----------------------------------------------------------------------
 def results_buttons(bar: tk.Misc, part: str, folder: Callable[[], str],
                     extra: Optional[Callable[[], Sequence[Tuple[str, str]]]] = None,
-                    side: str = "right", statistics=None, tracking=None) -> Tuple[ttk.Button, ttk.Button]:
+                    side: str = "right", statistics=None, tracking=None, summary=None) -> Tuple[ttk.Button, ttk.Button]:
     """"Open the results folder" and "Browse the CSV files…", packed in `bar`. `folder` gives the part's
     results folder when a button is pressed (it may change: a folder chosen in the window); `extra`
     gives the part's other files to list, as (name, path). `statistics` (gui/statistics.py: () → (name, charts))
-    adds "📊 Statistics…" beside them; `tracking` (gui/tracking.py: () → Source) adds "🕘 Tracking…"."""
+    adds "📊 Statistics…" beside them; `tracking` (gui/tracking.py: () → Source) adds "🕘 Tracking…"; `summary`
+    (gui/totals.py: () → (name, sections)) adds "📋 Summary…"."""
     window = bar.winfo_toplevel()
 
     def open_folder() -> None:
@@ -75,6 +76,9 @@ def results_buttons(bar: tk.Misc, part: str, folder: Callable[[], str],
     if tracking is not None:
         from .tracking import tracking_button
         tracking_button(bar, part, tracking, side=side)
+    if summary is not None:
+        from .totals import totals_button
+        totals_button(bar, part, summary, side=side)
     return open_button, browse_button
 
 
