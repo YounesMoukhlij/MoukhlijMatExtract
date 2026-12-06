@@ -246,8 +246,10 @@ class WebPanel(Pausable, ttk.LabelFrame):
         options.pack(fill="x", pady=(6, 0))
         # 2 · Search can go on by itself into 3 · Download, and 3 · Download into 4 · Extract.
         self.search_then_download = tk.BooleanVar(value=False)
-        ttk.Checkbutton(options, text="After 2 · Search, download the papers proposed",
-                        variable=self.search_then_download).pack(side="left")
+        # Read once, when 2 · Search starts: greyed out while a step runs, since ticking it then would change nothing.
+        self.search_then_download_box = ttk.Checkbutton(options, text="After 2 · Search, download the papers proposed",
+                                                        variable=self.search_then_download)
+        self.search_then_download_box.pack(side="left")
         ttk.Label(options, text="·  Download at most", foreground=_QUIET).pack(side="left", padx=(10, 0))
         self.limit_var = tk.StringVar()
         ttk.Entry(options, textvariable=self.limit_var, width=5).pack(side="left", padx=4)
@@ -568,13 +570,27 @@ class WebPanel(Pausable, ttk.LabelFrame):
             question = (f"The relevance score is now off.\n\n{changing:,} article(s) were skipped by their score and are "
                         "not downloaded. Check all the skipped articles again now? With the score off, they are "
                         f"proposed for download.\n\n{kept}")
-        if not messagebox.askyesno("Check the skipped articles" if not screen.relevance_score else
-                                   "Check the proposed articles",
-                                   question + "\n\nAnswered No, nothing changes: “Re-screen with the settings…” does "
-                                   "it later.", parent=self):
+        answer = self._ask_yes_no("Check the skipped articles" if not screen.relevance_score else
+                                  "Check the proposed articles",
+                                  question + "\n\nAnswered No, nothing changes: “Re-screen with the settings…” does "
+                                  "it later.")
+        if answer is None:
+            self.activity.write("--- The question about the articles scored before could not be shown: nothing "
+                                "changed. “Re-screen with the settings…” checks them again.")
+        if not answer:
             return
         if self._home_ok("The re-screen"):
             self._start_rescreen(self._harvest(), waiting, keep_hand=True)
+
+    def _ask_yes_no(self, title: str, message: str) -> Optional[bool]:
+        """A yes-or-no question over this window. On macOS, Tk can fail to show it attached to the window (a TclError
+        with no message): it is then asked on its own. None when it cannot be shown at all — taken as a No."""
+        for options in ({"parent": self}, {}):
+            try:
+                return bool(messagebox.askyesno(title, message, **options))
+            except tk.TclError:
+                continue
+        return None
 
     def _settings_saved(self, path: str) -> None:
         """Settings saved (from this window's "Search settings…" or another one): this job file reloaded."""
@@ -681,6 +697,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.webscraping_settings_button.configure(state=ready)  # saved in the job file: one is needed
         self.delete_button.configure(state="disabled" if busy else "normal")
         self.evaluate_button.configure(state="disabled" if busy else "normal")
+        self.search_then_download_box.configure(state="disabled" if busy else "normal")
 
     def holds_ledger(self) -> bool:
         return self.harvest is not None

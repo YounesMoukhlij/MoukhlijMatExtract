@@ -540,6 +540,43 @@ class WindowTests(WindowTest):
             self.assertTrue(self.pump(until=lambda: not web.running() and web.search_button.instate(["!disabled"])))
         self.assertEqual(harvest.ledger.get("10.1000/chained").status, "extracted")
 
+    def test_a_question_tk_cannot_show_over_the_window_is_asked_on_its_own_or_taken_as_no(self):
+        """macOS: Tk's yes-or-no box can fail with an empty TclError when attached to the window (a crash report
+        came from the question about the articles scored before): asked again on its own, else taken as a No."""
+        web = self.app.panel
+        asked = []
+
+        def once_attached(title, message, **options):
+            asked.append(options)
+            if "parent" in options:
+                raise tk.TclError("")
+            return True
+        with mock.patch("WebScraping.averageScrap.gui.panel.messagebox.askyesno", side_effect=once_attached):
+            self.assertTrue(web._ask_yes_no("T", "M"))
+        self.assertEqual(asked, [{"parent": web}, {}])
+        with mock.patch("WebScraping.averageScrap.gui.panel.messagebox.askyesno", side_effect=tk.TclError("")):
+            self.assertIsNone(web._ask_yes_no("T", "M"))
+        with mock.patch("WebScraping.averageScrap.gui.panel.messagebox.askyesno", return_value=False):
+            self.assertFalse(web._ask_yes_no("T", "M"))
+
+    def test_the_box_download_after_the_search_cannot_be_changed_while_a_step_runs(self):
+        """The box is read when 2 · Search starts: greyed out while a step runs, back once it ends."""
+        web = self.app.panel
+        self._slow_steps()
+        harvest = web._harvest()
+        box = web.search_then_download_box
+        self.assertTrue(box.instate(["!disabled"]))
+
+        def slow(**kwargs):
+            time.sleep(0.5)
+            return 0
+        with mock.patch.object(harvest, "discover", side_effect=slow), mock.patch.object(harvest, "screen", return_value=0):
+            web.search()
+            self.assertTrue(web.running())
+            self.assertTrue(box.instate(["disabled"]))
+            self.assertTrue(self.pump(until=lambda: not web.running() and web.search_button.instate(["!disabled"])))
+        self.assertTrue(box.instate(["!disabled"]))
+
     def test_search_alone_when_the_box_is_not_ticked_or_when_stopped(self):
         from LocalExtraction import runcontrol
         web = self.app.panel

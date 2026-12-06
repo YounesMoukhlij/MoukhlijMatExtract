@@ -235,6 +235,9 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Changed
 
+- **Web scraping: "After 2 · Search, download the papers proposed" is greyed out while a step runs.** The box is read
+  once, when 2 · Search starts, so ticking it during a search changed nothing. It now cannot be changed until the step
+  ends: tick it before pressing 2 · Search.
 - **A short README, for someone who installs MME with pip.** What it does, how to install it, the five steps (window
   and terminal), setting up the web search, one example value, where the files go, where to get help, and the
   citation and licence. Every link is a full address, so it also works on the PyPI page; the links to `docs/`, which
@@ -277,6 +280,10 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Fixed
 
+- **Web scraping: no crash when the question "Check the skipped articles" cannot be shown.** On macOS, Tk's yes-or-no
+  box can fail with an empty `TclError` when attached to the window, right after the relevance score is switched in
+  the settings. The question is then asked on its own window; if that fails too, nothing changes (as for a No) and
+  the activity log says that “Re-screen with the settings…” checks the articles again.
 - **Semantic Scholar is asked at most once a second, by the whole program.** It allows 1 request per second,
   cumulative across all its endpoints. Each client spaced its own requests, but Fetch DOIs asked the next keyword
   at once, its retries were not spaced, and two runs at the same time (two windows, a window and a command, Fetch
