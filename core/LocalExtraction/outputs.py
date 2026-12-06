@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from .about import PROJECT_HOME
+from .species import ION_ORDER, ion_folder
 
 try:
     from send2trash import send2trash
@@ -28,7 +29,8 @@ except ImportError:  # not installed: deleted for good (the window says so befor
 TO_TRASH = send2trash is not None
 
 # The files the ranking and the classification write: only these are deleted from their folders.
-_RANKING = ("bulk", "grain_boundary", "total", "surface", "not_reported", "summary.csv",  # one folder per component
+_RANKING = (*(ion_folder(ion) for ion in ION_ORDER),  # one folder per mobile ion: Li/, Na/, … (each per component)
+            "bulk", "grain_boundary", "total", "surface", "not_reported", "summary.csv",  # one folder per component
             "top_materials.csv", "all_materials.csv", "values.csv", "selection.json", "selection.xlsx",  # earlier versions
             "report.html", ".mme_done.json")
 _CLASSES = ("crystal_structure", "structure_families", "by_property", "all_materials.csv", ".mme_done.json",
@@ -70,8 +72,10 @@ PARTS: Dict[str, Tuple[str, Tuple[Group, ...]]] = {
         Group("database", "The extracted web database (tables, workbook, look-up cache)",
               os.path.join("WebScraping", "web_output")))),
     "rank": ("3 · Ranking", (
-        Group("results", "The ranking (tables, workbook, report)",
-              os.path.join("SelectingTopMaterial", "results"), _RANKING),)),
+        Group("results", "The ranking by activation energy (tables, workbook, report)",
+              os.path.join("SelectingTopMaterial", "results"), _RANKING),
+        Group("results_conductivity", "The ranking by ionic conductivity (tables, workbook, report)",
+              os.path.join("SelectingTopMaterial", "results_ionic_conductivity"), _RANKING))),
     "classify": ("4 · Classification", (
         Group("classes", "The class databases (crystal_structure/, structure_families/, all_materials.csv)",
               "Classification", _CLASSES),)),

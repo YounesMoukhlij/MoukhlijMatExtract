@@ -160,11 +160,20 @@
 (() => {
   'use strict';
   const D = JSON.parse(document.getElementById('selection-data').textContent);
+  // What is ranked: an activation energy (the lowest first, a linear axis) or an ionic conductivity (the highest
+  // first, a log axis). A page of an earlier version has no quantity: activation energy.
+  const Q = D.quantity || {name: 'activation energy', plural: 'activation energies', symbol: 'Ea', unit: 'eV',
+    column: 'activation_energy_eV', min_column: 'Ea_min_eV', max_column: 'Ea_max_eV', log: false};
+  const val = m => m[Q.column], lo = m => m[Q.min_column], hi = m => m[Q.max_column];
   const classes = D.criteria.classes;
   const classIndex = new Map(classes.map((c, i) => [c.name, i]));
-  const limits = classes.filter(c => c.below_eV != null).map(c => c.below_eV);
+  const startOf = c => c.from !== undefined ? c.from : c.from_eV;
+  const endOf = c => c.below !== undefined ? c.below : c.below_eV;
+  const limits = [...new Set(classes.map(endOf).filter(v => v != null))].sort((a, b) => a - b);
   const $ = id => document.getElementById(id);
-  const fmt = v => Number(v).toFixed(3);
+  const sup = n => String(n).replace(/-/g, '⁻').replace(/\d/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);
+  const fmt = v => Q.log ? Number(v).toExponential(1).replace(/e([+-])(\d+)$/, (_, s, d) => `e${s === '-' ? '-' : ''}${+d}`)
+                         : Number(v).toFixed(3);
   const count = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
   const clip = (text, room) => text.length <= room ? text : text.slice(0, Math.max(room - 1, 1)) + '…';
   const said = text => text !== 'not reported';  // what the database does not answer
@@ -203,8 +212,9 @@
   // ---- what stays as it is ---------------------------------------------------------------------
   const S = D.summary;
   $('lede').textContent =
-    `${count(S.materials, 'material')} ranked from ${count(S.values_used, 'activation energy', 'activation energies')} ` +
-    `of ${count(S.papers, 'paper')}. The Ea of a material is the ${D.criteria.policy_meaning} (${D.criteria.policy}). ` +
+    `${count(S.materials, 'material')} ranked from ${count(S.values_used, Q.name, Q.plural)} ` +
+    `of ${count(S.papers, 'paper')}${Q.log ? ' at room temperature, the highest first' : ''}. ` +
+    `The ${Q.symbol} of a material is the ${D.criteria.policy_meaning} (${D.criteria.policy}). ` +
     `Values taking part: ${D.filters.description}.`;
 
   for (const c of classes) {
@@ -232,7 +242,7 @@
   };
   $('legend').append(
     key([svg('rect', {x: 6.5, y: 1.5, width: 9, height: 9, transform: 'rotate(45 11 6)', fill: 'var(--class-0)'})],
-        'Ea of the material, in the colour of its class'),
+        `${Q.symbol} of the material, in the colour of its class`),
     key([svg('line', {x1: 2, y1: 6, x2: 20, y2: 6, class: 'range', style: 'stroke: var(--axis); stroke-width: 2'}),
          svg('circle', {cx: 11, cy: 6, r: 4, style: 'fill: var(--surface); stroke: var(--text-2); stroke-width: 1.5'})],
         'each reported value, and their range'));
@@ -279,21 +289,35 @@
     const height = TOP + rows.length * ROW + BOTTOM;
     const bottom = height - BOTTOM;
 
-    // The axis ends at the highest value shown, but no further than well past the last limit: one
-    // barrier of several eV must not squeeze every material that matters against the left edge.
-    const lastLimit = limits[limits.length - 1];
-    const cap = Math.max(1, Math.ceil(lastLimit * 25) / 10);
-    const highest = Math.max(...rows.map(m => m.Ea_max_eV));
-    const xmax = Math.min(cap, Math.max(Math.ceil(highest * 10 - 1e-9) / 10, Math.ceil(lastLimit * 12.5 - 1e-9) / 10));
-    const x = value => gutter + Math.min(value, xmax) / xmax * plot;
-    const beyond = value => value > xmax + 1e-9;
+    // An activation energy: the axis ends at the highest value shown, but no further than well past the last limit
+    // (one barrier of several eV must not squeeze every material that matters against the left edge). A conductivity:
+    // a log axis, whole decades from the lowest value shown to the highest, at most twelve decades — lower ones are
+    // past its start.
+    let x, beyond, xmax, lmin, lmax;
+    if (Q.log) {
+      const logs = rows.flatMap(m => [lo(m), hi(m)]).filter(v => v > 0).map(Math.log10);
+      lmax = Math.ceil(Math.max(...logs, Math.log10(limits[limits.length - 1]) + 1) - 1e-9);
+      lmin = Math.max(Math.floor(Math.min(...logs, Math.log10(limits[0]) - 1) + 1e-9), lmax - 12);
+      x = value => gutter + (Math.min(Math.max(Math.log10(Math.max(value, 1e-300)), lmin), lmax) - lmin) / (lmax - lmin) * plot;
+      beyond = value => value <= 0 || Math.log10(value) < lmin - 1e-9;
+    } else {
+      const lastLimit = limits[limits.length - 1];
+      const cap = Math.max(1, Math.ceil(lastLimit * 25) / 10);
+      const highest = Math.max(...rows.map(hi));
+      xmax = Math.min(cap, Math.max(Math.ceil(highest * 10 - 1e-9) / 10, Math.ceil(lastLimit * 12.5 - 1e-9) / 10));
+      x = value => gutter + Math.min(value, xmax) / xmax * plot;
+      beyond = value => value > xmax + 1e-9;
+    }
+    const edge = Q.log ? gutter : gutter + plot;  // where a value past the axis is marked
 
     const chart = svg('svg', {width, height, role: 'group',
-      'aria-label': 'Activation energy of each material against the limits of the classes. The table below gives the same values.'});
+      'aria-label': `${Q.name[0].toUpperCase() + Q.name.slice(1)} of each material against the limits of the classes. The table below gives the same values.`});
 
-    // The classes along the top, each over the energies it holds.
+    // The classes along the top, each over the values it holds.
     classes.forEach((c, i) => {
-      const from = x(c.from_eV), to = x(c.below_eV == null ? xmax : c.below_eV);
+      const start = startOf(c), end = endOf(c);
+      const from = Q.log ? x(start > 0 ? start : 1e-300) : x(start);
+      const to = end == null ? gutter + plot : x(end);
       if (to - from < 3) return;
       const band = svg('rect', {x: from + 1, y: 18, width: to - from - 2, height: 6, rx: 2, fill: `var(--class-${i})`});
       band.append(svg('title', null, `${c.name}: ${c.rule}`));
@@ -303,21 +327,30 @@
       }
     });
 
-    const step = plot / (xmax / 0.1) < 38 ? (plot / (xmax / 0.2) < 38 ? 0.5 : 0.2) : 0.1;
-    for (let tick = 0; tick <= xmax + 1e-9; tick += step) {
-      chart.append(svg('line', {x1: x(tick), x2: x(tick), y1: TOP - 4, y2: bottom, class: 'grid'}));
-      chart.append(svg('text', {x: x(tick), y: bottom + 16, 'text-anchor': 'middle', class: 'tick'}, String(+tick.toFixed(2))));
+    if (Q.log) {
+      const every = plot / (lmax - lmin) < 34 ? 2 : 1;  // every decade, or every other one on a narrow page
+      for (let decade = lmin; decade <= lmax; decade += every) {
+        chart.append(svg('line', {x1: x(10 ** decade), x2: x(10 ** decade), y1: TOP - 4, y2: bottom, class: 'grid'}));
+        chart.append(svg('text', {x: x(10 ** decade), y: bottom + 16, 'text-anchor': 'middle', class: 'tick'}, `10${sup(decade)}`));
+      }
+    } else {
+      const step = plot / (xmax / 0.1) < 38 ? (plot / (xmax / 0.2) < 38 ? 0.5 : 0.2) : 0.1;
+      for (let tick = 0; tick <= xmax + 1e-9; tick += step) {
+        chart.append(svg('line', {x1: x(tick), x2: x(tick), y1: TOP - 4, y2: bottom, class: 'grid'}));
+        chart.append(svg('text', {x: x(tick), y: bottom + 16, 'text-anchor': 'middle', class: 'tick'}, String(+tick.toFixed(2))));
+      }
     }
     let lastLabel = -Infinity;
     for (const limit of limits) {
       if (beyond(limit)) continue;
       chart.append(svg('line', {x1: x(limit), x2: x(limit), y1: TOP - 4, y2: bottom, class: 'limit'}));
       if (x(limit) - lastLabel >= 34) {
-        chart.append(svg('text', {x: x(limit), y: 38, 'text-anchor': 'middle', class: 'tick'}, limit.toFixed(2)));
+        chart.append(svg('text', {x: x(limit), y: 38, 'text-anchor': 'middle', class: 'tick'}, Q.log ? fmt(limit) : limit.toFixed(2)));
         lastLabel = x(limit);
       }
     }
-    chart.append(svg('text', {x: gutter + plot, y: height - 2, 'text-anchor': 'end', class: 'unit'}, 'activation energy (eV)'));
+    chart.append(svg('text', {x: gutter + plot, y: height - 2, 'text-anchor': 'end', class: 'unit'},
+                     `${Q.name} (${Q.unit})${Q.log ? ', log scale' : ''}`));
 
     let offAxis = false;
     rows.forEach((m, i) => {
@@ -326,27 +359,30 @@
       row.append(svg('rect', {x: 0, y: y - ROW / 2, width, height: ROW, class: 'hit'}));
       row.append(svg('text', {x: gutter - 12, y: y + 4, 'text-anchor': 'end'}, clip(m.material, Math.floor((gutter - 18) / 6.6))));
       if (m.n_values > 1) {
-        row.append(svg('line', {x1: x(m.Ea_min_eV), x2: x(m.Ea_max_eV), y1: y, y2: y, class: 'range'}));
-        for (const value of new Set(m.values.map(v => v.activation_energy_eV))) {
+        row.append(svg('line', {x1: x(lo(m)), x2: x(hi(m)), y1: y, y2: y, class: 'range'}));
+        for (const value of new Set(m.values.map(val))) {
           if (beyond(value)) {
             offAxis = true;
-            if (!beyond(m.activation_energy_eV)) {
-              row.append(svg('path', {d: `M${gutter + plot + 3} ${y - 4}l4 4l-4 4`, fill: 'none', stroke: 'var(--text-2)', 'stroke-width': 1.5}));
+            if (!beyond(val(m))) {
+              row.append(svg('path', {d: Q.log ? `M${edge - 3} ${y - 4}l-4 4l4 4` : `M${edge + 3} ${y - 4}l4 4l-4 4`,
+                                      fill: 'none', stroke: 'var(--text-2)', 'stroke-width': 1.5}));
             }
           } else {
             row.append(svg('circle', {cx: x(value), cy: y, r: 4, class: 'reported'}));
           }
         }
       }
-      const at = x(m.activation_energy_eV);
-      if (beyond(m.activation_energy_eV)) {  // its own energy is past the axis: an arrow at the edge, the number beside it
+      const at = x(val(m));
+      if (beyond(val(m))) {  // its own value is past the axis: an arrow at the edge, the number beside it
         offAxis = true;
-        row.append(svg('path', {d: `M${at - 5} ${y - 6}L${at + 5} ${y}L${at - 5} ${y + 6}Z`, fill: colourOf(m.class), class: 'ring'}));
+        row.append(svg('path', {d: Q.log ? `M${at + 5} ${y - 6}L${at - 5} ${y}L${at + 5} ${y + 6}Z`
+                                         : `M${at - 5} ${y - 6}L${at + 5} ${y}L${at - 5} ${y + 6}Z`,
+                                fill: colourOf(m.class), class: 'ring'}));
       } else {
         row.append(svg('rect', {x: at - 5, y: y - 5, width: 10, height: 10, transform: `rotate(45 ${at} ${y})`,
                                 fill: colourOf(m.class), class: 'ring'}));
       }
-      row.append(svg('text', {x: width - 2, y: y + 4, 'text-anchor': 'end', class: 'value'}, fmt(m.activation_energy_eV)));
+      row.append(svg('text', {x: width - 2, y: y + 4, 'text-anchor': 'end', class: 'value'}, fmt(val(m))));
 
       row.addEventListener('pointermove', event => showTip(m, event.clientX + 14, event.clientY + 14));
       row.addEventListener('pointerleave', hideTip);
@@ -361,28 +397,29 @@
 
     const notes = [];
     if (shown.length > rows.length) notes.push(`The first ${rows.length} of ${shown.length} materials are drawn; the table lists them all.`);
-    if (offAxis) notes.push(`Energies above ${xmax.toFixed(1)} eV are past the end of the axis: an arrow marks them at its edge.`);
+    if (offAxis) notes.push(Q.log ? `Conductivities below 10${sup(lmin)} S/cm are past the start of the axis: an arrow marks them at its edge.`
+                                  : `Energies above ${xmax.toFixed(1)} eV are past the end of the axis: an arrow marks them at its edge.`);
     $('chart-note').textContent = notes.join(' ');
   }
 
   function describe(m) {
-    const spread = m.n_values > 1 ? `, reported values from ${fmt(m.Ea_min_eV)} to ${fmt(m.Ea_max_eV)} eV` : '';
-    return `${m.material}: ${m.class}, ${fmt(m.activation_energy_eV)} eV${spread}, ${count(m.n_values, 'value')} in ${count(m.n_papers, 'paper')}`;
+    const spread = m.n_values > 1 ? `, reported values from ${fmt(lo(m))} to ${fmt(hi(m))} ${Q.unit}` : '';
+    return `${m.material}: ${m.class}, ${fmt(val(m))} ${Q.unit}${spread}, ${count(m.n_values, 'value')} in ${count(m.n_papers, 'paper')}`;
   }
 
   function showTip(m, left, top) {
     const shownValues = m.values.slice(0, 6);
     const list = el('ul', {class: 'tip-values'});
     for (const v of shownValues) {
-      list.append(el('li', null, swatch(v.value_class), el('b', null, fmt(v.activation_energy_eV)),
+      list.append(el('li', null, swatch(v.value_class), el('b', null, fmt(val(v))),
         el('span', null, [v.data_origin, v.transport_component, v.temperature].filter(said).join(' · ') || v.reported_as)));
     }
     if (m.values.length > shownValues.length) list.append(el('li', null, el('span', null, `and ${m.values.length - shownValues.length} more in the table`)));
     tooltip.replaceChildren(
       el('div', {class: 'tip-name'}, m.material),
-      el('div', {class: 'tip-value'}, `${fmt(m.activation_energy_eV)} eV`, el('span', null, swatch(m.class), m.class)),
+      el('div', {class: 'tip-value'}, `${fmt(val(m))} ${Q.unit}`, el('span', null, swatch(m.class), m.class)),
       el('div', {class: 'tip-line'}, `${count(m.n_values, 'value')} in ${count(m.n_papers, 'paper')}` +
-        (m.n_values > 1 ? `, from ${fmt(m.Ea_min_eV)} to ${fmt(m.Ea_max_eV)} eV` : '')),
+        (m.n_values > 1 ? `, from ${fmt(lo(m))} to ${fmt(hi(m))} ${Q.unit}` : '')),
       ...(m.checks.length ? [el('div', {class: 'tip-line'}, `Check: ${m.checks.join(' · ')}`)] : []),
       list);
     tooltip.hidden = false;
@@ -397,9 +434,9 @@
     {key: 'rank', label: '#', number: true},
     {key: 'material', label: 'Material', by: m => m.material.toLowerCase()},
     {key: 'class', label: 'Class', by: m => classIndex.get(m.class)},
-    {key: 'activation_energy_eV', label: 'Ea (eV)', number: true, text: m => fmt(m.activation_energy_eV)},
-    {key: 'range', label: 'Range (eV)', number: true, by: m => m.Ea_max_eV - m.Ea_min_eV,
-     text: m => m.n_values > 1 ? `${fmt(m.Ea_min_eV)} – ${fmt(m.Ea_max_eV)}` : 'single value'},
+    {key: Q.column, label: `${Q.symbol} (${Q.unit})`, number: true, text: m => fmt(val(m))},
+    {key: 'range', label: `Range (${Q.unit})`, number: true, by: m => Q.log ? Math.log10(hi(m) / lo(m)) : hi(m) - lo(m),
+     text: m => m.n_values > 1 ? `${fmt(lo(m))} – ${fmt(hi(m))}` : 'single value'},
     {key: 'n_values', label: 'Values', number: true},
     {key: 'n_papers', label: 'Papers', number: true},
     {key: 'rank_95', label: 'Rank 95 %', number: true, by: m => m.rank_high - m.rank_low, text: m => m.rank_95 || '–'},
@@ -476,7 +513,7 @@
       }
       source.append(` · ${said(v.source) ? v.source : v.extracted_from}${said(v.page) ? ', p. ' + v.page : ''}`);
       list.append(el('li', null,
-        el('div', {class: 'value-head'}, el('b', null, `${fmt(v.activation_energy_eV)} eV`),
+        el('div', {class: 'value-head'}, el('b', null, `${fmt(val(v))} ${Q.unit}`),
            el('span', {class: 'class-cell'}, swatch(v.value_class), v.value_class), el('span', {class: 'soft'}, facts.join(' · '))),
         source, el('blockquote', null, v.sentence)));
     }

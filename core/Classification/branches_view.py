@@ -1,6 +1,6 @@
 # Classification/branches_view.py
 """The “By property” tab of the Classification window: the classification by property (branches.py) as a tree —
-family ▸ property ▸ type ▸ origin — each branch with its counts, its range and its best material; the materials of the
+family ▸ property ▸ mobile ion ▸ type ▸ origin — each branch with its counts, its range and its best material; the materials of the
 branch selected below, one row each."""
 
 from __future__ import annotations
@@ -17,8 +17,8 @@ from .branches import AXES, FOLDER, PLURAL, read_tree
 
 INFO = ("ⓘ  One click on “▶ Classify everything” sorts every family (crystal and chemical) into its properties — "
         "activation energy, ionic conductivity, diffusion coefficient, electronic conductivity — each alone, then by "
-        "type (bulk, grain boundary, total) and by origin (experimental, simulation). Each branch is one table, never "
-        "two quantities mixed: open a branch to see its materials. Quality: the papers' own results, flagged values "
+        "mobile ion (Li+, Na+, …), by type (bulk, grain boundary, total) and by origin (experimental, simulation). Each "
+        "branch is one table, never two quantities nor two ions mixed: open a branch to see its materials. Quality: the papers' own results, flagged values "
         "left out, Arrhenius Ea only, conductivities and diffusion at room temperature, hand checks applied.")
 _WORDS = {"bulk": "Bulk", "grain_boundary": "Grain boundary", "total": "Total", "experimental": "Experimental",
           "simulation": "Simulation"}
@@ -39,7 +39,7 @@ class BranchesView(ttk.Frame):
         upper = ttk.Frame(panes)
         columns = ("materials", "values", "papers", "range", "best")
         self.tree = ttk.Treeview(upper, columns=columns, height=12)
-        self.tree.heading("#0", text="Family ▸ property ▸ type ▸ origin", anchor="w")
+        self.tree.heading("#0", text="Family ▸ property ▸ mobile ion ▸ type ▸ origin", anchor="w")
         self.tree.column("#0", width=360, stretch=True)
         for name, text, width in (("materials", "materials", 76), ("values", "values", 64), ("papers", "papers", 64),
                                   ("range", "range (min – max)", 190), ("best", "best material", 230)):
@@ -94,7 +94,10 @@ class BranchesView(ttk.Frame):
             for r in mine:
                 family = node((axis, r["family"]), top, r["family"], tags=("family",))
                 prop = node((axis, r["family"], r["property"]), family, f"{r['property']} ({r['unit']})")
-                kind = node((axis, r["family"], r["property"], r["component"]), prop, _WORDS.get(r["component"], r["component"]))
+                ion = r.get("mobile_ion", "")  # a tree.csv of earlier versions: no ion level
+                parent = node((axis, r["family"], r["property"], ion), prop, ion) if ion else prop
+                kind = node((axis, r["family"], r["property"], ion, r["component"]), parent,
+                            _WORDS.get(r["component"], r["component"]))
                 leaf = self.tree.insert(kind, "end", text=_WORDS.get(r["origin"], r["origin"]), values=(
                     r["n_materials"], r["n_values"], r["n_papers"], f"{r['min']} – {r['max']}", r["best_material"]))
                 self.leaves[leaf] = r
@@ -107,7 +110,8 @@ class BranchesView(ttk.Frame):
             self.open_button.state(["disabled"])
             self.csv_button.state(["disabled"])
             return
-        self.caption.set(f"{branch['family']} ▸ {branch['property']} ▸ {_WORDS.get(branch['component'])} ▸ "
+        ion = f"{branch['mobile_ion']} ▸ " if branch.get("mobile_ion") else ""
+        self.caption.set(f"{branch['family']} ▸ {branch['property']} ▸ {ion}{_WORDS.get(branch['component'])} ▸ "
                          f"{_WORDS.get(branch['origin'])}: {branch['n_materials']} materials, one row each")
         rows: List[tuple] = []
         try:

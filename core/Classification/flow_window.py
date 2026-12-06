@@ -1,6 +1,6 @@
 # Classification/flow_window.py
 """“Classification flow…”: a window that draws how “▶ Classify everything” works — the button, the databases, the two
-kinds of family, each property alone, each type, each origin, the quality filters, one table per branch — with the
+kinds of family, each property alone, each mobile ion, each type, each origin, the quality filters, one table per branch — with the
 numbers of the last classification where there is one."""
 
 from __future__ import annotations
@@ -14,10 +14,11 @@ from LocalExtraction.gui import design, layout, theme
 
 from .branches import FOLDER, read_tree
 
-WIDTH, HEIGHT = 980, 1060
+WIDTH, HEIGHT = 980, 1196
 PROPERTIES = (("Activation energy", "eV"), ("Ionic conductivity", "S/cm"), ("Diffusion coefficient", "cm²/s"),
               ("Electronic conductivity", "S/cm"))
 TYPES = ("bulk", "grain boundary", "total")
+IONS = ("Li+", "Na+", "other ions")  # the chips of the mobile ions: the two most common, then the rest together
 ORIGINS = ("experimental (measured)", "simulation (computed)")
 QUALITY = ("the paper's own results only", "values the extraction flagged left out", "Arrhenius activation energies only",
            "conductivity and diffusion at room temperature", "the checks of the Verify tab applied")
@@ -41,8 +42,18 @@ def numbers(out_dir: Path) -> Dict[str, object]:
     return {"branches": len(rows), "values": sum(int(r["n_values"]) for r in rows), "crystal": by_axis["crystal_structure"],
             "chemical": by_axis["structure_families"],
             "property": {p: sum(int(r["n_values"]) for r in rows if r["property"] == p) for p, _ in PROPERTIES},
+            "ion": ion_counts(rows),
             "type": {t: sum(int(r["n_values"]) for r in rows if r["component"] == _COMPONENT[t]) for t in TYPES},
             "origin": {o: sum(int(r["n_values"]) for r in rows if o.startswith(r["origin"])) for o in ORIGINS}}
+
+
+def ion_counts(rows: List[Dict[str, str]]) -> Dict[str, int]:
+    """The values of each chip of the mobile ions: Li+, Na+, and every other ion together."""
+    counts = {ion: 0 for ion in IONS}
+    for r in rows:
+        ion = r.get("mobile_ion", "")
+        counts[ion if ion in IONS else "other ions"] += int(r["n_values"])
+    return counts
 
 
 class FlowDiagram(tk.Canvas):
@@ -128,27 +139,32 @@ class FlowDiagram(tk.Canvas):
         for index, word in enumerate(words):
             self.create_text(40 + index * (w + gap) + w / 2, 448, text=units[word], fill=c["muted"],
                              font=("TkDefaultFont", 10))
-        # ③ The type.
+        # ③ The mobile ion.
         self.arrow(mid, 462, mid, 488)
-        self.box(mid - 210, 490, 420, 40, "③  Type — the transport component", bold_size=12, fill=c["card"])
-        for x, y in self.chips(546, TYPES, f.get("type", {}) if f else {}, h=54):
+        self.box(mid - 210, 490, 420, 40, "③  Mobile ion — each apart, never mixed", bold_size=12, fill=c["card"])
+        for x, y in self.chips(546, IONS, f.get("ion", {}) if f else {}, h=54):
             self.arrow(mid, 530, x, y)
-        # ④ The origin.
+        # ④ The type.
         self.arrow(mid, 600, mid, 626)
-        self.box(mid - 210, 628, 420, 40, "④  Origin", bold_size=12, fill=c["card"])
-        for x, y in self.chips(684, ORIGINS, f.get("origin", {}) if f else {}, x0=200, x1=WIDTH - 200, h=54):
+        self.box(mid - 210, 628, 420, 40, "④  Type — the transport component", bold_size=12, fill=c["card"])
+        for x, y in self.chips(684, TYPES, f.get("type", {}) if f else {}, h=54):
             self.arrow(mid, 668, x, y)
-        # ⑤ The quality filters.
+        # ⑤ The origin.
         self.arrow(mid, 738, mid, 764)
-        self.box(110, 766, WIDTH - 220, 120, "Quality filters — the defaults of the ML datasets", QUALITY, step="⑤")
-        # ⑥ One table per branch.
-        self.arrow(mid, 886, mid, 912)
+        self.box(mid - 210, 766, 420, 40, "⑤  Origin", bold_size=12, fill=c["card"])
+        for x, y in self.chips(822, ORIGINS, f.get("origin", {}) if f else {}, x0=200, x1=WIDTH - 200, h=54):
+            self.arrow(mid, 806, x, y)
+        # ⑥ The quality filters.
+        self.arrow(mid, 876, mid, 902)
+        self.box(110, 904, WIDTH - 220, 120, "Quality filters — the defaults of the ML datasets", QUALITY, step="⑥")
+        # ⑦ One table per branch.
+        self.arrow(mid, 1024, mid, 1050)
         result = ((f"{f['branches']:,} branches · {f['values']:,} values in the last classification",) if f else ())
-        self.box(110, 914, WIDTH - 220, 122, "One table per branch", (
-            f"Classification/{FOLDER}/<family>/<property>/<type>/<origin>/",
+        self.box(110, 1052, WIDTH - 220, 122, "One table per branch", (
+            f"Classification/{FOLDER}/<family>/<property>/<ion>/<type>/<origin>/",
             "dataset.csv — one row per material (median, spread, values, papers)",
             "values.csv — every value with its sentence and page") + result,
-                 fill=c["selected"], step="⑥")
+                 fill=c["selected"], step="⑦")
 
 
 @once("classification-flow", "The Classification flow")

@@ -2,12 +2,14 @@
 
 A part of [MoukhlijMatExtract (MME)](../../README.md) · Author: Younes Moukhlij
 
-Reads the activation energies MoukhlijMatExtract extracted and ranks the materials by them.
+Reads the activation energies MoukhlijMatExtract extracted and ranks the materials by them — or, with
+`--rank-by ionic-conductivity` (*Rank by* in the window), by their ionic conductivity at room temperature
+([below](#ranking-by-ionic-conductivity)).
 
 | | |
 |---|---|
 | **Input** | `activation_energy.csv` and `papers.csv` of `LocalExtraction/local_output/` and `WebScraping/web_output/` (whichever exist) — or of any folder named with `--source`, such as a class of [Crystal and Structure Classification](../Classification/README.md) |
-| **Output** | `SelectingTopMaterial/results/` — one ranking per transport component: `bulk/`, `grain_boundary/`, `total/`, and `summary.csv` |
+| **Output** | `SelectingTopMaterial/results/` — one ranking per mobile ion and transport component: `Li/bulk/`, `Li/grain_boundary/`, `Li/total/`, `Na/total/`, …, and `summary.csv` |
 | **Command** | `python -m SelectingTopMaterial` (the window: `python -m SelectingTopMaterial gui`) |
 
 | Activation energy | Class |
@@ -59,19 +61,33 @@ is ranked once among the bulk values, once among the grain-boundary values and o
 values — each ranking with its own ranks and classes. A material with values of one component only
 is in that ranking only.
 
-The terminal shows, for each component, what was read, how many materials each class holds, and the
-materials that pass, best first. Each ranking is written into a folder of its own:
+**And each mobile ion apart.** A Li+ conductor is never compared with a Na+ one: each conducting ion
+(Li+, Na+, K+, Ag+, Cu+, Mg2+, Zn2+, Ca2+, Al3+, Cs+, Rb+, H+, O2-, F-, the `mobile_ion` of each value)
+has its own rankings, one per component. A material with values of two ions (AgI: Ag+, and one value
+of Li+) is in the ranking of each, with the values of that ion only. A value no conducting ion carries
+(`mobile_ion` electron, or an element such as Co) is in no ranking. `--ion Li+` ranks one ion only.
+
+The terminal shows, for each ion and component, what was read, how many materials each class holds,
+and the materials that pass, best first. Each ranking is written into a folder of its own:
 
 ```
 SelectingTopMaterial/results/
-├── bulk/              ← the ranking of the bulk activation energies
-├── grain_boundary/    ← … of the grain-boundary ones
-├── total/             ← … of the total ones
-└── summary.csv        ← the components side by side: how many materials, how many in each class, the best one and its article
+├── Li/                ← the Li+ conductors
+│   ├── bulk/          ← the ranking of their bulk activation energies
+│   ├── grain_boundary/   ← … of their grain-boundary ones
+│   └── total/         ← … of their total ones
+├── Na/                ← the Na+ conductors: bulk/, grain_boundary/, total/
+├── …                  ← every other ion with values (K, Ag, Mg2, H, O2-, …)
+└── summary.csv        ← the ions and components side by side: how many materials, how many in each class, the best one and its article
 ```
 
-A component the databases hold no value of has no folder (summary.csv says so). Another component a
-paper names (surface) gets a folder of its own too. Each folder holds:
+A component or an ion the databases hold no value of has no folder (summary.csv says so), and a folder
+left by an earlier ranking for it is taken away — so is `results/bulk/` of earlier versions, which
+ranked every ion together. Another component a paper names (surface) gets a folder of its own too. The
+classes are those of the criteria file for every ion: they were set for Li+ and Na+ conductors, and an
+oxide-ion (O2-) or proton (H+) conductor, whose activation energies are higher, mostly falls in the
+lower classes. In the window, *Show the rankings of the mobile ion* chooses the ion the tabs show. Each
+folder holds:
 
 | File | What it holds |
 |---|---|
@@ -89,6 +105,45 @@ and checks; a double click shows every value behind it with its paper, page and 
 *write the files* ticked it writes the files above, which open from its buttons. It ranks what the
 folders hold as soon as it opens, and writes nothing until *Rank* is pressed. `gui --source DIR`,
 `--out DIR` and `--criteria FILE` work as below.
+
+## Ranking by ionic conductivity
+
+```
+python -m SelectingTopMaterial --rank-by ionic-conductivity
+python -m SelectingTopMaterial --rank-by ionic-conductivity --stated-temperature-only
+```
+
+In the window: **Rank by** → *ionic conductivity at room temperature*. The conductivities are read from
+`ionic_conductivity.csv` (in S/cm), the highest first, into the classes of
+[criteria_conductivity.toml](criteria_conductivity.toml):
+
+| Ionic conductivity | Class |
+|---|---|
+| σ ≥ 1×10⁻³ S/cm (1 mS/cm) | **Superionic** |
+| 1×10⁻⁴ ≤ σ < 1×10⁻³ S/cm | **Performant** |
+| 1×10⁻⁵ ≤ σ < 1×10⁻⁴ S/cm | **Acceptable** |
+| σ < 1×10⁻⁵ S/cm | Rejected |
+
+A value on a limit reaches it: 1×10⁻³ S/cm is Superionic.
+
+- **Room temperature only.** A conductivity changes by orders of magnitude with temperature, so only those at
+  20–30 °C take part: those given at 293–303 K, and those the paper says are at room temperature. The others
+  (a value at 573 K) are left out and counted in the line of each folder.
+- **A temperature assumed.** A conductivity a paper quotes without a temperature is taken to be at room
+  temperature, and the material is marked `room temperature assumed (1 of 2 values)`. Such a value can be that
+  of a high-temperature phase (Na2B12H12 conducts 0.1 S/cm above 530 K). In the web database, 70 % of the
+  room-temperature conductivities are of this kind. `--stated-temperature-only` (*Only conductivities whose
+  temperature the paper states* in the window) leaves them out.
+- **On a log scale.** Conductivities span orders of magnitude: the median of a material's values is taken on
+  a log scale (that of 2 and 4 mS/cm is 2.8 mS/cm), *borderline* means within 0.1 decade (about 26 %) of a
+  limit, and the report draws them on a log axis. `optimistic` takes a material's highest value,
+  `conservative` its lowest.
+- **Its own files.** The ranking is written to `SelectingTopMaterial/results_ionic_conductivity/` (the same
+  folders and files as above), so the ranking by activation energy in `results/` stays. Its columns are
+  `ionic_conductivity_S_cm`, `sigma_min_S_cm`, `sigma_max_S_cm`, and `best_sigma_S_cm` in `summary.csv`.
+- **What is of activation energies only:** `--kind` (the kind of energy), `--verified-only` (the checks of the
+  Verify tab, which are of activation energies) and `--domain` (the criteria of cathodes and anodes). A ranking
+  by conductivity refuses the first two; in the window they are greyed out.
 
 ## How a material gets its class
 
@@ -151,10 +206,12 @@ No cell is empty: what the database does not say is written `not reported`.
 ## Options
 
 ```
+python -m SelectingTopMaterial --rank-by ionic-conductivity   by room-temperature conductivity (see above)
 python -m SelectingTopMaterial --origin experimental     measured values only
 python -m SelectingTopMaterial --origin simulation       computed values only
 python -m SelectingTopMaterial --attribution this-work   the papers' own results, not what they cite
 python -m SelectingTopMaterial --component bulk          one transport component only (bulk, grain_boundary, total)
+python -m SelectingTopMaterial --ion Na+                 one mobile ion only (Li+, Na+, K+, …; Na is enough)
 python -m SelectingTopMaterial --element Na              the sodium conductors
 python -m SelectingTopMaterial --min-confidence 0.5      leave out the least sure extractions
 python -m SelectingTopMaterial --policy conservative     a material is as good as its worst value
@@ -179,6 +236,11 @@ python -m SelectingTopMaterial --criteria my_criteria.toml
 
 Classes are listed best first with rising limits; a file that breaks that is refused with the
 reason. Decimals are written with a point (`0.25`).
+
+The classes of the ranking by conductivity are in [criteria_conductivity.toml](criteria_conductivity.toml):
+`quantity = "ionic_conductivity"`, each class with an `above` limit in S/cm (best first, limits falling),
+the room temperature range (`[temperature] room_temperature_C = [20, 30]`) and the borderline margin in
+decades. A criteria file given with `--criteria` must rank by what `--rank-by` asks for.
 
 ## From Python
 

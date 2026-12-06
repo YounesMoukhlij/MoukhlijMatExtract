@@ -42,6 +42,7 @@ class ProjectFolder(unittest.TestCase):
         touch(self.home / "WebScraping/web_output/papers.csv")
         touch(self.home / "SelectingTopMaterial/results/report.html")
         touch(self.home / "SelectingTopMaterial/results/my notes.txt")  # not written by the ranking
+        touch(self.home / "SelectingTopMaterial/results_ionic_conductivity/summary.csv")  # the ranking by conductivity
         touch(self.home / "Classification/all_materials.csv")
         touch(self.home / "Classification/crystal_structure/garnet/materials.csv")
         touch(self.home / "configs/sse.yaml")
@@ -60,7 +61,9 @@ class OutputsTests(ProjectFolder):
             "dois": ["WebScraping/Fetch_DOIs/dois.csv", "WebScraping/Fetch_DOIs/dois.txt"],
             "papers": ["WebScraping/papers/10.1_a.pdf", "WebScraping/papers/ledger.sqlite"],
             "database": ["WebScraping/web_output/papers.csv"]})
-        self.assertEqual(self.offered("rank"), {"results": ["SelectingTopMaterial/results/report.html"]})
+        self.assertEqual(self.offered("rank"), {
+            "results": ["SelectingTopMaterial/results/report.html"],
+            "results_conductivity": ["SelectingTopMaterial/results_ionic_conductivity/summary.csv"]})
         self.assertEqual(self.offered("classify"), {"classes": ["Classification/all_materials.csv",
                                                                 "Classification/crystal_structure"]})
 

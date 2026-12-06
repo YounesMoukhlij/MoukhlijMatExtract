@@ -1,8 +1,8 @@
 # SelectingTopMaterial/loader.py
-"""Reading the activation energies back from the results folders MoukhlijMatExtract writes
-(LocalExtraction/local_output/ and WebScraping/web_output/).
+"""Reading the activation energies — or, for a ranking by ionic conductivity, the conductivities at room temperature —
+back from the results folders MoukhlijMatExtract writes (LocalExtraction/local_output/ and WebScraping/web_output/).
 
-Only the files are read — activation_energy.csv, and papers.csv beside it for titles and DOIs —
+Only the files are read — activation_energy.csv (ionic_conductivity.csv), and papers.csv beside it for titles and DOIs —
 never the code that wrote them, so the selection keeps working whatever the extraction becomes,
 and nothing here can change a database. A folder written by an earlier version has other columns
 (source_type for extracted_from, no n_assumed): what a row does not say is left "not reported"."""
@@ -19,6 +19,7 @@ from pathlib import Path
 
 from LocalExtraction.exporter import article_title
 
+from .criteria import ACTIVATION_ENERGY, QUANTITIES, Quantity
 from .models import NOT_REPORTED, DatabaseReport, Measurement
 
 # The results folders of a project, from its root, in the order they are trusted when two of them
@@ -28,7 +29,8 @@ TABLE, PAPERS, UNASSIGNED = "activation_energy.csv", "papers.csv", "unassigned_v
 PENDING = "rebuild_pending.json"  # left by an extraction while it rebuilds the database, removed at its end
 
 _FORMULA_COLUMNS = ("material_formula", "normalized_formula", "formula", "material")
-_ENERGY_COLUMNS = ("activation_energy_eV", "activation_energy", "Ea_eV", "Ea")
+_ENERGY_COLUMNS = ACTIVATION_ENERGY.columns
+TABLES = tuple(q.table for q in QUANTITIES.values())  # a folder holding one of them is a database: never written into
 _MISSING = {"", "none", "nan", "null", "n/a", "na", "unspecified", "unknown"}
 _DEFAULT_CONFIDENCE = 0.5
 
@@ -46,18 +48,29 @@ _GREEK = {"α": "α", "alpha": "α", "β": "β", "ꞵ": "β", "beta": "β", "γ"
 _GREEK_PHASE = re.compile(rf"({'|'.join(_GREEK)})(?:[\s\-−‐–]*(?:phase|form|type|polymorph))?", re.IGNORECASE)
 
 
-def discover(project_root: Path) -> list[Path]:
-    """The results folders of a project that hold activation energies."""
-    return [project_root / name for name in KNOWN_DATABASES if (project_root / name / TABLE).is_file()]
+def _quantity(quantity: str | Quantity) -> Quantity:
+    return quantity if isinstance(quantity, Quantity) else QUANTITIES[quantity]
 
 
-def job_databases(project_root: Path) -> list[Path]:
+def is_database(folder: Path) -> bool:
+    """Whether a folder is a database of MoukhlijMatExtract (it holds one of the tables a ranking reads)."""
+    return any((Path(folder) / table).exists() for table in TABLES)
+
+
+def discover(project_root: Path, quantity: str | Quantity = ACTIVATION_ENERGY) -> list[Path]:
+    """The results folders of a project that hold activation energies (or the quantity named)."""
+    table = _quantity(quantity).table
+    return [project_root / name for name in KNOWN_DATABASES if (project_root / name / table).is_file()]
+
+
+def job_databases(project_root: Path, quantity: str | Quantity = ACTIVATION_ENERGY) -> list[Path]:
     """The databases of the web jobs other than the default one (WebScraping/web_output_<job>, one per job file),
-    those that hold activation energies."""
+    those that hold activation energies (or the quantity named)."""
     folder = Path(project_root) / "WebScraping"
     if not folder.is_dir():
         return []
-    return sorted(p for p in folder.glob("web_output_*") if p.is_dir() and (p / TABLE).is_file())
+    table = _quantity(quantity).table
+    return sorted(p for p in folder.glob("web_output_*") if p.is_dir() and (p / table).is_file())
 
 
 def polymorph(structure: str) -> str:
@@ -95,9 +108,12 @@ def material_key(formula: str, composition: str = "") -> tuple[str, tuple[str, .
     return f"formula:{spelled}", tuple(elements)
 
 
-def load(databases: Sequence[Path], root: Path | None = None,
-         verifications: Path | None = None) -> tuple[list[Measurement], list[DatabaseReport]]:
-    """Every activation energy of the folders, each paper counted once — as a person checked it: a value marked wrong
+def load(databases: Sequence[Path], root: Path | None = None, verifications: Path | None = None,
+         quantity: str | Quantity = ACTIVATION_ENERGY,
+         room_temperature=None) -> tuple[list[Measurement], list[DatabaseReport]]:
+    """Every activation energy of the folders — or every ionic conductivity at room temperature (`quantity`;
+    `room_temperature`: whether a temperature in K is one, Criteria.at_room_temperature) — each paper counted once.
+    An activation energy is taken as a person checked it: a value marked wrong
     takes no part, a corrected one takes part as corrected (LocalExtraction.verification; `verifications`: the folder
     holding the checks, ~/MoukhlijMatExtract by default). Each value also carries its Arrhenius cross-check.
 
@@ -108,7 +124,8 @@ def load(databases: Sequence[Path], root: Path | None = None,
     reports: list[DatabaseReport] = []
     claimed: dict[str, str] = {}  # paper → the folder its values are taken from
     for path in databases:
-        found, report, covered = _load_database(Path(path), root, claimed, verifications)
+        found, report, covered = _load_database(Path(path), root, claimed, verifications, _quantity(quantity),
+                                                room_temperature)
         values.extend(found)
         reports.append(report)
         for paper in covered:
@@ -116,46 +133,56 @@ def load(databases: Sequence[Path], root: Path | None = None,
     return values, reports
 
 
-def _load_database(path: Path, root: Path | None, claimed: dict[str, str],
-                   verifications: Path | None = None) -> tuple[list[Measurement], DatabaseReport, set[str]]:
-    table = path if path.is_file() else path / TABLE
+def _load_database(path: Path, root: Path | None, claimed: dict[str, str], verifications: Path | None = None,
+                   quantity: Quantity = ACTIVATION_ENERGY,
+                   room_temperature=None) -> tuple[list[Measurement], DatabaseReport, set[str]]:
+    table = path if path.is_file() else path / quantity.table
     folder = table.parent
-    report = DatabaseReport(name=folder.name or str(folder), path=_shown(folder, root))
+    report = DatabaseReport(name=folder.name or str(folder), path=_shown(folder, root), quantity=quantity.key)
     if not folder.is_dir():
         return [], replace(report, problem="folder not found"), set()
     try:
         rows = _read(table)
     except FileNotFoundError:
         why = "its rebuild is not finished — run that part again" if (folder / PENDING).exists() else \
-            f"no {TABLE} in it — run the extraction first"
+            f"no {quantity.table} in it — run the extraction first"
         return [], replace(report, problem=why), set()
     except (OSError, UnicodeDecodeError, csv.Error) as error:
         return [], replace(report, problem=f"{table.name} cannot be read ({error})"), set()
 
     columns = set(rows[0]) if rows else set()
-    if rows and not (columns & set(_FORMULA_COLUMNS) and columns & set(_ENERGY_COLUMNS)):
+    if rows and not (columns & set(_FORMULA_COLUMNS) and columns & set(quantity.columns)):
         return [], replace(report, rows=len(rows),
-                           problem=f"{table.name} has no {_FORMULA_COLUMNS[0]} / {_ENERGY_COLUMNS[0]} column"), set()
+                           problem=f"{table.name} has no {_FORMULA_COLUMNS[0]} / {quantity.columns[0]} column"), set()
 
     papers = _papers(folder)
     covered = {about["key"] for about in papers.values()}
     kept: dict[tuple, Measurement] = {}
-    already_read = repeated = unreadable = marked_wrong = 0
-    from LocalExtraction.arrhenius import NOT_CHECKABLE, cross_check
+    already_read = repeated = unreadable = marked_wrong = other_temperature = 0
+    from LocalExtraction.arrhenius import NOT_CHECKABLE, cross_check, kelvin
     from LocalExtraction.verification import Verifications, apply, row_id
-    checked = Verifications.of(folder, verifications)
-    arrhenius = cross_check(folder)
+    energy = quantity is ACTIVATION_ENERGY
+    # The checks by hand (the Verify tab) and the Arrhenius cross-check are of activation energies.
+    checked = Verifications.of(folder, verifications) if energy else None
+    arrhenius = cross_check(folder) if energy else {}
     for row in rows:
-        identity = row_id(row)
-        verdict = checked.get(identity)
+        identity = row_id(row) if energy else ""
+        verdict = checked.get(identity) if checked is not None else None
         row = apply(row, verdict)
         if row is None:  # marked wrong by a person
             marked_wrong += 1
             continue
-        value = _measurement(row, papers, report.name)
+        value = _measurement(row, papers, report.name, quantity)
         if value is None:
             unreadable += 1
             continue
+        if not energy:  # a conductivity: at room temperature only
+            temperature, assumed = kelvin(row.get("temperature") or "")
+            assumed = assumed or "temperature: assumed" in (row.get("basis") or "")
+            if temperature is None or not (assumed or room_temperature is None or room_temperature(temperature)):
+                other_temperature += 1
+                continue
+            value = replace(value, temperature_assumed="temperature: assumed" in (row.get("basis") or ""))
         test = arrhenius.get(identity)
         if test is not None and abs(test.reported_eV - value.energy_eV) > 1e-9:  # a corrected number: judged anew
             test = test.against(value.energy_eV)
@@ -167,7 +194,7 @@ def _load_database(path: Path, root: Path | None, claimed: dict[str, str],
             already_read += 1
             continue
         # A paper states its result in the abstract, then again in the text: one value, not two.
-        same = (value.paper_key, value.material_key, value.polymorph, round(value.energy_eV, 6),
+        same = (value.paper_key, value.material_key, value.polymorph, quantity.settled(value.energy_eV),
                 value.data_origin, value.transport_component)
         if same in kept:
             repeated += 1
@@ -180,15 +207,16 @@ def _load_database(path: Path, root: Path | None, claimed: dict[str, str],
         report, rows=len(rows), values=len(found), papers=len({v.paper_key for v in found}),
         already_read=already_read, repeated=repeated, unreadable=unreadable, marked_wrong=marked_wrong,
         verified=sum(1 for v in found if v.verification),
-        inconsistent=sum(1 for v in found if v.arrhenius == "inconsistent"),
-        unassigned=_unassigned(folder, papers, claimed), partial=(folder / PENDING).exists()), covered
+        inconsistent=sum(1 for v in found if v.arrhenius == "inconsistent"), other_temperature=other_temperature,
+        unassigned=_unassigned(folder, papers, claimed, quantity), partial=(folder / PENDING).exists()), covered
 
 
-def _measurement(row: dict[str, str], papers: dict[str, dict[str, str]], database: str) -> Measurement | None:
-    """One row of activation_energy.csv; nothing when it names no material or gives no energy
-    above zero — such a row cannot be ranked."""
+def _measurement(row: dict[str, str], papers: dict[str, dict[str, str]], database: str,
+                 quantity: Quantity = ACTIVATION_ENERGY) -> Measurement | None:
+    """One row of activation_energy.csv (or ionic_conductivity.csv); nothing when it names no material or gives no
+    value above zero — such a row cannot be ranked."""
     formula = _cell(row, *_FORMULA_COLUMNS)
-    energy = _number(_cell(row, *_ENERGY_COLUMNS))
+    energy = _number(_cell(row, *quantity.columns))
     if not formula or energy is None or energy <= 0:
         return None
     confidence = _number(_cell(row, "confidence"))
@@ -198,7 +226,7 @@ def _measurement(row: dict[str, str], papers: dict[str, dict[str, str]], databas
     key, elements = material_key(formula, _cell(row, "composition"))
     return Measurement(
         material=formula, material_key=key, elements=elements, energy_eV=energy,
-        reported_as=_cell(row, "reported_as") or "activation energy",
+        reported_as=_cell(row, "reported_as") or quantity.name,
         structure=structure or NOT_REPORTED, polymorph=polymorph(structure),
         temperature=_cell(row, "temperature") or NOT_REPORTED,
         pressure=_cell(row, "pressure") or NOT_REPORTED,
@@ -237,8 +265,9 @@ def _papers(folder: Path) -> dict[str, dict[str, str]]:
     return papers
 
 
-def _unassigned(folder: Path, papers: dict[str, dict[str, str]], claimed: dict[str, str]) -> int:
-    """How many activation energies the extraction found but tied to no material: they are in
+def _unassigned(folder: Path, papers: dict[str, dict[str, str]], claimed: dict[str, str],
+                quantity: Quantity = ACTIVATION_ENERGY) -> int:
+    """How many activation energies (conductivities) the extraction found but tied to no material: they are in
     the database, they cannot be ranked, and whoever reads the ranking should know they exist."""
     try:
         rows = _read(folder / UNASSIGNED)
@@ -247,7 +276,8 @@ def _unassigned(folder: Path, papers: dict[str, dict[str, str]], claimed: dict[s
     count = 0
     for row in rows:
         paper_id = _cell(row, "paper_id")
-        if "activation" in _cell(row, "property_name").casefold() \
+        named = _cell(row, "property_name").casefold()
+        if (("activation" in named) if quantity is ACTIVATION_ENERGY else ("ionic" in named and "conductiv" in named)) \
                 and papers.get(paper_id, {}).get("key", paper_id) not in claimed:
             count += 1
     return count
@@ -294,10 +324,11 @@ def _shown(path: Path, root: Path | None) -> str:
 
 def describe(report: DatabaseReport) -> str:
     """One line on what a folder gave: "20 values · 7 papers", with what was left aside."""
+    q = QUANTITIES.get(report.quantity, ACTIVATION_ENERGY)
     if report.problem:
         return report.problem
     if not report.rows:
-        return "holds no activation energy yet"
+        return f"holds no {q.name} yet"
     if not report.values and report.already_read == report.rows:
         return f"nothing new: its {_count(report.rows, 'value')} are of papers already read from another folder"
     parts = [f"{_count(report.values, 'value')} · {_count(report.papers, 'paper')}"]
@@ -306,7 +337,10 @@ def describe(report: DatabaseReport) -> str:
     if report.repeated:
         parts.append(f"{_count(report.repeated, 'repeated value')} counted once")
     if report.unreadable:
-        parts.append(f"{_count(report.unreadable, 'row')} without a material or a usable energy")
+        parts.append(f"{_count(report.unreadable, 'row')} without a material or a usable "
+                     + ("energy" if q is ACTIVATION_ENERGY else "value"))
+    if report.other_temperature:
+        parts.append(f"{_count(report.other_temperature, 'value')} at another temperature than room temperature (left out)")
     if report.verified or report.marked_wrong:
         parts.append(f"{_count(report.verified, 'value')} checked by hand"
                      + (f", {report.marked_wrong} marked wrong (left out)" if report.marked_wrong else ""))
@@ -323,8 +357,10 @@ def _count(number: int, noun: str, plural: str = "") -> str:
 
 def unassigned_note(reports: Iterable[DatabaseReport]) -> str:
     """What to say of the activation energies that could not take part, if there are any."""
+    reports = list(reports)
     count = sum(report.unassigned for report in reports)
     if not count:
         return ""
-    return (f"{_count(count, 'activation energy', 'activation energies')} of the database "
+    q = QUANTITIES.get(reports[0].quantity, ACTIVATION_ENERGY)
+    return (f"{_count(count, q.name, q.plural)} of the database "
             f"{'is' if count == 1 else 'are'} tied to no material and cannot be ranked (see {UNASSIGNED}).")

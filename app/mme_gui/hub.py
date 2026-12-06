@@ -49,15 +49,18 @@ MoukhlijMatExtract of your home folder (~/MoukhlijMatExtract), whatever folder y
       Central, …) into  WebScraping/papers/ .
     - 4 · Extract — reads them into a database at  WebScraping/web_output/ .
     - “Search settings…” changes what it looks for (searches, years, sources, words).
-• 3 · Ranking — ranks the materials by activation energy: Superionic, Performant, Acceptable or
-  Rejected — one ranking for each transport component (bulk, grain boundary, total), never mixed.
-  Each is written to its own folder in  SelectingTopMaterial/results/ .
+• 3 · Ranking — ranks the materials by activation energy (the lowest first) or by ionic conductivity
+  at room temperature (the highest first): Superionic, Performant, Acceptable or Rejected — one
+  ranking for each mobile ion (Li+, Na+, …) and each transport component (bulk, grain boundary,
+  total), never mixed. Each is written to its own folder in  SelectingTopMaterial/results/<ion>/
+  (results_ionic_conductivity/ by conductivity).
 • 4 · Classification — sorts the materials by crystal family (NASICON, garnet, …) and by structure
-  family (oxide, sulfide, halide, …), one database per class in  Classification/ .
-• 5 · ML datasets — prepares a dataset for machine learning, step by step: the family, the property,
+  family (oxide, sulfide, halide, …), one database per class in  Classification/ ; “By property”
+  then splits each family by property, mobile ion, transport component and origin.
+• 5 · ML datasets — prepares datasets for machine learning, step by step: the family, the property,
   the transport component, measured or computed, the filters, then “Generate the dataset for ML”.
-  It is written into  Ready for ML/ : one row per material, every value with its sentence and page,
-  what was left out and why, and a datasheet.
+  They are written into  Ready for ML/ , one per mobile ion (…_Li, …_Na): one row per material, every
+  value with its sentence and page, what was left out and why, and a datasheet.
 
 § Where your files go
 Everything lands in  ~/MoukhlijMatExtract , the main results folder:  LocalExtraction/ ,
@@ -238,7 +241,7 @@ PARTS = (
     ("1 · Local extraction", "Your own PDFs (~/MoukhlijMatExtract/LocalExtraction/papers/) into a database.",
      open_local, "local"),
     ("2 · Web scraping", "Search the open sources, download the legal copies and extract them.", open_web, "web"),
-    ("3 · Ranking", "Rank the materials by activation energy.", open_rank, "rank"),
+    ("3 · Ranking", "Rank the materials by activation energy or ionic conductivity.", open_rank, "rank"),
     ("4 · Classification", "Sort the materials by crystal family and structure family.", open_classify, "classify"),
     ("5 · ML datasets", "Filter the data and prepare datasets for machine learning (Ready for ML/).", open_ml, "ml"),
 )

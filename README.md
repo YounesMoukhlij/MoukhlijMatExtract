@@ -75,7 +75,7 @@ offers to create its working folder, `~/MoukhlijMatExtract`, where all your file
 |---|---|---|
 | **1 · Your PDFs** | extracts the values from your own PDFs (put them in `~/MoukhlijMatExtract/LocalExtraction/papers/`) | `mme-local` |
 | **2 · Papers from the web** | searches the literature, downloads the legal open copies, extracts them | `mme-web` |
-| **3 · Rank** | ranks the materials by activation energy, with an HTML report | `mme-rank --open` |
+| **3 · Rank** | ranks the materials by activation energy or by room-temperature ionic conductivity, with an HTML report | `mme-rank --open` |
 | **4 · Classify** | sorts the materials by structure family and by property | `mme-classify` |
 | **5 · Machine learning** | exports a clean dataset | `mme-ml-export --family garnet --target Ea` |
 | **Check the accuracy** | draws papers to check by hand, then scores the extraction | `mme-eval sheet`, annotate, `mme-eval score` |

@@ -4,7 +4,8 @@ program (JSON).
 
     top_materials.csv    the materials that pass, best first
     all_materials.csv    every material with its class, the rejected ones too
-    values.csv           every activation energy behind them, with its own class and where it was read
+    values.csv           every value behind them (activation energy, or conductivity), with its own class and where
+                         it was read
     selection.xlsx       the three tables and the rule, in one workbook
     selection.json       everything, nested: each material with its values
 
@@ -16,6 +17,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import os
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
@@ -25,7 +27,7 @@ from typing import Any
 
 from . import loader
 from .about import NAME, VERSION
-from .criteria import POLICIES
+from .criteria import ACTIVATION_ENERGY, POLICIES, Quantity
 from .models import NOT_REPORTED, Measurement, RankedMaterial, Selection, component_word
 from .palette import REJECTED, class_colours, ink_on
 
@@ -51,16 +53,17 @@ def structures(values: Iterable[Measurement]) -> str:
     return SEPARATOR.join(sorted(counts, key=lambda label: (-counts[label], label))) or NOT_REPORTED
 
 
-def material_row(material: RankedMaterial) -> dict[str, Any]:
-    """A material as one line of a table."""
+def material_row(material: RankedMaterial, quantity: Quantity = ACTIVATION_ENERGY) -> dict[str, Any]:
+    """A material as one line of a table (its value under the quantity's columns: activation_energy_eV, Ea_min_eV …
+    or ionic_conductivity_S_cm, sigma_min_S_cm …)."""
     values, evidence = material.values, material.evidence
     return {
         "rank": material.rank,
         "material": material.material,
         "class": material.energy_class.name,
-        "activation_energy_eV": material.energy_eV,
-        "Ea_min_eV": material.energy_min_eV,
-        "Ea_max_eV": material.energy_max_eV,
+        quantity.column: material.energy_eV,
+        quantity.min_column: material.energy_min_eV,
+        quantity.max_column: material.energy_max_eV,
         "n_values": len(values),
         "n_papers": len(material.papers),
         "class_of_values": SEPARATOR.join(f"{name} {count}" for name, count in material.votes),
@@ -85,12 +88,12 @@ def material_row(material: RankedMaterial) -> dict[str, Any]:
 
 
 def value_row(material: RankedMaterial, value: Measurement, selection: Selection) -> dict[str, Any]:
-    """One activation energy as one line of a table, under the material it counts for."""
+    """One value as one line of a table, under the material it counts for."""
     return {
         "rank": material.rank,
         "material": material.material,
         "material_class": material.energy_class.name,
-        "activation_energy_eV": value.energy_eV,
+        selection.quantity.column: value.energy_eV,
         "value_class": selection.criteria.classify(value.energy_eV).name,
         "reported_as": value.reported_as,
         "material_formula": value.material,
@@ -114,6 +117,7 @@ def value_row(material: RankedMaterial, value: Measurement, selection: Selection
         "value_id": value.value_id,
         "verification": value.verification or "not checked",
         "arrhenius_check": value.arrhenius_text or "not checkable",
+        "temperature_assumed": "yes" if value.temperature_assumed else "no",
     }
 
 
@@ -125,8 +129,8 @@ def rank_interval(material: RankedMaterial) -> str:
         f"{material.rank_low}–{material.rank_high}"
 
 
-def material_rows(materials: Iterable[RankedMaterial]) -> list[dict[str, Any]]:
-    return [material_row(material) for material in materials]
+def material_rows(materials: Iterable[RankedMaterial], quantity: Quantity = ACTIVATION_ENERGY) -> list[dict[str, Any]]:
+    return [material_row(material, quantity) for material in materials]
 
 
 def value_rows(selection: Selection) -> list[dict[str, Any]]:
@@ -135,14 +139,20 @@ def value_rows(selection: Selection) -> list[dict[str, Any]]:
 
 def rule_rows(selection: Selection) -> list[tuple[str, Any]]:
     """What the ranking was made with and from, as (what, answer) lines."""
-    criteria = selection.criteria
+    criteria, q = selection.criteria, selection.quantity
     rows: list[tuple[str, Any]] = [(c.name, f"{c.rule} — {_count(selection.count(c), 'material')}")
                                    for c in criteria.classes]
+    rows += [("Ranked by", f"{q.name} ({q.unit}), " + ("the highest first" if q.higher_is_better else "the lowest first"))]
+    if selection.mobile_ion:
+        rows += [("Mobile ion", f"{selection.mobile_ion} only: each conducting ion is ranked apart")]
+    if q.higher_is_better:
+        rows += [("Temperature", f"room temperature only: {criteria.room_temperature_text()}, or stated (or, with no "
+                                 "temperature given, assumed) to be room temperature")]
     rows += [
-        ("Ea of a material", f"{selection.policy}: {POLICIES[selection.policy]}"),
+        (f"{q.symbol} of a material", f"{selection.policy}: {POLICIES[selection.policy]}"),
         ("One material is", "one phase of a composition" if selection.by_phase else "one composition, whatever its phase"),
         ("Values taking part", f"{selection.filters.describe()} ({selection.values_used} of {selection.values_read})"),
-        ("Borderline", f"within {criteria.borderline_margin:g} eV of a limit"),
+        ("Borderline", f"within {criteria.borderline_margin:g} {q.margin_unit}{'' if q.margin_unit == 'eV' or criteria.borderline_margin == 1 else 's'} of a limit"),
         ("Low confidence", f"mean confidence of the values below {criteria.low_confidence:g}"),
         ("Rank intervals", f"95 % interval of each rank over {selection.bootstrap} resamplings of the values (seed "
                            f"{selection.seed}); p_top10: the share of them that put a material in the top "
@@ -158,17 +168,28 @@ def rule_rows(selection: Selection) -> list[tuple[str, Any]]:
 
 def payload(selection: Selection) -> dict[str, Any]:
     """The whole ranking as plain data: what selection.json holds and what the report draws."""
-    criteria = selection.criteria
+    criteria, q = selection.criteria, selection.quantity
+
+    def edges(c) -> dict[str, Any]:
+        """Where a class starts and ends (None: open), in the unit of the quantity — and, for an activation energy,
+        under the names earlier versions gave them."""
+        start, end = c.lower, None if math.isinf(c.below) else c.below
+        return {"from": start, "below": end, **({"from_eV": start, "below_eV": end} if q is ACTIVATION_ENERGY else {})}
+
     return {
         "program": {"name": NAME, "version": VERSION},
         "generated_at": selection.generated_at,
+        "quantity": {"key": q.key, "name": q.name, "plural": q.plural, "symbol": q.symbol, "unit": q.unit,
+                     "column": q.column, "min_column": q.min_column, "max_column": q.max_column,
+                     "higher_is_better": q.higher_is_better, "log": q.log},
         "criteria": {
-            "unit": "eV", "file": criteria.source,
-            "classes": [{"name": c.name, "rule": c.rule, "from_eV": c.lower,
-                         "below_eV": None if c is criteria.rejected else c.below, "accepted": c.accepted,
+            "unit": q.unit, "file": criteria.source,
+            "classes": [{"name": c.name, "rule": c.rule, **edges(c), "accepted": c.accepted,
                          "materials": selection.count(c)} for c in criteria.classes],
             "policy": selection.policy, "policy_meaning": POLICIES[selection.policy],
-            "borderline_margin_eV": criteria.borderline_margin, "low_confidence": criteria.low_confidence,
+            f"borderline_margin_{'eV' if q is ACTIVATION_ENERGY else 'decades'}": criteria.borderline_margin,
+            "low_confidence": criteria.low_confidence,
+            **({"room_temperature_C": list(criteria.room_temperature_C)} if q.higher_is_better else {}),
         },
         "one_material_is": "phase" if selection.by_phase else "composition",
         "filters": {"description": selection.filters.describe(), **asdict(selection.filters)},
@@ -177,7 +198,7 @@ def payload(selection: Selection) -> dict[str, Any]:
         "summary": {"materials": len(selection.materials), "top_materials": len(selection.top),
                     "rejected": len(selection.rejected), "values_read": selection.values_read,
                     "values_used": selection.values_used, "papers": selection.papers_used},
-        "materials": [{**material_row(material), "accepted": material.accepted, "checks": list(material.checks),
+        "materials": [{**material_row(material, q), "accepted": material.accepted, "checks": list(material.checks),
                        "rank_low": material.rank_low, "rank_high": material.rank_high,
                        "class_of_values": dict(material.votes),
                        "papers": list(dict.fromkeys(value.paper_id for value in material.values)),
@@ -189,38 +210,45 @@ def payload(selection: Selection) -> dict[str, Any]:
 
 def write_csv(selection: Selection, out_dir: Path, top: int | None = None) -> list[Path]:
     """The three tables as CSV files (UTF-8 with the mark Excel needs to read them right)."""
+    q = selection.quantity
     tables = {
-        "top_materials.csv": material_rows(selection.top[:top]),
-        "all_materials.csv": material_rows(selection.materials),
+        "top_materials.csv": material_rows(selection.top[:top], q),
+        "all_materials.csv": material_rows(selection.materials, q),
         "values.csv": value_rows(selection),
     }
-    headers = {"top_materials.csv": _MATERIAL_COLUMNS, "all_materials.csv": _MATERIAL_COLUMNS,
-               "values.csv": _VALUE_COLUMNS}
+    headers = {"top_materials.csv": material_columns(q), "all_materials.csv": material_columns(q),
+               "values.csv": value_columns(q)}
     written = []
     for name, rows in tables.items():
         def save(path: Path, rows: list[dict[str, Any]] = rows, columns: Sequence[str] = headers[name]) -> None:
             with path.open("w", encoding="utf-8-sig", newline="") as handle:
-                writer = csv.DictWriter(handle, fieldnames=columns)
+                writer = csv.DictWriter(handle, fieldnames=columns, extrasaction="ignore")
                 writer.writeheader()
                 writer.writerows(rows)
         written.append(write_file(out_dir / name, save))
     return written
 
 
-SUMMARY_COLUMNS = ("component", "materials", "superionic", "performant", "acceptable", "rejected", "best_material",
+SUMMARY_COLUMNS = ("mobile_ion", "component", "materials", "superionic", "performant", "acceptable", "rejected", "best_material",
                    "best_Ea_eV", "best_class", "best_article", "values", "papers", "folder")
 
 
+def summary_columns(quantity: Quantity = ACTIVATION_ENERGY) -> tuple[str, ...]:
+    return tuple(quantity.best_column if c == "best_Ea_eV" else c for c in SUMMARY_COLUMNS)
+
+
 def summary_row(component: str, selection: Selection, folder: str) -> dict[str, Any]:
-    """One line of summary.csv: a component's ranking in a few numbers, and its best material."""
+    """One line of summary.csv: the ranking of an ion and a component in a few numbers, and its best material."""
     counts = {c.name.casefold(): selection.count(c) for c in selection.criteria.classes}
     best = selection.materials[0] if selection.materials else None
-    none = "no activation energy of this component"
+    q = selection.quantity
+    none = f"no {q.name} of this component"
     return {
-        "component": component_word(component), "materials": len(selection.materials),
+        "mobile_ion": selection.mobile_ion or "every ion",
+        "component": component_word(selection.component or component), "materials": len(selection.materials),
         **{name: counts.get(name, 0) for name in ("superionic", "performant", "acceptable", "rejected")},
         "best_material": best.material if best else none,
-        "best_Ea_eV": best.energy_eV if best else none,
+        q.best_column: best.energy_eV if best else none,
         "best_class": best.energy_class.name if best else none,
         "best_article": best.evidence.paper_title if best else none,
         "values": selection.values_used, "papers": selection.papers_used,
@@ -229,12 +257,14 @@ def summary_row(component: str, selection: Selection, folder: str) -> dict[str, 
 
 
 def write_summary(selections: dict[str, Selection], out_dir: Path) -> Path:
-    """summary.csv: the rankings of the components side by side."""
-    rows = [summary_row(component, selection, f"{component}/") for component, selection in selections.items()]
+    """summary.csv: the rankings of the ions and the components side by side."""
+    rows = [summary_row(key, selection, f"{key}/") for key, selection in selections.items()]
+    first = next(iter(selections.values()), None)
+    columns = summary_columns(first.quantity if first is not None else ACTIVATION_ENERGY)
 
     def save(path: Path) -> None:
         with path.open("w", encoding="utf-8-sig", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=SUMMARY_COLUMNS)
+            writer = csv.DictWriter(handle, fieldnames=columns)
             writer.writeheader()
             writer.writerows(rows)
     return write_file(out_dir / "summary.csv", save)
@@ -284,6 +314,8 @@ def write_xlsx(selection: Selection, out_dir: Path, top: int | None = None) -> P
                     cell.alignment = Alignment(horizontal="center")
                 elif column.endswith("_eV"):
                     cell.number_format = "0.000"
+                elif column.endswith("_S_cm"):
+                    cell.number_format = "0.00E+00"
                 elif column == "confidence":
                     cell.number_format = "0.00"
         page.freeze_panes = "C2"  # the header, the rank and the material stay in sight
@@ -291,12 +323,13 @@ def write_xlsx(selection: Selection, out_dir: Path, top: int | None = None) -> P
 
     workbook = Workbook()
     workbook.remove(workbook.active)
-    sheet("Top materials", _MATERIAL_COLUMNS, material_rows(selection.top[:top]), ("class",))
-    sheet("All materials", _MATERIAL_COLUMNS, material_rows(selection.materials), ("class",))
-    sheet("Values", _VALUE_COLUMNS, value_rows(selection), ("material_class", "value_class"))
+    q = selection.quantity
+    sheet("Top materials", material_columns(q), material_rows(selection.top[:top], q), ("class",))
+    sheet("All materials", material_columns(q), material_rows(selection.materials, q), ("class",))
+    sheet("Values", value_columns(q), value_rows(selection), ("material_class", "value_class"))
 
     about = workbook.create_sheet("Rule")
-    put(about, 1, 1, "Selection of the top materials by activation energy").font = Font(bold=True, size=13)
+    put(about, 1, 1, f"Selection of the top materials by {q.name}").font = Font(bold=True, size=13)
     for line, (what, answer) in enumerate(rule_rows(selection), start=3):
         label = put(about, line, 1, what)
         put(about, line, 2, answer)
@@ -341,3 +374,18 @@ _VALUE_COLUMNS = (
     "structure", "temperature", "pressure", "data_origin", "transport_component", "attribution", "confidence",
     "paper_id", "title", "doi", "year", "extracted_from", "page", "source", "section", "database", "sentence",
     "value_id", "verification", "arrhenius_check")
+
+
+def material_columns(quantity: Quantity = ACTIVATION_ENERGY) -> tuple[str, ...]:
+    """The columns of top_materials.csv and all_materials.csv, under the names of the quantity ranked."""
+    names = {"activation_energy_eV": quantity.column, "Ea_min_eV": quantity.min_column, "Ea_max_eV": quantity.max_column}
+    return tuple(names.get(c, c) for c in _MATERIAL_COLUMNS)
+
+
+def value_columns(quantity: Quantity = ACTIVATION_ENERGY) -> tuple[str, ...]:
+    """The columns of values.csv. A conductivity has no check by hand nor Arrhenius cross-check (those are of
+    activation energies), and says whether its room temperature was assumed."""
+    if quantity is ACTIVATION_ENERGY:
+        return _VALUE_COLUMNS
+    return tuple(quantity.column if c == "activation_energy_eV" else c for c in _VALUE_COLUMNS
+                 if c not in ("value_id", "verification", "arrhenius_check")) + ("temperature_assumed",)

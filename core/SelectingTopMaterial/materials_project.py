@@ -25,7 +25,7 @@ BASE = "https://api.materialsproject.org/materials/summary/"
 PAGE = "https://next-gen.materialsproject.org/materials/"
 FIELDS = "material_id,formula_pretty,energy_above_hull,band_gap,symmetry,theoretical"
 KEY = "MP_API_KEY"
-COLUMNS = ("component", "rank", "material", "energy_eV", "reduced_formula", "mp_id", "mp_url", "energy_above_hull_eV",
+COLUMNS = ("mobile_ion", "component", "rank", "material", "energy_eV", "reduced_formula", "mp_id", "mp_url", "energy_above_hull_eV",
            "band_gap_eV", "space_group", "theoretical", "note")
 FILE = "materials_project.csv"
 _FORMULA = re.compile(r"(?:[A-Z][a-z]?(?:\d+(?:\.\d+)?)?|[()\[\]](?:\d+(?:\.\d+)?)?)+")
@@ -83,7 +83,7 @@ def link(selections, out_dir: Path, client=None, key: Optional[str] = None,
     if client is None:
         from WebScraping.averageScrap.http import PoliteClient
         client = PoliteClient(os.environ.get("MME_EMAIL", ""))
-    materials = [(component, m) for component, selection in selections.items() for m in selection.materials]
+    materials = [(selection, m) for selection in selections.values() for m in selection.materials]
     try:
         entries = lookup((m.material for _, m in materials), client, key, progress)
     except Exception as error:  # the key refused: said once, nothing written
@@ -95,10 +95,10 @@ def link(selections, out_dir: Path, client=None, key: Optional[str] = None,
     with open(path, "w", encoding="utf-8-sig", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=COLUMNS)
         writer.writeheader()
-        for component, m in materials:
+        for selection, m in materials:
             name = reduced(m.material)
             entry = entries.get(name) if name else None
-            row = {"component": component, "rank": m.rank, "material": m.material, "energy_eV": m.energy_eV,
+            row = {"mobile_ion": selection.mobile_ion, "component": selection.component, "rank": m.rank, "material": m.material, "energy_eV": m.energy_eV,
                    "reduced_formula": name or ""}
             if entry:
                 row.update(mp_id=entry["material_id"], mp_url=PAGE + entry["material_id"],

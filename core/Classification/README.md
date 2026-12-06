@@ -92,7 +92,9 @@ its two classes and their `*_basis`, what its papers state (`structure_types_sta
 systems, polymorphs, space groups), how many papers and from which database, its activation
 energies (count, min, median, max) — and the lowest bulk, grain-boundary and total one apart
 (`Ea_bulk_min_eV`, `Ea_grain_boundary_min_eV`, `Ea_total_min_eV`, with their counts) — and its
-highest ionic conductivity. Its `papers` column is followed by `articles`, the titles of those papers;
+highest ionic conductivity — and `mobile_ions`, the conducting ions its values are of, the most values first
+(`Li+`, or `Ag+ | Li+` for AgI, whose papers also give one Li+ value; `no transport value of a conducting
+ion` for a material with none, or only values of electrons). Its `papers` column is followed by `articles`, the titles of those papers;
 every table of values in a class folder has the article's `title` after `paper_id`.
 
 ## Bulk, grain boundary, total
@@ -147,6 +149,30 @@ does not, the extraction gives the likeliest one and says why in its `basis` ("a
 a bulk cell)", "assumed (measured on a pellet: …)"). `n_component_stated` counts the values whose
 component the paper itself states; the window can count only those.
 
+## By property, and by mobile ion
+
+The same click (*▶ Classify everything*, the window's first tab *By property*) then sorts every family into
+branches, one table each, never two quantities nor two ions mixed:
+
+```
+family ▸ property ▸ mobile ion ▸ type ▸ origin
+garnet ▸ activation energy ▸ Li+ ▸ bulk ▸ experimental
+garnet ▸ activation energy ▸ Na+ ▸ bulk ▸ experimental
+```
+
+- **Property**: activation energy, ionic conductivity, diffusion coefficient, electronic conductivity.
+- **Mobile ion**: the conducting ion each value is of (its `mobile_ion`: Li+, Na+, K+, Ag+, Cu+, Mg2+, Zn2+, Ca2+,
+  Al3+, Cs+, Rb+, H+, O2-, F-): a Li+ garnet and a Na+ one are in branches of their own. A value no conducting ion
+  carries (electrons, an element such as Co) is in no branch.
+- **Type**: bulk, grain boundary, total. **Origin**: experimental, simulation.
+- **Quality**: the defaults of the ML datasets (the papers' own results, flagged values left out, Arrhenius
+  activation energies only, conductivities and diffusion coefficients at room temperature, the checks by hand).
+
+Each branch is a folder, `by_property/<axis>/<family>/<property>/<ion>/<type>/<origin>/` (`<ion>`: `Li`, `Na`,
+`Mg2`, `O2-` …), with `dataset.csv` (one row per material) and `values.csv` (every value, its sentence and page).
+`by_property/tree.csv` lists the branches with their counts and range (its column `mobile_ion`), and
+`by_property/README.md` shows them as a tree. A branch no value reaches is not written.
+
 ## The window
 
 ```bash
@@ -166,8 +192,8 @@ It classifies the databases when it opens — and writes the class folders, as t
   materials of that class with a bulk activation energy, the lowest bulk value first.
 - **Classes: side by side** shows instead one line per class with the bulk, grain-boundary and total
   values in columns next to each other.
-- The **materials** list shows each one with its lowest bulk, grain-boundary and total value, how its
-  structure is known and its highest ionic conductivity. *Find a material* narrows the list.
+- The **materials** list shows each one with its mobile ions, its lowest bulk, grain-boundary and total value,
+  how its structure is known and its highest ionic conductivity. *Find a material* narrows the list.
 - **Double-click a material** for every activation energy of it: the value, the component and
   whether the paper states it or it was assumed, measured or computed, the paper's own result or a
   cited one, where in which paper it was read, and the sentence.

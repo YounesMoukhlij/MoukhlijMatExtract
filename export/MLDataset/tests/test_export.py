@@ -90,8 +90,8 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(sorted(r["paper_id"] for r in only.kept), ["p1", "p3"])
 
     def test_the_dataset_folder_has_one_row_per_material_and_everything_to_check_it(self):
-        folder = export.generate(self.settings(), self.home)
-        self.assertEqual(folder, self.home / "Ready for ML" / "garnet_Ea_bulk_experimental_arrhenius")
+        folder, = export.generate(self.settings(), self.home)
+        self.assertEqual(folder, self.home / "Ready for ML" / "garnet_Ea_bulk_experimental_arrhenius_Li")
         self.assertEqual(sorted(p.name for p in folder.iterdir()),
                          ["README.md", "dataset.csv", "excluded.csv", "settings.json", "values.csv"])
         with open(folder / "dataset.csv", encoding="utf-8-sig") as f:
@@ -115,7 +115,7 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(sorted(r["paper_id"] for r in chosen.kept), ["q1", "q2"])  # not the 573 K value
         self.assertEqual(export.temperature_K("600-1200 K")[:2], (600.0, 1200.0))
         self.assertEqual(export.temperature_K("25 °C")[2], True)
-        folder = export.generate(Settings(family="garnet", target="sigma", temperature="room"), self.home)
+        folder, = export.generate(Settings(family="garnet", target="sigma", temperature="room"), self.home)
         with open(folder / "dataset.csv", encoding="utf-8-sig") as f:
             row = next(csv.DictReader(f))
         self.assertAlmostEqual(float(row["log10_target"]), math.log10(7.5e-4), places=3)
@@ -135,7 +135,7 @@ class ExportTests(unittest.TestCase):
         self.assertTrue(export.component_matches({"transport_component": "total"}, "total"))
         self.assertFalse(export.component_matches({"transport_component": "total"}, "total_stated"))
 
-        folder = export.generate(Settings(family="garnet", target="sigma", component="total", per_material=False),
+        folder, = export.generate(Settings(family="garnet", target="sigma", component="total", per_material=False),
                                  self.home)
         with open(folder / "values.csv", encoding="utf-8-sig") as f:
             said = {r["paper_id"]: r["component_basis"] for r in csv.DictReader(f)}
@@ -143,12 +143,12 @@ class ExportTests(unittest.TestCase):
         readme = (folder / "README.md").read_text(encoding="utf-8")
         self.assertIn("The component is assumed for 1 of the 3 values", readme)
         self.assertIn("total (stated or assumed)", readme)
-        folder = export.generate(Settings(family="garnet", target="sigma", component="total_stated"), self.home)
-        self.assertEqual(folder.name, "garnet_sigma_total_stated")
+        folder, = export.generate(Settings(family="garnet", target="sigma", component="total_stated"), self.home)
+        self.assertEqual(folder.name, "garnet_sigma_total_stated_Li")
         self.assertNotIn("is assumed for", (folder / "README.md").read_text(encoding="utf-8"))
 
     def test_a_dataset_name_never_leaves_ready_for_ml(self):
-        folder = export.generate(self.settings(name="../../outside/x"), self.home)
+        folder, = export.generate(self.settings(name="../../outside/x"), self.home)
         self.assertEqual(folder.parent, self.home / "Ready for ML")
         self.assertEqual(export.safe_name(".."), "")
 
@@ -167,9 +167,9 @@ class ExportTests(unittest.TestCase):
         with mock.patch.object(export, "home", return_value=self.home):
             self.assertEqual(cli._main(["--family", "garnet", "--target", "Ea", "--component", "bulk",
                                         "--origin", "experimental"]), 0)
-            self.assertTrue((self.home / "Ready for ML" / "garnet_Ea_bulk_experimental_arrhenius" / "dataset.csv").is_file())
+            self.assertTrue((self.home / "Ready for ML" / "garnet_Ea_bulk_experimental_arrhenius_Li" / "dataset.csv").is_file())
             self.assertEqual(cli._main(["--family", "garnet", "--target", "sigma", "--component", "total_assumed"]), 0)
-            self.assertTrue((self.home / "Ready for ML" / "garnet_sigma_total_assumed" / "dataset.csv").is_file())
+            self.assertTrue((self.home / "Ready for ML" / "garnet_sigma_total_assumed_Li" / "dataset.csv").is_file())
             self.assertEqual(cli._main(["--list"]), 0)
             self.assertEqual(cli._main(["--target", "Ea"]), 2)  # no family
 

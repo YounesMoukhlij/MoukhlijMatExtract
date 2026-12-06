@@ -17,7 +17,7 @@ from typing import TextIO
 
 from . import loader
 from .about import NAME, VERSION
-from .criteria import POLICIES, EnergyClass
+from .criteria import ACTIVATION_ENERGY, POLICIES, EnergyClass, Quantity
 from .models import NOT_REPORTED, RankedMaterial, Selection
 
 _MARKS = ("◆", "●", "○", "◇", "▪")  # the accepted classes, best first; past the fifth, the last again
@@ -42,11 +42,17 @@ def render(selection: Selection, *, top: int | None = None, colour: bool = False
            written: Sequence[Path] = (), out_dir: str = "") -> str:
     """The whole of what the terminal shows, as text."""
     paint = _Painter(colour, selection)
-    lines = [paint.bold(f"{NAME} {VERSION}") + " — materials ranked by activation energy", ""]
+    q = selection.quantity
+    lines = [paint.bold(f"{NAME} {VERSION}") + f" — materials ranked by {q.name}"
+             + (" at room temperature" if q.higher_is_better else ""), ""]
 
     labelled = [("Read", f"{report.path:<{max(len(r.path) for r in selection.databases)}}   {loader.describe(report)}")
                 for report in selection.databases]
-    labelled.append(("Ea used", f"{selection.policy} — {POLICIES[selection.policy]}"))
+    labelled.append((f"{q.symbol} used", f"{selection.policy} — {POLICIES[selection.policy]}"))
+    if q.higher_is_better:
+        labelled.append(("Temperature", f"room temperature only ({selection.criteria.room_temperature_text()}, or "
+                                        + ("stated so)" if selection.filters.stated_temperature
+                                           else "stated or assumed so)")))
     if selection.by_phase:
         labelled.append(("Materials", "one per phase of a composition"))
     labelled.append(("Values", f"{selection.filters.describe()} ({selection.values_used} of {selection.values_read}) · "
@@ -70,16 +76,16 @@ def render(selection: Selection, *, top: int | None = None, colour: bool = False
         title = f"Top materials ({len(selection.top)})" if len(shown) == len(selection.top) \
             else f"Top materials (the first {len(shown)} of {len(selection.top)})"
         lines += ["  " + paint.bold(title), ""]
-        lines += _table(shown, paint, name_width, width)
+        lines += _table(shown, paint, name_width, width, q)
     elif selection.materials:
         lines.append("  No material passes: every one of them is in the rejected class.")
     else:
-        lines.append("  No activation energy to rank" + (
+        lines.append(f"  No {q.name} to rank" + (
             f" — none of the {selection.values_read} values read passes the filters ({selection.filters.describe()})."
             if selection.values_read else "."))
 
     if selection.rejected:
-        names = [f"{m.material} {m.energy_eV:.3f}" for m in selection.rejected[:_REJECTED_SHOWN]]
+        names = [f"{m.material} {_value(m.energy_eV, q)}" for m in selection.rejected[:_REJECTED_SHOWN]]
         more = len(selection.rejected) - len(names)
         lines += ["", f"  {paint.mark(selection.criteria.rejected)} {selection.criteria.rejected.name} "
                       f"({len(selection.rejected)}): " + paint.dim(" · ".join(names) + (f" … and {more} more" if more > 0 else ""))]
@@ -90,12 +96,20 @@ def render(selection: Selection, *, top: int | None = None, colour: bool = False
     return "\n".join(lines) + "\n"
 
 
-def _table(materials: Sequence[RankedMaterial], paint: _Painter, class_width: int, width: int | None) -> list[str]:
-    headers = ("#", "Material", "Class", "Ea (eV)", "Range (eV)", "Values", "Papers", "Origin", "Checks")
+def _value(value: float, quantity: Quantity) -> str:
+    """A value as the table prints it: an Ea with three decimals, a conductivity in powers of ten."""
+    return quantity.fmt(value) if quantity.higher_is_better else f"{value:.3f}"
+
+
+def _table(materials: Sequence[RankedMaterial], paint: _Painter, class_width: int, width: int | None,
+           quantity: Quantity = ACTIVATION_ENERGY) -> list[str]:
+    q = quantity
+    headers = ("#", "Material", "Class", f"{q.symbol} ({q.unit})", f"Range ({q.unit})", "Values", "Papers", "Origin",
+               "Checks")
     rows = []
     for m in materials:
-        spread = f"{m.energy_min_eV:.3f} – {m.energy_max_eV:.3f}" if len(m.values) > 1 else "single value"
-        rows.append((str(m.rank), _clip(m.material, _NAME_WIDTH), m.energy_class.name, f"{m.energy_eV:.3f}", spread,
+        spread = f"{_value(m.energy_min_eV, q)} – {_value(m.energy_max_eV, q)}" if len(m.values) > 1 else "single value"
+        rows.append((str(m.rank), _clip(m.material, _NAME_WIDTH), m.energy_class.name, _value(m.energy_eV, q), spread,
                      str(len(m.values)), str(len(m.papers)), origin_summary(m), " | ".join(m.checks) or "ok"))
     widths = [max(len(headers[i]), *(len(row[i]) for row in rows)) for i in range(len(headers))]
     widths[2] = max(widths[2], class_width) + 2  # the mark and a space before the class name

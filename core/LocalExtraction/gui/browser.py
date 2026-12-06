@@ -54,17 +54,22 @@ def part_tables(part: str, home: Path = PROJECT_HOME) -> Tuple[str, Path, List[T
         return title, folder, tables
     if part == "rank":
         folder = home / "SelectingTopMaterial/results"
-        tables = [("Summary of the components", folder / "summary.csv")]
-        components = ["bulk", "grain_boundary", "total"]
-        if folder.is_dir():
-            components += sorted(p.name for p in folder.iterdir() if p.is_dir() and p.name not in components
-                                 and (p / "all_materials.csv").exists())
-        for component in components:
-            word = component.replace("_", " ").capitalize()
-            tables += [(f"{word} — top materials", folder / component / "top_materials.csv"),
-                       (f"{word} — all materials", folder / component / "all_materials.csv"),
-                       (f"{word} — values", folder / component / "values.csv")]
-        return "3 · Ranking — one ranking per transport component", folder, tables
+        from LocalExtraction.species import ION_ORDER, ion_folder
+        tables = [("Summary of the ions and components", folder / "summary.csv")]
+        # One folder per mobile ion (Li/, Na/, …), one per component in each; Li+ when nothing is ranked yet.
+        ions = [ion for ion in ION_ORDER if (folder / ion_folder(ion)).is_dir()] or ["Li+"]
+        for ion in ions:
+            components = ["bulk", "grain_boundary", "total"]
+            place = folder / ion_folder(ion)
+            if place.is_dir():
+                components += sorted(p.name for p in place.iterdir() if p.is_dir() and p.name not in components
+                                     and (p / "all_materials.csv").exists())
+            for component in components:
+                word = f"{ion} {component.replace('_', ' ')}"
+                tables += [(f"{word} — top materials", place / component / "top_materials.csv"),
+                           (f"{word} — all materials", place / component / "all_materials.csv"),
+                           (f"{word} — values", place / component / "values.csv")]
+        return "3 · Ranking — one ranking per mobile ion and transport component", folder, tables
     if part == "ml":
         folder = home / "Ready for ML"
         made = sorted(p for p in folder.iterdir() if (p / "dataset.csv").is_file()) if folder.is_dir() else []

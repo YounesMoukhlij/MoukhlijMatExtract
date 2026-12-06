@@ -31,6 +31,28 @@ ANIONS = [("H+", r"\bprotons?\b|\bproton(?:ic)?\b|\bH\s?\+(?![\w+])|\bhydrogen(?
           ("F-", r"\bfluoride[- ]ions?\b|\bF\s?[−-](?=[\s),.;])")]
 ELECTRON = "electron"
 ION_SPECIES = {ion for _, _, ion in CARRIERS} | {ion for ion, _ in ANIONS}
+# The conducting ions in the order they are listed wherever values are kept apart by ion (the classification by
+# property, the rankings, the ML datasets): the cations, the most common first, then H+, O2-, F-.
+ION_ORDER: Tuple[str, ...] = tuple(ion for _, _, ion in CARRIERS) + tuple(ion for ion, _ in ANIONS)
+_ION_SPELLINGS = {**{symbol.casefold(): ion for symbol, _, ion in CARRIERS},
+                  **{ion.casefold(): ion for ion in ION_ORDER}, "h": "H+", "o": "O2-", "f": "F-"}
+
+
+def conducting_ion(species: str) -> str:
+    """The conducting ion a value's `mobile_ion` names, in one spelling: "Li+", "li +", "Li" → "Li+", "O2−" → "O2-".
+    "" for a species that is no conducting ion — "electron", an element said to move such as "Co" — or none."""
+    text = re.sub(r"\s+", "", str(species or "")).replace("−", "-").replace("–", "-").casefold()
+    return _ION_SPELLINGS.get(text, "")
+
+
+def ion_position(ion: str) -> int:
+    """Where an ion comes in ION_ORDER (an unknown one last): to list the ions always in the same order."""
+    return ION_ORDER.index(ion) if ion in ION_ORDER else len(ION_ORDER)
+
+
+def ion_folder(ion: str) -> str:
+    """An ion as a folder or file name: "Li+" → "Li", "Mg2+" → "Mg2", "O2-" → "O2-"."""
+    return ion.replace("+", "")
 
 _MOVES = r"(?:diffus\w*|interdiffus\w*|cross[- ]diffus\w*|migrat\w*|conduct\w*|transport\w*|hopping|hops?|mobility|motion)"
 # Other elements a sentence may say move — from a cathode, a dopant, a sintering aid — named or symbol.

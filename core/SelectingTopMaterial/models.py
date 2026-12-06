@@ -7,7 +7,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from .criteria import Criteria, EnergyClass
+from LocalExtraction.species import conducting_ion
+
+from .criteria import Criteria, EnergyClass, Quantity
 
 # What a cell says when the database does not answer it. The database's own word for that is
 # NONE; the tables written here spell it out instead.
@@ -25,6 +27,18 @@ def component_key(text: str) -> str:
     return re.sub(r"[\s\-]+", "_", (text or "").strip().casefold())
 
 
+def ranking_key(ion: str, component: str) -> str:
+    """Where one ranking goes, and its key: the ranking of the bulk Li+ transport → "Li/bulk" (results/Li/bulk/)."""
+    from LocalExtraction.species import ion_folder
+    return f"{ion_folder(ion)}/{component}" if ion else component
+
+
+def ranking_title(selection: "Selection") -> str:
+    """A ranking in words: "Li+ · bulk transport"."""
+    word = f"{component_word(selection.component)} transport" if selection.component else "every component"
+    return f"{selection.mobile_ion} · {word}" if selection.mobile_ion else word
+
+
 def component_word(key: str) -> str:
     """A component in words: "grain_boundary" → "grain boundary"."""
     key = component_key(key)
@@ -33,11 +47,12 @@ def component_word(key: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class Measurement:
-    """One activation energy of one material, with where it was read and what it holds for."""
+    """One value of one material — an activation energy, or an ionic conductivity for a ranking by conductivity —
+    with where it was read and what it holds for."""
     material: str                 # the formula as the database spells it
     material_key: str             # the same for every spelling of one composition
     elements: tuple[str, ...]
-    energy_eV: float
+    energy_eV: float              # the value ranked: Ea in eV, or σ in S/cm in a ranking by ionic conductivity
     reported_as: str              # the paper's own word: "migration barrier", "Ea", ...
     structure: str
     polymorph: str                # "cubic", "β-phase", ... — empty when the structure names none
@@ -67,6 +82,7 @@ class Measurement:
     verification: str = ""        # a person's check of it: correct / corrected; "" when not checked
     arrhenius: str = ""           # the Arrhenius cross-check (LocalExtraction.arrhenius): consistent / inconsistent / ""
     arrhenius_text: str = ""      # what the cross-check found, in words
+    temperature_assumed: bool = False  # no temperature given: taken to be room temperature (a conductivity)
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +101,12 @@ class Filters:
     include_flagged: bool = False
     # Only the values a person checked (correct or corrected: LocalExtraction.verification).
     verified_only: bool = False
+    # A conductivity: only those whose temperature the paper states, not those quoted without one (taken to be at room
+    # temperature, which a value of a high-temperature phase is not).
+    stated_temperature: bool = False
+    # One conducting ion only ("Li+", "Na+": LocalExtraction.species.conducting_ion): a Li+ conductor and a Na+ conductor
+    # are ranked apart, as the components are. A value carried by no conducting ion (electron, Co) is in no ranking of one.
+    mobile_ion: str = ""
 
     def keeps(self, value: Measurement) -> bool:
         return ((self.include_flagged or not value.plausibility.startswith("check"))
@@ -94,11 +116,15 @@ class Filters:
                 and (not self.component or component_key(value.transport_component) == component_key(self.component))
                 and (not self.kind or value.energy_kind.casefold() == self.kind.casefold())
                 and (not self.verified_only or bool(value.verification))
+                and (not self.stated_temperature or not value.temperature_assumed)
+                and (not self.mobile_ion or conducting_ion(value.mobile_ion) == self.mobile_ion)
                 and all(element in value.elements for element in self.elements))
 
     def describe(self) -> str:
         """The filters in words: "experimental values · confidence ≥ 0.5"; "all values in range" when none is set."""
         parts = []
+        if self.mobile_ion:
+            parts.append(f"{self.mobile_ion} transport")
         if self.origin:
             parts.append(f"{self.origin} values")
         if self.attribution:
@@ -115,18 +141,20 @@ class Filters:
             parts.append("flagged values included")
         if self.verified_only:
             parts.append("verified values only")
+        if self.stated_temperature:
+            parts.append("temperature stated by the paper")
         return " · ".join(parts) or "all values in range"
 
 
 @dataclass(frozen=True, slots=True)
 class RankedMaterial:
-    """A material in the ranking: the activation energy that stands for it, the class that
-    energy earns, and every value behind it."""
+    """A material in the ranking: the value that stands for it (an activation energy, or a conductivity), the class
+    that value earns, and every value behind it."""
     rank: int
     material: str
     energy_class: EnergyClass
-    energy_eV: float
-    values: tuple[Measurement, ...]          # lowest energy first
+    energy_eV: float                         # Ea in eV, or σ in S/cm (Selection.quantity)
+    values: tuple[Measurement, ...]          # best first: lowest energy, highest conductivity
     votes: tuple[tuple[str, int], ...]       # (class, how many of the values fall in it), best class first
     checks: tuple[str, ...]                  # what to look at before trusting the class; empty when nothing
     confidence: float                        # mean extraction confidence of the values
@@ -150,11 +178,12 @@ class RankedMaterial:
 
     @property
     def energy_min_eV(self) -> float:
-        return self.values[0].energy_eV
+        """Its lowest value (Ea in eV, or σ in S/cm)."""
+        return min(v.energy_eV for v in self.values)
 
     @property
     def energy_max_eV(self) -> float:
-        return self.values[-1].energy_eV
+        return max(v.energy_eV for v in self.values)
 
     @property
     def papers(self) -> tuple[str, ...]:
@@ -179,6 +208,8 @@ class DatabaseReport:
     verified: int = 0                        # values a person checked (correct or corrected)
     marked_wrong: int = 0                    # values a person marked wrong: they take no part
     inconsistent: int = 0                    # values the Arrhenius cross-check finds inconsistent
+    quantity: str = "activation_energy"      # what was read: activation energies, or ionic conductivities
+    other_temperature: int = 0               # conductivities not at room temperature: they take no part
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,6 +250,16 @@ class Selection:
     def component(self) -> str:
         """The transport component this ranking is of ("bulk", "grain_boundary", "total"); "" for all."""
         return component_key(self.filters.component)
+
+    @property
+    def mobile_ion(self) -> str:
+        """The conducting ion this ranking is of ("Li+", "Na+"); "" for all."""
+        return self.filters.mobile_ion
+
+    @property
+    def quantity(self) -> Quantity:
+        """What the materials are ranked by: activation energy (lowest first) or ionic conductivity (highest first)."""
+        return self.criteria.q
 
     def count(self, energy_class: EnergyClass) -> int:
         return sum(1 for m in self.materials if m.energy_class == energy_class)

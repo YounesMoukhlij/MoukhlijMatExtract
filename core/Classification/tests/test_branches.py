@@ -1,5 +1,5 @@
 # Classification/tests/test_branches.py
-"""The classification by property: one table per family ▸ property ▸ type ▸ origin, the quality defaults of the ML
+"""The classification by property: one table per family ▸ property ▸ mobile ion ▸ type ▸ origin, the quality defaults of the ML
 datasets applied, a branch no value reaches not written, and the tree of branches in the window."""
 
 import csv
@@ -37,15 +37,15 @@ class BranchTests(unittest.TestCase):
         written = branches.write_all(self.out, self.home)
         paths = sorted(Path(b.folder).relative_to(branches.FOLDER).as_posix() for b in written)
         self.assertEqual(paths, [
-            "crystal_structure/garnet/activation_energy/bulk/experimental",
-            "crystal_structure/garnet/activation_energy/bulk/simulation",
-            "crystal_structure/garnet/activation_energy/total/experimental",
-            "crystal_structure/garnet/ionic_conductivity/total/experimental",
-            "structure_families/oxide/activation_energy/bulk/experimental"])
+            "crystal_structure/garnet/activation_energy/Li/bulk/experimental",
+            "crystal_structure/garnet/activation_energy/Li/bulk/simulation",
+            "crystal_structure/garnet/activation_energy/Li/total/experimental",
+            "crystal_structure/garnet/ionic_conductivity/Li/total/experimental",
+            "structure_families/oxide/activation_energy/Li/bulk/experimental"])
         for b in written:
             self.assertTrue((self.out / b.folder / "dataset.csv").is_file())
             self.assertTrue((self.out / b.folder / "values.csv").is_file())
-        self.assertFalse((self.out / branches.FOLDER / "crystal_structure/garnet/activation_energy/grain_boundary").exists())
+        self.assertFalse((self.out / branches.FOLDER / "crystal_structure/garnet/activation_energy/Li/grain_boundary").exists())
 
     def test_the_quality_defaults_and_the_best_end_of_each_property(self):
         written = {(b.target, b.component, b.origin): b for b in branches.write_all(self.out, self.home)
@@ -88,7 +88,7 @@ class ViewTests(BranchTests):
         view.tree.focus(leaf)
         view._selected()
         self.assertEqual(len(view.materials.tree.get_children()), 1)
-        self.assertIn("garnet ▸ Activation energy ▸ Bulk ▸ Experimental", view.caption.get())
+        self.assertIn("garnet ▸ Activation energy ▸ Li+ ▸ Bulk ▸ Experimental", view.caption.get())
 
 
 if __name__ == "__main__":
