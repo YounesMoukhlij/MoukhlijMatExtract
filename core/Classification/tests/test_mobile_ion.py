@@ -1,6 +1,7 @@
 # Classification/tests/test_mobile_ion.py
 """The mobile ions of the classification: each material says the conducting ions its values are of (`mobile_ions`, the
-most values first), and the classification by property has a branch per ion — a Li+ garnet and a Na+ one apart."""
+most values first); each class folder has one folder per ion (garnet/Li/, garnet/Na/, components inside); and the
+classification by property has a branch per ion — a Li+ garnet and a Na+ one apart."""
 
 import json
 import tempfile
@@ -24,12 +25,35 @@ class MaterialTests(unittest.TestCase):
         energies = pd.read_csv(folder / "activation_energy.csv", dtype=str, keep_default_na=False)
         energies["mobile_ion"] = ["Li+", "Na+", "electron"]
         energies.to_csv(folder / "activation_energy.csv", index=False, encoding="utf-8-sig")
+        properties = pd.read_csv(folder / "properties.csv", dtype=str, keep_default_na=False)
+        properties["sentence"] = list(energies["sentence"])  # as the extraction writes it: the value's own sentence
+        properties.to_csv(folder / "properties.csv", index=False, encoding="utf-8-sig")
         classified = classify([read(folder)])
         ions = {m.name: m.row([], [])["mobile_ions"] for m in classified.materials.values()}
         self.assertEqual(ions, {"Li7La3Zr2O12": "Li+ | Na+", "Li6PS5Cl": "no transport value of a conducting ion"})
         write_classes(classified, tmp / "Classification")
         every = pd.read_csv(tmp / "Classification" / "all_materials.csv", dtype=str, keep_default_na=False)
         self.assertIn("mobile_ions", every.columns)
+        # Each class folder has one folder per mobile ion, the database of its values of that ion, components inside.
+        garnet = tmp / "Classification" / "crystal_structure" / "garnet"
+        self.assertEqual(sorted(p.name for p in garnet.iterdir() if p.is_dir()), ["Li", "Na"])
+        na = pd.read_csv(garnet / "Na" / "activation_energy.csv", dtype=str, keep_default_na=False)
+        self.assertEqual(list(na["activation_energy_eV"]), ["0.4"])
+        (material,) = pd.read_csv(garnet / "Na" / "materials.csv", dtype=str, keep_default_na=False).to_dict("records")
+        self.assertEqual((material["material"], material["Ea_min_eV"]), ("Li7La3Zr2O12", "0.4"))  # its Na+ value only
+        self.assertEqual(sorted(p.name for p in (garnet / "Na").iterdir() if p.is_dir()),
+                         ["bulk", "grain_boundary", "total"])
+        properties = pd.read_csv(garnet / "Na" / "properties.csv", dtype=str, keep_default_na=False)
+        self.assertEqual(list(properties["normalized_value"]), ["0.4 eV"])  # not the Li+ value
+        argyrodite = tmp / "Classification" / "crystal_structure" / "argyrodite"
+        self.assertEqual([p.name for p in argyrodite.iterdir() if p.is_dir()], [])  # electrons only: no ion folder
+        summary = pd.read_csv(tmp / "Classification" / "crystal_structure" / "summary.csv", dtype=str,
+                              keep_default_na=False).set_index("crystal_structure")
+        self.assertEqual(summary.loc["garnet", "mobile_ions"], "Li+ 1 | Na+ 1")
+        subs = pd.read_csv(tmp / "Classification" / "crystal_structure" / "activation_energy_by_component.csv",
+                           dtype=str, keep_default_na=False)
+        self.assertEqual(sorted(set(zip(subs["crystal_structure"], subs["mobile_ion"]))),
+                         [("argyrodite", "no conducting ion"), ("garnet", "Li+"), ("garnet", "Na+")])
 
 
 class BranchTests(unittest.TestCase):

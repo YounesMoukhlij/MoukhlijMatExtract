@@ -258,9 +258,10 @@ class DatabaseTests(unittest.TestCase):
             self.assertTrue((self.out / axis / f"{axis}.xlsx").is_file())
         garnet = self.out / "crystal_structure" / "garnet"
         self.assertEqual(sorted(p.name for p in garnet.iterdir()),
-                         ["activation_energy.csv", "bulk", "diffusion_coefficient.csv", "electronic_conductivity.csv",
-                          "grain_boundary", "ionic_conductivity.csv", "materials.csv", "papers.csv", "properties.csv",
-                          "total"])  # its sub-classes: bulk, grain boundary, total
+                         ["Li", "activation_energy.csv", "diffusion_coefficient.csv", "electronic_conductivity.csv",
+                          "ionic_conductivity.csv", "materials.csv", "papers.csv", "properties.csv"])  # its mobile ions
+        self.assertEqual(sorted(p.name for p in (garnet / "Li").iterdir() if p.is_dir()),
+                         ["bulk", "grain_boundary", "total"])  # and in each, its sub-classes: bulk, grain boundary, total
         everything = self.read_csv("all_materials.csv")
         self.assertFalse(any("unclassified" in str(v) for row in everything for v in row.values()))
         halide = next(row for row in everything if row["material"] == "Li3YCl6")
