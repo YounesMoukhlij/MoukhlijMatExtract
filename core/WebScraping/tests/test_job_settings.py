@@ -232,6 +232,21 @@ class WebscrapingSettingsTests(Folder):
         window._save()
         self.assertTrue(load_job(self.path).screen.relevance_score)
 
+    def test_the_papers_the_screening_rejected_can_be_downloaded_too(self):
+        self.saved = []
+        before = load_job(self.path)
+        self.assertFalse(before.screen.approve_rejected)  # off by default
+        window = self.window()
+        self.assertFalse(window.approve_rejected.get())
+        window.approve_rejected.set(True)
+        window._save()
+        after = load_job(self.path)
+        self.assertTrue(after.screen.approve_rejected)
+        self.assertTrue(after.screen.relevance_score)  # the score still decides what is proposed first
+        self.assertEqual(dataclasses.replace(after, screen=dataclasses.replace(after.screen, approve_rejected=False)),
+                         before)
+        self.assertTrue(self.window().approve_rejected.get())
+
     def test_the_search_settings_form_keeps_the_relevance_score_set_meanwhile(self):
         self.saved = []
         form = self.form()  # opened first, still open when the webscraping settings are saved

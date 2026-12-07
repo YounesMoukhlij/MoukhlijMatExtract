@@ -163,6 +163,9 @@ def _words(cfg: ScreenConfig) -> Tuple[List[_Word], List[_Word], List[_Word]]:
             [_word(w) for w in cfg.exclude_words])
 
 
+# The why of a paper the relevance score leaves out and "Download the papers the screening rejected" keeps.
+REJECTED_BUT_KEPT = "rejected by the screening, kept for download (Webscraping settings)"
+
 def _judge(candidate: Candidate, cfg: ScreenConfig, words, elsevier_ok: bool, wiley_ok: bool) -> Dict[str, object]:
     """The score of a paper, why, its flags, how a copy is expected, and the decision proposed for it."""
     topic, prop, exclude = words
@@ -178,16 +181,19 @@ def _judge(candidate: Candidate, cfg: ScreenConfig, words, elsevier_ok: bool, wi
     flags = _flags(candidate, access)
     # The articles filter off: a paper without an abstract cannot be judged fairly on its title, so it is kept.
     unfiltered = not cfg.articles_filter and not candidate.abstract
-    # The relevance score off: worked out and shown, but it decides nothing.
-    words_ok = not cfg.relevance_score or unfiltered or (score >= cfg.min_score and (bool(topic_found) or not topic)
-                                                         and (bool(prop_found) or not prop))
+    # The relevance score off: worked out and shown, but it decides nothing. "Download the papers the screening
+    # rejected" (approve_rejected): it decides, and a paper it leaves out is proposed all the same.
+    scored_in = unfiltered or (score >= cfg.min_score and (bool(topic_found) or not topic)
+                               and (bool(prop_found) or not prop))
+    words_ok = not cfg.relevance_score or cfg.approve_rejected or scored_in
     passes = words_ok and not candidate.is_retracted and (access != "closed" or cfg.propose_closed)
     why = "; ".join(part for part in (
         f"topic: {', '.join(topic_found)}" if topic_found else "",
         f"property: {', '.join(prop_found)}" if prop_found else "",
         f"excluded: {', '.join(exclude_found)}" if exclude_found else "",
         "kept without an abstract (articles filter off)" if unfiltered and cfg.relevance_score else "",
-        "relevance score off: it does not decide" if not cfg.relevance_score else "") if part)
+        "relevance score off: it does not decide" if not cfg.relevance_score else "",
+        REJECTED_BUT_KEPT if cfg.relevance_score and cfg.approve_rejected and not scored_in else "") if part)
     return {"score": float(score), "why": why or "no topic or property word found", "flags": flags, "access": access,
             "decision": YES if passes else NO}
 

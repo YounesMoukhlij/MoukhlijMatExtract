@@ -134,6 +134,9 @@ def pipeline_counts(ledger: Ledger) -> Dict[str, int]:
               "turned_down": count(REJECTED) + count(SCREENED, APPROVED, yes=False),
               "downloaded": count(DOWNLOADED, EXTRACTED), "extracted": count(EXTRACTED),
               "no_copy": count(CLOSED), "to_retry": count(FAILED)}
+    kept = ledger.kept_rejected()  # "Download the papers the screening rejected" (Webscraping settings)
+    counts["kept_rejected"] = sum(kept.values())
+    counts["kept_to_download"] = kept.get(APPROVED, 0)
     counts["scored"] = counts["found"] - counts["not_scored"]
     counts["tried"] = counts["downloaded"] + counts["no_copy"] + counts["to_retry"]
     counts["proposed"] = counts["to_download"] + counts["tried"]
@@ -150,7 +153,9 @@ def pipeline_text(counts: Dict[str, int]) -> str:
                                                     ("no_copy", "with no legal copy")) if c[name]]
     return (f"Whole pipeline: {c['found']:,} papers found → {c['scored']:,} scored"
             + (f" ({c['not_scored']:,} not yet)" if c["not_scored"] else "")
-            + f" → {c['proposed']:,} proposed for download ({c['turned_down']:,} turned down) → {c['tried']:,} tried"
+            + f" → {c['proposed']:,} proposed for download ({c['turned_down']:,} turned down"
+            + (f"; {c['kept_rejected']:,} of those proposed were rejected by the screening and kept for download by the "
+               "Webscraping settings" if c.get("kept_rejected") else "") + f") → {c['tried']:,} tried"
             + f" → {c['downloaded']:,} downloaded{rate} → {c['extracted']:,} extracted."
             + (f" Left: {', '.join(left)}." if left else ""))
 
@@ -621,6 +626,7 @@ class Harvest:
         screening.screen(self.ledger, self.job.screen, elsevier_ok=self.elsevier is not None,
                          approve=approve or not self.job.screen.review, wiley_ok=self.wiley is not None,
                          progress=lambda done, total: self._progress("screen", done, total))
+        self.approve_rejected()  # the search ends: the papers the screening rejected, approved when the job says so
         after = self.ledger.counts()
         if after == before and os.path.exists(self.review_path):
             self.log_pipeline()
@@ -629,6 +635,22 @@ class Harvest:
         waiting = self.ledger.write_review(self.review_path)
         self.log_pipeline()
         return waiting
+
+    def approve_rejected(self) -> int:
+        """"Download the papers the screening rejected" (screen.approve_rejected, Webscraping settings): every paper the
+        screening left out and not downloaded yet is approved for download — those rejected by an earlier search too.
+        A no set by hand, a duplicate, a retracted paper and (unless propose_closed) one no free copy is known for stay
+        out. The decisions typed in the review list are read first, so a no written there by a person stays. Returns
+        how many papers were approved; whoever calls it writes the review list again when there are any."""
+        if not self.job.screen.approve_rejected:
+            return 0
+        if os.path.exists(self.review_path):
+            self.ledger.take_decisions(self.review_path)  # a no typed in the list (not yet read) is a person's no
+        approved = self.ledger.approve_rejected(self.job.screen.propose_closed, screening.REJECTED_BUT_KEPT)
+        if approved:
+            logging.info(f"Webscraping settings: {approved:,} paper(s) the screening rejected approved for download "
+                         "(“Download the papers the screening rejected”).")
+        return approved
 
     def rescreen(self, keep_hand: bool = False) -> Dict[str, int]:
         """Decides again, with the job's screening settings of now, the papers not downloaded yet (screening.rescreen),
@@ -723,6 +745,8 @@ class Harvest:
         decided = self.ledger.apply_decisions(self.review_path)
         logging.info(f"Review list: {decided['approved']} approved, {decided['rejected']} rejected, "
                      f"{decided['waiting']} still waiting for a decision.")
+        if self.approve_rejected():  # the setting turned on since the last search: they are downloaded now
+            self.ledger.write_review(self.review_path)  # its old "no" would otherwise reject them again
         taken = self.taken_in = by_hand.take_in(self.folder, self.ledger, self.hand_list_path)
         if taken:
             logging.info(f"By hand: {taken} PDF(s) of {self.by_hand_folder} taken in, with their source recorded.")

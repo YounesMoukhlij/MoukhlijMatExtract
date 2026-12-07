@@ -5,7 +5,11 @@ The selection criterion (screen.relevance_score) is turned on or off here. On, a
 relevance score S = 2·n_title + n_abstract − 3·n_excluded reaches the minimum score, with a topic word and a property
 word found (screening.py). Off, the score is still worked out and shown, but it decides nothing. The choice is saved
 in the job file, so the terminal (mme-web) and a later session follow it too. Once saved, the web window asks whether
-to decide again the papers scored before and not downloaded (the ones the score skipped, when it is turned off)."""
+to decide again the papers scored before and not downloaded (the ones the score skipped, when it is turned off).
+
+"Download the papers the screening rejected" (screen.approve_rejected) is set here too: the papers the score leaves out
+are approved for download all the same, at the end of every search and when a download starts — those an earlier
+search rejected included (Harvest.approve_rejected)."""
 
 from __future__ import annotations
 
@@ -34,13 +38,14 @@ def open_webscraping_settings(parent: tk.Misc, path: str, on_saved: Callable[[st
     except (OSError, ValueError) as error:
         messagebox.showerror(TITLE, f"{path} cannot be read:\n\n{error}", parent=parent)
         return None
-    return WebscrapingSettings(parent, path, job.screen.relevance_score, job.screen.min_score, on_saved)
+    return WebscrapingSettings(parent, path, job.screen.relevance_score, job.screen.min_score, on_saved,
+                               approve_rejected=job.screen.approve_rejected)
 
 
 class WebscrapingSettings(Dialog):
     def __init__(self, parent: tk.Misc, path: str, relevance_score: bool, min_score: float,
-                 on_saved: Callable[[str], None]):
-        super().__init__(parent, f"{TITLE} — {os.path.basename(path)}", "640x420")
+                 on_saved: Callable[[str], None], approve_rejected: bool = False):
+        super().__init__(parent, f"{TITLE} — {os.path.basename(path)}", "640x580")
         self.path, self._on_saved = path, on_saved
         WrapLabel(self.body, justify="left",
                   text=f"Saved in {os.path.abspath(path)}. The next search and re-screen use them.").pack(fill="x")
@@ -63,6 +68,18 @@ class WebscrapingSettings(Dialog):
                        "Turned on or off, it asks whether to check again the papers scored already and not "
                        "downloaded; “Re-screen with the settings…” does it at any time."
                   ).pack(fill="x", pady=(10, 0))
+
+        ttk.Label(self.body, text="Rejected papers", font=("TkDefaultFont", 12, "bold")).pack(anchor="w", pady=(14, 2))
+        self.approve_rejected = tk.BooleanVar(value=approve_rejected)
+        ttk.Checkbutton(self.body, variable=self.approve_rejected,
+                        text="Download the papers the screening rejected").pack(anchor="w")
+        WrapLabel(self.body, justify="left", foreground=_GREY,
+                  text="At the end of every search, and when “3 · Download” starts, every paper the screening left out "
+                       "is approved for download — those rejected by earlier searches too — and the download takes "
+                       "them. Retracted papers, duplicates, papers no free copy is known for (unless kept in “Search "
+                       "settings…”) and the no you set by hand stay out. With many papers rejected, the download "
+                       "takes long."
+                  ).pack(fill="x", padx=(22, 0), pady=(2, 0))
 
         buttons = ttk.Frame(self.body)
         buttons.pack(fill="x", side="bottom", pady=(12, 0))
@@ -89,7 +106,8 @@ class WebscrapingSettings(Dialog):
             messagebox.showerror(TITLE, f"{self.path} cannot be read:\n\n{error}", parent=self)
             return
         job = dataclasses.replace(job, screen=dataclasses.replace(job.screen,
-                                                                  relevance_score=self.relevance_score.get()))
+                                                                  relevance_score=self.relevance_score.get(),
+                                                                  approve_rejected=self.approve_rejected.get()))
         headings, notes = read_comments(self.path)
         if not write_job(self, self.path, dump_job(job, headings, notes), TITLE):
             return

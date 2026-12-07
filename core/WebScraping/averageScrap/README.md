@@ -239,6 +239,7 @@ otherwise quietly keep its default).
 | `search.max_per_query`, `include_preprints` | How many candidates each source returns for each query (default 200) and whether preprints count |
 | `screen.topic_words`, `property_words`, `exclude_words`, `min_score` | The screening rule above |
 | `screen.relevance_score` | The selection criterion, set in the window's “Webscraping settings…”. `true` (default): a paper is proposed only when its score reaches `min_score` with a topic word and a property word. `false`: the score is still worked out and shown but decides nothing — every paper found is proposed (retracted papers and, without `propose_closed`, papers with no known free copy still are not), and no missing abstract is looked up |
+| `screen.approve_rejected` | “Download the papers the screening rejected”, in the window's “Webscraping settings…”. `false` (default): a paper the score leaves out is not downloaded. `true`: it is approved for download all the same, at the end of every search and when “3 · Download” starts — those rejected by earlier searches too. Retracted papers, duplicates, papers with no known free copy (without `propose_closed`) and a no set by hand stay out |
 | `screen.review` | `false` (as in `sse.yaml`): fetch the proposals straight away — one command does everything. `true` (the default of a job file that does not say): stop after screening so you can review |
 | `screen.propose_closed` | `false` (default): a paper no open copy is known for is not proposed. `true`: it is, and the fetch stage asks every source for a copy; the ones nobody has end as `closed` — your list of papers to get by hand |
 | `fetch.folder`, `sources`, `workers`, `max_pdf_mb` | Where PDFs go (`WebScraping/papers`), the sources and the order they are tried in (default: all of the table below), parallel downloads (3), size cap (60 MB) |
@@ -338,6 +339,22 @@ Candidates tab, or run `mme-web run --rescreen`. Use it after ticking “Also ke
 (`screen.propose_closed`), or after changing the words or the minimum score. A paper whose decision changes becomes a
 new proposal, fetched by the next “3 · Download”. A yes or no set by hand is decided again too; papers downloaded,
 failed or closed, and duplicates, are left as they are.
+
+**Downloading the papers the screening rejected.** Tick “Download the papers the screening rejected” in
+“Webscraping settings…” (`screen.approve_rejected: true`). At the end of every search, and when “3 · Download”
+starts, every paper the screening left out and not downloaded yet is approved for download, including those an
+earlier search rejected, and the download takes them. Their `why` ends with “rejected by the screening, kept for
+download”. A no you set by hand (in the table or typed in the review list), a duplicate, a retracted paper and, without
+`propose_closed`, a paper with no known free copy stay out. Untick it and press “Re-screen with the settings…” to let
+the score decide again for the papers not downloaded yet.
+
+The window says where they are:
+- **“2 · Search does”** ends with “+ download the rejected too (Webscraping settings)”.
+- **The pipeline line** says how many of the papers proposed were rejected by the screening and kept.
+- **“3 · Download”** says it in its first line, “Downloading 73,571 paper(s) (69,973 of them rejected by the screening,
+  kept for download by the Webscraping settings)”, and in the progress of each such paper.
+- **The Candidates tab** marks their state “approved — rejected by the screening, kept for download”, and its filter
+  “Rejected, kept for download” lists them alone.
 
 **The papers a busy service refused, at the end of a download.** A site that answers "too many requests" (HTTP 429)
 is asked less often for the rest of the run: at least 6 s between two requests, doubled at each new 429, up to

@@ -35,8 +35,10 @@ from ..fetch import HAND_LIST, Outcome
 from ..harvest import MAX_ATTEMPTS, SEARCH_STEPS, Harvest
 from ..job import Job, load_job
 from ..resolve import REFUSED_EMAIL, email_advice
-from ..ledger import APPROVED, CLOSED, DOWNLOADED, EXTRACTED, FAILED, NO, REJECTED, SCREENED, YES, Candidate, abstract_basis
+from ..ledger import (APPROVED, APPROVED_BY_SETTING, CLOSED, DOWNLOADED, EXTRACTED, FAILED, NO, REJECTED, SCREENED, YES,
+                      Candidate, abstract_basis)
 from .. import by_hand
+from ..screening import REJECTED_BUT_KEPT
 from .dialogs import CheckDialog, MissedDialog
 from .job_dialog import JobDialog, open_job_settings, when_saved
 
@@ -50,7 +52,7 @@ _EMPTY = "#b3261e"  # no DOI saved yet
 # The steps "2 · Search" shows: Fetch DOIs is its own button, "1 · Fetch DOIs", in the window.
 _GUI_STEPS = tuple(step for step in SEARCH_STEPS if step[0] != "dois")
 _NORMAL_FONT, _BOLD_FONT = ("TkDefaultFont", 11), ("TkDefaultFont", 11, "bold")
-_FILTERS = ("Proposed (yes)", "Not proposed (no)", "Downloaded", "Failed or closed", "All")
+_FILTERS = ("Proposed (yes)", "Not proposed (no)", "Rejected, kept for download", "Downloaded", "Failed or closed", "All")
 _COLUMNS = (("decision", "✓", 30), ("score", "score", 46), ("model", "model", 50), ("access", "access", 60),
             ("state", "state", 300),
             ("year", "year", 46), ("title", "title", 330), ("journal", "journal", 150), ("flags", "flags", 150))
@@ -72,6 +74,8 @@ def _state(c: Candidate) -> str:
     if c.status in (FAILED, CLOSED):  # why, in plain words (the details of a row keep the full error)
         tries = f" ({c.attempts}/{MAX_ATTEMPTS} tries)" if c.status == FAILED and c.attempts else ""
         return f"not downloaded{tries} — {by_hand.reason_of(c).lower()}"
+    if c.status == APPROVED and c.decided_by == APPROVED_BY_SETTING:
+        return "approved — rejected by the screening, kept for download (Webscraping settings)"
     return {SCREENED: "to review", APPROVED: "approved", REJECTED: "rejected"}.get(c.status, c.status)
 
 
@@ -94,6 +98,8 @@ def _shown(c: Candidate, wanted: str, text: str) -> bool:
         return c.decision == YES
     if wanted == "Not proposed (no)":
         return c.decision == NO
+    if wanted == "Rejected, kept for download":  # "Download the papers the screening rejected" (Webscraping settings)
+        return c.decided_by == APPROVED_BY_SETTING
     return True
 
 
@@ -398,8 +404,10 @@ class WebPanel(Pausable, ttk.LabelFrame):
                             "check": "② Check the new papers and the saved DOIs",
                             "snowball": "③ Citations of the papers kept" if search.snowball
                             else "③ Citations: off (job settings)",
-                            "screen": "④ Score and propose" if self.job.screen.relevance_score
-                            else "④ Propose (relevance score off)"}
+                            "screen": ("④ Score and propose" if self.job.screen.relevance_score
+                                       else "④ Propose (relevance score off)")
+                            + (" + download the rejected too (Webscraping settings)"
+                               if self.job.screen.approve_rejected else "")}
         self._show_step(None, done=False)
         self._buttons()
         if not os.path.exists(os.path.join(self.job.fetch.folder, "ledger.sqlite")):
@@ -533,14 +541,29 @@ class WebPanel(Pausable, ttk.LabelFrame):
 
     def _webscraping_saved(self, path: str) -> None:
         was = self.job.screen.relevance_score if self.job is not None else None
+        approving_before = self.job is not None and self.job.screen.approve_rejected
         self.load_job()
         on = self.job is not None and self.job.screen.relevance_score
+        approving = self.job is not None and self.job.screen.approve_rejected
         self.status.set(("Relevance score on: papers are proposed by their score." if on else
                          "Relevance score off: every paper found is proposed.")
-                        + " Papers scored already change with “Re-screen with the settings…”.")
+                        + " Papers scored already change with “Re-screen with the settings…”."
+                        + (" " + self._approving_text() if approving and not approving_before else ""))
         self.activity.write(f"--- Selection criterion (relevance score) {'on' if on else 'off'}.")
+        if approving != approving_before:
+            self.activity.write(f"--- Download the papers the screening rejected: {'on' if approving else 'off'}.")
         if was is not None and was != on:  # once the settings window is closed: the question over this one
             self.after_idle(self._offer_rescreen)
+
+    def _approving_text(self) -> str:
+        """What “Download the papers the screening rejected”, just turned on, will approve: how many, and when."""
+        try:
+            rejected = self.harvest.ledger.waiting_on_the_score(NO, self.job.screen.propose_closed) \
+                if self.harvest is not None else 0
+        except Exception:  # the list cannot be read now: said without the number
+            rejected = 0
+        many = f"{rejected:,} paper(s) the screening rejected are" if rejected else "The papers the screening rejected are"
+        return f"{many} approved at the end of the next search, or when “3 · Download” starts, and then downloaded."
 
     def _offer_rescreen(self) -> None:
         """The relevance score just turned off (or on): the papers scored before it, and not downloaded yet, still
@@ -1164,6 +1187,17 @@ class WebPanel(Pausable, ttk.LabelFrame):
         if self.job is None or self.running() or not self._home_ok("The download"):
             return
         harvest = self._harvest()
+        kept_now = 0
+        if self.job.screen.approve_rejected:  # Webscraping settings: the rejected papers are downloaded too
+            self.status.set("Approving the papers the screening rejected (Webscraping settings) …")
+            self.update_idletasks()
+            # The review list is written from the ledger just below: a decision typed in it was read when the job
+            # was opened, so it is not read again here (tens of megabytes).
+            kept_now = harvest.ledger.approve_rejected(self.job.screen.propose_closed, REJECTED_BUT_KEPT)
+            if kept_now:
+                self.activity.write(f"--- Webscraping settings: {kept_now:,} paper(s) the screening rejected approved "
+                                    "for download (“Download the papers the screening rejected”).")
+                chained = False  # the table no longer shows them as they are now
         candidates = list(self._candidates.values()) if chained and self._candidates else harvest.ledger.all()
         # What the fetch will take: every paper marked yes that is not fetched yet, and the failed ones that have tries left.
         wanted = [c for c in candidates if (c.status in _REVIEWABLE and c.decision == YES)
@@ -1195,7 +1229,10 @@ class WebPanel(Pausable, ttk.LabelFrame):
         harvest.ledger.write_review(harvest.review_path)
         self._total, self._done = (min(limit, len(wanted)) if limit is not None else len(wanted)), 0
         self.progress.configure(mode="determinate", maximum=max(self._total, 1), value=0)
-        what = f"{self._total} paper(s)" + (f" and the {hand} PDF(s) of the by_hand folder" if hand else "")
+        kept = sum(1 for c in wanted if c.decided_by == APPROVED_BY_SETTING)
+        what = f"{self._total:,} paper(s)" + (f" ({kept:,} of them rejected by the screening, kept for download by the "
+                                             "Webscraping settings)" if kept else "") \
+            + (f" and the {hand} PDF(s) of the by_hand folder" if hand else "")
         self.status.set(f"Downloading {what} …")
         self.activity.write(f"--- Download of {what} into {self.job.fetch.folder}")
         self.book.select(self.activity)
@@ -1293,10 +1330,13 @@ class WebPanel(Pausable, ttk.LabelFrame):
         open_once("browser-helper", "The browser helper", self, lambda: BrowserHelperDialog(self, self, rows))
 
     def _paper_fetched(self, key: str, outcome: Outcome, done: int, total: int) -> None:
+        candidate = self.harvest.ledger.get(key) if self.harvest is not None else None
         if self.tracker is not None and "download" in self.tracker.phases:
             got = "downloaded" if outcome.status == DOWNLOADED else outcome.status
+            kept = candidate is not None and candidate.decided_by == APPROVED_BY_SETTING
             self.tracker.update("download", done, total, f"{key}: {got}" + (f" via {outcome.service}" if
-                                                                           outcome.service and got == "downloaded" else ""))
+                                                                           outcome.service and got == "downloaded" else "")
+                                + (" · rejected by the screening, kept (Webscraping settings)" if kept else ""))
             show_fraction(self.progress, self.tracker)
             self.show_status(self.tracker.line())
         else:
@@ -1304,7 +1344,6 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self.show_status(f"Downloading — {done:,} of {total:,} papers" + self._pace.left("download", done, total))
         refused = bool(outcome.refused) and outcome.status != DOWNLOADED
         # The line of the paper is the engine's own ("[3/40] downloaded: … via osti"), shown in the Activity tab.
-        candidate = self.harvest.ledger.get(key) if self.harvest is not None else None
         if refused:
             pass  # not an answer: neither got nor missed
         elif outcome.status == DOWNLOADED:
