@@ -44,8 +44,11 @@ ENV_SETTINGS = (
     ("BASE_ACCESS", "BASE: write yes once BASE has registered your network's IP address", False),
     ("MP_API_KEY", "Materials Project API key (computed data of the ranked materials: mme-rank --materials-project)",
      True),
+    ("MPDS_API_KEY", "MPDS API key (the Pauling File, the data of Pearson's Crystal Data: a subscription)", True),
+    ("ICSD_LOGIN", "ICSD API login (an ICSD licence with the API agreement of FIZ Karlsruhe)", True),
+    ("ICSD_PASSWORD", "ICSD API password", True),
 )
-# Where each key is had — all of them free.
+# Where each key is had — free, unless a line says otherwise.
 KEY_SIGNUP = {
     "ELSEVIER_API_KEY": "https://dev.elsevier.com/ → I want an API key (create it on your university's network)",
     "WILEY_TDM_TOKEN": "https://onlinelibrary.wiley.com/library-info/resources/text-and-datamining",
@@ -60,6 +63,11 @@ KEY_SIGNUP = {
                       "institution's subscription, or a non-commercial trial)",
     "DIMENSIONS_API_KEY": "https://www.dimensions.ai/scientometric-research/ → apply (free for non-commercial research)",
     "MP_API_KEY": "https://next-gen.materialsproject.org/api → log in (free), the key is on that page",
+    # Not free: through a subscription or a licence of your institution.
+    "MPDS_API_KEY": "https://mpds.io/developer → an MPDS subscription (your institution's, or your own); the key is "
+                    "on your account page",
+    "ICSD_LOGIN": "https://icsd.products.fiz-karlsruhe.de/en/products/icsd-products → the ICSD API service: an ICSD "
+                  "licence and the API agreement your institution concludes with FIZ Karlsruhe",
     "BASE_ACCESS": "https://www.base-search.net/about/en/contact.php → ask BASE to register your IP address for "
                    "non-commercial research, then write yes",
 }
@@ -114,6 +122,17 @@ KEY_GROUPS = (
     KeyGroup("Materials Project", "Not a source of papers: the ranking's computed data. With a key, mme-rank "
              "--materials-project writes each ranked material beside its Materials Project entry (stability, band gap, "
              "space group, link).", (("MP_API_KEY", "API key"),), KEY_SIGNUP["MP_API_KEY"]),
+    KeyGroup("MPDS (Pearson's Crystal Data)", "Not a source of papers: measured crystal structures for the "
+             "classification. With the key of an MPDS subscription, the Materials Project check of 4 · Classification "
+             "also asks the Pauling File — the data of Pearson's Crystal Data — for the materials Materials Project "
+             "leaves without a crystal family, and names their structure type (their prototype).",
+             (("MPDS_API_KEY", "API key"),), KEY_SIGNUP["MPDS_API_KEY"]),
+    KeyGroup("ICSD (FIZ Karlsruhe)", "Not a source of papers: measured crystal structures for the classification. "
+             "With an ICSD licence and its API agreement, the Materials Project check of 4 · Classification also asks "
+             "the ICSD for the materials Materials Project leaves without a crystal family. Without the API, CIF files "
+             "exported from ICSD Web (or from SpringerMaterials, Pearson's Crystal Data …) can be put in "
+             "Classification/structures/ instead.",
+             (("ICSD_LOGIN", "API login"), ("ICSD_PASSWORD", "API password")), KEY_SIGNUP["ICSD_LOGIN"]),
 )
 # Where candidates are searched for (WebScraping/sources/ says what each one is). Those that need a
 # key are skipped, with a line saying so, until the key is in ~/MoukhlijMatExtract/.env.

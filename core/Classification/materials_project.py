@@ -76,9 +76,10 @@ NO_ENTRY = "no observed structure in Materials Project"
 NOT_LOOKED_UP = "doped, non-stoichiometric or no plain formula: not looked up"
 NOT_ASKED = "not asked"
 WITH_FAMILY = (AGREES, DIFFERS, MP_ONLY, STATED_STATE)  # the checks of a material that has a family in Materials Project
-ADDED_COLUMNS = ("mp_family", "mp_check", "mp_id", "mp_space_group", "icsd_ids")
+ADDED_COLUMNS = ("mp_family", "mp_check", "mp_id", "mp_space_group", "icsd_ids", "mp_structure_type")
 COLUMNS = ("material", "material_key", "formula", "crystal_structure", "mp_family", "mp_check", "mp_like", "mp_id",
-           "mp_url", "mp_space_group", "icsd_ids", "energy_above_hull_eV", "rivals", "parent", "source")
+           "mp_url", "mp_space_group", "icsd_ids", "energy_above_hull_eV", "rivals", "parent", "source",
+           "structure_type")
 # A family found here goes into the classification for a material its papers give none (database.classify): its
 # basis starts with this, and a doped variant of it takes it as it takes any family of its analogues.
 OBSERVED = "observed structure"
@@ -351,8 +352,10 @@ class Verdict:
     above_hull: Optional[float] = None
     rivals: str = ""
     parent: str = ""         # the compound whose structure was used, when it is not the material's own formula
-    source: str = ""         # the database it comes from: Materials Project, COD …
+    source: str = ""         # the database it comes from: Materials Project, COD, ICSD, MPDS, your CIF files …
     url: str = ""
+    structure_type: str = ""  # the name of its structure type: the database's own (MPDS prototype, ICSD structure
+                              # type, a CIF file's), else the AFLOW prototype it matches (prototypes)
 
 
 def check_text(crystal_structure: str, verdict: Verdict) -> str:
@@ -398,6 +401,41 @@ def judge(formula: str, entries: List[dict], structures: Dict[str, Optional[dict
         return verdict
     verdict.family, verdict.like = family, like
     return verdict
+
+
+# ------------------------------------------------------------------------------------------ naming the rest
+_MATCHER = []
+
+
+def prototype_name(structure) -> str:
+    """The AFLOW prototype a structure matches, offline (pymatgen's library of AFLOW prototypes, compared as a
+    framework, whatever its elements): "Corundum (D5_1, A2B3_hR10_167_c_e)"; "" when it matches none. It names the
+    structure type of what is of none of the families — it never gives a family."""
+    import warnings
+    try:
+        from pymatgen.analysis.prototypes import AflowPrototypeMatcher
+        if not _MATCHER:
+            _MATCHER.append(AflowPrototypeMatcher())
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            matches = _MATCHER[0].get_prototypes(structure) or []
+    except Exception as error:  # a structure the matcher cannot handle: no name
+        logging.debug(f"AFLOW prototypes: {error}")
+        return ""
+    if not matches:
+        return ""
+    tags = matches[0].get("tags", {})
+    label = tags.get("mineral") or tags.get("pearson", "")
+    extra = ", ".join(x for x in (tags.get("strukturbericht"), tags.get("aflow")) if x and x != "None")
+    return f"{label} ({extra})" if extra else label
+
+
+def named(cache: dict, key: str, structure) -> str:
+    """prototype_name, kept in the check's cache under `key` (an entry's id)."""
+    names = cache.setdefault("prototypes", {})
+    if key not in names:
+        names[key] = prototype_name(structure) if structure is not None else ""
+    return names[key]
 
 
 # ------------------------------------------------------------------------------------------------ the parents
@@ -534,11 +572,11 @@ def check(materials: List[Dict[str, str]], lookup: Lookup,
             if parent and parent != formulas.get(key):
                 parents[key] = parent
                 break
-    named = set(parents.values())
+    parent_names = set(parents.values())
     for system_entries in systems.values():  # the parents' entries, as those of a formula (copies: the cache's stay)
         for entry in system_entries:
             name = _canonical(entry.get("formula_pretty") or "")
-            if name in named:
+            if name in parent_names:
                 have = entries[name] = list(entries.get(name, []))
                 if entry["material_id"] not in {e["material_id"] for e in have}:
                     have.append(entry)
@@ -550,10 +588,14 @@ def check(materials: List[Dict[str, str]], lookup: Lookup,
         say("structures", min(start + 250, len(wanted)), len(wanted))
         lookup.save()
     verdicts: Dict[str, Verdict] = {}
+    cache = getattr(lookup, "cache", {})
     for index, name in enumerate(judged):
-        verdicts[name] = judge(name, entries.get(name, []), structures, families)
-        if verdicts[name].mp_id:
-            verdicts[name].source, verdicts[name].url = MP_SOURCE, PAGE + verdicts[name].mp_id
+        verdicts[name] = verdict = judge(name, entries.get(name, []), structures, families)
+        if verdict.mp_id:
+            verdict.source, verdict.url = MP_SOURCE, PAGE + verdict.mp_id
+            if not verdict.family and structures.get(verdict.mp_id):  # of none of the families: its type named
+                from pymatgen.core import Structure
+                verdict.structure_type = named(cache, verdict.mp_id, Structure.from_dict(structures[verdict.mp_id]))
         if index % 25 == 0:
             say("comparing", index, len(judged))
     found: Dict[str, Verdict] = {}
@@ -580,7 +622,8 @@ def check(materials: List[Dict[str, str]], lookup: Lookup,
                      "mp_like": verdict.like, "mp_id": verdict.mp_id, "mp_url": verdict.url,
                      "mp_space_group": verdict.space_group, "icsd_ids": verdict.icsd,
                      "energy_above_hull_eV": "" if verdict.above_hull is None else f"{verdict.above_hull:.4f}",
-                     "rivals": verdict.rivals, "parent": verdict.parent, "source": verdict.source})
+                     "rivals": verdict.rivals, "parent": verdict.parent, "source": verdict.source,
+                     "structure_type": verdict.structure_type})
     return rows
 
 
@@ -599,23 +642,31 @@ def _write(path: Path, columns: Iterable[str], rows: List[Dict[str, object]]) ->
 
 
 def identified(out_dir: Optional[Path]) -> Dict[str, Tuple[str, str]]:
-    """material_key → (family, basis): the families the last check found in an observed structure, for the
-    classification (database.classify gives them to the materials its papers give no family)."""
+    """material_key → (family, basis): what the last check found in a measured structure, for the classification —
+    the family, given to the materials its papers give none (database.classify), or "" when the structure is of none
+    of the families, which still tells a crystalline material (its nature)."""
     path = Path(out_dir) / FILE if out_dir else None
     if path is None or not path.exists():
         return {}
     found = {}
     for row in _read(path):
         family = row.get("mp_family", "")
-        if not family:
+        if not family and not row.get("mp_id"):
             continue
         where = row.get("source") or MP_SOURCE
         ids = ", ".join(x for x in (row.get("mp_id", ""), row.get("mp_space_group", "")) if x)
-        basis = f"{OBSERVED}: {family} in {where}" + (f" ({ids})" if ids else "")
+        basis = f"{OBSERVED}: {family or 'of none of the families'} in {where}" + (f" ({ids})" if ids else "")
+        if row.get("structure_type"):
+            basis += f", structure type {row['structure_type']}"
         if row.get("parent"):
-            basis += f", that of its parent compound {row['parent']}"
+            basis += f", measured on {row['parent']}"
         found[row.get("material_key", "")] = (family, basis)
     return found
+
+
+def families_found(out_dir: Optional[Path]) -> Dict[str, Tuple[str, str]]:
+    """identified(), the entries with a family only."""
+    return {key: value for key, value in identified(out_dir).items() if value[0]}
 
 
 def pending(out_dir: Path) -> int:
@@ -623,7 +674,7 @@ def pending(out_dir: Path) -> int:
     the last check found: a family found for a material classified without one, or a family taken from an earlier
     check that this one no longer gives the same. 0: the classes already hold what the check found."""
     every = Path(out_dir) / "all_materials.csv"
-    found = identified(out_dir)
+    found = families_found(out_dir)
     if not every.exists():
         return 0
     from .classify import NO_FAMILY
@@ -670,7 +721,7 @@ def merge(out_dir: Path) -> int:
         said = MP_ONLY if verdict.family and _given_here(row) else check_text(row.get("crystal_structure", ""), verdict)
         row.update({"mp_family": verdict.family, "mp_check": said,
                     "mp_id": mine.get("mp_id", ""), "mp_space_group": mine.get("mp_space_group", ""),
-                    "icsd_ids": mine.get("icsd_ids", "")})
+                    "icsd_ids": mine.get("icsd_ids", ""), "mp_structure_type": mine.get("structure_type", "")})
         with_family += bool(verdict.family)
     _write(every, columns, rows)
     return with_family
@@ -742,8 +793,10 @@ def run(out_dir: Path, client=None, key: Optional[str] = None,
         from WebScraping.averageScrap.http import PoliteClient
         client = PoliteClient(os.environ.get("MME_EMAIL", ""))
     lookup = Lookup(client, key, out_dir / CACHE)
-    from .optimade import Others  # the other databases (COD), for what Materials Project leaves without a family
-    others = Others(client, lookup.cache, lookup.save, providers) if providers != {} else None
+    # The other databases — your CIF files, ICSD, MPDS (with their licences), COD — for what Materials Project leaves
+    # without a family.
+    from .sources import Sources, available
+    others = Sources(available(client, lookup.cache, out_dir, providers), lookup.save, lookup.cache)
     try:
         rows = check(_read(every), lookup, progress, others)
     finally:

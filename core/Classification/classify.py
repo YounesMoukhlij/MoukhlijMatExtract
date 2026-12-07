@@ -275,6 +275,35 @@ def chemical_family(amounts: dict[str, float | str], formula: str) -> tuple[str,
 # One material, from all its rows
 # ---------------------------------------------------------------------------
 _STATE_CLASSES = {"amorphous", "glass-ceramic"}
+# A formula with open shares — a variable x, y, z or δ beside an element or a number (Li3+xGexP1-xO4) — names a series
+# of compositions; one that joins compounds with a dash (Li4SiO4-Li3PO4, 30Li2O-20TiO2-30P2O5) a mixture. "F-doped
+# …" is neither.
+
+
+def _has_variable(name: str) -> bool:
+    """Whether a formula has an open share: a variable x, y, z or δ that is no part of an element symbol (Dy, Yb are
+    elements; Li3+xGexP1-xO4, xLi2S-(100-x)P2S5 have variables), right after an element, a number, a sign or a bracket,
+    and not inside a word ("oxide")."""
+    from pymatgen.core import Element
+    index, previous = 0, ""
+    while index < len(name):
+        char = name[index]
+        if char.isupper():
+            pair = name[index:index + 2]
+            size = 2 if len(pair) == 2 and pair[1].islower() and Element.is_valid_symbol(pair) else 1
+            valid = size == 2 or Element.is_valid_symbol(char)
+            index, previous = index + size, "symbol" if valid else "word"
+            continue
+        if char in "xyzδ" and previous in ("", "symbol", "number", "sign") \
+                and not (index + 1 < len(name) and name[index + 1].isalpha() and name[index + 1].islower()):
+            return True
+        previous = ("number" if char.isdigit() or char == "." else "sign" if char in "+-−()[]" else
+                    "" if char.isspace() else "word")
+        index += 1
+    return False
+
+
+_MIXTURE = re.compile(r"[A-Za-z0-9)\]]\s*[-–·]\s*\(?\d*(?:\.\d+)?\s*[A-Z](?![a-z]*-doped)")
 # What classified a material well enough for it to stand as an analogue of another: its composition,
 # what most of its papers state, or a prototype — not a type few papers state, nor a state.
 # "observed structure": the family of its measured structure in Materials Project or COD (materials_project.py)
@@ -394,6 +423,9 @@ class Material:
     prototypes: Counter = field(default_factory=Counter)  # types named after a compound: stated or known
     structure_type: str = UNCLASSIFIED
     structure_type_basis: str = ""
+    # A measured structure of it (or of its parent compound) in a structure database, even of none of the families:
+    # what it says (materials_project.identified), "" when none was found. It tells a crystalline material.
+    observed: str = ""
     family: str = UNCLASSIFIED
     compound_class: str = ""
     # The conducting ions its transport values are of (LocalExtraction.species.conducting_ion), with how many values each.
@@ -463,6 +495,39 @@ class Material:
             self.structure_type = label
             self.structure_type_basis = f"stated by only {len(papers)} of the {len(self.papers)} paper(s) of this material"
 
+    def nature(self) -> tuple[str, str]:
+        """What kind of solid it is, and how that is known: crystalline, amorphous or glass, glass-ceramic (as its
+        papers state), a metal or alloy, a hybrid organic-inorganic or molecular compound, a solid-solution series
+        (Li3+xGexP1-xO4) or a mixture of compounds (Li4SiO4-Li3PO4, 30Li2O-20TiO2-…-30P2O5) — else not known.
+        What its papers state comes first; a crystal family, a stated crystal system or space group, or a measured
+        structure in a database (Materials Project, COD …) makes it crystalline."""
+        label, basis = self.structure_type, self.structure_type_basis
+        if label in _STATE_CLASSES:
+            return ("glass-ceramic" if label == "glass-ceramic" else "amorphous or glass"), basis
+        if label not in (UNCLASSIFIED, NO_FAMILY):
+            return "crystalline", f"its crystal family, {label}: {basis}"
+        if self.systems or self.space_groups:
+            stated = [*(label for label, _ in self.systems.most_common()), *(g for g, _ in self.space_groups.most_common())]
+            return "crystalline", f"its papers state a crystal system or space group ({', '.join(stated[:3])})"
+        if self.observed:
+            return "crystalline", self.observed
+        if self.family == "element_or_alloy":
+            return "metal or alloy", "an element or an intermetallic, by its composition"
+        numbers = _amounts(self.amounts)
+        if "C" in numbers and "H" in numbers:
+            return "hybrid organic-inorganic or molecular", "carbon and hydrogen in its composition (an organic part)"
+        name = self.name
+        if has_open_shares(self.amounts) or _has_variable(name):
+            return "solid-solution series", f"its formula has open shares ({name}): a series of compositions"
+        if _MIXTURE.search(name):
+            return "mixture of compounds", f"its formula joins compounds ({name}): a composite, a glass system or " \
+                                           "a mixture"
+        if self.states:
+            label, papers = max(self.states.items(), key=lambda item: (len(item[1]), item[0]))
+            return ("glass-ceramic" if label == "glass-ceramic" else "amorphous or glass"), \
+                f"stated by only {len(papers)} of the {len(self.papers)} paper(s) of this material"
+        return "not known", "its papers state neither a structure nor a state, and no measured structure was found"
+
     def kind(self) -> str:
         """Its composition type, "A3MX6 halide"."""
         found = composition_type(self.amounts)
@@ -498,6 +563,7 @@ class Material:
             return " | ".join(label for label, _ in counter.most_common()) or "none stated by its papers"
 
         energies, conductivities = sorted(energies), sorted(conductivities)
+        nature = self.nature()
         components: dict[str, object] = {}
         for component in COMPONENTS:
             values = sorted((by_component or {}).get(component, []))
@@ -510,6 +576,8 @@ class Material:
             "crystal_structure": self.structure_type,
             "crystal_structure_basis": self.structure_type_basis,
             "structure_types_stated": self.votes() or "none stated by its papers",
+            "nature": nature[0],
+            "nature_basis": nature[1],
             "composition_type": self.kind(),
             "structure_family": self.family,
             "compound_class": self.compound_class or self.family,

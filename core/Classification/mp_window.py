@@ -22,7 +22,7 @@ from LocalExtraction.gui.widgets import Table, WrapLabel, open_path
 from . import materials_project as mp
 
 TITLE = "Materials Project check"
-START = "▶  Start the check (Materials Project, then COD)"
+START = "▶  Start the check"
 # How far a check is, by its phase: (where the phase starts, where it ends) on the bar.
 PHASES = {"references": (0.0, 0.05), "entries": (0.05, 0.25), "parents": (0.25, 0.40), "structures": (0.40, 0.70),
           "comparing": (0.70, 0.80), "others": (0.80, 1.0)}
@@ -30,12 +30,21 @@ WORDS = {"references": "Materials Project: the reference structures",
          "entries": "Materials Project: the entries of each composition",
          "parents": "Materials Project: the parent compounds of the doped compositions",
          "structures": "Materials Project: their observed structures", "comparing": "comparing the structures",
-         "others": "COD (OPTIMADE): what Materials Project left without a family"}
+         "others": "your CIF files, ICSD, MPDS, COD: what Materials Project left without a family"}
 # The checks that need a look first in the table: those that say the classification may be wrong.
 ORDER = {mp.DIFFERS: 0, mp.MP_ONLY: 1, mp.STATED_STATE: 2, mp.AGREES: 3}
 COLUMNS = [("material", "Material", 170), ("crystal_structure", "Family (papers)", 150),
            ("mp_family", "Family (databases)", 130), ("mp_check", "Check", 210), ("parent", "Parent compound", 130),
-           ("source", "Database", 120), ("mp_id", "Entry", 110), ("mp_space_group", "Space group", 90)]
+           ("source", "Database", 130), ("mp_id", "Entry", 110), ("structure_type", "Structure type", 200),
+           ("mp_space_group", "Space group", 90)]
+README = """Your own CIF files, for the Materials Project check of 4 · Classification.
+
+Put here CIF files of measured structures you are allowed to use: exported from a database your institution has a
+licence for (ICSD Web, SpringerMaterials, Pearson's Crystal Data …) or from anywhere else. One folder per database,
+named after it — ICSD/, SpringerMaterials/, Pearson/ … —: that name is the source each structure is said to come from.
+
+The check reads them for the materials Materials Project leaves without a crystal family. They stay on this computer.
+"""
 
 
 class MaterialsProjectWindow(Dialog):
@@ -57,6 +66,7 @@ class MaterialsProjectWindow(Dialog):
         self.start_button.pack(side="left")
         self.open_button = ttk.Button(buttons, text=f"Open {mp.FILE}", command=self._open_file)
         self.open_button.pack(side="left", padx=(6, 0))
+        ttk.Button(buttons, text="Your CIF files…", command=self._open_structures).pack(side="left", padx=(6, 0))
         ttk.Button(buttons, text="Close", command=self.destroy).pack(side="right")
         progress = ttk.Frame(body)
         progress.pack(side="bottom", fill="x", pady=(8, 0))
@@ -66,10 +76,13 @@ class MaterialsProjectWindow(Dialog):
         self.step.pack(anchor="w", pady=(2, 0))
         WrapLabel(body, text="The family of each material from its experimentally observed structure: in Materials "
                              "Project — its own entry, or that of its parent compound for a doped composition "
-                             "(Li6.4La3Zr1.4Ta0.6O12 → Li7La3Zr2O12) — else in COD, through OPTIMADE. A material its "
-                             "papers give no family is classified with it; a family the papers give is kept.",
-                  foreground="#8c8c8c").pack(fill="x")
+                             "(Li6.4La3Zr1.4Ta0.6O12 → Li7La3Zr2O12) — else in your CIF files, ICSD and MPDS (with "
+                             "your licence) and COD. A material its papers give no family is classified with it; a "
+                             "family the papers give is kept. What is of none of the families gets the name of its "
+                             "structure type.", foreground="#8c8c8c").pack(fill="x")
 
+        self.sources_line = WrapLabel(body)
+        self.sources_line.pack(fill="x", pady=(6, 0))
         last = ttk.LabelFrame(body, text="The checks done before", padding=(10, 6))
         last.pack(fill="both", expand=True, pady=(8, 0))
         self.when = ttk.Label(last, font=("TkDefaultFont", 12, "bold"))
@@ -90,6 +103,10 @@ class MaterialsProjectWindow(Dialog):
         folder = self._folder()
         found = mp.history(folder)
         self.found = found
+        try:
+            self.sources_line.configure(text=self._databases())
+        except Exception as error:  # what the window says of the databases never keeps it from opening
+            self.sources_line.configure(text=f"(The databases could not be listed: {error})")
         if found.when is None:
             self.when.configure(text="No check yet" + ("" if found.total else ": classify first"))
             self.since.configure(text=(f"{found.total:,} materials in the classification ({folder}); none asked yet."
@@ -132,6 +149,35 @@ class MaterialsProjectWindow(Dialog):
     def _open_row(self, identifier: str) -> None:
         if identifier in self._urls:
             webbrowser.open(self._urls[identifier])
+
+    def _databases(self) -> str:
+        """Which databases a check asks, and what the others need."""
+        import os
+        from WebScraping.averageScrap.job import load_env
+        from .sources import STRUCTURES_FOLDER, CifFolder, Icsd, Mpds
+        load_env()
+        asked, waiting = ["Materials Project" if os.environ.get(mp.KEY, "").strip() else None], []
+        if asked[0] is None:
+            asked, waiting = [], ["Materials Project (its free key: API keys… of 2 · Web scraping)"]
+        cifs = CifFolder({}, self._folder() / STRUCTURES_FOLDER).count()
+        (asked if cifs else waiting).append(f"your CIF files ({cifs:,})" if cifs else
+                                            "your CIF files (none in Classification/structures/)")
+        for source in (Icsd({}, None), Mpds({}, None)):
+            (asked if source.ready() else waiting).append(source.name if source.ready() else
+                                                          f"{source.name} ({source.needs})")
+        from .optimade import PROVIDERS
+        asked += list(PROVIDERS)
+        return "Asked: " + ", ".join(asked) + "." + (" Not asked: " + "; ".join(waiting) + "." if waiting else "")
+
+    def _open_structures(self) -> None:
+        """The folder of your own CIF files, made with a note on what to put in it."""
+        from .sources import STRUCTURES_FOLDER
+        folder = self._folder() / STRUCTURES_FOLDER
+        folder.mkdir(parents=True, exist_ok=True)
+        note = folder / "README.txt"
+        if not note.exists():
+            note.write_text(README, encoding="utf-8")
+        open_path(str(folder))
 
     def _open_file(self) -> None:
         path = self._folder() / mp.FILE

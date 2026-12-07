@@ -271,7 +271,7 @@ class RunTests(unittest.TestCase):
         self.assertEqual(counts, {mp.AGREES: 1, mp.MP_ONLY: 1, mp.DIFFERS: 1})
         every = self.read()
         header = list(next(iter(every.values())))
-        self.assertEqual(header[header.index("crystal_structure") + 1:][:5], list(mp.ADDED_COLUMNS))
+        self.assertEqual(header[header.index("crystal_structure") + 1:][:len(mp.ADDED_COLUMNS)], list(mp.ADDED_COLUMNS))
         self.assertEqual(every["LaAlO3"]["crystal_structure"], "garnet")  # the classification's family is kept
         self.assertEqual((every["LaAlO3"]["mp_family"], every["LaAlO3"]["mp_check"]), ("perovskite", mp.DIFFERS))
         self.assertEqual(self.read(mp.FILE)["GaAs"]["mp_family"], "zinc-blende")

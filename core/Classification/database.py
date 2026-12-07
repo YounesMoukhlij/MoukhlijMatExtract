@@ -120,8 +120,11 @@ def classify(sources: list[Source], identified: dict[str, tuple[str, str]] | Non
                     materials[key].mobile_ions[ion] += 1
     for material in materials.values():
         material.classify()
-        if material.structure_type == UNCLASSIFIED and identified and material.key in identified:
-            material.structure_type, material.structure_type_basis = identified[material.key]
+        if identified and material.key in identified:
+            family, basis = identified[material.key]
+            material.observed = basis  # a measured structure: a crystalline material (its nature)
+            if family and material.structure_type == UNCLASSIFIED:
+                material.structure_type, material.structure_type_basis = family, basis
     classify_the_rest(list(materials.values()))
     return Classified(materials, link, sources)
 

@@ -8,6 +8,24 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **Classification: more structure databases, licensed ones with your licence.** After Materials Project, the check
+  now asks, in this order: **your own CIF files** in `Classification/structures/` (one folder per database:
+  `ICSD/`, `SpringerMaterials/`, `Pearson/` …; the way in for SpringerMaterials, which has no programming
+  interface, and for CIF files exported from ICSD Web or Pearson's Crystal Data); **ICSD** through its API, with an
+  ICSD licence and its API agreement (`ICSD_LOGIN`, `ICSD_PASSWORD`); **MPDS** — the Pauling File, the data of
+  Pearson's Crystal Data — with the key of a subscription (`MPDS_API_KEY`); then **COD** through OPTIMADE. A database
+  without its key, licence or files is not asked, and the window says what it needs; the two new cards are in the
+  API keys window. Sites shared by several elements are read as the element that fills most of each.
+  (`Classification/sources.py`)
+- **Classification: the structure type named.** Each structure found gets the name of its structure type: the
+  database's own (MPDS prototype, ICSD structure type, a CIF file's), else — for a structure of none of the families —
+  the AFLOW prototype it matches, offline (pymatgen's library: Corundum, Ilmenite, CsCl-type B2 …). The name never
+  gives a family. New columns: `structure_type` in materials_project.csv, `mp_structure_type` in all_materials.csv.
+- **Classification: the nature of each material.** New columns `nature` and `nature_basis`: crystalline (a crystal
+  family, a crystal system or space group its papers state, or a measured structure found in a database), amorphous
+  or glass and glass-ceramic (as its papers state), a metal or alloy, a hybrid organic-inorganic or molecular
+  compound, a solid-solution series (Li3+xGexP1-xO4), a mixture of compounds (Li4SiO4-Li3PO4, 30Li2O-20TiO2-…), or not
+  known — each with how it is known.
 - **Classification: the crystal family of doped compositions and of the materials the papers leave without one,
   from observed structures.** The Materials Project check now also looks up the parent compound of a doped or
   non-stoichiometric composition: each dopant is set aside to the main element of its site, and the nearest observed

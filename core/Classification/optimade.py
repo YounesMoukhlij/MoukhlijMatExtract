@@ -12,12 +12,12 @@ nearest within the room materials_project.ROOM allows, and the family its struct
 element that fills most of it. A family is given when the entries of that composition match one family only.
 
 A database that does not answer is said in the log and left for the rest of the check; what was asked is kept in the
-cache of the check (`optimade` in .materials_project_cache.json.gz)."""
+cache of the check (`optimade` in .materials_project_cache.json.gz). The licensed databases and your own CIF files are
+asked beside it: sources.py."""
 
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
 from typing import Callable, Dict, List, Optional, Tuple
 
 PROVIDERS: Dict[str, Tuple[str, str]] = {
@@ -80,106 +80,35 @@ def structure_of(entry: dict):
 
 
 class Others:
-    """The databases of PROVIDERS, asked through the polite client, with every answer kept in `cache` (a dict, saved
-    with the check's cache by `save`)."""
+    """The databases of PROVIDERS alone (sources.Optimade), as sources.Sources asks them: kept for what asks
+    OPTIMADE only. `cache`: a dict, saved with the check's cache by `save`."""
 
     def __init__(self, client, cache: dict, save: Optional[Callable[[], None]] = None,
                  providers: Optional[Dict[str, Tuple[str, str]]] = None):
-        self.client, self.save = client, save or (lambda: None)
-        self.providers = dict(PROVIDERS if providers is None else providers)
-        self.cache = cache.setdefault("optimade", {})
-        self.down: Dict[str, str] = {}  # the databases that did not answer: why
-        self.asked = 0
+        from .sources import Optimade, Sources
+        chosen = PROVIDERS if providers is None else providers
+        self.by_name = {name: Optimade(cache, client, name, base, page) for name, (base, page) in chosen.items()}
+        self.sources = Sources(list(self.by_name.values()), save)
+
+    @property
+    def down(self) -> Dict[str, str]:
+        return self.sources.down
+
+    @property
+    def asked(self) -> int:
+        return sum(source.asked for source in self.by_name.values())
 
     def entries(self, provider: str, system: str) -> List[dict]:
-        """The entries of `provider` of exactly the elements of `system` ("La-Li-O-Zr")."""
-        known = self.cache.setdefault(provider, {})
-        record = known.get(system)
-        if record is not None:
-            return record.get("entries", [])
-        if provider in self.down:
+        """The raw OPTIMADE entries of `provider` of exactly the elements of `system` ("La-Li-O-Zr")."""
+        source = self.by_name[provider]
+        if source.down:
             return []
-        base = self.providers[provider][0]
-        elements = system.split("-")
-        query = (f'elements HAS ALL {",".join(chr(34) + e + chr(34) for e in elements)} '
-                 f'AND nelements={len(elements)}')
-        url, params, found = f"{base}/structures", {"filter": query, "response_fields": FIELDS,
-                                                     "page_limit": PAGE_LIMIT}, []
         try:
-            for _ in range(MAX_PAGES):
-                self.asked += 1
-                data = self.client.get_json(url, params=params, timeout=TIMEOUT) or {}
-                found.extend(data.get("data") or [])
-                following = ((data.get("links") or {}).get("next"))
-                if isinstance(following, dict):
-                    following = following.get("href")
-                if not following:
-                    break
-                url, params = following, None
+            return source.raw(system)
         except Exception as error:  # the site down, too slow, refusing: said once, not asked again in this check
-            self.down[provider] = f"{type(error).__name__}: {error}"
-            logging.warning(f"{provider} (OPTIMADE) did not answer — {self.down[provider]}: left for this check.")
+            source.down = f"{type(error).__name__}: {error}"
+            logging.warning(f"{provider} (OPTIMADE) did not answer — {source.down}: left for this check.")
             return []
-        known[system] = {"asked": datetime.now(timezone.utc).isoformat(timespec="seconds"), "entries": found}
-        return found
 
-    def identify(self, compositions: Dict[str, Dict[str, float]], families,
-                 progress: Optional[Callable[[int, int], None]] = None) -> Dict[str, "object"]:
-        """key → Verdict, for the compositions an entry of these databases is near enough to."""
-        from .materials_project import hosts
-        out: Dict[str, object] = {}
-        keys = list(compositions)
-        for index, key in enumerate(keys):
-            amounts = compositions[key]
-            systems = [("-".join(sorted(amounts)), amounts), *hosts(amounts)]
-            seen = set()
-            for system, merged in systems:
-                if system in seen:
-                    continue
-                seen.add(system)
-                verdict = self._judge(system, merged, families)
-                if verdict is not None:
-                    out[key] = verdict
-                    if verdict.family:
-                        break
-            if progress and (index % 10 == 0 or index == len(keys) - 1):
-                progress(index + 1, len(keys))
-            if index % 50 == 49:
-                self.save()
-        self.save()
-        return out
-
-    def _judge(self, system: str, composition: Dict[str, float], families):
-        from .materials_project import AMBIGUOUS, OTHER_TYPE, Verdict, distance
-        for provider, (_, page) in self.providers.items():
-            near: List[Tuple[float, dict]] = []
-            for entry in self.entries(provider, system):
-                amounts = composition_of(entry)
-                far = distance(composition, amounts) if amounts else None
-                if far is not None:
-                    near.append((far, entry))
-            if not near:
-                continue
-            near.sort(key=lambda item: item[0])
-            matched: Dict[str, Tuple[str, dict]] = {}
-            for _, entry in near[:5]:  # the nearest few: one entry alone may be badly refined
-                structure = structure_of(entry)
-                if structure is None:
-                    continue
-                for family, like in families.match(structure).items():
-                    matched.setdefault(family, (like, entry))
-            entry = near[0][1]
-            attributes = entry.get("attributes", entry)
-            formula = attributes.get("chemical_formula_descriptive") or attributes.get("chemical_formula_reduced", "")
-            identifier = str(entry.get("id", ""))
-            verdict = Verdict(mp_id=identifier, source=provider, parent=formula,
-                              url=page.format(id=identifier) if identifier else "")
-            if len(matched) == 1:
-                family, (like, chosen) = next(iter(matched.items()))
-                identifier = str(chosen.get("id", ""))
-                verdict.family, verdict.like, verdict.mp_id = family, like, identifier
-                verdict.url = page.format(id=identifier) if identifier else ""
-                return verdict
-            verdict.why = AMBIGUOUS if matched else OTHER_TYPE
-            return verdict
-        return None
+    def identify(self, compositions, families, progress=None):
+        return self.sources.identify(compositions, families, progress)

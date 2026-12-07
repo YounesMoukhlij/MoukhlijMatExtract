@@ -36,7 +36,7 @@ def classify_stamp(sources, out_dir: Path | None = None) -> str:
     from .materials_project import identified
     found = identified(out_dir)
     if found:
-        settings["observed"] = sorted(f"{key}={family}" for key, (family, _) in found.items())
+        settings["observed"] = sorted(f"{key}={family}" for key, (family, _) in found.items() if family)
     return fingerprint([source.path for source in sources], settings, code=[PACKAGE_DIR])
 
 
