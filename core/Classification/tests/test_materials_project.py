@@ -170,6 +170,22 @@ class RunTests(unittest.TestCase):
         self.assertEqual(every["LaAlO3"]["mp_check"], mp.AGREES)
         self.assertEqual(every["CaO"]["mp_check"], mp.NOT_ASKED)
 
+    def test_the_checks_done_before_are_read_as_the_classification_stands_now(self):
+        self.assertIsNone(mp.history(self.out).when)  # never checked: every material is new
+        self.assertEqual((mp.history(self.out).total, mp.history(self.out).new), (3, 3))
+        with mock.patch.object(mp, "Lookup", lambda *args: FakeLookup()):
+            mp.run(self.out, client=object(), key="k")
+        found = mp.history(self.out)
+        self.assertIsNotNone(found.when)
+        self.assertEqual((len(found.rows), found.new, found.gone, found.with_family), (3, 0, 0, 3))
+        # Classified again: LaAlO3 now a perovskite, CaO new, GaAs gone.
+        self.write_classification({"MgO": "rock-salt", "LaAlO3": "perovskite", "CaO": "rock-salt"})
+        mp.merge(self.out)
+        found = mp.history(self.out)
+        self.assertEqual((len(found.rows), found.new, found.gone), (2, 1, 1))
+        self.assertEqual(found.counts, {mp.AGREES: 2})
+        self.assertEqual({r["material"]: r["crystal_structure"] for r in found.rows}["LaAlO3"], "perovskite")
+
     def test_without_a_key_nothing_is_asked(self):
         with mock.patch.dict("os.environ", {mp.KEY: ""}), self.assertLogs(level="WARNING"):
             self.assertIsNone(mp.run(self.out, client=object()))
@@ -190,6 +206,44 @@ class CacheTests(unittest.TestCase):
         again = mp.Lookup(client, "k", folder / mp.CACHE)
         self.assertEqual(again.summaries(["MgO", "CaO"])["CaO"], [])
         self.assertEqual(client.get_json.call_count, 1)
+
+    def test_a_check_stopped_half_way_keeps_what_it_was_told(self):
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        client = mock.Mock()
+        answers = [{"data": []}] * mp.SAVE_EVERY + [RuntimeError("the window was closed")]
+        client.get_json.side_effect = answers
+        lookup = mp.Lookup(client, "k", folder / mp.CACHE)
+        formulas = [f"Li{n}O" for n in range(1, mp.BATCH_FORMULAS * (mp.SAVE_EVERY + 1) + 1)]
+        with self.assertRaises(RuntimeError):
+            lookup.summaries(formulas)
+        again = mp.Lookup(client, "k", folder / mp.CACHE)
+        self.assertEqual(len(again.cache["summaries"]), mp.BATCH_FORMULAS * mp.SAVE_EVERY)
+
+
+class ClassifiedAgainTests(unittest.TestCase):
+    """The check is saved in the classification folder: a new classification (the window's, which writes the class
+    folders anew) keeps materials_project.csv and the cache, and puts the columns back into all_materials.csv."""
+
+    @mock.patch.object(mp, "REFERENCES", REFERENCES)
+    def test_a_new_classification_keeps_the_check(self):
+        from Classification.gui import run
+        from Classification.tests.test_window import make_database
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        database, out = make_database(tmp / "web_output"), tmp / "classes"
+        self.assertFalse(run([database], out).error)
+        with mock.patch.object(mp, "Lookup", lambda *args: FakeLookup()):
+            counts = mp.run(out, client=object(), key="k")
+        self.assertEqual(sum(counts.values()), 2)
+        (out / mp.CACHE).write_bytes(b"kept")  # stands for what Materials Project said
+        self.assertFalse(run([database], out).error)  # classified again
+        self.assertEqual((out / mp.CACHE).read_bytes(), b"kept")
+        with open(out / "all_materials.csv", encoding="utf-8-sig", newline="") as f:
+            rows = list(csv.DictReader(f))
+        self.assertTrue(all(row["mp_check"] == mp.NO_ENTRY for row in rows), rows)
+        self.assertEqual(len(mp.history(out).rows), 2)
+        self.assertEqual(mp.history(out).new, 0)
 
 
 if __name__ == "__main__":

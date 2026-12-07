@@ -35,6 +35,26 @@ class MarkerTests(unittest.TestCase):
         self.assertFalse(hub.requirements_seen())
 
 
+class BannerTests(unittest.TestCase):
+    """mme-gui prints a banner that stays in the terminal while the window is open, and a line when it closes."""
+
+    def test_the_banner_says_what_runs_where_and_how_to_close_it(self):
+        import io
+        from contextlib import redirect_stdout
+        said = io.StringIO()
+        with redirect_stdout(said):
+            opened = hub.print_live_banner(Path("/home/folder"), "9.9")
+            hub.print_closed(opened - 3 * 3600 - 5 * 60)
+        text = said.getvalue()
+        for words in ("MoukhlijMatExtract (MME) 9.9 · mme-gui", "● Running since", "/home/folder", "Keep this terminal open",
+                      "Ctrl-C", "the window was closed (open 3 h 05 min)"):
+            self.assertIn(words, text)
+
+    def test_without_a_terminal_nothing_fails(self):
+        with mock.patch("sys.stdout", None):
+            hub.print_closed(hub.print_live_banner(Path("/x"), "v"))
+
+
 class ManualTests(unittest.TestCase):
     def test_the_manual_names_what_the_program_needs(self):
         for needed in ("Tesseract", "spacy download en_core_web_sm", "API keys",

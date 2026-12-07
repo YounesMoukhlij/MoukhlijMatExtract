@@ -224,6 +224,7 @@ class App:
         self._busy = False
         self._started: float | None = None  # when the classification running began
         self._rows: dict[str, dict[str, object]] = {}
+        self._mp_window = None  # the window of the Materials Project check, while it is open
         # The databases of the other web jobs (WebScraping/web_output_<job>) are offered, not ticked: each is a corpus
         # of its own, classified with the others only when asked.
         from SelectingTopMaterial.loader import job_databases
@@ -283,7 +284,8 @@ class App:
         from LocalExtraction.gui.totals import totals_button
         totals_button(views, "4 · Classification", self._summary, side="left",
                       subtitle="the share of each family, crystal and structure")
-        self.mp_button = ttk.Button(views, text=MP_BUTTON, command=self.check_materials_project)
+        # It opens a small window: the checks done before, and the button that starts one.
+        self.mp_button = ttk.Button(views, text=MP_BUTTON, command=self.open_materials_project)
         self.mp_button.pack(side="left", padx=(6, 0))
         outputs.register("classify", self.busy, "a classification is running")
 
@@ -452,28 +454,54 @@ class App:
         folder = _folder(self.out.get())
         return "classification", lambda: classification_sections(folder)
 
-    def check_materials_project(self) -> None:
+    def mp_window(self):
+        """The window of the Materials Project check, if it is open."""
+        window = self._mp_window
+        try:
+            return window if window is not None and window.winfo_exists() else None
+        except tk.TclError:
+            return None
+
+    def open_materials_project(self) -> tk.Toplevel:
+        """🔎 Materials Project check: a small window with the checks done before in the classification folder and the
+        button that starts a check (check_materials_project)."""
+        window = self.mp_window()
+        if window is None:
+            from .mp_window import MaterialsProjectWindow
+            window = self._mp_window = MaterialsProjectWindow(self.root, lambda: _folder(self.out.get()),
+                                                              self.check_materials_project, self.busy)
+        else:
+            window.deiconify()
+            window.lift()
+            if not window.running:
+                window.refresh()
+        return window
+
+    def check_materials_project(self) -> bool:
         """Each material of the classification beside its experimentally observed structure in Materials Project
         (materials_project.py), on a working thread: its family there goes to columns of its own in all_materials.csv
-        and to materials_project.csv; the family the papers give is kept."""
+        and to materials_project.csv; the family the papers give is kept. Both files stay in the classification
+        folder, so classifying again keeps the check (merge), and what Materials Project said is kept in its cache.
+        Returns whether the check started."""
         if self._busy:
-            return
+            return False
         import os
         folder = _folder(self.out.get())
+        parent = self.mp_window() or self.root
         if not (folder / "all_materials.csv").exists():
-            messagebox.showinfo(TITLE, "Classify first: the check reads all_materials.csv.", parent=self.root)
-            return
+            messagebox.showinfo(TITLE, "Classify first: the check reads all_materials.csv.", parent=parent)
+            return False
         from WebScraping.averageScrap.job import load_env
         load_env()  # MP_API_KEY, from ~/MoukhlijMatExtract/.env
         if not os.environ.get("MP_API_KEY", "").strip():
             messagebox.showinfo(TITLE, "The check needs a Materials Project API key (free): log in at "
                                 "https://next-gen.materialsproject.org/api, copy the key, and put it in "
                                 "“API keys…” of 2 · Web scraping (Materials Project), or as MP_API_KEY in "
-                                "~/MoukhlijMatExtract/.env.", parent=self.root)
-            return
+                                "~/MoukhlijMatExtract/.env.", parent=parent)
+            return False
         from .materials_project import FILE, WITH_FAMILY, run as check
         self._busy = True
-        for button in (self.mp_button, self.classify_button, self.delete_button):
+        for button in (self.classify_button, self.delete_button):
             button.configure(state="disabled")
         self.status.configure(text="Materials Project: reading the observed structures …")
         said: "queue.Queue" = queue.Queue()
@@ -494,21 +522,29 @@ class App:
                 except queue.Empty:
                     self.root.after(150, poll)
                     return
+                window = self.mp_window()
                 if message[0] == "step":
                     _, phase, done, total = message
                     self.status.configure(text=f"Materials Project: {words.get(phase, phase)} — {done:,} of {total:,} …")
+                    if window is not None:
+                        window.progress(phase, done, total)
                     continue
                 self._busy = False
-                for button in (self.mp_button, self.classify_button, self.delete_button):
+                for button in (self.classify_button, self.delete_button):
                     button.configure(state="normal")
                 if message[0] == "error" or message[1] is None:
                     why = message[1] if message[0] == "error" else "no key, or no classification (see the log)"
                     self.status.configure(text=f"Materials Project check not done: {why}")
+                    if window is not None:
+                        window.finished(None, why)
                     return
                 counts = message[1]
                 found = sum(counts.get(k, 0) for k in WITH_FAMILY)
                 self.status.configure(text=f"Materials Project: {found:,} materials have a family in their observed "
                                            f"structure — {_shown(folder / FILE)}")
+                if window is not None:  # the window shows what was found; else, as before, a question
+                    window.finished(counts)
+                    return
                 lines = "\n".join(f"{n:>6,}   {k}" for k, n in sorted(counts.items(), key=lambda kv: -kv[1]))
                 if messagebox.askyesno(TITLE, f"The Materials Project check:\n\n{lines}\n\nIts columns are in "
                                        f"all_materials.csv (mp_family, mp_check …). Open {FILE}?", parent=self.root):
@@ -517,6 +553,7 @@ class App:
 
         threading.Thread(target=work, daemon=True, name="materials-project").start()
         self.root.after(150, poll)
+        return True
 
     def show_flow(self) -> tk.Toplevel:
         """The window that draws the classification flow, with the numbers of the last classification."""
@@ -544,6 +581,8 @@ class App:
         self.classify_button.configure(state="disabled")
         self.delete_button.configure(state="disabled")
         self.status.configure(text="Classifying the materials of " + ", ".join(_shown(f) for f in folders) + " …")
+        if self.mp_window() is not None:  # its Start waits for the classification
+            self.mp_window().refresh()
         self.card.hide()
         self._started = time.time()
 
@@ -601,6 +640,8 @@ class App:
             self.root.after(100, self._poll)
             return
         self._busy = False
+        if self.mp_window() is not None:  # the check said again for the families of this classification (merge)
+            self.mp_window().refresh()
         self.progress.pack_forget()
         from LocalExtraction.gui.progress import style_running
         if self.tracker is not None and self.tracker.ended is None:

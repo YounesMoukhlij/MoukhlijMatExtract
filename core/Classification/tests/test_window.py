@@ -233,6 +233,43 @@ class WindowTests(unittest.TestCase):
         self.assertTrue(seen(self.app.classify_button))  # drawn in view, not merely laid out behind another widget
         self.assertTrue(seen(self.app.book))
 
+    def test_the_materials_project_button_opens_a_window_that_shows_the_checks_done_before_and_starts_one(self):
+        from Classification import materials_project as mp
+        from Classification.tests.test_materials_project import REFERENCES, FakeLookup
+        self.app.open_materials_project()
+        window = self.app.mp_window()
+        self.assertIsNotNone(window)
+        self.assertIn("No check yet", window.when.cget("text"))
+        self.assertEqual(str(window.start_button.cget("state")), "normal")
+        self.assertEqual(str(window.open_button.cget("state")), "disabled")
+        self.assertIs(self.app.open_materials_project(), window)  # one window, brought to the front
+        with mock.patch.object(mp, "REFERENCES", REFERENCES), \
+                mock.patch.object(mp, "Lookup", lambda *args: FakeLookup()), \
+                mock.patch("WebScraping.averageScrap.job.load_env"), \
+                mock.patch.dict("os.environ", {"MP_API_KEY": "k"}), \
+                mock.patch("tkinter.messagebox.askyesno") as asked:
+            window.start()
+            self.assertTrue(window.running)
+            self.assertEqual(str(window.start_button.cget("state")), "disabled")
+            deadline = time.time() + 30
+            while window.running and time.time() < deadline:
+                self.settle(0.05)
+        self.assertFalse(window.running)
+        asked.assert_not_called()  # the window shows what was found
+        self.assertIn("Last check", window.when.cget("text"))
+        self.assertEqual(len(window.table), 2)
+        self.assertIn("Done", window.step.cget("text"))
+        self.assertEqual(str(window.open_button.cget("state")), "normal")
+        # Saved: classified again, the check is still there and in all_materials.csv.
+        self.app.classify()
+        deadline = time.time() + 30
+        while self.app.busy() and time.time() < deadline:
+            self.settle(0.05)
+        self.assertTrue((self.out / mp.FILE).is_file())
+        self.assertTrue(all(row["mp_check"] == mp.NO_ENTRY for row in read_csv(self.out / "all_materials.csv")))
+        self.assertEqual(len(window.table), 2)
+        self.assertIn("Every material of the classification was asked", window.since.cget("text"))
+
     def test_a_classification_asked_for_after_the_main_folder_was_deleted_asks_first(self):
         from unittest import mock
         from LocalExtraction.gui import home_guard
