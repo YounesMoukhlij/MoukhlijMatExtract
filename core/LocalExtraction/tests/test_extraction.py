@@ -412,6 +412,23 @@ class FormulaTests(unittest.TestCase):
                 material, = ChemistryEngine.find_materials(formula)
                 self.assertEqual(ChemistryEngine.structure_family(material["elements"]), family)
 
+    def test_the_names_of_battery_materials(self):
+        # NMC: the digits are the ratio of Ni, Mn and Co (a third each in NMC111); NCM writes Co before Mn.
+        for text, formula in (("NMC811", "LiMn0.1Co0.1Ni0.8O2"), ("NMC111", "LiMn0.3333Co0.3333Ni0.3333O2"),
+                              ("NCM523", "LiMn0.3Co0.2Ni0.5O2"), ("LYC", "Li3YCl6"), ("LZC", "Li2ZrCl6"),
+                              ("GDC", "Ce0.9Gd0.1O1.95"), ("TNO", "TiNb2O7"), ("NVPF", "Na3V2P2O8F3")):
+            with self.subTest(text=text):
+                self.assertEqual([m["formula"] for m in ChemistryEngine.find_materials(f"the {text} powder")], [formula])
+
+    def test_the_structure_words_of_battery_materials(self):
+        from LocalExtraction.context import find_structures
+        for text, label in (("the β''-alumina Na1.67Mg0.67Al10.33O17", "beta-alumina"), ("pyrochlore La2Zr2O7", "pyrochlore"),
+                            ("Ruddlesden–Popper La2NiO4", "Ruddlesden-Popper"), ("Wadsley-Roth TiNb2O7", "Wadsley-Roth"),
+                            ("Prussian blue analogues Na2MnFe(CN)6", "Prussian blue analogue"), ("Chevrel phase Mo6S8", "Chevrel"),
+                            ("anatase TiO2", "anatase"), ("the apatite La9.33Si6O26", "apatite")):
+            with self.subTest(text=text):
+                self.assertEqual([hit[2:] for hit in find_structures(text)], [("family", label)])
+
 
 class ContextTests(unittest.TestCase):
     """What a value's own sentence leaves out is looked for further away, and says where it was found."""
@@ -864,6 +881,16 @@ class ScopeTests(unittest.TestCase):
                         "Na3Zr2Si2PO12", "Li3N", "LiI", "LiBH4", "Cu2Se", "LiNbCl6", "Li10GeP2S12"):
             with self.subTest(formula=formula):
                 self.assertEqual(material_scope(formula), "")
+
+    def test_the_families_of_electrolytes_and_electrodes(self):
+        from LocalExtraction.scope import ANODE, CATHODE, material_scope
+        self.assertIn("electrode", material_scope("Na2MnFe(CN)6"))  # an electrode in an electrolyte database
+        self.assertIn("Wadsley-Roth", material_scope("TiNb2O7"))  # (no redox metal of the list: its family says so)
+        for formula in ("NaAl11O17", "Na3PS4", "La9.33Si6O26", "Ce0.8Gd0.2O1.9"):
+            with self.subTest(formula=formula):
+                self.assertEqual(material_scope(formula), "")
+                self.assertIn("solid electrolyte", material_scope(formula, domain=CATHODE))
+        self.assertEqual(material_scope("TiNb2O7", domain=ANODE), "")
 
     def test_a_composite_in_the_value_s_own_clause(self):
         from LocalExtraction.scope import material_scope

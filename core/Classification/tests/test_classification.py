@@ -34,6 +34,7 @@ COMPOSITIONS = {
     "Li1+xTi2-xAlx(PO4)3": {"Al": "x", "Li": "1+x", "O": 12.0, "P": 3.0, "Ti": "2-x"},
     "MgSc2Se4": {"Mg": 1.0, "Sc": 2.0, "Se": 4.0},
     "Li3YCl6": {"Cl": 6.0, "Li": 3.0, "Y": 1.0},
+    "LiAlCl4": {"Al": 1.0, "Cl": 4.0, "Li": 1.0},
     "Li3OCl": {"Cl": 1.0, "Li": 3.0, "O": 1.0},
     "Li3P": {"Li": 3.0, "P": 1.0},
     "LiBH4": {"B": 1.0, "H": 4.0, "Li": 1.0},
@@ -82,22 +83,27 @@ class LabelTests(unittest.TestCase):
         labels = structure_labels("β-phase | glass | cubic | garnet | Ia-3d")
         self.assertEqual((labels.types, labels.systems, labels.polymorphs, labels.space_groups, labels.states),
                          (("garnet",), ("cubic",), ("β-phase",), ("Ia-3d",), ("amorphous",)))
-        # a type named after a compound is no family: kept apart
+        # a type named after a compound is a family where papers name one so (LGPS, Li3YCl6-type, K2NiF4-type) ...
         self.assertEqual((structure_labels("tetragonal | LGPS").types, structure_labels("tetragonal | LGPS").prototypes),
-                         ((), ("LGPS-type",)))
+                         (("LGPS-type",), ()))
         self.assertEqual(structure_labels("P2-type").types, ("layered",))  # the stacking of a layered oxide
-        self.assertEqual(structure_labels("Li3YCl6-type").prototypes, ("Li3YCl6-type",))
+        self.assertEqual(structure_labels("Li3YCl6-type").types, ("Li3MX6-type",))
+        self.assertEqual(structure_labels("K2NiF4-type").types, ("Ruddlesden-Popper",))
+        self.assertEqual(structure_labels("β''-alumina").types, ("beta-alumina",))
+        # ... and is kept apart when it is none of them
+        self.assertEqual(structure_labels("UCl3-type").prototypes, ("UCl3-type",))
         self.assertEqual(structure_labels("chloride"), structure_labels("NONE"))  # the kind of compound is no structure
 
     def test_the_type_a_composition_settles(self):
         self.assertEqual(type_from_composition(COMPOSITIONS["Li7La3Zr2O12"]), ("garnet", "known for this composition"))
         self.assertEqual(type_from_composition(COMPOSITIONS["Li1+xTi2-xAlx(PO4)3"])[0], "NASICON")
-        self.assertEqual(type_from_composition(COMPOSITIONS["Li3YCl6"]), (None, ""))  # its polymorphs differ
+        # a halide may be made amorphous: its composition type names its family only after what papers state
+        self.assertEqual(type_from_composition(COMPOSITIONS["Li3YCl6"]), (None, ""))
 
     def test_the_family_of_a_composition(self):
         families = {formula: chemical_family(amounts, formula)[0] for formula, amounts in COMPOSITIONS.items()}
         self.assertEqual(families, {"Li7La3Zr2O12": "oxide", "Li6PS5Cl": "sulfide", "Li1+xTi2-xAlx(PO4)3": "oxide",
-                                    "MgSc2Se4": "selenide", "Li3YCl6": "halide", "Li3OCl": "oxyhalide",
+                                    "MgSc2Se4": "selenide", "Li3YCl6": "halide", "LiAlCl4": "halide", "Li3OCl": "oxyhalide",
                                     "Li3P": "phosphide", "LiBH4": "hydride"})
         self.assertEqual(chemical_family(COMPOSITIONS["Li6PS5Cl"], "Li6PS5Cl")[1], "thiophosphate")
 
@@ -127,7 +133,7 @@ class ClassifyTests(unittest.TestCase):
     def test_a_glassy_sample_in_one_paper_does_not_make_a_glass(self):
         self.assertEqual(self.material("Li3YCl6", ["glass", "amorphous", "NONE"]).structure_type, "amorphous")
         # One glass-ceramic sample among three papers is taken only for want of anything else — and says so.
-        halide = self.material("Li3YCl6", ["glass-ceramic", "trigonal", "NONE"])
+        halide = self.material("LiAlCl4", ["glass-ceramic", "orthorhombic", "NONE"])
         self.assertEqual((halide.structure_type, halide.structure_type_basis),
                          ("glass-ceramic", "stated by only 1 of the 3 paper(s) of this material"))
 
@@ -141,16 +147,23 @@ class ClassifyTests(unittest.TestCase):
         thio = self.material("Li3PS4", ["NONE"])
         self.assertEqual((thio.structure_type, thio.structure_type_basis),
                          ("thio-LISICON", "inferred: the family of its composition type (A3MX4 sulfide)"))
-        # ... but Li10GeP2S12, of the formula of one, has a structure of its own (LGPS-type): no known family.
+        # ... Li10GeP2S12, of the formula of one, is LGPS-type, a family of its own, by its composition ...
+        COMPOSITIONS["LaCl3"] = {"Cl": 3.0, "La": 1.0}
+        self.addCleanup(COMPOSITIONS.pop, "LaCl3")
         lgps = self.material("Li10GeP2S12", ["tetragonal | P42/nmc"])
         trigonal = self.material("Li3YCl6", ["trigonal | P-3m1 | Li3YCl6-type"])
-        classify_the_rest([thio, lgps, trigonal])
-        self.assertEqual((lgps.structure_type, trigonal.structure_type), (NO_FAMILY, NO_FAMILY))
-        self.assertIn("a type named after a compound is given for it: LGPS-type", lgps.structure_type_basis)
-        self.assertIn("Li3YCl6-type", trigonal.structure_type_basis)
+        hexagonal = self.material("LaCl3", ["hexagonal | UCl3-type"])
+        classify_the_rest([thio, lgps, trigonal, hexagonal])
+        self.assertEqual((lgps.structure_type, lgps.structure_type_basis), ("LGPS-type", "known for this composition"))
+        self.assertEqual((trigonal.structure_type, trigonal.structure_type_basis),
+                         ("Li3MX6-type", "stated by 1 of the 1 paper(s) of this material"))
+        # ... and a type named after a compound that is none of the families is no class: no known family.
+        self.assertEqual(hexagonal.structure_type, NO_FAMILY)
+        self.assertIn("a type named after a compound is given for it: UCl3-type", hexagonal.structure_type_basis)
         self.assertEqual(lgps.row([], [])["composition_type"], "A10M3X12 sulfide")
-        self.assertNotIn("LGPS-type", KNOWN_FAMILIES)
-        self.assertIn("rock-salt", KNOWN_FAMILIES)
+        self.assertNotIn("UCl3-type", KNOWN_FAMILIES)
+        for family in ("rock-salt", "LGPS-type", "Li3MX6-type", "beta-alumina", "Prussian blue analogue", "Wadsley-Roth"):
+            self.assertIn(family, KNOWN_FAMILIES)
 
     def test_a_type_few_papers_state_is_taken_and_says_so(self):
         selenide = self.material("MgSc2Se4", ["spinel", "NONE", "NONE", "NONE"])
@@ -200,10 +213,10 @@ class ClassifyTests(unittest.TestCase):
 
     def test_a_state_is_not_handed_on_to_an_analogue(self):
         from Classification.classify import classify_the_rest
-        COMPOSITIONS["Li3Y0.9Er0.1Cl6"] = {"Cl": 6.0, "Er": 0.1, "Li": 3.0, "Y": 0.9}
-        self.addCleanup(COMPOSITIONS.pop, "Li3Y0.9Er0.1Cl6")
-        glassy = self.material("Li3YCl6", ["glass", "amorphous"])
-        doped = self.material("Li3Y0.9Er0.1Cl6", ["NONE"])
+        COMPOSITIONS["LiAl0.9Ga0.1Cl4"] = {"Al": 0.9, "Cl": 4.0, "Ga": 0.1, "Li": 1.0}
+        self.addCleanup(COMPOSITIONS.pop, "LiAl0.9Ga0.1Cl4")
+        glassy = self.material("LiAlCl4", ["glass", "amorphous"])
+        doped = self.material("LiAl0.9Ga0.1Cl4", ["NONE"])
         classify_the_rest([glassy, doped])
         self.assertEqual((glassy.structure_type, doped.structure_type), ("amorphous", NO_FAMILY))
 
@@ -235,9 +248,9 @@ class DatabaseTests(unittest.TestCase):
                                    [("A.pdf", "Li7La3Zr2O12", "cubic | garnet"), ("A.pdf", "Li6PS5Cl", "NONE")],
                                    [("A.pdf", "Li7La3Zr2O12", 0.32), ("A.pdf", "Li6PS5Cl", 0.21)])
         self.web = make_database(self.tmp / "web_output",
-                                 [("10.1_b.pdf", "Li7La3Zr2O12", "NONE"), ("10.1_b.pdf", "Li3YCl6", "NONE"),
+                                 [("10.1_b.pdf", "Li7La3Zr2O12", "NONE"), ("10.1_b.pdf", "LiAlCl4", "NONE"),
                                   ("10.1_b.pdf", "Li1+xTi2-xAlx(PO4)3", "NONE")],
-                                 [("10.1_b.pdf", "Li7La3Zr2O12", 0.45), ("10.1_b.pdf", "Li3YCl6", 0.28),
+                                 [("10.1_b.pdf", "Li7La3Zr2O12", 0.45), ("10.1_b.pdf", "LiAlCl4", 0.28),
                                   ("10.1_b.pdf", "Li1+xTi2-xAlx(PO4)3", 0.35)])
         self.before = {name: checksum(folder) for name, folder in (("local", self.local), ("web", self.web))}
         self.out = self.tmp / "classes"
@@ -248,7 +261,7 @@ class DatabaseTests(unittest.TestCase):
             return list(csv.DictReader(handle))
 
     def test_one_database_per_class_on_each_axis(self):
-        # Li3YCl6, of which nothing is stated, is of no known crystal family: no folder of that axis holds it.
+        # LiAlCl4, of which nothing is stated, is of no known crystal family: no folder of that axis holds it.
         self.assertEqual(sorted(p.name for p in (self.out / "crystal_structure").iterdir() if p.is_dir()),
                          ["NASICON", "argyrodite", "garnet"])
         self.assertEqual(sorted(p.name for p in (self.out / "structure_families").iterdir() if p.is_dir()),
@@ -264,9 +277,9 @@ class DatabaseTests(unittest.TestCase):
                          ["bulk", "grain_boundary", "total"])  # and in each, its sub-classes: bulk, grain boundary, total
         everything = self.read_csv("all_materials.csv")
         self.assertFalse(any("unclassified" in str(v) for row in everything for v in row.values()))
-        halide = next(row for row in everything if row["material"] == "Li3YCl6")
+        halide = next(row for row in everything if row["material"] == "LiAlCl4")
         self.assertEqual((halide["crystal_structure"], halide["composition_type"], halide["structure_family"]),
-                         (NO_FAMILY, "A3MX6 halide", "halide"))  # and in structure_families/halide/
+                         (NO_FAMILY, "AMX4 halide", "halide"))  # and in structure_families/halide/
 
     def test_a_material_of_both_databases_is_one_material_with_all_its_values(self):
         materials = self.read_csv("crystal_structure", "garnet", "materials.csv")
@@ -282,7 +295,7 @@ class DatabaseTests(unittest.TestCase):
     def test_every_value_is_in_one_class_of_each_axis(self):
         counted = {axis: sum(int(row["n_activation_energies"]) for row in self.read_csv(axis, "summary.csv"))
                    for axis in ("crystal_structure", "structure_families")}
-        # every value in one family of compounds; in a crystal family, those of a material of one (not Li3YCl6's)
+        # every value in one family of compounds; in a crystal family, those of a material of one (not LiAlCl4's)
         self.assertEqual(counted, {"crystal_structure": 4, "structure_families": 5})
         everything = self.read_csv("all_materials.csv")
         self.assertEqual(len(everything), 4)

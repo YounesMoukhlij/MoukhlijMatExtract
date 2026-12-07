@@ -158,12 +158,21 @@ _SYSTEM = re.compile(
 _FAMILY = re.compile(
     r'(?i)\b((?:thio[\s-]?LISICON|LISICON|NASICON|LGPS)(?=[\s-]?(?:type|like|structur|phase|framework|family))|'
     r'(?:garnet|argyrodite|anti[\s-]?perovskite|perovskite|spinel|olivine|rock[\s-]?salt|anti[\s-]?fluorite|'
-    r'fluorite|wurtzite|zinc[\s-]?blende|tavorite)s?|layered)\b')
+    r'fluorite|wurtzite|zinc[\s-]?blende|tavorite|pyrochlore|(?:oxy)?apatite|melilite|brownmillerite|tysonite|'
+    r'alluaudite|hollandite|pyrite|rutile|anatase|corundum|Prussian[\s-]blue(?:[\s-]analog(?:ue)?)?)s?|layered|'
+    r'(?:β|beta)(?:\'\'|″|"|’’|[\s-]?double[\s-]?prime)?[\s-]?aluminas?|Ruddlesden[\s–-]+Popper|Wadsley[\s–-]+Roth|'
+    r'Chevrel(?:[\s-]phases?)?)\b')
 _FAMILY_ALIAS = re.compile(r'(?i)(?:thio[\s-]?)?LISICON|NASICON|LGPS')
 _FAMILY_LABELS = {
     "nasicon": "NASICON", "lisicon": "LISICON", "thiolisicon": "thio-LISICON", "lgps": "LGPS",
     "antiperovskite": "anti-perovskite", "rocksalt": "rock-salt", "antifluorite": "anti-fluorite",
     "zincblende": "zinc-blende",
+    "βalumina": "beta-alumina", "betaalumina": "beta-alumina", "β''alumina": "beta-alumina", "β″alumina": "beta-alumina",
+    'β"alumina': "beta-alumina", "β’’alumina": "beta-alumina", "beta''alumina": "beta-alumina",
+    "betadoubleprimealumina": "beta-alumina", "βdoubleprimealumina": "beta-alumina",
+    "ruddlesdenpopper": "Ruddlesden-Popper", "wadsleyroth": "Wadsley-Roth", "chevrel": "Chevrel",
+    "chevrelphase": "Chevrel", "prussianblue": "Prussian blue analogue", "prussianblueanalog": "Prussian blue analogue",
+    "prussianblueanalogue": "Prussian blue analogue", "oxyapatite": "apatite",
 }
 # Prototype named by its formula or stacking label: "UCl3-type", "Li3YCl6-type", "P2-type".
 _PROTOTYPE = re.compile(r'\b(?:[A-Z][A-Za-z0-9]*\d[A-Za-z0-9]*|[A-Z]{3,})-type\b')
@@ -548,7 +557,7 @@ def find_structures(text: str) -> List[Tuple[int, int, str, str]]:
         add(m.span(1), "system", m.group(1).lower())
     for m in _FAMILY.finditer(text):
         if not _is_label(text, m.start(1)):
-            key = re.sub(r'[\s-]', '', m.group(1).lower())
+            key = re.sub(r'[\s\-–‐]', '', m.group(1).lower())
             key = key if key in _FAMILY_LABELS else key.rstrip("s")
             add(m.span(1), "family", _FAMILY_LABELS.get(key, key))
     for m in _PROTOTYPE.finditer(text):

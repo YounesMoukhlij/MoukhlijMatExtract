@@ -31,9 +31,9 @@ ELECTROLYTE, CATHODE, ANODE = "electrolyte", "cathode", "anode"
 DOMAINS = (ELECTROLYTE, CATHODE, ANODE)
 # The families of the well-known solid electrolytes (chemistry.structure_family): no electrode material of either
 # kind. (NASICON is left out for anodes: LiTi2(PO4)3 is one.)
-_ELECTROLYTE_FAMILIES = {CATHODE: ("garnet", "argyrodite", "LGPS-type", "NASICON", "LISICON", "thio-LISICON",
-                                   "anti-perovskite"),
-                         ANODE: ("garnet", "argyrodite", "LGPS-type", "LISICON", "thio-LISICON", "anti-perovskite")}
+_SOLID_ELECTROLYTES = ("garnet", "argyrodite", "LGPS-type", "Na3PS4-type", "Li3MX6-type", "beta-alumina", "LISICON",
+                       "thio-LISICON", "anti-perovskite", "apatite", "pyrochlore", "tysonite", "fluorite")
+_ELECTROLYTE_FAMILIES = {CATHODE: (*_SOLID_ELECTROLYTES, "NASICON"), ANODE: _SOLID_ELECTROLYTES}
 
 # The elements that form the anions of a salt; a composition of none of them is a metal or an alloy.
 _ANION_FORMERS = frozenset("H B C N O F P S Se Te Cl Br I".split())
@@ -43,7 +43,7 @@ _REDOX_METALS = frozenset("Co Ni Mn Fe V Cr".split())
 # A material with this share of its cations a redox metal is an electrode (LiCoO2: 1/2, Li3V2(PO4)3: 2/8, NaFeO2: 1/2),
 # not an electrolyte doped with one (Li6.25Fe0.25La3Zr2O12: 0.02).
 _REDOX_SHARE = 0.2
-_ELECTRODE_FAMILIES = ("layered", "spinel", "olivine")
+_ELECTRODE_FAMILIES = ("layered", "spinel", "olivine", "Prussian blue analogue", "Chevrel", "Wadsley-Roth")
 
 # Compounds that form an interphase (SEI, CEI) or are simple salts, never candidate solid electrolytes; by formula.
 _INTERPHASE = frozenset({
@@ -147,8 +147,9 @@ def material_scope(formula: str, composition: Union[str, Composition, None] = No
         total = sum(cations.values())
         if total and sum(a for e, a in cations.items() if e in _REDOX_METALS) / total >= _REDOX_SHARE:
             return "an electrode material (a transition-metal compound), not an electrolyte"
-        if ChemistryEngine.structure_family(amounts) in _ELECTRODE_FAMILIES:
-            return "an electrode material (a layered, spinel or olivine compound), not an electrolyte"
+        family = ChemistryEngine.structure_family(amounts)
+        if family in _ELECTRODE_FAMILIES:
+            return f"an electrode material (a {family} compound), not an electrolyte"
         if elements <= {"Li", "Na", "K", "C"} and "C" in elements:
             return "a lithiated carbon (an electrode, LiC6), not an electrolyte"
         dopant = _missing_dopant(amounts, sentence, at) if sentence and "-doped " not in formula else ""
