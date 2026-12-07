@@ -19,6 +19,8 @@ NEW, SCREENED, APPROVED, REJECTED, DOWNLOADED, CLOSED, FAILED, EXTRACTED = (
     "new", "screened", "approved", "rejected", "downloaded", "closed", "failed", "extracted")
 
 YES, NO = "yes", "no"
+# decided_by of a paper the screening rejected and "Download the papers the screening rejected" approved.
+APPROVED_BY_SETTING = "setting"
 DOI_LIST = "doi list"  # found_by of a paper taken in from the DOI list of Fetch DOIs (it has a DOI and a title only)
 # A search already run in full is not run again for this many days (new papers come out; after that,
 # or with --refresh, it is run again).
@@ -380,6 +382,31 @@ class Ledger:
                 query += " AND COALESCE(access, '') != 'closed'"
         with self._lock:
             return int(self._db.execute(query, values).fetchone()["n"])
+
+    def approve_rejected(self, propose_closed: bool, note: str) -> int:
+        """Approves for download every paper not downloaded yet that the screening left out (decision "no"): not one
+        a person said no to, not a duplicate of another candidate, not a retracted paper, and — unless
+        `propose_closed` — not one no free copy is known for. `note` is added to its why. One query (tens of
+        thousands of papers). Returns how many papers were approved."""
+        where = ("status IN (?, ?, ?) AND decision = ? AND COALESCE(decided_by, '') != 'hand' "
+                 "AND COALESCE(flags, '') NOT LIKE '%\"duplicate-of%' AND COALESCE(is_retracted, 0) = 0")
+        values: List[Any] = [SCREENED, APPROVED, REJECTED, NO]
+        if not propose_closed:
+            where += " AND COALESCE(access, '') != 'closed'"
+        with self._lock, self._db:
+            done = self._db.execute(
+                "UPDATE candidates SET status = ?, decision = ?, decided_by = ?, updated = ?, "
+                f"why = CASE WHEN COALESCE(why, '') = '' THEN ? ELSE why || '; ' || ? END WHERE {where}",
+                [APPROVED, YES, APPROVED_BY_SETTING, _now(), note, note, *values])
+            return int(done.rowcount or 0)
+
+    def kept_rejected(self) -> Dict[str, int]:
+        """The papers the screening rejected and "Download the papers the screening rejected" approved, by status: how
+        many wait for the download (approved), were downloaded, failed … One query."""
+        with self._lock:
+            return {row["status"]: row["n"] for row in self._db.execute(
+                "SELECT status, COUNT(*) AS n FROM candidates WHERE decided_by = ? GROUP BY status",
+                [APPROVED_BY_SETTING])}
 
     def counts_by_decision(self) -> Dict[Tuple[str, str], int]:
         """How many papers have each (status, decision): one query, for the counts of the whole pipeline."""

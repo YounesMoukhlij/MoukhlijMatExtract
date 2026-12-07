@@ -8,6 +8,13 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **Web scraping: download the papers the screening rejected.** A new box in “Webscraping settings…”, “Download the
+  papers the screening rejected” (`screen.approve_rejected` in the job file). On, every paper the screening left out
+  and not downloaded yet is approved for download at the end of every search and when “3 · Download” starts, including
+  those rejected by earlier searches, and the download takes them. A no set by hand, duplicates, retracted papers and
+  (without `propose_closed`) papers with no known free copy stay out. The window says how many papers that approves,
+  and shows them while they download: in “2 · Search does”, the pipeline line, the first line and the progress of
+  “3 · Download”, their state in the Candidates tab and its new filter “Rejected, kept for download”.
 - **The ranking and the ML datasets take the families of the classification.** The extraction knows the crystal family
   of some materials only; 3 · Classification gives every material one. It now writes `material_links.csv`: each material
   of each database (database, paper, material id) with its crystal family, chemical family and nature. 4 · Ranking

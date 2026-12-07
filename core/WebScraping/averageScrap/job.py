@@ -241,6 +241,11 @@ class ScreenConfig:
     # false: nobody is asked, and a paper without an abstract is proposed without a score (retracted papers and,
     # unless propose_closed, papers no free copy is known for are still left out): the extraction sorts them out.
     articles_filter: bool = True
+    # Download the papers the screening rejected. true: a paper the relevance score left out is approved for download
+    # all the same, at the end of every search and when a download starts — those rejected before included. A paper
+    # retracted, a duplicate of another, one no free copy is known for (unless propose_closed) and a no set by hand
+    # stay out. Set in the window's "Webscraping settings…".
+    approve_rejected: bool = False
 
 
 @dataclass
@@ -553,6 +558,8 @@ def load_job(path: str) -> Job:
         _words(c.exclude_words, "screen.exclude_words"))
     if not isinstance(c.relevance_score, bool):
         raise ValueError("screen.relevance_score: must be true or false")
+    if not isinstance(c.approve_rejected, bool):
+        raise ValueError("screen.approve_rejected: must be true or false")
 
     f = job.fetch
     f.sources = _words(f.sources, "fetch.sources")

@@ -643,6 +643,44 @@ class ScreeningTests(unittest.TestCase):
         self.assertEqual(self.ledger.waiting_on_the_score("no", propose_closed=True), 2)  # far and shut
         self.assertEqual(self.ledger.waiting_on_the_score("yes", propose_closed=False), 1)  # good, not got
 
+    def test_the_papers_the_screening_rejected_can_all_be_approved(self):
+        """“Download the papers the screening rejected”: what the score left out is approved for download, in one
+        query; a person's no, a duplicate, a retracted paper, one without a known copy (unless propose_closed) and one
+        downloaded stay as they are."""
+        off = "Graphite anodes"
+        for key, values in {"far": {}, "shut": {"access": "closed", "oa_status": "closed"},
+                            "gone": {"is_retracted": True}, "mine": {}, "twin": {}}.items():
+            self.ledger.add(candidate(key=key, doi=key, title=off, abstract="Nothing on topic.", **values))
+        self.ledger.add(candidate(key="got", doi="got", title=off, status=DOWNLOADED, decision="no"))
+        screening.screen(self.ledger, self.cfg, approve=True)
+        self.ledger.update("mine", decided_by="hand")
+        self.ledger.update("twin", flags=["duplicate-of:far"])
+        self.assertEqual(self.ledger.approve_rejected(False, screening.REJECTED_BUT_KEPT), 1)
+        far = self.ledger.get("far")
+        self.assertEqual((far.status, far.decision, far.decided_by), (APPROVED, "yes", "setting"))
+        self.assertTrue(far.why.endswith(screening.REJECTED_BUT_KEPT))
+        for key in ("shut", "gone", "mine", "twin"):
+            self.assertEqual(self.ledger.get(key).decision, "no", key)
+        self.assertEqual(self.ledger.get("got").status, DOWNLOADED)
+        self.assertEqual(self.ledger.approve_rejected(True, screening.REJECTED_BUT_KEPT), 1)  # shut, now
+        self.assertEqual(self.ledger.get("shut").status, APPROVED)
+        self.assertEqual(self.ledger.approve_rejected(True, screening.REJECTED_BUT_KEPT), 0)  # nothing left
+
+    def test_with_the_setting_on_a_paper_the_score_leaves_out_is_proposed(self):
+        kept = ScreenConfig(**{**vars(self.cfg), "approve_rejected": True})
+        self.ledger.add(candidate(key="far", doi="far", title="Graphite anodes", abstract="A supercapacitor."))
+        self.ledger.add(candidate(key="good", doi="good", title="Garnet solid electrolytes", abstract="ionic conductivity"))
+        self.ledger.add(candidate(key="gone", doi="gone", title="Graphite anodes", is_retracted=True))
+        screening.screen(self.ledger, kept)
+        far = self.ledger.get("far")
+        self.assertEqual((far.decision, far.score), ("yes", -3))  # the score worked out, its no overruled
+        self.assertIn(screening.REJECTED_BUT_KEPT, far.why)
+        self.assertNotIn(screening.REJECTED_BUT_KEPT, self.ledger.get("good").why)  # the score proposes it anyway
+        self.assertEqual(self.ledger.get("gone").decision, "no")
+        # a re-screen with the setting on keeps them; turned off, the score decides again
+        self.assertEqual(screening.rescreen(self.ledger, kept)["dropped"], 0)
+        self.assertEqual(screening.rescreen(self.ledger, self.cfg)["dropped"], 1)
+
     def test_a_rescreen_can_keep_the_decisions_set_by_hand(self):
         self.ledger.add(candidate(key="far", doi="far", title="Graphite anodes", abstract="Nothing on topic."))
         self.ledger.add(candidate(key="mine", doi="mine", title="Graphite anodes", abstract="Nothing on topic."))
@@ -1545,6 +1583,70 @@ class HarvestTests(unittest.TestCase):
         for _ in range(3):
             self.harvest._record(self.harvest.ledger.get("10.1016/j.a.1"), other)
         self.assertEqual(self.harvest.ledger.get("10.1016/j.a.1").status, CLOSED)  # a real failure still counts
+
+    def test_the_papers_the_screening_rejected_are_approved_when_a_search_ends_and_downloaded(self):
+        import dataclasses
+        for key, title in (("10.1000/far", "Lithium plating on graphite"), ("10.1000/mine", "Lithium plating on copper")):
+            self.harvest.ledger.add(Candidate(key=key, doi=key, title=title, abstract="Nothing on topic.",
+                                              oa_status="gold", access="open"))
+        self.harvest.screen()
+        self.assertEqual(self.harvest.ledger.get("10.1000/far").decision, "no")  # the setting off: the score decides
+        self.harvest.ledger.write_review(self.harvest.review_path)
+        with open(self.harvest.review_path, encoding="utf-8-sig") as f:  # a no typed by a person in the list
+            rows = list(csv.DictReader(f))
+        for row in rows:
+            row["decision"] = "no" if row["key"] == "10.1000/mine" else row["decision"]
+        with open(self.harvest.review_path, "w", encoding="utf-8-sig", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
+        self.harvest.ledger.update("10.1000/mine", decision="yes")  # (the list says otherwise: the list wins)
+        self.harvest.job = dataclasses.replace(self.job, screen=dataclasses.replace(self.job.screen, approve_rejected=True))
+        self.harvest.screen()  # the search ends
+        self.assertEqual(self.harvest.ledger.get("10.1000/far").status, APPROVED)
+        self.assertEqual((self.harvest.ledger.get("10.1000/mine").decision,
+                          self.harvest.ledger.get("10.1000/mine").decided_by), ("no", "hand"))
+        with open(self.harvest.review_path, encoding="utf-8-sig") as f:
+            self.assertEqual({row["key"]: row["decision"] for row in csv.DictReader(f)}["10.1000/far"], "yes")
+        self.harvest.ledger.apply_decisions(self.harvest.review_path)  # what the download does first
+        self.assertEqual(self.harvest.ledger.get("10.1000/far").status, APPROVED)  # the download takes it
+
+    def test_the_window_shows_which_papers_were_rejected_and_kept_for_download(self):
+        from WebScraping.averageScrap.gui.panel import _shown, _state
+        from WebScraping.averageScrap.harvest import pipeline_counts, pipeline_text
+        import dataclasses
+        self.harvest.ledger.add(Candidate(key="10.1000/far", doi="10.1000/far", title="Lithium plating on graphite",
+                                          abstract="Nothing on topic.", oa_status="gold", access="open"))
+        self.harvest.screen()
+        self.assertNotIn("kept for download", pipeline_text(pipeline_counts(self.harvest.ledger)))
+        self.harvest.job = dataclasses.replace(self.job, screen=dataclasses.replace(self.job.screen, approve_rejected=True))
+        self.harvest.screen()
+        far = self.harvest.ledger.get("10.1000/far")
+        self.assertIn("rejected by the screening, kept for download", _state(far))
+        self.assertTrue(_shown(far, "Rejected, kept for download", ""))
+        self.assertTrue(_shown(far, "Proposed (yes)", ""))
+        self.assertFalse(_shown(Candidate(key="x", status=APPROVED, decision="yes"), "Rejected, kept for download", ""))
+        counts = pipeline_counts(self.harvest.ledger)
+        self.assertEqual((counts["kept_rejected"], counts["kept_to_download"]), (1, 1))
+        self.assertIn("1 of those proposed were rejected by the screening and kept for download by the Webscraping "
+                      "settings", pipeline_text(counts))
+
+    def test_a_download_approves_the_rejected_papers_when_the_setting_was_turned_on_since_the_search(self):
+        import dataclasses
+        self.harvest.ledger.add(Candidate(key="10.1000/far", doi="10.1000/far", title="Lithium plating on graphite",
+                                          abstract="Nothing on topic.", oa_status="gold", access="open"))
+        self.harvest.screen()
+        self.assertEqual(self.harvest.ledger.get("10.1000/far").decision, "no")
+        self.harvest.job = dataclasses.replace(self.job, screen=dataclasses.replace(self.job.screen, approve_rejected=True))
+        tried = []
+        with mock.patch.object(Harvest, "_elsewhere", side_effect=lambda todo: tried.extend(c.key for c in todo) or {}):
+            try:
+                self.harvest.fetch()
+            except Exception:
+                pass  # the download itself is not what is looked at here: the list it takes is
+        self.assertIn("10.1000/far", tried)
+        with open(self.harvest.review_path, encoding="utf-8-sig") as f:
+            self.assertEqual({row["key"]: row["decision"] for row in csv.DictReader(f)}["10.1000/far"], "yes")
 
     def test_a_rescreen_writes_the_review_list_the_download_reads(self):
         import dataclasses
