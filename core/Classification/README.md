@@ -58,6 +58,7 @@ material disappears). The databases it reads are never changed.
 Classification/
 ├── all_materials.csv              every material with its two classes and why
 ├── materials_project.csv          the Materials Project check, when it was run (see below)
+├── structures/                    your own CIF files, one folder per database (see below)
 ├── crystal_structure/
 │   ├── summary.csv                one line per class: materials, papers, activation energies, lowest Ea —
 │   │                              and the bulk, grain-boundary and total activation energies apart
@@ -224,8 +225,9 @@ It classifies the databases when it opens — and writes the class folders, as t
   papers they come from and its lowest activation energy (and whose). Past eight families, the smaller
   ones are summed up as *Other families*; the materials of no known crystal family are a grey slice of
   their own.
-- **🔎 Materials Project check** gives each material the family of its observed structure in
-  Materials Project, beside the classification's (see below), and offers to open `materials_project.csv`.
+- **🔎 Materials Project check** opens a small window: the checks done before (when, how many materials,
+  how each stands beside the classification, the parent compound, the database, the structure type) and
+  the button that starts a check — Materials Project, then your CIF files, ICSD, MPDS and COD (see below).
 - **Databases**: the two extractions' folders, ticked when they exist; *Add a database…* for
   another one (a class folder of an earlier run too).
 
@@ -287,49 +289,94 @@ starts with `inferred`.
 
 The kind of compound is kept in `compound_class` (thiophosphate, chloride, phosphate, …).
 
-## The Materials Project check
+## The Materials Project check, and the other structure databases
 
-The classes above come from the papers and the compositions. The check sets beside them the family
-of each material's **observed** structure, from [Materials Project](https://next-gen.materialsproject.org):
+The classes above come from the papers and the compositions. The check looks up each material's
+**measured** structure and gives it the family that structure has:
 
 ```bash
 python -m Classification --materials-project    # or the window's 🔎 Materials Project check
 ```
 
 It needs a Materials Project key (free, from your account there) as `MP_API_KEY` in
-`~/MoukhlijMatExtract/.env` — the same key the ranking uses, saved in the Ranking window or among the
-API keys of the Web scraping window.
+`~/MoukhlijMatExtract/.env` — saved in the Ranking window or among the API keys of the Web scraping window.
 
-- **Looked up**: a material of a plain, whole-number formula (Li7La3Zr2O12, Li6PS5Cl). A doped or
-  non-stoichiometric one (Li6.4La3Zr1.4Ta0.6O12) has no entry of its own and is not looked up.
-- **Observed only**: an entry counts only when Materials Project matched it to an experimental (ICSD)
-  structure. A computed structure alone is no evidence.
-- **Compared**: that structure against the reference structures of each family (Li7La3Zr2O12 for
+**Where it looks, in this order** — the first that has the material answers:
+
+1. **Materials Project**: the material's own entry (a plain, whole-number formula), else its **parent
+   compound** for a doped or non-stoichiometric composition: each dopant set aside to the main element of
+   its site, then the nearest observed compound of the elements left (Li6.4La3Zr1.4Ta0.6O12 → Li7La3Zr2O12;
+   Li1.3Al0.3Ti1.7(PO4)3 → LiTi2(PO4)3). The anions and the mobile ions are never brought down to one
+   (Li3OCl is not Li2O), a formula with hydrogen has no parent, and the parent may differ by 15 % per element
+   at most (30 % for the mobile ions).
+2. **Your CIF files** in `Classification/structures/`: CIF files you exported from a database your
+   institution has a licence for, one folder per database (`ICSD/`, `SpringerMaterials/`, `Pearson/` …).
+   SpringerMaterials has no programming interface: its structures come in this way. *Your CIF files…* in the
+   window opens the folder.
+3. **ICSD**, through its API: an ICSD licence and the API agreement FIZ Karlsruhe concludes for it
+   (`ICSD_LOGIN`, `ICSD_PASSWORD`). A CIF file is fetched only for the nearest entries.
+4. **MPDS** — the Pauling File, the data of Pearson's Crystal Data — with the key of a subscription
+   (`MPDS_API_KEY`).
+5. **COD**, the Crystallography Open Database, free, through OPTIMADE.
+
+A database without its key, licence or files is not asked; one that does not answer is said in the log and
+left for the rest of the check. The window says which are asked and what the others need.
+
+- **Measured only**: a Materials Project entry counts only when it was matched to an experimental (ICSD)
+  structure; the other databases hold measured structures. A computed structure alone is no evidence.
+- **Compared**: the structure against the reference structures of each family (Li7La3Zr2O12 for
   garnet, LiZr2(PO4)3 for NASICON, Li6PS5Cl for argyrodite, Li3PO4 for LISICON …, each pinned by its
   formula and space group), with pymatgen's StructureMatcher, on the arrangement of the sites: the mobile
   cations, the framework cations by their coordination, the anions — so LaAlO3 is a perovskite like
-  SrTiO3. A family is given only when the most stable observed structure matches one; observed
-  polymorphs of another family within 0.03 eV/atom make it *ambiguous*.
+  SrTiO3. A site shared by several elements is read as the one that fills most of it. A family is given
+  only when the structure matches one; observed polymorphs of another family within 0.03 eV/atom make it
+  *ambiguous*.
+- **Named**: the structure type keeps the database's own name (MPDS prototype, ICSD structure type, a CIF
+  file's); a structure of none of the families gets the AFLOW prototype it matches, offline (Corundum,
+  Ilmenite, the CsCl type B2 …). The name never gives a family.
 
-`crystal_structure` is **never changed**. Five columns go beside it in `all_materials.csv`, and stay
-there when you classify again (the check is then given for the new class):
+**What it changes.** A material its papers and its composition give **no family** is classified with the
+family found (its basis says *observed structure: … in …*), so it goes into its class folders, the ranking
+of a class and the ML export; a doped variant of it takes it as it takes any family of its analogues. A
+family the papers give is **never replaced** — a *differs* line says where the two disagree. After a check
+that found such families, the window and `--materials-project` classify again by themselves.
+
+Six columns go beside `crystal_structure` in `all_materials.csv`, and stay there when you classify again:
 
 | Column | |
 |---|---|
-| `mp_family` | the family of its observed structure ("" when none) |
-| `mp_check` | `agrees`, `differs: check it`, `found by Materials Project only`, or why there is nothing to compare: not looked up, no observed structure, of none of the families, polymorphs of several families |
-| `mp_id` | the Materials Project entry (`materials_project.csv` has its link) |
+| `mp_family` | the family of its measured structure ("" when none) |
+| `mp_check` | `agrees`, `differs: check it`, `found by the structure databases only`, or why there is nothing to compare: not looked up, no observed structure, of none of the families, polymorphs of several families |
+| `mp_id` | the entry (`materials_project.csv` has its link and its database) |
 | `mp_space_group` | its space group |
-| `icsd_ids` | the ICSD structures it was matched to |
+| `icsd_ids` | the ICSD structures a Materials Project entry was matched to |
+| `mp_structure_type` | the name of its structure type |
 
-`materials_project.csv` has a line per material with also the reference it matched (`mp_like`) and
-the rival polymorphs. The answers are cached (`.materials_project_cache.json.gz`, 180 days): the first
-check of a database of 5,000 materials asks for about 140 pages in five minutes, a check again takes
-about a minute and asks for nothing.
+`materials_project.csv` has a line per material with also the reference it matched (`mp_like`), the rival
+polymorphs, the compound whose structure was used (`parent`) and its database (`source`). The answers are
+cached (`.materials_project_cache.json.gz`, 180 days): a check again asks only for what is new.
 
-On the web database (4,918 materials): 121 agree, 44 are found by Materials Project only, 4 differ,
-6 are ambiguous; 2,709 are not looked up and 1,272 have no observed structure. Read a *differs* line
+On the web database (4,918 materials, Materials Project alone): 543 materials have a family in a measured
+structure — 171 from their own entry, 372 from their parent compound, which agrees with the classification
+for all 337 that have one. Classifying again with them, 73 materials of no family take theirs and 23 more
+follow as their analogues; 2 families inferred from analogues are corrected (LiScGeO4: olivine, not spinel).
+1,066 structures are of none of the families, 230 of them named by their AFLOW prototype; 2,170 materials
+cannot be looked up (a formula with x, a name, no measured compound near enough). Read a *differs* line
 before trusting either side.
+
+## The nature of a material
+
+`nature` says what kind of solid it is, and `nature_basis` how that is known:
+
+| `nature` | when |
+|---|---|
+| crystalline | a crystal family, a crystal system or space group its papers state, or a measured structure found by the check |
+| amorphous or glass, glass-ceramic | as its papers state |
+| metal or alloy | an element or an intermetallic |
+| hybrid organic-inorganic or molecular | carbon and hydrogen in its composition |
+| solid-solution series | a formula with open shares (Li3+xGexP1-xO4, xLi2S-(100-x)P2S5) |
+| mixture of compounds | a formula joining compounds (Li4SiO4-Li3PO4, 30Li2O-20TiO2-20MnO-30P2O5) |
+| not known | none of these |
 
 ## Tests
 
