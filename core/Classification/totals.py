@@ -45,7 +45,7 @@ def family_section(materials: List[Dict[str, str]], column: str, title: str, not
         items.append(Item(OTHERS, len(members), MUTED, f"{len(rest)} smaller families: {named}.", OTHERS_GREY))
     for name in (NO_FAMILY, UNCLASSIFIED):
         if groups.get(name):
-            why = ("Of none of the known crystal families: a type named after a compound (LGPS-type, Li3YCl6-type …) "
+            why = ("Of none of the known crystal families: a type named after a compound (UCl3-type …) "
                    "or no structure stated — their composition type is in all_materials.csv."
                    if name == NO_FAMILY else "No class could be given.")
             items.append(Item(name.capitalize(), len(groups[name]), MUTED, f"{why} {_about(groups[name])}", "grey"))

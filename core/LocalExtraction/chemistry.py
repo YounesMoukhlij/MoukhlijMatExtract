@@ -105,8 +105,15 @@ ALIASES: Dict[str, str] = {
     "lto": "Li4Ti5O12",
     "lisicon": "Li14ZnGe4O16",
     "nasicon": "Na3Zr2Si2PO12", "nzsp": "Na3Zr2Si2PO12",
-    "nvp": "Na3V2(PO4)3",
+    "nvp": "Na3V2(PO4)3", "nvpf": "Na3V2(PO4)2F3", "lvp": "Li3V2(PO4)3",
     "na3ps4": "Na3PS4",
+    "lyc": "Li3YCl6", "lyb": "Li3YBr6", "lzc": "Li2ZrCl6",
+    "lsps": "Li10SnP2S12", "lsips": "Li10SiP2S12",
+    "ltp": "LiTi2(PO4)3", "lzp": "LiZr2(PO4)3", "nzp": "NaZr2(PO4)3",
+    "tno": "TiNb2O7",
+    "gdc": "Ce0.9Gd0.1O1.95", "cgo": "Ce0.9Gd0.1O1.95", "sdc": "Ce0.8Sm0.2O1.9",
+    "ysz": "Zr0.852Y0.148O1.926", "8ysz": "Zr0.852Y0.148O1.926",
+    "lsgm": "La0.9Sr0.1Ga0.8Mg0.2O2.85",
     "graphite": "C", "hard carbon": "C", "soft carbon": "C",
     "silicon": "Si", "lithium metal": "Li", "sodium metal": "Na",
 }
@@ -114,7 +121,8 @@ _ALIAS_REGEX = re.compile(
     r'\b(' + '|'.join(sorted((re.escape(k) for k in ALIASES), key=len, reverse=True)) + r')\b',
     re.IGNORECASE,
 )
-_NMC_REGEX = re.compile(r'(?i)\bNMC\s?-?(\d)(\d)(\d)\b')
+# NMC811 (Ni:Mn:Co 8:1:1), NCM523 (Ni:Co:Mn 5:2:3), NMC111 (a third each): the digits are the ratio of the metals.
+_NMC_REGEX = re.compile(r'(?i)\b(NMC|NCM)\s?-?(\d)(\d)(\d)\b')
 _SAMPLE_PREFIX = re.compile(r'(?:[A-Za-z0-9][-–]|@)$')
 # A formula written for a whole family: a capital that is no element stands for several
 # ("M = Y, Er", "X = Cl, Br"). It needs a subscript to be a formula at all ("LLZO" is a name).
@@ -198,6 +206,15 @@ _ALKALI = {"Li", "Na", "K", "Rb", "Cs"}
 _ALKALINE_EARTH = {"Mg", "Ca", "Sr", "Ba"}
 _HALOGENS = {"F", "Cl", "Br", "I"}
 _CHALCOGENS = {"O", "S", "Se", "Te"}
+_LANTHANIDES = {"La", "Ce", "Pr", "Nd", "Pm", "Sm", "Eu", "Gd", "Tb", "Dy", "Ho", "Er", "Tm", "Yb", "Lu"}
+# The pyrochlores A2B2O7: the large A of a zirconate or hafnate (La … Gd), the smaller A of a titanate (Sm … Lu, Y);
+# La2Ti2O7 is a layered perovskite and Y2Zr2O7 a disordered fluorite.
+_PYROCHLORE_LARGE_A = {"La", "Ce", "Pr", "Nd", "Sm", "Eu", "Gd"}
+_PYROCHLORE_SMALL_A = {"Sm", "Eu", "Gd", "Tb", "Dy", "Ho", "Er", "Tm", "Yb", "Lu", "Y"}
+# The cations that stabilise the cubic (fluorite) phase of ZrO2 and of δ-Bi2O3, and dope CeO2.
+_FLUORITE_DOPANTS = {"Y", "Sc", "Ca", "Mg", "Sr", "Bi", "W", "Nb", "Ta", "Cu", "Co", "Fe", "Zn", "Mn", "Ti"} | _LANTHANIDES
+_TRANSITION_METALS = {"Sc", "Ti", "V", "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Zn", "Y", "Zr", "Nb", "Mo", "Ru", "Rh", "Pd",
+                      "Ag", "Cd", "Hf", "Ta", "W", "Re", "Os", "Ir", "Pt", "Au"}
 # The charge an element takes as the anion of a compound.
 _ANION_CHARGE = {"O": -2, "S": -2, "Se": -2, "Te": -2, "F": -1, "Cl": -1, "Br": -1, "I": -1, "N": -3, "H": -1}
 # Compounds whose anions are bonded to one another, so that no single charge per element balances them.
@@ -536,7 +553,8 @@ class ChemistryEngine:
         silicates Ca3Al2(SiO4)3, Ca3Cr2(SiO4)3 …,
         Li6PS5X argyrodites, A(1+x)M2(PO4)3 NASICONs ... None for everything else — a family is
         only named where the composition leaves no doubt about it (not for Li3PS4, whose
-        polymorphs differ, or for the halides Li3MX6)."""
+        polymorphs differ, or for the halides Li3MX6, which may be made amorphous: classify.prototype names
+        their family where the papers state none)."""
         if not elements or any(isinstance(amount, str) for amount in elements.values()):
             return None
         present = set(elements)
@@ -567,6 +585,50 @@ class ChemistryEngine:
                                          "Ga", "Nb", "Ta", "Mn", "Yb", "Er") <= 2.2 \
                     and 0.4 <= f * count("Li", "Na", "K", "Mg", "Ca", "Zn", "Ag") <= 4.3:
                 return "NASICON"
+            # beta- and beta''-alumina, NaAl11O17 and Na1.67Mg0.67Al10.33O17: eleven Al (and its stabilisers) for 17 O.
+            f = per(oxygen, 17)
+            if "Al" in present and present <= {"Li", "Na", "K", "Ag", "Al", "Mg", "Ga", "Fe", "Ti", "Zr", "Ni", "Co",
+                                               "Zn", "Mn", "O"} \
+                    and 0.6 <= f * count("Na", "K", "Li", "Ag") <= 2.3 \
+                    and 9.5 <= f * count("Al", "Mg", "Ga", "Fe", "Ti", "Zr", "Ni", "Co", "Zn", "Mn") <= 11.6:
+                return "beta-alumina"
+            # The apatites: La9.33Si6O26, La10Si6O27, Ca5(PO4)3F — six SiO4, GeO4 or PO4 and ten large cations for 26
+            # anions.
+            f = per(oxygen + count("F", "Cl"), 26)
+            large = count("La", "Ce", "Pr", "Nd", "Sm", "Gd", "Eu", "Dy", "Y", "Ca", "Sr", "Ba", "Pb", "Bi", "Na", "K")
+            centres = count("Si", "Ge", "P", "V", "As")
+            if centres and 5.6 <= f * centres <= 6.4 and 8.5 <= f * large <= 10.6 \
+                    and f * (sum(elements.values()) - oxygen - count("F", "Cl", "H") - large - centres) <= 1.0:
+                return "apatite"
+            # The pyrochlores A2B2O7: La2Zr2O7, Gd2Ti2O7, Y2Sn2O7.
+            f = per(oxygen, 7)
+            b = {s: elements[s] for s in present & {"Ti", "Zr", "Hf", "Sn"}}
+            a = {s: elements[s] for s in present & (_LANTHANIDES | {"Y", "Bi"})}
+            if b and a and 1.8 <= f * sum(b.values()) <= 2.2 and 1.8 <= f * sum(a.values()) <= 2.2 \
+                    and f * (sum(elements.values()) - oxygen - sum(a.values()) - sum(b.values())) <= 0.25:
+                main_b, main_a = max(b, key=b.get), max(a, key=a.get)
+                if (main_b in ("Zr", "Hf") and main_a in _PYROCHLORE_LARGE_A) \
+                        or (main_b == "Ti" and main_a in _PYROCHLORE_SMALL_A) or main_b == "Sn":
+                    return "pyrochlore"
+            # The fluorite oxide-ion conductors: doped CeO2 (Ce0.8Gd0.2O1.9), stabilised ZrO2 (8YSZ) and δ-Bi2O3
+            # (Er0.2Bi0.8O1.5).
+            cations = {s: v for s, v in elements.items() if s != "O"}
+            total = sum(cations.values())
+            if total and set(cations) <= _FLUORITE_DOPANTS | {"Ce", "Zr", "Bi", "Hf"}:
+                share = {s: v / total for s, v in cations.items()}
+                ratio = oxygen / total
+                if share.get("Ce", 0) >= 0.6 and 1.75 <= ratio <= 2.0:
+                    return "fluorite"
+                if share.get("Zr", 0) + share.get("Hf", 0) >= 0.6 and 1 - share.get("Zr", 0) - share.get("Hf", 0) >= 0.12 \
+                        and 1.8 <= ratio <= 2.0:
+                    return "fluorite"
+                if share.get("Bi", 0) >= 0.55 and 0.15 <= 1 - share["Bi"] <= 0.45 and 1.4 <= ratio <= 1.65:
+                    return "fluorite"
+            # The Wadsley-Roth (crystallographic shear) niobates: TiNb2O7, Ti2Nb10O29, Nb12WO33, PNb9O25.
+            if total and len(cations) >= 2 and set(cations) <= {"Nb", "Ti", "W", "Mo", "P", "V", "Zr", "Ge", "Al", "Ga", "Fe",
+                                                                 "Cr", "Ta"} \
+                    and cations.get("Nb", 0) / total >= 0.6 and 2.3 <= oxygen / total <= 2.65:
+                return "Wadsley-Roth"
             f = per(oxygen, 3)
             if {"Li", "La", "Ti"} <= present and 0.9 <= f * count("Ti", "Nb", "Ta", "Zr", "Al") <= 1.1 \
                     and 0.7 <= f * count("Li", "La", "Sr", "Na", "K", "Ba", "Nd") <= 1.05:
@@ -603,7 +665,37 @@ class ChemistryEngine:
             if tetrels and "P" in present and 9.0 <= f * lithium <= 11.5 and 2.8 <= f * centres <= 3.3 \
                     and 0.30 <= tetrels / centres <= 0.70:
                 return "LGPS-type"
+        # Na3PS4, Na3SbS4, Na2.88Sb0.88W0.12S4: Na3MX4, one PS4, SbS4 … for four S or Se (a Sn or Ge share as large
+        # as in Na10SnP2S12 makes it LGPS-type, not this).
+        if "Na" in present and chalcogenide and not oxygen and count("Li") <= 0.1 * count("Na") \
+                and present <= {"Na", "K", "Ca", "Ba", "P", "Sb", "As", "W", "Mo", "Si", "Ge", "Sn", "S", "Se", "Cl", "Br", "I"}:
+            f = per(chalcogenide + count("Cl", "Br", "I"), 4)
+            tetrels = count("Si", "Ge", "Sn")
+            centres = count("P", "Sb", "As", "W", "Mo") + tetrels
+            if centres and 0.9 <= f * centres <= 1.1 and tetrels <= 0.2 * centres and 2.3 <= f * count("Na") <= 3.4:
+                return "Na3PS4-type"
+        # The Chevrel phases Mo6S8, Cu2Mo6S8, Mg(x)Mo6S8: six Mo for eight S, Se or Te.
+        if "Mo" in present and chalcogenide and not oxygen and 5.5 <= per(chalcogenide, 8) * count("Mo") <= 6.5 \
+                and per(chalcogenide, 8) * (sum(elements.values()) - chalcogenide - count("Mo")) <= 4.2:
+            return "Chevrel"
         halide = count(*_HALOGENS)
+        # The fluorides of the fluoride-ion conductors: tysonite LaF3 (La … Nd), fluorite CaF2, SrF2, BaF2, CdF2
+        # and their solid solutions (Ba0.75Sb0.25F2, Ce0.95Ca0.05F2.95).
+        if "F" in present and not present & (_CHALCOGENS | _ALKALI | {"N", "C", "H", "P", "B", "Cl", "Br", "I"}):
+            cations = {s: v for s, v in elements.items() if s != "F"}
+            total = sum(cations.values())
+            if total:
+                ratio = count("F") / total
+                if count("La", "Ce", "Pr", "Nd") / total >= 0.6 and 2.5 <= ratio <= 3.1:
+                    return "tysonite"
+                if count("Ca", "Sr", "Ba", "Cd") / total >= 0.6 and 1.9 <= ratio <= 2.5:
+                    return "fluorite"
+        # The Prussian blue analogues A(x)M[M'(CN)6]: C and N one for one, two to three and a half CN for each metal.
+        if "C" in present and "N" in present and abs(count("C") - count("N")) <= 0.1 * count("N") \
+                and present <= _TRANSITION_METALS | _ALKALI | {"C", "N", "H", "O", "In", "Ga"}:
+            metals = sum(elements[s] for s in present & (_TRANSITION_METALS | {"In", "Ga"}))
+            if metals and 2.0 <= count("C") / metals <= 3.5:
+                return "Prussian blue analogue"
         if oxygen and halide and present <= _ALKALI | _HALOGENS | {"O", "H", "Mg", "Ca", "Ba", "Al"} \
                 and count("Mg", "Ca", "Ba", "Al") <= 0.2 * oxygen:
             f = 1 / oxygen
@@ -795,11 +887,15 @@ class ChemistryEngine:
                 "end": m.end(),
             })
 
-        # 3. Generic NMCxyz stoichiometry (NMC811 -> LiNi0.8Mn0.1Co0.1O2, etc.).
+        # 3. Generic NMCxyz / NCMxyz stoichiometry (NMC811 -> LiNi0.8Mn0.1Co0.1O2, NMC111 -> a third each).
         for m in _NMC_REGEX.finditer(text):
             if any(s <= m.start() < e for s, e in claimed_spans):
                 continue
-            ni, mn, co = (int(d) / 10 for d in m.groups())
+            digits = [int(d) for d in m.groups()[1:]]
+            if not sum(digits):
+                continue
+            first, second, third = (round(d / sum(digits), 4) for d in digits)
+            ni, mn, co = (first, second, third) if m.group(1).upper() == "NMC" else (first, third, second)
             amounts = {"Li": 1.0, "Ni": ni, "Mn": mn, "Co": co, "O": 2.0}
             amounts = {symbol: amount for symbol, amount in amounts.items() if amount}
             results.append({

@@ -8,6 +8,25 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **Classification: the crystal families of solid electrolytes, cathodes and anodes.** New families: LGPS-type (no
+  longer only a type named after a compound), Na3PS4-type, Li3MX6-type (Li3YCl6, Li3InCl6, Li2ZrCl6, trigonal or
+  monoclinic), beta-alumina, Li3N-type, pyrochlore, apatite, melilite, brownmillerite, Ruddlesden-Popper, tysonite;
+  Prussian blue analogue, alluaudite, hollandite, Chevrel, pyrite; rutile, anatase, Wadsley-Roth, corundum, diamond.
+  Each is named from what the papers call it ("β″-alumina", "K2NiF4-type", "Li3InCl6-type", "Prussian white" …),
+  settled by the compositions that leave no doubt (doped CeO2, stabilised ZrO2 and δ-Bi2O3 are fluorite; TiNb2O7 is
+  Wadsley-Roth; La2Zr2O7 a pyrochlore, but not La2Ti2O7), and matched to reference structures in the Materials
+  Project check (Li2MnO3, MoS2, TiS2 added to layered; Na4Zr2(SiO4)3 to NASICON). `FAMILY_USES` says what each is a
+  material of. The extraction reads the new structure words, and a cathode or anode database flags the new
+  electrolyte families as solid electrolytes. (`Classification/classify.py`, `LocalExtraction/chemistry.py`,
+  `LocalExtraction/context.py`, `LocalExtraction/scope.py`)
+- **Classification: a series by its end members.** The Materials Project check looks up a series of one variable
+  (Li3+xGexP1-xO4) by its end members (Li3PO4 at x = 0, Li4GeO4 at x = 1) and gives it their family when both are of
+  the same one; one whose ends differ (Ba1-xLaxF2+x: fluorite and tysonite) says so.
+- **Classification: charge-balanced parents.** A dopant of another charge is set in its parent compound charge-balanced
+  as well: Ce0.8Gd0.2O1.9 is measured on CeO2 (fluorite), not on the reduced Ce11O20.
+- **Extraction: more names of battery materials.** LYC, LYB, LZC, LSPS, LSiPS, LTP, LZP, NZP, LVP, NVPF, TNO, GDC,
+  CGO, SDC, YSZ, LSGM, and NCM beside NMC.
+
 - **Classification: more structure databases, licensed ones with your licence.** After Materials Project, the check
   now asks, in this order: **your own CIF files** in `Classification/structures/` (one folder per database:
   `ICSD/`, `SpringerMaterials/`, `Pearson/` …; the way in for SpringerMaterials, which has no programming
@@ -325,6 +344,8 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Fixed
 
+- **Extraction: NMC111 is a third of each metal.** The digits of NMCxyz were read as tenths (NMC111 →
+  LiNi0.1Mn0.1Co0.1O2); they are a ratio.
 - **Classification: a Materials Project check stopped half-way keeps what it was told.** The answers of Materials
   Project are now saved to `.materials_project_cache.json.gz` every ten requests while the entries are asked, not
   only at the end, so a check stopped half-way (the window closed) does not ask them again. What a finished check

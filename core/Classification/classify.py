@@ -1,11 +1,13 @@
 # Classification/classify.py
 """Which crystal-structure type and which chemical family a material belongs to.
 
-    crystal structure   the known crystal family it belongs to: NASICON, LISICON, thio-LISICON, garnet,
-                        argyrodite, perovskite, anti-perovskite, spinel, olivine, layered, rock-salt,
-                        anti-fluorite, ... — or amorphous / glass-ceramic; a material of none of them
-                        is "no known crystal family" (a type named after a compound — LGPS-type,
-                        Li3YCl6-type — is not a family)
+    crystal structure   the known crystal family it belongs to — those of the solid electrolytes (NASICON,
+                        LISICON, thio-LISICON, garnet, argyrodite, LGPS-type, Li3MX6-type, beta-alumina,
+                        perovskite, anti-perovskite, ...), of the cathodes (layered, spinel, olivine,
+                        tavorite, Prussian blue analogue, ...) and of the anodes (rutile, anatase,
+                        Wadsley-Roth, ...): FAMILY_USES — or amorphous / glass-ceramic; a material of none
+                        of them is "no known crystal family" (a type named after a compound that is none of
+                        them — UCl3-type — is said in its basis)
     structure family    the family of compounds it belongs to, named after its anions: oxide,
                         sulfide, halide, oxyhalide, nitride, hydride, ...
 
@@ -24,7 +26,7 @@ The structure type is taken, in this order, from what settles it best:
     7. the family of the materials of the same composition type and family (an analogue)
     8. otherwise: no known crystal family — its composition type ("A3MX6 halide") is in a column
        of its own, and a type named after a compound its composition or its papers give
-       (LGPS-type, Li3YCl6-type) is said in its basis
+       (UCl3-type) is said in its basis
 
 `crystal_structure_basis` says which of these steps decided — a family the papers state is told
 apart from one inferred.
@@ -60,20 +62,63 @@ CRYSTAL_SYSTEMS = ("cubic", "tetragonal", "orthorhombic", "hexagonal", "trigonal
                    "triclinic")
 _STATES = {"amorphous": "amorphous", "glass": "amorphous", "glassy": "amorphous", "glasses": "amorphous",
            "glass-ceramic": "glass-ceramic", "glass-ceramics": "glass-ceramic"}
-# Every spelling of a structure type, folded (lower case, no space or hyphen) → its one name.
+# Every spelling of a structure type, folded (lower case, no space or hyphen) → its one name. The families of the
+# solid electrolytes, the cathodes and the anodes of solid-state batteries (FAMILY_USES says which is which); a type
+# named after its first compound is one where papers name it so ("LGPS-type", "Li3YCl6-type", "K2NiF4-type").
 _TYPES = {
     "garnet": "garnet", "nasicon": "NASICON", "lisicon": "LISICON", "thiolisicon": "thio-LISICON",
     "argyrodite": "argyrodite", "perovskite": "perovskite", "antiperovskite": "anti-perovskite",
     "spinel": "spinel", "olivine": "olivine", "layered": "layered", "rocksalt": "rock-salt",
     "antifluorite": "anti-fluorite", "fluorite": "fluorite", "wurtzite": "wurtzite", "zincblende": "zinc-blende",
     "tavorite": "tavorite",
+    # solid electrolytes
+    "lgps": "LGPS-type", "lgpstype": "LGPS-type", "li10gep2s12type": "LGPS-type",
+    "na3ps4type": "Na3PS4-type", "na3sbs4type": "Na3PS4-type", "na3pse4type": "Na3PS4-type",
+    "li3mx6": "Li3MX6-type", "li3mx6type": "Li3MX6-type", "li3ycl6type": "Li3MX6-type",
+    "li3incl6type": "Li3MX6-type", "li3ercl6type": "Li3MX6-type", "li3sccl6type": "Li3MX6-type",
+    "li3ybr6type": "Li3MX6-type", "li2zrcl6type": "Li3MX6-type",
+    "βalumina": "beta-alumina", "betaalumina": "beta-alumina", "β''alumina": "beta-alumina",
+    "β″alumina": "beta-alumina", "β\"alumina": "beta-alumina", "β’’alumina": "beta-alumina",
+    "beta''alumina": "beta-alumina", "betadoubleprimealumina": "beta-alumina", "betaaluminas": "beta-alumina",
+    "li3ntype": "Li3N-type",
+    "pyrochlore": "pyrochlore", "apatite": "apatite", "oxyapatite": "apatite", "melilite": "melilite",
+    "brownmillerite": "brownmillerite",
+    "ruddlesdenpopper": "Ruddlesden-Popper", "k2nif4type": "Ruddlesden-Popper",
+    "tysonite": "tysonite", "laf3type": "tysonite",
+    # cathodes (and the layered, spinel, olivine, tavorite, NASICON compounds above)
+    "prussianblue": "Prussian blue analogue", "prussianblueanalogue": "Prussian blue analogue",
+    "prussianblueanalog": "Prussian blue analogue", "prussianwhite": "Prussian blue analogue",
+    "alluaudite": "alluaudite", "hollandite": "hollandite",
+    "chevrel": "Chevrel", "chevrelphase": "Chevrel", "pyrite": "pyrite",
+    "lirichlayered": "layered", "lithiumrichlayered": "layered",
+    "disorderedrocksalt": "rock-salt", "cationdisorderedrocksalt": "rock-salt", "drx": "rock-salt",
+    "doubleperovskite": "perovskite",
+    # anodes (and the spinel Li4Ti5O12, the layered sulfides above)
+    "rutile": "rutile", "trirutile": "rutile", "anatase": "anatase",
+    "wadsleyroth": "Wadsley-Roth", "wadsleyrothphase": "Wadsley-Roth", "crystallographicshear": "Wadsley-Roth",
+    "corundum": "corundum", "diamond": "diamond", "diamondcubic": "diamond",
 }
 # The classes of the crystal axis: the known crystal families, and the two states of no crystal structure.
 KNOWN_FAMILIES = (*dict.fromkeys(_TYPES.values()), "amorphous", "glass-ceramic")
+# What each family is a material of in a solid-state battery, as the papers use it: a solid electrolyte, a cathode,
+# an anode (several where it is several: a NASICON is an electrolyte, Na3V2(PO4)3 a cathode, LiTi2(PO4)3 an anode).
+FAMILY_USES = {
+    "garnet": ("electrolyte",), "NASICON": ("electrolyte", "cathode", "anode"), "LISICON": ("electrolyte",),
+    "thio-LISICON": ("electrolyte",), "argyrodite": ("electrolyte",), "LGPS-type": ("electrolyte",),
+    "Na3PS4-type": ("electrolyte",), "Li3MX6-type": ("electrolyte",), "beta-alumina": ("electrolyte",),
+    "Li3N-type": ("electrolyte",), "anti-perovskite": ("electrolyte",), "perovskite": ("electrolyte", "anode"),
+    "pyrochlore": ("electrolyte",), "apatite": ("electrolyte",), "melilite": ("electrolyte",),
+    "brownmillerite": ("electrolyte",), "Ruddlesden-Popper": ("electrolyte", "cathode"),
+    "tysonite": ("electrolyte",), "fluorite": ("electrolyte",), "anti-fluorite": ("electrolyte", "cathode"),
+    "layered": ("cathode", "anode"), "spinel": ("cathode", "anode"), "olivine": ("cathode",),
+    "tavorite": ("cathode",), "Prussian blue analogue": ("cathode", "anode"), "alluaudite": ("cathode",),
+    "hollandite": ("cathode", "anode"), "Chevrel": ("cathode",), "pyrite": ("cathode",),
+    "rock-salt": ("cathode", "anode"), "rutile": ("anode",), "anatase": ("anode",), "Wadsley-Roth": ("anode",),
+    "corundum": ("anode",), "diamond": ("anode",), "wurtzite": (), "zinc-blende": (),
+    "amorphous": ("electrolyte",), "glass-ceramic": ("electrolyte",),
+}
 # What a material of none of them is.
 NO_FAMILY = "no known crystal family"
-# A structure type named after a compound — not a family: "LGPS" (Li10GeP2S12), "Li3YCl6-type", "UCl3-type".
-_PROTOTYPE_NAMES = {"lgps": "LGPS-type", "lgpstype": "LGPS-type"}
 # The stacking of a layered oxide ("P2-type", "O3-type") is a layered structure.
 _STACKING = re.compile(r"^[OPT][1-3]-type$")
 # What the extraction writes in place of a structure when only the kind of compound is known.
@@ -91,6 +136,10 @@ _ANIONS = {"O", "S", "Se", "Te", "F", "Cl", "Br", "I", "N"}  # X
 _TETRAHEDRAL = {"P", "Si", "Ge", "V", "As", "Sn", "Sb"}    # the centres of the XO4 / XS4 groups
 # The centres of the polyanions of a framework — PO4, SiO4, PS4, GeS4, BO3, CO3, SO4, WO4, ...
 _POLYANION_CENTRES = _TETRAHEDRAL | {"B", "C", "S", "Mo", "W"}
+_HALIDES = {"F", "Cl", "Br", "I"}
+# The M of the Li3MX6 halides: rare earths, Y, Sc, In, and the Zr, Hf, Fe … of their solid solutions.
+_LI3MX6_METALS = {"La", "Ce", "Pr", "Nd", "Sm", "Eu", "Gd", "Tb", "Dy", "Ho", "Er", "Tm", "Yb", "Lu", "Sc", "Y", "In",
+                  "Ga", "Al", "Zr", "Hf", "Ti", "Fe", "Sn", "Ta", "Nb", "Bi", "Cr", "V", "Mg", "Zn"}
 
 
 def has_open_shares(amounts: dict[str, float | str]) -> bool:
@@ -139,7 +188,8 @@ def composition_type(amounts: dict[str, float | str]) -> tuple[str, float, float
 def prototype(amounts: dict[str, float | str]) -> str | None:
     """The known family a material's composition type belongs to, where that settles it: a
     lithium-rich orthooxide A3-4MX4 (γ-Li3PO4, Li4SiO4) is LISICON, its sulfide (Li3PS4, Li4GeS4)
-    thio-LISICON. None elsewhere. (A sodium thiophosphate such as Na3PS4 is neither: a type of its own.)"""
+    thio-LISICON; a lithium halide A2-4MX6 is Li3MX6-type. None elsewhere. (A sodium thiophosphate such as
+    Na3PS4 is neither: chemistry.structure_family names it Na3PS4-type.)"""
     kind = composition_type(amounts)
     if not kind:
         return None
@@ -155,6 +205,12 @@ def prototype(amounts: dict[str, float | str]) -> str | None:
             return "LISICON"          # γ-Li3PO4, Li4SiO4, Li4GeO4 and their solid solutions
         if anions == {"S"}:
             return "thio-LISICON"     # Li3PS4, Li4GeS4, Li4SnS4
+    # The Li3MX6 halides, trigonal or monoclinic: Li3YCl6, Li3InCl6, Li2ZrCl6, Li3-xEr1-xZrxCl6 (a little F at most).
+    metals = present - _MOBILE - _ANIONS
+    if lithium and numbers.get("Na", 0.0) + numbers.get("K", 0.0) <= 0.1 * lithium and anions and anions <= _HALIDES \
+            and numbers.get("F", 0.0) <= 0.25 * sum(numbers[e] for e in anions) and metals and metals <= _LI3MX6_METALS \
+            and 2.0 <= a <= 4.0 and 5.6 <= x <= 6.4:
+        return "Li3MX6-type"
     return None
 
 
@@ -177,7 +233,7 @@ def structure_labels(cell: str) -> Labels:
         lowered = label.casefold()
         if lowered in _MISSING or lowered in _COMPOUND_CLASSES or lowered == "crystalline":
             continue
-        folded = re.sub(r"[\s\-]", "", lowered)
+        folded = re.sub(r"[\s\-–‐]", "", lowered)
         if lowered in CRYSTAL_SYSTEMS:
             found["systems"].append(lowered)
         elif lowered in _STATES:
@@ -188,9 +244,7 @@ def structure_labels(cell: str) -> Labels:
             found["types"].append(_TYPES[folded])
         elif _STACKING.match(label):
             found["types"].append("layered")
-        elif folded in _PROTOTYPE_NAMES:
-            found["prototypes"].append(_PROTOTYPE_NAMES[folded])
-        elif label.endswith("-type"):  # a type named after a compound: "UCl3-type", "Li3YCl6-type"
+        elif label.endswith("-type"):  # a type named after a compound that is no family here: "UCl3-type"
             found["prototypes"].append(label)
         else:
             found["space_groups"].append(label)
@@ -471,7 +525,7 @@ class Material:
             # trigonal phases share — not the family of the layered oxides.
             self.stated_types.pop("layered", None)
         found, basis = type_from_composition(self.amounts)
-        if found and found not in KNOWN_FAMILIES:  # LGPS-type: a type named after a compound, not a family
+        if found and found not in KNOWN_FAMILIES:  # a type named after a compound that is no family here
             self.prototypes[found] += 1
             found = None
         if found:
@@ -482,9 +536,9 @@ class Material:
         self.structure_type, self.structure_type_basis = self._stated()
         if self.structure_type != UNCLASSIFIED:
             return
-        # A material of a type named after a compound (LGPS-type, Li3YCl6-type) has a structure of its own:
-        # no family is inferred for it from its formula — Li10GeP2S12 has the formula of a thio-LISICON, not
-        # its structure. Only papers stating a family classify it.
+        # A material of a type named after a compound that is no family here (UCl3-type, Li7P3S11-type) has a
+        # structure of its own: no family is inferred for it from its formula. Only papers stating a family
+        # classify it.
         found = None if self.prototypes else prototype(self.amounts)
         if found:
             self.structure_type = found

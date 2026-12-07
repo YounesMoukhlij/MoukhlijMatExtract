@@ -94,7 +94,7 @@ REFERENCES: Dict[str, List[Tuple[str, str]]] = {
                ("Gd3Ga5O12", "Ia-3d")],
     "NASICON": [("LiTi2(PO4)3", "R-3c"), ("NaZr2(PO4)3", "R-3c"), ("Na3Zr2Si2PO12", "C2/c R-3c"),
                 ("LiGe2(PO4)3", "R-3c"), ("Na3V2(PO4)3", "R-3c C2/c"), ("LiZr2(PO4)3", "R-3c C2/c"),
-                ("NaTi2(PO4)3", "R-3c")],
+                ("NaTi2(PO4)3", "R-3c"), ("Na4Zr2(SiO4)3", "R-3c"), ("Nb2(PO4)3", "R-3c")],
     "perovskite": [("SrTiO3", "Pm-3m"), ("CaTiO3", "Pnma"), ("BaTiO3", "P4mm R3m Pm-3m Amm2"), ("LaAlO3", "R-3c"),
                    ("KNbO3", "Amm2 R3m P4mm Pm-3m"), ("NaNbO3", "Pbcm Pnma R3c"), ("KMgF3", "Pm-3m"),
                    ("LaGaO3", "Pnma"), ("GdFeO3", "Pnma"), ("CsPbI3", "Pm-3m Pnma")],
@@ -119,10 +119,37 @@ REFERENCES: Dict[str, List[Tuple[str, str]]] = {
     "tavorite": [("LiFeSO4F", "P-1"), ("LiVPO4F", "P-1 C2/c"), ("LiAlPO4F", "P-1"), ("LiFePO4OH", "P-1"),
                  ("LiVPO4O", "P-1")],
     "layered": [("LiCoO2", "R-3m"), ("LiNiO2", "R-3m C2/m"), ("NaCoO2", "P6_3/mmc R-3m"), ("NaFeO2", "R-3m"),
-                ("LiCrO2", "R-3m"), ("LiVO2", "R-3m"), ("NaCrO2", "R-3m"), ("LiTiS2", "P-3m1")],
+                ("LiCrO2", "R-3m"), ("LiVO2", "R-3m"), ("NaCrO2", "R-3m"), ("LiTiS2", "P-3m1"),
+                ("Li2MnO3", "C2/m"), ("NiO2", "R-3m"), ("TiS2", "P-3m1"), ("MoS2", "P6_3/mmc R3m"),
+                ("SnS2", "P-3m1")],
+    # The solid electrolytes. LGPS and the Li3MX6 halides are disordered: only their ordered models are computed.
+    "LGPS-type": [("Li10GeP2S12", "P4_2mc"), ("Li10SnP2S12", "P4_2mc"), ("Li10SiP2S12", "P4_2mc")],
+    "Na3PS4-type": [("Na3PS4", "P-42_1c I-43m"), ("Na3SbS4", "I-43m P-42_1c")],
+    "Li3MX6-type": [("Li3InCl6", "C2/m C2"), ("Li3ScCl6", "C2/m C2"), ("Li3ErCl6", "P-3m1 P321"),
+                    ("Li3YBr6", "C2/m C2/c")],
+    "beta-alumina": [("NaAl11O17", "P6_3/mmc"), ("KAl11O17", "P6_3/mmc")],
+    "Li3N-type": [("Li3N", "P6/mmm")],
+    "pyrochlore": [("Y2Ti2O7", "Fd-3m"), ("La2Zr2O7", "Fd-3m")],
+    "apatite": [("Ca5(PO4)3F", "P6_3/m"), ("Ca5(PO4)3Cl", "P6_3/m")],
+    "melilite": [("Ca2MgSi2O7", "P-42_1m")],
+    "brownmillerite": [("Ca2Fe2O5", "Pnma"), ("Ba2In2O5", "Ima2"), ("Sr2Fe2O5", "Ima2 Pbcm")],
+    "Ruddlesden-Popper": [("Sr2TiO4", "I4/mmm"), ("K2NiF4", "I4/mmm"), ("La2NiO4", "I4/mmm Cmce P4_2/ncm"),
+                          ("La2CuO4", "I4/mmm Cmce"), ("Sr3Ti2O7", "I4/mmm")],
+    "tysonite": [("LaF3", "P-3c1"), ("CeF3", "P-3c1"), ("NdF3", "P-3c1")],
+    # The cathodes (and the layered, spinel, olivine, tavorite and NASICON compounds above).
+    "alluaudite": [("NaCdIn2(PO4)3", "C2/c")],
+    "hollandite": [("K2Mn8O16", "I4/m"), ("MnO2", "I4/m")],
+    "Chevrel": [("Mo3S4", "R-3"), ("PbMo6S8", "R-3")],
+    "pyrite": [("FeS2", "Pa-3")],
+    # The anodes (and the spinel Li4Ti5O12, the layered sulfides above).
+    "rutile": [("TiO2", "P4_2/mnm"), ("SnO2", "P4_2/mnm"), ("MnO2", "P4_2/mnm")],
+    "anatase": [("TiO2", "I4_1/amd")],
+    "Wadsley-Roth": [("Nb12O29", "Cmcm"), ("Nb12WO33", "C2"), ("PNb9O25", "I-4"), ("TiNb2O7", "C2/m Cm")],
+    "corundum": [("Al2O3", "R-3c"), ("Fe2O3", "R-3c"), ("Cr2O3", "R-3c")],
 }
-# A family that holds one kind of anion only: LISICON is an oxide, thio-LISICON a sulfide or selenide.
-FAMILY_ANIONS = {"LISICON": {"O"}, "thio-LISICON": {"S", "Se"}}
+# A family that holds some kinds of anion only: LISICON is an oxide, thio-LISICON a sulfide or selenide.
+FAMILY_ANIONS = {"LISICON": {"O"}, "thio-LISICON": {"S", "Se"}, "LGPS-type": {"S", "Se"}, "Na3PS4-type": {"S", "Se"},
+                 "Li3MX6-type": {"Cl", "Br", "I"}, "tysonite": {"F"}, "Chevrel": {"S", "Se", "Te"}}
 _STAND_IN = {"tet": "Si", "oct": "Al", "big": "Ca"}
 _PLAIN = re.compile(r"(?:[A-Z][a-z]?(?:\d+(?:\.\d+)?)?|[()\[\]](?:\d+(?:\.\d+)?)?)+")
 
@@ -528,8 +555,56 @@ def distance(composition: Dict[str, float], compound: Dict[str, float]) -> Optio
     return total
 
 
-def nearest(composition: Dict[str, float], entries: List[dict]) -> Optional[str]:
-    """The reduced formula of the observed compound nearest the composition, among entries of its system."""
+# The charge of each anion, and of the mobile cations, for the charge balance of a parent compound.
+_ANION_CHARGE = {"O": 2, "S": 2, "Se": 2, "Te": 2, "F": 1, "Cl": 1, "Br": 1, "I": 1, "N": 3, "P": 3, "As": 3, "Sb": 3}
+
+
+def _valence(symbol: str) -> Optional[int]:
+    """The usual charge of a cation: its highest common oxidation state (Gd 3, Ca 2, Ta 5, Ce 4)."""
+    from pymatgen.core import Element
+    try:
+        states = [s for s in Element(symbol).common_oxidation_states if s > 0]
+    except ValueError:
+        return None
+    return max(states) if states else None
+
+
+def balanced(amounts: Dict[str, float], merged: Dict[str, float]) -> List[Dict[str, float]]:
+    """The composition of the parent a dopant is set in, charge-balanced: a dopant merged into the main element of
+    its site takes that element's charge, and the anions — or else the mobile ions — make up the difference. Gd³⁺ in
+    CeO2 leaves oxygen vacancies (Ce0.8Gd0.2O1.9), whose parent is CeO2, not the reduced Ce11O20; Ta⁵⁺ in Li7La3Zr2O12
+    leaves lithium vacancies (Li6.4La3Zr1.4Ta0.6O12). Nothing when it cannot be told: no dopant merged, dopants
+    merged into more than one element, a charge not known."""
+    anions = (set(amounts) & _ANIONS) or ({"P", "As", "Sb"} & set(amounts))
+    gone = [s for s in amounts if s not in merged]  # the dopants merged into another element
+    if not gone or not anions or set(gone) & anions:  # an anion merged into another (F in a chloride): not this
+        return []
+    grown = [s for s in merged if s not in anions and merged[s] > amounts.get(s, 0.0) + 1e-9]
+    if len(grown) != 1:
+        return []
+    host = grown[0]
+    charges = {s: _valence(s) for s in amounts if s not in anions and s != host}
+    if any(v is None for v in charges.values()):
+        return []
+    negative = sum(amounts[s] * _ANION_CHARGE[s] for s in anions)
+    others = sum(amounts[s] * charges[s] for s in charges)
+    if not amounts.get(host):
+        return []
+    valence = (negative - others) / amounts[host]  # what the host's charge must be for the composition to balance
+    if not 0.5 <= valence <= 8:
+        return []
+    shift = sum(amounts[s] * (valence - charges[s]) for s in gone)  # the charge the merged dopants gain
+    if abs(shift) < 1e-6:
+        return []
+    found = [{s: (v * (negative + shift) / negative if s in anions else v) for s, v in merged.items()}]
+    mobile = [s for s in merged if s in _MOBILE]
+    if len(mobile) == 1 and merged[mobile[0]] - shift > 0:
+        found.append({**merged, mobile[0]: merged[mobile[0]] - shift})
+    return found
+
+
+def _closest(composition: Dict[str, float], entries: List[dict]) -> Optional[Tuple[float, float, str]]:
+    """(distance, energy above the hull, reduced formula) of the observed compound nearest the composition."""
     best: Optional[Tuple[float, float, str]] = None
     for entry in entries:
         if entry.get("theoretical"):
@@ -544,7 +619,75 @@ def nearest(composition: Dict[str, float], entries: List[dict]) -> Optional[str]
             continue
         key = (far, entry.get("energy_above_hull") or 0.0, _canonical(entry["formula_pretty"]))
         best = key if best is None or key < best else best
-    return best[2] if best else None
+    return best
+
+
+def nearest(composition: Dict[str, float], entries: List[dict], amounts: Optional[Dict[str, float]] = None) -> Optional[str]:
+    """The reduced formula of the observed compound nearest the composition, among entries of its system; with the
+    material's own `amounts`, its charge-balanced parents (`balanced`) are tried too, and the nearest of all wins."""
+    tries = [composition, *(balanced(amounts, composition) if amounts else [])]
+    found = [best for best in (_closest(c, entries) for c in tries) if best]
+    return min(found)[2] if found else None
+
+
+# ------------------------------------------------------------------------------------------------- a series
+SERIES_SPLIT = "a series whose end members are of different families"
+
+
+def series_ends(cell: str) -> Optional[Tuple[str, List[Tuple[float, Dict[str, float]]]]]:
+    """The end members of a series of one variable, from its composition ({"Li": "3+x", "Ge": "x", "P": "1-x",
+    "O": 4.0}): the variable, and (x, composition) at x = 0 and where a share first falls to nothing (x = 1:
+    Li3PO4 and Li4GeO4). None for a plain composition, a series of two variables, a mixture whose shares are open, or
+    one whose shares never fall to nothing (Li2+xZrCl6+x has one end only)."""
+    from LocalExtraction.chemistry import _VARIABLES, _evaluate
+    try:
+        amounts = json.loads(cell) if cell and str(cell).strip().startswith("{") else {}
+    except ValueError:
+        return None
+    texts = {s: a for s, a in amounts.items() if isinstance(a, str)}
+    if not isinstance(amounts, dict) or not texts:
+        return None
+    variables = {v for text in texts.values() for v in _VARIABLES if v in text}
+    if len(variables) != 1:
+        return None
+    variable = variables.pop()
+
+    def at(x: float) -> Optional[Dict[str, float]]:
+        found = {}
+        for symbol, amount in amounts.items():
+            value = amount if isinstance(amount, (int, float)) else _evaluate(str(amount), {variable: x})
+            if not isinstance(value, (int, float)):
+                return None
+            found[symbol] = float(value)
+        return found
+    start, slope = at(0.0), at(1.0)
+    if start is None or slope is None:
+        return None
+    falling = [start[s] / (start[s] - slope[s]) for s in amounts if slope[s] < start[s] - 1e-9 and start[s] > 1e-9]
+    if not falling or min(falling) <= 0:
+        return None
+    top = round(min(falling), 6)
+    points = []
+    for x in (0.0, top):
+        composition = at(x)
+        if composition is None or any(v < -1e-6 for v in composition.values()):
+            return None
+        points.append((x, {s: round(v, 6) for s, v in composition.items() if v > 1e-6}))
+    return variable, points
+
+
+def series_verdict(variable: str, ends: List[Tuple[float, "Verdict", str]]) -> Optional["Verdict"]:
+    """The verdict of a series from those of its end members (x, verdict, formula): their family when both are of
+    the same one, measured on both; SERIES_SPLIT when they are of two; None when one of them has no family."""
+    if len(ends) != 2 or not all(verdict.family for _, verdict, _ in ends):
+        return None
+    on = " and ".join(f"{verdict.parent or formula} ({variable} = {x:g})" for x, verdict, formula in ends)
+    first = ends[0][1]
+    if len({verdict.family for _, verdict, _ in ends}) != 1:
+        return Verdict(why=SERIES_SPLIT, parent=on, rivals="; ".join(f"{v.family} ({f})" for _, v, f in ends))
+    joined = {name: "; ".join(dict.fromkeys(str(getattr(v, name)) for _, v, _ in ends if getattr(v, name)))
+              for name in ("mp_id", "space_group", "icsd", "source")}
+    return Verdict(**{**first.__dict__, **joined, "parent": on})
 
 
 # ------------------------------------------------------------------------------------------------- the check
@@ -555,12 +698,29 @@ def check(materials: List[Dict[str, str]], lookup: Lookup,
     classification's."""
     say = progress or (lambda *args: None)
     formulas = {row.get("material_key", ""): whole_formula(row.get("material", "")) for row in materials}
+    compositions = {row.get("material_key", ""): fractional(row.get("material", "")) for row in materials}
+    keys = list(formulas)
+    # A series (Li3+xGexP1-xO4) is looked up by its end members (Li3PO4 at x = 0, Li4GeO4 at x = 1), each as a
+    # composition of its own; it is of their family when both are of the same one.
+    ends: Dict[str, Tuple[str, List[Tuple[float, str]]]] = {}
+    for row in materials:
+        key = row.get("material_key", "")
+        found = None if formulas.get(key) or compositions.get(key) else series_ends(row.get("composition", ""))
+        if not found:
+            continue
+        variable, points = found
+        ends[key] = (variable, [])
+        for x, amounts in points:
+            end = f"{key}\x00{variable}={x:g}"
+            text = "".join(f"{symbol}{amount:g}" for symbol, amount in amounts.items())
+            formulas[end], compositions[end] = whole_formula(text), fractional(text)
+            ends[key][1].append((x, end))
+            keys.append(end)
     say("references", 0, 1)
     families = Families(reference_structures(lookup))
     names = sorted({f for f in formulas.values() if f})
     entries = lookup.summaries(names, lambda done, total: say("entries", done, total))
     # The parents of the compositions that have no entry of their own: doped, non-stoichiometric, or not observed.
-    compositions = {row.get("material_key", ""): fractional(row.get("material", "")) for row in materials}
     candidates = {key: hosts(amounts) for key, amounts in compositions.items() if amounts
                   and (not formulas.get(key) or not any(not e.get("theoretical") for e in entries.get(formulas[key], [])))}
     systems = lookup.systems(sorted({system for found in candidates.values() for system, _ in found}),
@@ -568,7 +728,7 @@ def check(materials: List[Dict[str, str]], lookup: Lookup,
     parents: Dict[str, str] = {}
     for key, found in candidates.items():
         for system, merged in found:
-            parent = nearest(merged, systems.get(system, []))
+            parent = nearest(merged, systems.get(system, []), compositions[key])
             if parent and parent != formulas.get(key):
                 parents[key] = parent
                 break
@@ -599,8 +759,7 @@ def check(materials: List[Dict[str, str]], lookup: Lookup,
         if index % 25 == 0:
             say("comparing", index, len(judged))
     found: Dict[str, Verdict] = {}
-    for row in materials:
-        key = row.get("material_key", "")
+    for key in keys:
         formula, parent = formulas.get(key), parents.get(key)
         verdict = verdicts.get(formula) if formula else None
         if parent and parent in verdicts and (verdict is None or verdict.why == NO_ENTRY):
@@ -612,6 +771,9 @@ def check(materials: List[Dict[str, str]], lookup: Lookup,
         for key, verdict in others.identify(left, families, lambda done, total: say("others", done, total)).items():
             if verdict.family or found[key].why == NOT_LOOKED_UP:
                 found[key] = verdict
+    for key, (variable, points) in ends.items():
+        found[key] = series_verdict(variable, [(x, found[end], formulas.get(end) or end.split("\x00")[0])
+                                               for x, end in points]) or found[key]
     rows = []
     for row in materials:
         key = row.get("material_key", "")

@@ -16,7 +16,7 @@ put in a made-up class. Each row says how its classes were decided.
 
 | Folder | Classified by | Classes |
 |---|---|---|
-| `crystal_structure/` | the known crystal family the material belongs to | NASICON, LISICON, thio-LISICON, garnet, argyrodite, perovskite, anti-perovskite, spinel, olivine, layered, rock-salt, anti-fluorite (and fluorite, wurtzite, zinc-blende, tavorite when a paper states them) — and the two states of no crystal structure, amorphous and glass-ceramic. Only these: a type named after a compound (LGPS-type, Li3YCl6-type, Li3InCl6-type, UCl3-type, Na3PS4-type, …) is no family, nor is a composition type (`A3MX6 halide`) |
+| `crystal_structure/` | the known crystal family the material belongs to | the families of the solid electrolytes, the cathodes and the anodes (see [The families](#the-families)) — garnet, NASICON, LISICON, argyrodite, LGPS-type, Li3MX6-type, beta-alumina, layered, spinel, olivine, Wadsley-Roth … — and the two states of no crystal structure, amorphous and glass-ceramic. A type named after a compound that is none of them (UCl3-type) is no family, nor is a composition type (`A3MX6 halide`) |
 | `structure_families/` | the family of compounds, after its anions | oxide, sulfide, selenide, halide, oxyhalide, nitride, phosphide, hydride, element_or_alloy |
 
 ## Set up (once)
@@ -239,17 +239,21 @@ says which:
 1. **The composition**, where it leaves no doubt: Li7La3Zr2O12 and its doped variants are garnets,
    Li6PS5X argyrodites, A(1+x)M2(PO4)3 NASICONs, Ca3Al2(SiO4)3 and Mg3Al2(SiO4)3 garnets (a silicate
    is a NASICON only with alkali in it: Na4Zr2(SiO4)3) … (the rule the extraction itself uses,
-   `LocalExtraction/chemistry.py`, `structure_family`). Basis: `known for this composition`. The
-   rule also knows Li10GeP2S12 as LGPS-type — a structure of its own, not a family: such a material
-   is given no family from its formula or its analogues (steps 5 and 7), only from what its papers state.
+   `LocalExtraction/chemistry.py`, `structure_family`). Basis: `known for this composition`. It also
+   knows Li10GeP2S12 (LGPS-type), Na3PS4 and Na3SbS4 (Na3PS4-type), NaAl11O17 and the Mg-stabilised
+   beta''-aluminas, La9.33Si6O26 and Ca5(PO4)3F (apatite), La2Zr2O7 and Gd2Ti2O7 (pyrochlore — not
+   La2Ti2O7, a layered perovskite, nor Y2Zr2O7, a disordered fluorite), doped CeO2, stabilised ZrO2 and
+   δ-Bi2O3 (fluorite), LaF3 (tysonite), CaF2 and BaF2 and their solid solutions (fluorite), TiNb2O7 and
+   Ti2Nb10O29 (Wadsley-Roth), Mo6S8 (Chevrel), A(x)M[M'(CN)6] (Prussian blue analogue).
 2. **A composition series** taken at its nominal value: Li1+xTi2-xAlx(PO4)3 at x = 0.25 is a NASICON.
 3. **What its papers state** ("NASICON-type", "the garnet LLZO"): the type stated by the most
    papers, if at least a third of the material's papers state it. Basis: `stated by 1 of the 3 paper(s)`.
 4. **A glassy state** (glass, amorphous, glass-ceramic), if most of its papers state it: a glassy
    sample in one paper does not make the material a glass.
 5. **The family of its composition type**: a lithium-rich A3–4MX4 orthooxide (Li3PO4, Li4SiO4)
-   is LISICON, its sulfide (Li3PS4, Li4GeS4) thio-LISICON. Basis: `inferred: the family of its
-   composition type …`. ("Layered", said of a Li3MX6 halide, describes the stacking of its anions,
+   is LISICON, its sulfide (Li3PS4, Li4GeS4) thio-LISICON, a lithium halide A2–4MX6 (Li3YCl6,
+   Li3InCl6, Li2ZrCl6, Li3-xEr1-xZrxCl6) Li3MX6-type — a halide may be made amorphous, so this comes
+   after what the papers state. Basis: `inferred: the family of its composition type …`. ("Layered", said of a Li3MX6 halide, describes the stacking of its anions,
    not the family of the layered oxides, and is not taken for one.)
 6. **A family or a state stated by fewer of its papers** than in steps 3 and 4. Basis: `stated by only 1 of the 13 paper(s)`.
 7. **Its analogues** — the doped or substituted variants of a material classified by steps 1–5:
@@ -263,7 +267,7 @@ says which:
 8. **Otherwise: `no known crystal family`.** Its basis says why — none of the known families is
    stated by its papers, known for its composition or shared by its analogues — what it is (its
    composition type, an element, an intermetallic, a mixture whose shares are open), and a type named
-   after a compound its composition or its papers give (`LGPS-type`, `Li3YCl6-type`). It is in no
+   after a compound that is none of the families (`UCl3-type`). It is in no
    folder of `crystal_structure/`, and in its folder of `structure_families/`. Its composition type
    (`A3MX6 halide`: the formula it shares with its kind, A the mobile cations, M the other cations,
    X the anions) is the column `composition_type` of every material.
@@ -289,6 +293,37 @@ starts with `inferred`.
 
 The kind of compound is kept in `compound_class` (thiophosphate, chloride, phosphate, …).
 
+## The families
+
+The crystal families are those of the materials of solid-state batteries — of the solid electrolytes,
+the cathodes and the anodes — so that whoever works on one of them finds its materials in one folder.
+What papers call each (folded: case, spaces and hyphens aside) is in `_TYPES` of `classify.py`; what
+each is a material of in `FAMILY_USES`; the reference structures the check compares with in `REFERENCES`
+of `materials_project.py`.
+
+| Family | Used as | Examples (and the references of the check) |
+|---|---|---|
+| garnet | electrolyte | Li7La3Zr2O12, Li6.4La3Zr1.4Ta0.6O12 |
+| NASICON | electrolyte, cathode, anode | Li1.3Al0.3Ti1.7(PO4)3, Na3Zr2Si2PO12, Na3V2(PO4)3, LiTi2(PO4)3 |
+| LISICON, thio-LISICON | electrolyte | Li14ZnGe4O16, Li3PO4; Li3PS4, Li4GeS4 |
+| argyrodite | electrolyte | Li6PS5Cl |
+| LGPS-type | electrolyte | Li10GeP2S12, Li10SnP2S12, Li9.54Si1.74P1.44S11.7Cl0.3 |
+| Na3PS4-type | electrolyte | Na3PS4, Na3SbS4, Na2.88Sb0.88W0.12S4 |
+| Li3MX6-type | electrolyte | Li3YCl6, Li3InCl6, Li3ErCl6, Li2ZrCl6 (trigonal or monoclinic) |
+| beta-alumina | electrolyte | NaAl11O17, Na1.67Mg0.67Al10.33O17 (β and β″) |
+| Li3N-type | electrolyte | Li3N |
+| perovskite, anti-perovskite | electrolyte (perovskite also anode) | Li0.33La0.56TiO3, La0.9Sr0.1Ga0.8Mg0.2O2.85; Li3OCl |
+| pyrochlore, apatite, melilite, brownmillerite, Ruddlesden-Popper | electrolyte (oxide-ion, proton) | La2Zr2O7; La9.33Si6O26; LaSrGa3O7; Ba2In2O5; La2NiO4 |
+| fluorite, tysonite | electrolyte (oxide-ion, fluoride-ion) | Ce0.8Gd0.2O1.9, 8YSZ, Er0.2Bi0.8O1.5, BaF2; LaF3 |
+| layered | cathode, anode | LiCoO2, NMC, Li2MnO3, NaxCoO2 (P2, O3); TiS2, MoS2 |
+| spinel | cathode, anode | LiMn2O4, LiNi0.5Mn1.5O4; Li4Ti5O12 |
+| olivine, tavorite, alluaudite | cathode | LiFePO4; LiFeSO4F, LiVPO4F; NaCdIn2(PO4)3 |
+| Prussian blue analogue | cathode, anode | Na2MnFe(CN)6, KFe2(CN)6 (by composition and papers: no reference in Materials Project) |
+| hollandite, Chevrel, pyrite | cathode | α-MnO2; Mo6S8; FeS2 |
+| rock-salt | cathode, anode | disordered rock-salt Li-excess oxides, NiO |
+| rutile, anatase, Wadsley-Roth, corundum, diamond | anode | TiO2; TiO2; TiNb2O7, Nb12WO33; Fe2O3; Si (diamond: by papers only) |
+| wurtzite, zinc-blende | — | ZnO; ZnS |
+
 ## The Materials Project check, and the other structure databases
 
 The classes above come from the papers and the compositions. The check looks up each material's
@@ -308,7 +343,13 @@ It needs a Materials Project key (free, from your account there) as `MP_API_KEY`
    its site, then the nearest observed compound of the elements left (Li6.4La3Zr1.4Ta0.6O12 → Li7La3Zr2O12;
    Li1.3Al0.3Ti1.7(PO4)3 → LiTi2(PO4)3). The anions and the mobile ions are never brought down to one
    (Li3OCl is not Li2O), a formula with hydrogen has no parent, and the parent may differ by 15 % per element
-   at most (30 % for the mobile ions).
+   at most (30 % for the mobile ions). A dopant of another charge is set in its parent charge-balanced too:
+   Gd³⁺ in CeO2 leaves oxygen vacancies, so Ce0.8Gd0.2O1.9 is measured on CeO2, not on the reduced Ce11O20;
+   the nearest of the plain and the balanced parents wins.
+   A **series** (Li3+xGexP1-xO4) is looked up by its two end members — x = 0 and where a share first falls
+   to nothing (Li3PO4 and Li4GeO4) — each as a composition of its own; it is of their family when both are of
+   the same one (`parent`: *Li3PO4 (x = 0) and Li4GeO4 (x = 1)*), and *a series whose end members are of
+   different families* when they are not (Ba1-xLaxF2+x: fluorite BaF2, tysonite LaF3).
 2. **Your CIF files** in `Classification/structures/`: CIF files you exported from a database your
    institution has a licence for, one folder per database (`ICSD/`, `SpringerMaterials/`, `Pearson/` …).
    SpringerMaterials has no programming interface: its structures come in this way. *Your CIF files…* in the
