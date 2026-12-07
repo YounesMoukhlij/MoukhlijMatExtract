@@ -405,10 +405,11 @@ def judge(formula: str, entries: List[dict], structures: Dict[str, Optional[dict
 # Li7La3Zr2O12, Li1.3Al0.3Ti1.7(PO4)3 → LiTi2(PO4)3). A dopant is a cation that shares a site with a larger amount
 # of another (the large sites of a garnet or a perovskite, the small ones, the mobile ions) or a minor anion; its
 # amount goes to that other element, and the compounds of the elements left are asked for.
-DOPANT_SHARE = 0.5     # a cation below half the amount of the main one of its site is a dopant
-MINOR_ANION = 0.2      # an anion below a fifth of the main one is a dopant
-# How far a compound may be from the composition, element by element (relative): the mobile ions vary most.
-ROOM = {"mobile": 0.35, "framework": 0.2, "centre": 0.15, "anion": 0.15}
+DOPANT_SHARE = 0.5     # a framework cation below half the amount of the main one of its site is a dopant
+MINOR_SHARE = 0.2      # an anion or a mobile ion below a fifth of the main one is a dopant (K0.01Li1.98…)
+# How far a compound may be from the composition, element by element (relative), as for two analogues in classify.py
+# (15 %); the mobile ions vary most (Li6.4 of Li7, Li1.3 of Li1).
+ROOM = {"mobile": 0.3, "framework": 0.15, "centre": 0.15, "anion": 0.15}
 
 
 def fractional(material: str) -> Optional[Dict[str, float]]:
@@ -440,24 +441,27 @@ def _role(symbol: str, anions: set) -> str:
 
 def hosts(amounts: Dict[str, float]) -> List[Tuple[str, Dict[str, float]]]:
     """The chemical systems to look for a parent compound in, each with the composition its dopants merged into the
-    main element of their site: first with the dopants alone set aside, then with every site down to its main
-    element (Li3Er0.6Y0.4Cl6: Er-Y-Li-Cl, then Cl-Er-Li)."""
+    main element of their site: first with the dopants alone set aside, then with every framework site down to its
+    main element (Li3Er0.6Y0.4Cl6: Er-Y-Li-Cl, then Cl-Er-Li). The anions and the mobile ions are never brought down
+    further: Li3OCl is not Li2O, CsLi3Cl4 not LiCl. A composition with hydrogen has none: H⁻, OH⁻ and water make
+    structures of their own (Na3HS, Li2OHCl)."""
+    if "H" in amounts:
+        return []
     anions = (set(amounts) & _ANIONS) or ({"P", "As", "Sb"} & set(amounts))
     groups: Dict[str, Dict[str, float]] = {}
     for symbol, value in amounts.items():
-        if symbol == "H":
-            continue
         groups.setdefault(_role(symbol, anions), {})[symbol] = value
     found: List[Tuple[str, Dict[str, float]]] = []
     for strict in (False, True):
         merged: Dict[str, float] = {}
         for role, members in groups.items():
             main = max(members, key=lambda e: (members[e], e))
-            share = MINOR_ANION if role == "anion" else DOPANT_SHARE
+            share = MINOR_SHARE if role in ("anion", "mobile") else DOPANT_SHARE
+            collapse = strict and role in ("large", "small")  # the second pass: framework sites only
             for symbol, value in members.items():
                 if role == "centre":  # P, Si, Ge … of the polyanions: each is the structure's
                     merged[symbol] = merged.get(symbol, 0.0) + value
-                elif symbol == main or (not strict and value >= share * members[main]):
+                elif symbol == main or (not collapse and value >= share * members[main]):
                     merged[symbol] = merged.get(symbol, 0.0) + value
                 else:
                     merged[main] = merged.get(main, 0.0) + value
