@@ -31,7 +31,7 @@ For every value it records:
 - whether it was measured or computed;
 - **where it was printed:** page, sentence, table cell or figure caption.
 
-Then MME can **rank** the materials, **classify** them by structure, and **export** a dataset for machine learning.
+Then MME can **classify** the materials by structure, **rank** them, and **export** a dataset for machine learning. The ranking and the datasets take the families the classification gives.
 
 MME reads only your own PDFs and legal open copies. It never uses shadow libraries.
 
@@ -75,9 +75,9 @@ offers to create its working folder, `~/MoukhlijMatExtract`, where all your file
 |---|---|---|
 | **1 · Your PDFs** | extracts the values from your own PDFs (put them in `~/MoukhlijMatExtract/LocalExtraction/papers/`) | `mme-local` |
 | **2 · Papers from the web** | searches the literature, downloads the legal open copies, extracts them | `mme-web` |
-| **3 · Rank** | ranks the materials by activation energy or by room-temperature ionic conductivity, with an HTML report | `mme-rank --open` |
-| **4 · Classify** | sorts the materials by structure family and by property | `mme-classify` |
-| **5 · Machine learning** | exports a clean dataset | `mme-ml-export --family garnet --target Ea` |
+| **3 · Classify** | gives every material its crystal family and its chemical family, and sorts them by both | `mme-classify` |
+| **4 · Rank** | ranks the materials by activation energy or by room-temperature ionic conductivity, each with its family from step 3, with an HTML report | `mme-rank --open` |
+| **5 · Machine learning** | exports a clean dataset, grouped by the families of step 3 | `mme-ml-export --family garnet --target Ea` |
 | **Check the accuracy** | draws papers to check by hand, then scores the extraction | `mme-eval sheet`, annotate, `mme-eval score` |
 
 You can use the windows, the terminal, or both: they do the same things.

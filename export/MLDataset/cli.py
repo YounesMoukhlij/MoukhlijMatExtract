@@ -109,13 +109,21 @@ def settings_from(args: argparse.Namespace) -> Settings:
 def _list() -> int:
     every = export.families()
     if not every:
-        print("No family yet: run 4 · Classification (mme-classify) for the crystal structures and structure families.")
+        print("No family yet: run 3 · Classification (mme-classify) for the crystal structures and structure families.")
         return 1
     print(f"{'family':52} {'Ea':>6} {'sigma':>7} {'sigma_e':>8} {'D':>5}")
     for family in every:
         n = export.counts(family)
         print(f"{family.label[:52]:52} {n['Ea']:>6} {n['sigma']:>7} {n['sigma_e']:>8} {n['D']:>5}")
     return 0
+
+
+def _warn_classes(family: export.Family) -> None:
+    """A database takes the families of 3 · Classification: said when there is none, or when it is older."""
+    from Classification.link import OK
+    level, said = export.classification_status(family)
+    if level != OK:
+        print(f"mme-ml-export: ⚠ {said}", file=sys.stderr)
 
 
 def _main(argv: Optional[Sequence[str]] = None) -> int:
@@ -128,6 +136,7 @@ def _main(argv: Optional[Sequence[str]] = None) -> int:
         return _list()
     try:
         settings = settings_from(args)
+        _warn_classes(export.find_family(settings.family))
         folders = export.generate(settings, out=args.out)
     except (ValueError, OSError) as error:
         print(f"mme-ml-export: {error}", file=sys.stderr)

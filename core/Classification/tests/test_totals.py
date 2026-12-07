@@ -1,5 +1,5 @@
 # Classification/tests/test_totals.py
-"""The Summary of 4 · Classification: the share of each family as a ring — a slice per family, the largest first, the
+"""The Summary of 3 · Classification: the share of each family as a ring — a slice per family, the largest first, the
 smaller ones summed up, the materials of no known crystal family grey and apart; the window draws the rings."""
 
 from __future__ import annotations
@@ -77,7 +77,7 @@ class WindowTests(unittest.TestCase):
         with open(self.out / "all_materials.csv", encoding="utf-8-sig", newline="") as f:
             materials = list(csv.DictReader(f))
         self.assertEqual((crystal.total, structure.total), (len(materials), len(materials)))
-        window = window_of.open_totals(self.root, "4 · Classification", self.app._summary)
+        window = window_of.open_totals(self.root, "3 · Classification", self.app._summary)
         window.attributes("-alpha", 0.0)
         deadline = time.time() + 10
         while (window._busy or not window.sections) and time.time() < deadline:

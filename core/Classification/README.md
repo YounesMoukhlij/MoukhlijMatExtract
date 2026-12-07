@@ -1,4 +1,4 @@
-# Crystal and Structure Classification — Part 4
+# Crystal and Structure Classification — Part 3
 
 A part of [MoukhlijMatExtract (MME)](../../README.md) · Author: Younes Moukhlij
 
@@ -11,7 +11,7 @@ put in a made-up class. Each row says how its classes were decided.
 | | |
 |---|---|
 | **Input** | the databases `LocalExtraction/local_output/` and `WebScraping/web_output/` (whichever exist) |
-| **Output** | `crystal_structure/`, `structure_families/` and `all_materials.csv`, in this folder |
+| **Output** | `crystal_structure/`, `structure_families/`, `all_materials.csv` and `material_links.csv`, in this folder |
 | **Uses** | the chemistry of [LocalExtraction](../LocalExtraction/README.md) (`chemistry.py`): keep the two folders side by side |
 
 | Folder | Classified by | Classes |
@@ -52,11 +52,38 @@ python -m Classification --materials-project              # and the Materials Pr
 Run it again after an extraction: the two class folders are written anew (a class left with no
 material disappears). The databases it reads are never changed.
 
+### The ranking and the ML datasets take its families
+
+The extraction knows the crystal family of some materials only: the ones a paper names, or the
+ones whose composition leaves no doubt. The classification gives every material its families,
+from its papers, its composition, its analogues and the Materials Project check. It writes
+`material_links.csv`: one line per material of each database, keyed by the database, the paper
+and the material's id, with its crystal family, its chemical family and its nature. The parts
+after it read that file:
+
+- **4 · Ranking** shows each material's crystal family (the `crystal family` column of the
+  window; `crystal_family` and `chemical_family` in the files). It can rank one family only
+  (“Crystal family” in the window, `--family garnet` in the command).
+- **5 · ML datasets** fills `crystal_structure` and `structure_family` of a whole database's
+  values from it, so the `group` column of a dataset is the crystal family. The class folders
+  already carry them.
+
+Both say when there is no classification yet, or when a database was extracted again after it.
+Then run the classification again. A material it has not seen is shown as
+`not classified (run 3 · Classification)`. A ranking made after a new classification is a new
+ranking: its fingerprint holds the time of the classification.
+
+The keys of the structure databases (Materials Project, MPDS, ICSD) are typed in **API keys…**
+of this window. They are saved in the same `~/MoukhlijMatExtract/.env` as the keys of
+2 · Web scraping, whose other keys are kept.
+
 ## What it writes
 
 ```
 Classification/
 ├── all_materials.csv              every material with its two classes and why
+├── material_links.csv             each material of each database (database, paper, material id) with its
+│                                  classes: what 4 · Ranking and 5 · ML datasets read (see below)
 ├── materials_project.csv          the Materials Project check, when it was run (see below)
 ├── structures/                    your own CIF files, one folder per database (see below)
 ├── crystal_structure/

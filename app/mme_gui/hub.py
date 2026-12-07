@@ -37,7 +37,7 @@ $ python -m spacy download en_core_web_sm
   Without any key the open sources still work; each key just opens more papers.
 
 § How to use it — the four steps
-Steps 1 and 2 build the database; steps 3 and 4 read it. Everything is saved in the folder
+Steps 1 and 2 build the database; step 3 classifies it; steps 4 and 5 use the classes. Everything is saved in the folder
 MoukhlijMatExtract of your home folder (~/MoukhlijMatExtract), whatever folder you start from.
 
 • 1 · Local extraction — put your own PDFs in  ~/MoukhlijMatExtract/LocalExtraction/papers/ , then
@@ -50,14 +50,16 @@ MoukhlijMatExtract of your home folder (~/MoukhlijMatExtract), whatever folder y
       Central, …) into  WebScraping/papers/ .
     - 4 · Extract — reads them into a database at  WebScraping/web_output/ .
     - “Search settings…” changes what it looks for (searches, years, sources, words).
-• 3 · Ranking — ranks the materials by activation energy (the lowest first) or by ionic conductivity
+• 3 · Classification — sorts the materials by crystal family (NASICON, garnet, …) and by structure
+  family (oxide, sulfide, halide, …), one database per class in  Classification/ ; “By property”
+  then splits each family by property, mobile ion, transport component and origin. The extraction does not
+  know the family of every material: run it before ranking and the ML datasets, which take each material's
+  family from it (they say when it is missing or older than the databases).
+• 4 · Ranking — ranks the materials by activation energy (the lowest first) or by ionic conductivity
   at room temperature (the highest first): Superionic, Performant, Acceptable or Rejected — one
   ranking for each mobile ion (Li+, Na+, …) and each transport component (bulk, grain boundary,
   total), never mixed. Each is written to its own folder in  SelectingTopMaterial/results/<ion>/
   (results_ionic_conductivity/ by conductivity).
-• 4 · Classification — sorts the materials by crystal family (NASICON, garnet, …) and by structure
-  family (oxide, sulfide, halide, …), one database per class in  Classification/ ; “By property”
-  then splits each family by property, mobile ion, transport component and origin.
 • 5 · ML datasets — prepares datasets for machine learning, step by step: the family, the property,
   the transport component, measured or computed, the filters, then “Generate the dataset for ML”.
   They are written into  Ready for ML/ , one per mobile ion (…_Li, …_Na): one row per material, every
@@ -242,9 +244,12 @@ PARTS = (
     ("1 · Local extraction", "Your own PDFs (~/MoukhlijMatExtract/LocalExtraction/papers/) into a database.",
      open_local, "local"),
     ("2 · Web scraping", "Search the open sources, download the legal copies and extract them.", open_web, "web"),
-    ("3 · Ranking", "Rank the materials by activation energy or ionic conductivity.", open_rank, "rank"),
-    ("4 · Classification", "Sort the materials by crystal family and structure family.", open_classify, "classify"),
-    ("5 · ML datasets", "Filter the data and prepare datasets for machine learning (Ready for ML/).", open_ml, "ml"),
+    ("3 · Classification", "Sort the materials by crystal family and structure family: the families the ranking "
+                           "and the ML datasets then use.", open_classify, "classify"),
+    ("4 · Ranking", "Rank the materials by activation energy or ionic conductivity, each with its family from "
+                    "3 · Classification.", open_rank, "rank"),
+    ("5 · ML datasets", "Filter the data and prepare datasets for machine learning (Ready for ML/), by the families "
+                        "of 3 · Classification.", open_ml, "ml"),
 )
 
 
@@ -515,7 +520,7 @@ def build(root):
 
     ttk.Label(frame, style="Muted.TLabel",
               text="Pick a step. Each opens in its own window; the pipeline runs left to right — "
-                   "1 or 2 build the database, 3 and 4 read it.").pack(anchor="w", pady=(4, 10))
+                   "1 or 2 build the database, 3 classifies it, 4 and 5 use its classes.").pack(anchor="w", pady=(4, 10))
     folder = folder_button(frame, root)
     folder.pack(fill="x", pady=(0, 12))
 

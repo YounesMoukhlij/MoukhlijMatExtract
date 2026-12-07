@@ -46,6 +46,10 @@ def tally(answers: Iterable[str]) -> str:
                           sorted(counts.items(), key=lambda item: (-item[1], item[0])))
 
 
+# The family of a material 3 · Classification has not classified (no classification yet, or a database changed since).
+NOT_CLASSIFIED = "not classified (run 3 · Classification)"
+
+
 def structures(values: Iterable[Measurement]) -> str:
     """Every structure label the values carry, the most frequent first."""
     counts = Counter(label.strip() for value in values if value.structure != NOT_REPORTED
@@ -74,6 +78,8 @@ def material_row(material: RankedMaterial, quantity: Quantity = ACTIVATION_ENERG
         "checks": SEPARATOR.join(material.checks) or "ok",
         "confidence": material.confidence,
         "structure": structures(values),
+        "crystal_family": tally(v.crystal_family or NOT_CLASSIFIED for v in values),
+        "chemical_family": tally(v.chemical_family or NOT_CLASSIFIED for v in values),
         "data_origin": tally(v.data_origin for v in values),
         "transport_component": tally(v.transport_component for v in values),
         "attribution": tally(v.attribution for v in values),
@@ -98,6 +104,8 @@ def value_row(material: RankedMaterial, value: Measurement, selection: Selection
         "reported_as": value.reported_as,
         "material_formula": value.material,
         "structure": value.structure,
+        "crystal_family": value.crystal_family or NOT_CLASSIFIED,
+        "chemical_family": value.chemical_family or NOT_CLASSIFIED,
         "temperature": value.temperature,
         "pressure": value.pressure,
         "data_origin": value.data_origin,
@@ -367,11 +375,13 @@ def _count(number: int, noun: str) -> str:
 
 _MATERIAL_COLUMNS = (
     "rank", "material", "class", "activation_energy_eV", "Ea_min_eV", "Ea_max_eV", "n_values", "n_papers",
-    "class_of_values", "rank_95", "p_top10", "evidence", "verified", "checks", "confidence", "structure", "data_origin", "transport_component", "attribution",
+    "class_of_values", "rank_95", "p_top10", "evidence", "verified", "checks", "confidence", "structure",
+    "crystal_family", "chemical_family", "data_origin", "transport_component", "attribution",
     "temperature", "papers", "articles", "source_paper", "source_title", "source_page", "source_sentence")
 _VALUE_COLUMNS = (
     "rank", "material", "material_class", "activation_energy_eV", "value_class", "reported_as", "material_formula",
-    "structure", "temperature", "pressure", "data_origin", "transport_component", "attribution", "confidence",
+    "structure", "crystal_family", "chemical_family", "temperature", "pressure", "data_origin", "transport_component",
+    "attribution", "confidence",
     "paper_id", "title", "doi", "year", "extracted_from", "page", "source", "section", "database", "sentence",
     "value_id", "verification", "arrhenius_check")
 

@@ -165,12 +165,43 @@ def find_family(wanted: str, root: Optional[Path] = None) -> Family:
 
 
 def read_rows(family: Family, target: str) -> List[Dict[str, str]]:
+    """The values of a family. Those of a whole database take the families 3 · Classification gave their materials
+    (material_links.csv): the extraction knows the family of some materials only. The class folders carry them."""
     path = family.folder / f"{PROPERTIES[target].table}.csv"
     try:
         with open(path, encoding="utf-8-sig", newline="") as f:
-            return list(csv.DictReader(f))
+            rows = list(csv.DictReader(f))
     except OSError:
         return []
+    if family.kind == "database":
+        classes = classification(family)
+        if classes.available:
+            for row in rows:
+                if row.get("crystal_structure") or row.get("structure_family"):
+                    continue
+                found = classes.of(row.get("database") or family.folder.name, row.get("paper_id", ""),
+                                   row.get("material_id", ""))
+                if found is not None:
+                    row["crystal_structure"], row["structure_family"] = found.crystal_structure, found.structure_family
+    return rows
+
+
+def classification(family: Optional[Family] = None, root: Optional[Path] = None):
+    """The classes of the last classification (Classification/material_links.csv) beside the database of `family`,
+    or in `root`."""
+    from Classification.link import Link
+    if root is None:
+        root = family.folder.parents[1] if family is not None and family.kind == "database" else home()
+    return Link(Path(root) / "Classification")
+
+
+def classification_status(family: Family, root: Optional[Path] = None) -> Tuple[str, str]:
+    """(level, what to tell) of the families a dataset of `family` takes: those of a class folder are of the
+    classification itself; a database takes them from material_links.csv, said missing or older than the database."""
+    from Classification.link import OK
+    if family.kind != "database":
+        return OK, f"The {family.kind} {family.name} of 3 · Classification."
+    return classification(family).status([family.folder])
 
 
 def counts(family: Family) -> Dict[str, int]:
@@ -576,7 +607,8 @@ def _datasheet(s: Settings, family: Family, prop: Property, chosen: Selection, n
                elsewhere: Optional[Dict[str, int]] = None) -> str:
     target_text = f"log10 of the {prop.label.lower()} ({prop.unit})" if prop.log else f"{prop.label.lower()} ({prop.unit})"
     reasons = "\n".join(f"| {why} | {n} |" for why, n in chosen.reasons().items()) or "| (none) | 0 |"
-    filters = [("Family", family.label), ("Property", f"{prop.label} ({prop.unit})"),
+    filters = [("Family", family.label), ("Crystal families", classification_status(family)[1]),
+               ("Property", f"{prop.label} ({prop.unit})"),
                ("Transport component", COMPONENT_WORDS.get(s.component, s.component)), ("Origin", s.origin), ("Result of", s.attribution)]
     if s.target == "Ea":
         filters.append(("Kind of energy", s.energy_kind))

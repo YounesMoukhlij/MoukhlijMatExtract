@@ -110,7 +110,7 @@ def material_key(formula: str, composition: str = "") -> tuple[str, tuple[str, .
 
 def load(databases: Sequence[Path], root: Path | None = None, verifications: Path | None = None,
          quantity: str | Quantity = ACTIVATION_ENERGY,
-         room_temperature=None) -> tuple[list[Measurement], list[DatabaseReport]]:
+         room_temperature=None, classes=None) -> tuple[list[Measurement], list[DatabaseReport]]:
     """Every activation energy of the folders — or every ionic conductivity at room temperature (`quantity`;
     `room_temperature`: whether a temperature in K is one, Criteria.at_room_temperature) — each paper counted once.
     An activation energy is taken as a person checked it: a value marked wrong
@@ -119,13 +119,16 @@ def load(databases: Sequence[Path], root: Path | None = None, verifications: Pat
 
     A paper that several folders hold — an earlier copy of a database, or an article that sits in
     LocalExtraction/papers/ and was fetched from the web as well — is read from the first
-    folder that has it, so that one result never weighs twice in a ranking."""
+    folder that has it, so that one result never weighs twice in a ranking.
+
+    `classes` (a Classification.link.Link): each value takes the crystal and chemical family 3 · Classification gave
+    its material; a class folder of the classification carries them in its own columns."""
     values: list[Measurement] = []
     reports: list[DatabaseReport] = []
     claimed: dict[str, str] = {}  # paper → the folder its values are taken from
     for path in databases:
         found, report, covered = _load_database(Path(path), root, claimed, verifications, _quantity(quantity),
-                                                room_temperature)
+                                                room_temperature, classes)
         values.extend(found)
         reports.append(report)
         for paper in covered:
@@ -135,7 +138,7 @@ def load(databases: Sequence[Path], root: Path | None = None, verifications: Pat
 
 def _load_database(path: Path, root: Path | None, claimed: dict[str, str], verifications: Path | None = None,
                    quantity: Quantity = ACTIVATION_ENERGY,
-                   room_temperature=None) -> tuple[list[Measurement], DatabaseReport, set[str]]:
+                   room_temperature=None, classes=None) -> tuple[list[Measurement], DatabaseReport, set[str]]:
     table = path if path.is_file() else path / quantity.table
     folder = table.parent
     report = DatabaseReport(name=folder.name or str(folder), path=_shown(folder, root), quantity=quantity.key)
@@ -176,6 +179,9 @@ def _load_database(path: Path, root: Path | None, claimed: dict[str, str], verif
         if value is None:
             unreadable += 1
             continue
+        crystal, chemical = families_of(row, folder.name, classes)
+        if crystal or chemical:
+            value = replace(value, crystal_family=crystal, chemical_family=chemical)
         if not energy:  # a conductivity: at room temperature only
             temperature, assumed = kelvin(row.get("temperature") or "")
             assumed = assumed or "temperature: assumed" in (row.get("basis") or "")
@@ -242,6 +248,18 @@ def _measurement(row: dict[str, str], papers: dict[str, dict[str, str]], databas
         section=_cell(row, "section") or NOT_REPORTED, sentence=_cell(row, "sentence") or NOT_REPORTED,
         mobile_ion=_cell(row, "mobile_ion") or "Li+", plausibility=_cell(row, "plausibility") or "in range",
         energy_kind=_cell(row, "energy_kind") or "")
+
+
+def families_of(row: dict[str, str], database: str, classes=None) -> tuple[str, str]:
+    """(crystal family, chemical family) of the material of a value: the row's own columns in a class folder of
+    3 · Classification, else what the classification's links say of it (`classes`); ("", "") when not classified."""
+    crystal, chemical = _cell(row, "crystal_structure"), _cell(row, "structure_family")
+    if crystal or chemical:
+        return crystal, chemical
+    if classes is None:
+        return "", ""
+    found = classes.of(_cell(row, "database") or database, _cell(row, "paper_id"), _cell(row, "material_id"))
+    return (found.crystal_structure, found.structure_family) if found else ("", "")
 
 
 def _papers(folder: Path) -> dict[str, dict[str, str]]:

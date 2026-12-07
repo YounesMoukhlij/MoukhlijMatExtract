@@ -29,23 +29,27 @@ class SettingsDialog(Dialog):
     key opens, which method uses it, whether it is set, and a link to get one. They live in
     ~/MoukhlijMatExtract/.env, readable by you alone; nothing here is ever written to a log."""
 
-    def __init__(self, parent: tk.Misc, on_saved: Optional[Callable[[], None]] = None, path: Optional[str] = None):
-        super().__init__(parent, "API keys and contact e-mail", "880x760")
+    def __init__(self, parent: tk.Misc, on_saved: Optional[Callable[[], None]] = None, path: Optional[str] = None,
+                 groups: Optional[Sequence[KeyGroup]] = None, title: str = "API keys and contact e-mail",
+                 heading: str = "API keys, one card per organization", intro: str = ""):
+        """`groups`: the cards shown (every organization by default; the Classification window shows those of the
+        crystal-structure databases), with their `title`, `heading` and `intro`."""
+        super().__init__(parent, title, "880x760" if groups is None else "880x640")
         self._on_saved, self._path = on_saved, path
         stored = read_env(path)
         self._secret = {name: secret for name, _, secret in ENV_SETTINGS}
         self._vars: Dict[str, tk.StringVar] = {}
         self._secret_entries: List[ttk.Entry] = []
         self.status: Dict[str, tk.StringVar] = {}  # organization -> "✓ set" / "not set"
-        ttk.Label(self.body, text="API keys, one card per organization", font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
+        ttk.Label(self.body, text=heading, font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
         ttk.Label(self.body, wraplength=820, justify="left", foreground="#8c8c8c",
-                  text="Every key is optional, and nearly all are free (The Lens comes with your institution's "
+                  text=intro or "Every key is optional, and nearly all are free (The Lens comes with your institution's "
                        "subscription): the web search works without any of them, and each one opens more papers (a source whose key is missing is skipped, with a line saying so). They are "
                        "saved in ~/MoukhlijMatExtract/.env, readable by you alone, and never written to a log."
                   ).pack(fill="x", pady=(2, 8))
         cards = _Scrollable(self.body)
         cards.pack(fill="both", expand=True)
-        for group in KEY_GROUPS:
+        for group in (KEY_GROUPS if groups is None else groups):
             self._card(cards.inner, group, stored)
         bottom = ttk.Frame(self.body)
         bottom.pack(fill="x", pady=(10, 0))
@@ -138,6 +142,21 @@ class SettingsDialog(Dialog):
         if self._on_saved is not None:
             self._on_saved()
         self.destroy()
+
+
+def open_structure_keys(parent: tk.Misc, on_saved: Optional[Callable[[], None]] = None) -> "SettingsDialog":
+    """The API keys of the crystal-structure databases — Materials Project, MPDS (Pearson's Crystal Data), ICSD — as
+    the Classification window opens them: the same cards and the same ~/MoukhlijMatExtract/.env as “API keys…” of the
+    Web scraping window, whose other keys are kept."""
+    from ..job import STRUCTURE_KEY_GROUPS
+    from LocalExtraction.gui.single import open_once
+    return open_once("structure-keys", "The API keys of the structure databases", parent, lambda: SettingsDialog(
+        parent, on_saved=on_saved, groups=STRUCTURE_KEY_GROUPS, title="API keys of the structure databases",
+        heading="The structure databases of the Materials Project check",
+        intro="Materials Project is free: its key is all the check needs. MPDS and ICSD are paid: with the key or "
+              "the login of your subscription, the check also asks them for the materials Materials Project leaves "
+              "without a crystal family. Without them, CIF files you exported go into Classification/structures/. "
+              "The keys are saved in ~/MoukhlijMatExtract/.env, readable by you alone, and never written to a log."))
 
 
 class StartDialog(Dialog):

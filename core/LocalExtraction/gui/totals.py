@@ -4,7 +4,7 @@ stage of the part (LocalExtraction/totals.py) — for 1 · Local extraction the 
 downloads (downloaded, damaged, to download by hand, missed …) then the extraction; for both, then, the values in the
 database (activation energy, ionic and electronic conductivity, diffusion coefficient). Each count with its share of
 the section's total and what it means. A section that asks for it (Section.donut) is drawn as a ring too, each
-item a slice of its share in its own colour — 4 · Classification: the share of each family.
+item a slice of its share in its own colour — 3 · Classification: the share of each family.
 
     totals_button(bar, part, source)   source() → (name, function giving the sections)
 

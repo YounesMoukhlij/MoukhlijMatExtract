@@ -69,7 +69,7 @@ def part_tables(part: str, home: Path = PROJECT_HOME) -> Tuple[str, Path, List[T
                 tables += [(f"{word} — top materials", place / component / "top_materials.csv"),
                            (f"{word} — all materials", place / component / "all_materials.csv"),
                            (f"{word} — values", place / component / "values.csv")]
-        return "3 · Ranking — one ranking per mobile ion and transport component", folder, tables
+        return "4 · Ranking — one ranking per mobile ion and transport component", folder, tables
     if part == "ml":
         folder = home / "Ready for ML"
         made = sorted(p for p in folder.iterdir() if (p / "dataset.csv").is_file()) if folder.is_dir() else []
@@ -77,7 +77,7 @@ def part_tables(part: str, home: Path = PROJECT_HOME) -> Tuple[str, Path, List[T
         return "5 · ML datasets — ready for machine learning", folder, tables
     if part == "classify":
         folder = home / "Classification"
-        return "4 · Classification — by crystal structure and structure family", folder, [
+        return "3 · Classification — by crystal structure and structure family", folder, [
             ("All materials and their classes", folder / "all_materials.csv"),
             ("Crystal families", folder / "crystal_structure/summary.csv"),
             ("Crystal families — Ea by component", folder / "crystal_structure/activation_energy_by_component.csv"),

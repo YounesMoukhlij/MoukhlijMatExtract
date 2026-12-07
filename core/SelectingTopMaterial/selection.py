@@ -220,20 +220,23 @@ def select_each(values: Iterable[Measurement], criteria: Criteria, *, policy: st
 
 def select_from_each(databases: Sequence[Path], criteria: Criteria, *, root: Path | None = None,
                      policy: str | None = None, by_phase: bool = False, filters: Filters | None = None,
-                     bootstrap: int = BOOTSTRAP, verifications: Path | None = None) -> dict[str, Selection]:
+                     bootstrap: int = BOOTSTRAP, verifications: Path | None = None,
+                     classes=None) -> dict[str, Selection]:
     """One ranking per conducting ion and transport component of what the results folders hold (their activation energies, or their
     conductivities at room temperature: the quantity of the criteria)."""
     values, reports = loader.load(databases, root=root, verifications=verifications, quantity=criteria.q,
-                                  room_temperature=criteria.at_room_temperature)
+                                  room_temperature=criteria.at_room_temperature, classes=classes)
     note = loader.unassigned_note(reports)
     return select_each(values, criteria, policy=policy, by_phase=by_phase, filters=filters,
                        databases=reports, notes=(note,) if note else (), bootstrap=bootstrap)
 
 
 def select_from(databases: Sequence[Path], criteria: Criteria, *, root: Path | None = None,
-                policy: str | None = None, by_phase: bool = False, filters: Filters | None = None) -> Selection:
+                policy: str | None = None, by_phase: bool = False, filters: Filters | None = None,
+                classes=None) -> Selection:
     """The ranking of what the results folders hold."""
-    values, reports = loader.load(databases, root=root, quantity=criteria.q, room_temperature=criteria.at_room_temperature)
+    values, reports = loader.load(databases, root=root, quantity=criteria.q, room_temperature=criteria.at_room_temperature,
+                                  classes=classes)
     note = loader.unassigned_note(reports)
     return select(values, criteria, policy=policy, by_phase=by_phase, filters=filters,
                   databases=reports, notes=(note,) if note else ())

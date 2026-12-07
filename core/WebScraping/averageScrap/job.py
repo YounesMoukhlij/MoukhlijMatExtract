@@ -119,21 +119,25 @@ KEY_GROUPS = (
     KeyGroup("BASE (Bielefeld)", "Over 400 million documents from 11,000 repositories. BASE answers only the networks "
              "it has registered: once it has registered yours, write yes.", (("BASE_ACCESS", "Registered (yes)"),),
              KEY_SIGNUP["BASE_ACCESS"]),
-    KeyGroup("Materials Project", "Not a source of papers: the ranking's computed data. With a key, mme-rank "
-             "--materials-project writes each ranked material beside its Materials Project entry (stability, band gap, "
-             "space group, link).", (("MP_API_KEY", "API key"),), KEY_SIGNUP["MP_API_KEY"]),
+    KeyGroup("Materials Project", "Not a source of papers: measured and computed crystal structures. With a key, the "
+             "Materials Project check of 3 · Classification gives a crystal family to the materials the papers leave "
+             "without one, and mme-rank --materials-project writes each ranked material beside its entry (stability, "
+             "band gap, space group, link).", (("MP_API_KEY", "API key"),), KEY_SIGNUP["MP_API_KEY"]),
     KeyGroup("MPDS (Pearson's Crystal Data)", "Not a source of papers: measured crystal structures for the "
-             "classification. With the key of an MPDS subscription, the Materials Project check of 4 · Classification "
+             "classification. With the key of an MPDS subscription, the Materials Project check of 3 · Classification "
              "also asks the Pauling File — the data of Pearson's Crystal Data — for the materials Materials Project "
              "leaves without a crystal family, and names their structure type (their prototype).",
              (("MPDS_API_KEY", "API key"),), KEY_SIGNUP["MPDS_API_KEY"]),
     KeyGroup("ICSD (FIZ Karlsruhe)", "Not a source of papers: measured crystal structures for the classification. "
-             "With an ICSD licence and its API agreement, the Materials Project check of 4 · Classification also asks "
+             "With an ICSD licence and its API agreement, the Materials Project check of 3 · Classification also asks "
              "the ICSD for the materials Materials Project leaves without a crystal family. Without the API, CIF files "
              "exported from ICSD Web (or from SpringerMaterials, Pearson's Crystal Data …) can be put in "
              "Classification/structures/ instead.",
              (("ICSD_LOGIN", "API login"), ("ICSD_PASSWORD", "API password")), KEY_SIGNUP["ICSD_LOGIN"]),
 )
+# The cards of the crystal-structure databases: the API keys window of 3 · Classification shows these alone.
+STRUCTURE_KEY_GROUPS = tuple(g for g in KEY_GROUPS if g.organization in (
+    "Materials Project", "MPDS (Pearson's Crystal Data)", "ICSD (FIZ Karlsruhe)"))
 # Where candidates are searched for (WebScraping/sources/ says what each one is). Those that need a
 # key are skipped, with a line saying so, until the key is in ~/MoukhlijMatExtract/.env.
 SOURCES = ("openalex", "arxiv", "crossref", "semanticscholar", "europepmc", "openaire", "doaj", "jstage", "core",
