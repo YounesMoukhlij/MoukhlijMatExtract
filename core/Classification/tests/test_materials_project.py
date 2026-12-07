@@ -72,6 +72,9 @@ class FakeLookup:
     """Materials Project as the structures above."""
     asked = 0
 
+    def __init__(self):
+        self.cache = {}
+
     def summaries(self, formulas, progress=None):
         out = {}
         for f in formulas:
@@ -81,6 +84,15 @@ class FakeLookup:
 
     def structures(self, ids):
         return {i: STRUCTURES[i].as_dict() if i in STRUCTURES else None for i in ids}
+
+    def systems(self, systems, progress=None):
+        from pymatgen.core import Composition
+        out = {system: [] for system in systems}
+        for formula, entries in ENTRIES.items():
+            system = "-".join(sorted(e.symbol for e in Composition(formula)))
+            if system in out:
+                out[system] += [dict(e, formula_pretty=formula) for e in entries]
+        return out
 
     def save(self):
         pass
@@ -132,9 +144,102 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(row["mp_check"], mp.STATED_STATE)
 
 
+class ParentTests(unittest.TestCase):
+    """A doped or non-stoichiometric composition: the compound its dopants are set aside from."""
+
+    def test_the_dopants_go_to_the_main_element_of_their_site(self):
+        llzto = mp.fractional("Li6.4La3Zr1.4Ta0.6O12")
+        self.assertEqual(llzto["Ta"], 0.6)
+        system, merged = mp.hosts(llzto)[0]
+        self.assertEqual(system, "La-Li-O-Zr")
+        self.assertAlmostEqual(merged["Zr"], 2.0)
+        latp = mp.hosts(mp.fractional("Li1.3Al0.3Ti1.7(PO4)3"))[0]
+        self.assertEqual(latp[0], "Li-O-P-Ti")
+        mixed = [system for system, _ in mp.hosts(mp.fractional("Li3Er0.6Y0.4Cl6"))]
+        self.assertEqual(mixed, ["Cl-Er-Li-Y", "Cl-Er-Li"])  # two main cations, then the larger alone
+        self.assertIsNone(mp.fractional("Li7-xLa3Zr2O12"))
+
+    def test_the_nearest_observed_compound_is_the_parent(self):
+        entries = [{"formula_pretty": "Li7La3Zr2O12", "theoretical": False, "energy_above_hull": 0.0},
+                   {"formula_pretty": "Li2ZrO3", "theoretical": False},
+                   {"formula_pretty": "Li6La3Zr2O12", "theoretical": True}]  # computed only: no parent
+        merged = mp.hosts(mp.fractional("Li6.4La3Zr1.4Ta0.6O12"))[0][1]
+        self.assertEqual(mp.nearest(merged, entries), "Li7La3Zr2O12")
+        far = mp.fractional("Li2La3Zr2O12")  # far less lithium than any compound: none
+        self.assertIsNone(mp.nearest(far, entries))
+
+    @mock.patch.object(mp, "REFERENCES", REFERENCES)
+    def test_a_doped_material_takes_the_family_of_its_parent(self):
+        rows = {row["material"]: row for row in mp.check(
+            [material("Mg0.95Ni0.05O", NO_FAMILY), material("Sr0.9La0.1TiO3", "perovskite")], FakeLookup())}
+        self.assertEqual((rows["Mg0.95Ni0.05O"]["mp_family"], rows["Mg0.95Ni0.05O"]["parent"]), ("rock-salt", "MgO"))
+        self.assertEqual(rows["Mg0.95Ni0.05O"]["mp_check"], mp.MP_ONLY)
+        self.assertEqual(rows["Mg0.95Ni0.05O"]["source"], mp.MP_SOURCE)
+        self.assertEqual(rows["Sr0.9La0.1TiO3"]["mp_check"], mp.AGREES)
+
+
+class OthersTests(unittest.TestCase):
+    """The other databases through OPTIMADE (COD): asked for what Materials Project leaves without a family."""
+
+    def entry(self, mp_id, structure, occupancy=None):
+        """An OPTIMADE entry of a structure; `occupancy`: element → (other element, its share) on its sites."""
+        species, names = {}, []
+        for site in structure:
+            symbol = site.specie.symbol
+            if occupancy and symbol in occupancy:
+                other, share = occupancy[symbol]
+                species[symbol] = {"name": symbol, "chemical_symbols": [symbol, other],
+                                   "concentration": [1 - share, share]}
+            else:
+                species[symbol] = {"name": symbol, "chemical_symbols": [symbol], "concentration": [1.0]}
+            names.append(symbol)
+        return {"id": mp_id, "attributes": {
+            "lattice_vectors": structure.lattice.matrix.tolist(),
+            "cartesian_site_positions": [site.coords.tolist() for site in structure],
+            "species_at_sites": names, "species": list(species.values()),
+            "chemical_formula_reduced": structure.composition.reduced_formula}}
+
+    @mock.patch.object(mp, "REFERENCES", REFERENCES)
+    def test_cod_gives_the_family_of_a_doped_composition_materials_project_has_no_entry_for(self):
+        from Classification import optimade
+        doped = self.entry("1000001", rock_salt(4.8, "Ca", "O"), {"Ca": ("Sr", 0.1)})  # Ca0.9Sr0.1O, its sites shared
+        client = mock.Mock()
+        client.get_json.return_value = {"data": [doped], "links": {"next": None}}
+        cache = {}
+        others = optimade.Others(client, cache)
+        self.assertEqual({k: round(v, 6) for k, v in optimade.composition_of(doped).items()},
+                         {"Ca": 3.6, "Sr": 0.4, "O": 4.0})
+        # Neither Ca0.9Sr0.1O nor its parent CaO is in Materials Project (FakeLookup): COD is asked.
+        rows = {row["material"]: row for row in mp.check([material("Ca0.9Sr0.1O", NO_FAMILY)], FakeLookup(),
+                                                         others=others)}
+        row = rows["Ca0.9Sr0.1O"]
+        self.assertEqual((row["mp_family"], row["source"], row["mp_id"]), ("rock-salt", "COD", "1000001"))
+        self.assertTrue(row["mp_url"].endswith("/1000001.html"))
+        asked = client.get_json.call_args
+        self.assertIn('elements HAS ALL "Ca","O","Sr" AND nelements=3', asked.kwargs["params"]["filter"])
+        again = optimade.Others(client, cache)  # what was asked is kept
+        again.identify({"k": {"Ca": 0.9, "Sr": 0.1, "O": 1.0}}, mp.Families(mp.reference_structures(FakeLookup())))
+        self.assertEqual(client.get_json.call_count, 1)
+
+    def test_a_database_that_does_not_answer_is_left_for_the_check(self):
+        from Classification import optimade
+        client = mock.Mock()
+        client.get_json.side_effect = TimeoutError("no answer")
+        others = optimade.Others(client, {})
+        with self.assertLogs(level="WARNING"):
+            self.assertEqual(others.entries("COD", "Mg-O"), [])
+        self.assertEqual(others.entries("COD", "Ca-O"), [])
+        self.assertEqual(client.get_json.call_count, 1)  # not asked again in this check
+        self.assertIn("COD", others.down)
+
+
 @mock.patch.object(mp, "REFERENCES", REFERENCES)
 class RunTests(unittest.TestCase):
     def setUp(self):
+        from Classification import optimade
+        patch = mock.patch.object(optimade, "PROVIDERS", {})  # Materials Project alone (FakeLookup)
+        patch.start()
+        self.addCleanup(patch.stop)
         self.out = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.out, True)
         self.write_classification({"MgO": "rock-salt", "GaAs": NO_FAMILY, "LaAlO3": "garnet"})
@@ -226,6 +331,7 @@ class ClassifiedAgainTests(unittest.TestCase):
     folders anew) keeps materials_project.csv and the cache, and puts the columns back into all_materials.csv."""
 
     @mock.patch.object(mp, "REFERENCES", REFERENCES)
+    @mock.patch("Classification.optimade.PROVIDERS", {})
     def test_a_new_classification_keeps_the_check(self):
         from Classification.gui import run
         from Classification.tests.test_window import make_database
@@ -244,6 +350,38 @@ class ClassifiedAgainTests(unittest.TestCase):
         self.assertTrue(all(row["mp_check"] == mp.NO_ENTRY for row in rows), rows)
         self.assertEqual(len(mp.history(out).rows), 2)
         self.assertEqual(mp.history(out).new, 0)
+
+    @mock.patch.object(mp, "REFERENCES", REFERENCES)
+    def test_the_families_found_go_into_the_classes(self):
+        """A material its papers give no family: the family of its observed structure classifies it, and goes into
+        the class folders (so to the ranking of a class and the ML export); the papers' family is never replaced."""
+        from Classification.about import UNCLASSIFIED
+        from Classification.database import classify, read
+        from Classification.gui import run
+        from Classification.tests.test_window import make_database
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        database, out = make_database(tmp / "web_output"), tmp / "classes"
+        self.assertFalse(run([database], out).error)
+        before = {m.name: m for m in classify([read(database)]).materials.values()}
+        found = {before["Li6PS5Cl"].key: ("perovskite", f"{mp.OBSERVED}: perovskite in COD (1)"),
+                 before["Li7La3Zr2O12"].key: ("spinel", f"{mp.OBSERVED}: spinel in COD (2)")}
+        with mock.patch.object(mp, "identified", return_value=found):
+            again = classify([read(database)], mp.identified(out))
+        for m in again.materials.values():  # both settled by steps 1-6 (their composition): never replaced
+            self.assertEqual(m.structure_type, before[m.name].structure_type)
+        # A material steps 1-6 leave unsettled takes it.
+        from Classification import database as db
+        real = db.Material.classify
+
+        def unsettled(self):
+            real(self)
+            if self.name == "Li7La3Zr2O12":
+                self.structure_type, self.structure_type_basis = UNCLASSIFIED, ""
+        with mock.patch.object(db.Material, "classify", unsettled):
+            again = classify([read(database)], found)
+        llzo = next(m for m in again.materials.values() if m.name == "Li7La3Zr2O12")
+        self.assertEqual((llzo.structure_type, llzo.structure_type_basis[:len(mp.OBSERVED)]), ("spinel", mp.OBSERVED))
 
 
 if __name__ == "__main__":

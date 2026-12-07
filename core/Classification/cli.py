@@ -29,10 +29,15 @@ from .classify import COMPONENT_WORDS, NO_FAMILY
 from .database import AXES, BY_COMPONENT, classify, partly_rebuilt, read, write
 
 
-def classify_stamp(sources) -> str:
-    """The fingerprint of a classification: the databases read and this code."""
-    return fingerprint([source.path for source in sources], {"sources": [str(s.path.resolve()) for s in sources]},
-                       code=[PACKAGE_DIR])
+def classify_stamp(sources, out_dir: Path | None = None) -> str:
+    """The fingerprint of a classification: the databases read, this code, and the families the Materials Project
+    check of `out_dir` found (a new check that found some is classified again)."""
+    settings = {"sources": [str(s.path.resolve()) for s in sources]}
+    from .materials_project import identified
+    found = identified(out_dir)
+    if found:
+        settings["observed"] = sorted(f"{key}={family}" for key, (family, _) in found.items())
+    return fingerprint([source.path for source in sources], settings, code=[PACKAGE_DIR])
 
 
 def classify_run(sources, out_dir: Path) -> Run:
@@ -45,7 +50,7 @@ def record_classes(out_dir: Path, sources, run: Run, classified) -> None:
     run_manifest.json. Whoever writes the class folders — the command or the window — records them, or the classes of
     other databases would be taken for those of the stamp."""
     out_dir = Path(out_dir)
-    mark_done(out_dir, "classify", classify_stamp(sources),
+    mark_done(out_dir, "classify", classify_stamp(sources, out_dir),
               [out_dir / "all_materials.csv", *(out_dir / axis for axis, _, _ in AXES)])
     try:
         run.finish({"materials": len(classified.materials)})
@@ -70,10 +75,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--force", "-f", action="store_true",
                         help="Classify again even when the databases have not changed since the last run")
     parser.add_argument("--materials-project", action="store_true",
-                        help="Then check each material against its experimentally observed structure in Materials "
-                             "Project: its family there in the columns mp_family, mp_check, mp_id, mp_space_group, "
-                             "icsd_ids of all_materials.csv and in materials_project.csv (the family the papers give "
-                             "is kept). Needs MP_API_KEY (free); answers are cached")
+                        help="Then look up each material's experimentally observed structure: in Materials Project "
+                             "(its own entry, or its parent compound's for a doped composition), else in COD through "
+                             "OPTIMADE. Its family goes to the columns mp_family, mp_check … of all_materials.csv and "
+                             "to materials_project.csv; a material its papers give no family is then classified "
+                             "again with it (the family the papers give is kept). Needs MP_API_KEY (free).")
     return parser
 
 
@@ -128,15 +134,16 @@ def _main(argv: Sequence[str] | None = None) -> int:
         return 1
 
     # The same databases, classified by the same code into the same folder: already done.
-    stamp = classify_stamp(sources)
+    stamp = classify_stamp(sources, out_dir)
     when = None if args.force else already_done(out_dir, "classify", stamp)
     if when:
         print(f"\n  Already classified: the databases have not changed since the last run ({when}) — skipped.\n"
               f"  The classes are in {_shown(out_dir)}/ (add --force to classify again).")
-        return _materials_project(out_dir) if args.materials_project else 0
+        return _check_then_classify(out_dir, argv) if args.materials_project else 0
 
     run = classify_run(sources, out_dir)
-    classified = classify(sources)
+    from .materials_project import identified  # the families the Materials Project check found, for what has none
+    classified = classify(sources, identified(out_dir))
     summaries = write(classified, out_dir)
     from .branches import FOLDER, write_all  # every family ▸ property ▸ mobile ion ▸ type ▸ origin, one table each
     branches = write_all(out_dir)
@@ -172,7 +179,18 @@ def _main(argv: Sequence[str] | None = None) -> int:
                       f"structure family, with their composition type")
         print()
     print(f"  Every material with its two classes: {_shown(out_dir / 'all_materials.csv')}")
-    return _materials_project(out_dir) if args.materials_project else 0
+    return _check_then_classify(out_dir, argv) if args.materials_project else 0
+
+
+def _check_then_classify(out_dir: Path, argv: list[str]) -> int:
+    """--materials-project: the check, then — when it found families for materials the classification has none for —
+    the classification again, so that they go into their classes (and so to the ranking of a class and the ML export)."""
+    from .materials_project import pending
+    code = _materials_project(out_dir)
+    if code or not pending(out_dir):
+        return code
+    print("\n  Classifying again: the families found go into their classes …")
+    return _main([word for word in argv if word != "--materials-project"] + ["--force"])
 
 
 def _materials_project(out_dir: Path) -> int:

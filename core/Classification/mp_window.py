@@ -22,16 +22,20 @@ from LocalExtraction.gui.widgets import Table, WrapLabel, open_path
 from . import materials_project as mp
 
 TITLE = "Materials Project check"
-START = "▶  Start the check with Materials Project"
+START = "▶  Start the check (Materials Project, then COD)"
 # How far a check is, by its phase: (where the phase starts, where it ends) on the bar.
-PHASES = {"references": (0.0, 0.10), "entries": (0.10, 0.40), "structures": (0.40, 0.85), "comparing": (0.85, 1.0)}
-WORDS = {"references": "the reference structures", "entries": "the entries of each composition",
-         "structures": "their observed structures", "comparing": "comparing the structures"}
+PHASES = {"references": (0.0, 0.05), "entries": (0.05, 0.25), "parents": (0.25, 0.40), "structures": (0.40, 0.70),
+          "comparing": (0.70, 0.80), "others": (0.80, 1.0)}
+WORDS = {"references": "Materials Project: the reference structures",
+         "entries": "Materials Project: the entries of each composition",
+         "parents": "Materials Project: the parent compounds of the doped compositions",
+         "structures": "Materials Project: their observed structures", "comparing": "comparing the structures",
+         "others": "COD (OPTIMADE): what Materials Project left without a family"}
 # The checks that need a look first in the table: those that say the classification may be wrong.
 ORDER = {mp.DIFFERS: 0, mp.MP_ONLY: 1, mp.STATED_STATE: 2, mp.AGREES: 3}
-COLUMNS = [("material", "Material", 170), ("crystal_structure", "Family (papers)", 170),
-           ("mp_family", "Family (Materials Project)", 170), ("mp_check", "Check", 230), ("mp_id", "MP id", 110),
-           ("mp_space_group", "Space group", 90)]
+COLUMNS = [("material", "Material", 170), ("crystal_structure", "Family (papers)", 150),
+           ("mp_family", "Family (databases)", 130), ("mp_check", "Check", 210), ("parent", "Parent compound", 130),
+           ("source", "Database", 120), ("mp_id", "Entry", 110), ("mp_space_group", "Space group", 90)]
 
 
 class MaterialsProjectWindow(Dialog):
@@ -60,9 +64,11 @@ class MaterialsProjectWindow(Dialog):
         self.bar.pack(fill="x")
         self.step = ttk.Label(progress, text="")
         self.step.pack(anchor="w", pady=(2, 0))
-        WrapLabel(body, text="The family of each material from its experimentally observed structure in Materials "
-                             "Project, beside the family the papers give (that one is kept). Only compounds with a "
-                             "plain whole-number formula can be looked up.", foreground="#8c8c8c").pack(fill="x")
+        WrapLabel(body, text="The family of each material from its experimentally observed structure: in Materials "
+                             "Project — its own entry, or that of its parent compound for a doped composition "
+                             "(Li6.4La3Zr1.4Ta0.6O12 → Li7La3Zr2O12) — else in COD, through OPTIMADE. A material its "
+                             "papers give no family is classified with it; a family the papers give is kept.",
+                  foreground="#8c8c8c").pack(fill="x")
 
         last = ttk.LabelFrame(body, text="The checks done before", padding=(10, 6))
         last.pack(fill="both", expand=True, pady=(8, 0))
@@ -72,7 +78,7 @@ class MaterialsProjectWindow(Dialog):
         self.since.pack(fill="x", pady=(2, 6))
         self.counts = ttk.Frame(last)  # how many materials say what: the number, right-aligned, then the words
         self.counts.pack(anchor="w", pady=(0, 6))
-        ttk.Label(last, text="Double-click a material to open its page in Materials Project.",
+        ttk.Label(last, text="Double-click a material to open its entry in its database.",
                   foreground="#8c8c8c").pack(side="bottom", anchor="w", pady=(4, 0))
         self.table = Table(last, COLUMNS, on_open=self._open_row, stretch="mp_check", height=8)
         self.table.pack(fill="both", expand=True)
@@ -91,12 +97,12 @@ class MaterialsProjectWindow(Dialog):
                                        "(all_materials.csv): press “Classify everything” first."))
         else:
             self.when.configure(text=f"Last check: {found.when:%Y-%m-%d %H:%M} · {len(found.rows):,} materials · "
-                                     f"{found.with_family:,} with a family in Materials Project")
+                                     f"{found.with_family:,} with a family in an observed structure")
             parts = [f"{found.new:,} material{'s' if found.new != 1 else ''} classified since, not asked yet"
                      if found.new else "Every material of the classification was asked"]
             if found.gone:
                 parts.append(f"{found.gone:,} checked no longer in the classification")
-            kept = (" What Materials Project said is kept: a new check asks it only for what it was not asked."
+            kept = (" What the databases said is kept: a new check asks them only for what they were not asked."
                     if found.cached else "")
             self.since.configure(text="; ".join(parts) + "." + kept)
         for child in self.counts.winfo_children():
@@ -142,16 +148,17 @@ class MaterialsProjectWindow(Dialog):
     def started(self) -> None:
         self.running = True
         self.bar.configure(value=0.0)
-        self.step.configure(text="Materials Project: reading the observed structures …")
+        self.step.configure(text="Reading the observed structures …")
         self._buttons()
 
     def progress(self, phase: str, done: int, total: int) -> None:
         start, end = PHASES.get(phase, (0.0, 1.0))
         self.bar.configure(value=start + (end - start) * (done / total if total else 0.0))
-        self.step.configure(text=f"Materials Project: {WORDS.get(phase, phase)} — {done:,} of {total:,} …")
+        self.step.configure(text=f"{WORDS.get(phase, phase)} — {done:,} of {total:,} …")
 
-    def finished(self, counts: Optional[dict], why: str = "") -> None:
-        """The check is over: done (counts), or not (why)."""
+    def finished(self, counts: Optional[dict], why: str = "", again: bool = False) -> None:
+        """The check is over: done (counts), or not (why). `again`: the classification runs again with the families
+        found (the window is read again when it is done)."""
         self.running = False
         if counts is None:
             self.bar.configure(value=0.0)
@@ -160,5 +167,9 @@ class MaterialsProjectWindow(Dialog):
             return
         self.bar.configure(value=1.0)
         self.refresh()
+        if again:
+            self.step.configure(text=f"Done: {sum(counts.values()):,} materials checked. Classifying again: the families "
+                                     "found go into their classes, then to the ranking of a class and the ML export …")
+            return
         self.step.configure(text=f"Done: {sum(counts.values()):,} materials checked, saved in {mp.FILE} and the "
                                  "columns mp_family, mp_check … of all_materials.csv. Classifying again keeps them.")

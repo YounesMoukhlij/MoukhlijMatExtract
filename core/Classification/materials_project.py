@@ -23,6 +23,14 @@ Measured on the materials whose family the papers state, it agreed for 117 of 12
 were mistakes of the classification (garnet silicates taken for NASICON, perovskites for garnets …) that it found. It
 answers for few materials: most compositions of the literature are doped, and many compounds are of no family here.
 
+A composition with no observed entry of its own — doped, non-stoichiometric — takes the family of its parent compound:
+its dopants are set aside (each to the main element of its site: hosts), and the nearest observed compound of the
+elements left is judged as above (Li6.4La3Zr1.4Ta0.6O12 → Li7La3Zr2O12, a garnet). What Materials Project leaves
+without a family is then looked up in COD, through OPTIMADE (optimade.py).
+
+The families found classify the materials their papers give none (database.classify, basis "observed structure …"),
+and so go into the class folders, the ranking of a class and the ML export; a family the papers give is kept.
+
 What was asked is kept in .materials_project_cache.json.gz in the classification folder: a second run asks nothing
 again (entries older than CACHE_DAYS are asked again)."""
 
@@ -55,11 +63,12 @@ CACHE_DAYS = 180
 WINDOW_EV = 0.03  # eV/atom: an observed polymorph this close to the most stable one is as likely the paper's
 BATCH_FORMULAS, BATCH_IDS = 40, 25
 SAVE_EVERY = 10  # requests of entries between two saves of the cache
+BATCH_SYSTEMS = 10
 
 # What the check says of a material (`mp_check`).
 AGREES = "agrees"
 DIFFERS = "differs: check it"
-MP_ONLY = "found by Materials Project only"
+MP_ONLY = "found by the structure databases only"  # the papers give no family; Materials Project or COD does
 STATED_STATE = "the papers state no crystal structure; Materials Project has a crystalline one"
 OTHER_TYPE = "its observed structure is of none of the families"
 AMBIGUOUS = "observed polymorphs of several families"
@@ -69,7 +78,11 @@ NOT_ASKED = "not asked"
 WITH_FAMILY = (AGREES, DIFFERS, MP_ONLY, STATED_STATE)  # the checks of a material that has a family in Materials Project
 ADDED_COLUMNS = ("mp_family", "mp_check", "mp_id", "mp_space_group", "icsd_ids")
 COLUMNS = ("material", "material_key", "formula", "crystal_structure", "mp_family", "mp_check", "mp_like", "mp_id",
-           "mp_url", "mp_space_group", "icsd_ids", "energy_above_hull_eV", "rivals")
+           "mp_url", "mp_space_group", "icsd_ids", "energy_above_hull_eV", "rivals", "parent", "source")
+# A family found here goes into the classification for a material its papers give none (database.classify): its
+# basis starts with this, and a doped variant of it takes it as it takes any family of its analogues.
+OBSERVED = "observed structure"
+MP_SOURCE = "Materials Project"
 
 # The reference structures of each family: (formula, the space groups of the right polymorph). The entry of
 # Materials Project of that composition and one of those space groups — measured if there is one, else the most
@@ -197,6 +210,28 @@ class Lookup:
                 progress(min(start + BATCH_FORMULAS, len(todo)), len(todo))
         return {f: known.get(f, {}).get("entries", []) for f in wanted}
 
+    def systems(self, systems: Iterable[str],
+                progress: Optional[Callable[[int, int], None]] = None) -> Dict[str, List[dict]]:
+        """Every entry of each chemical system ("La-Li-O-Zr": the compounds of exactly these elements)."""
+        known = self.cache.setdefault("systems", {})
+        wanted = list(dict.fromkeys(systems))
+        todo = [s for s in wanted if not (s in known and self._fresh(known[s]))]
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        for start in range(0, len(todo), BATCH_SYSTEMS):
+            chunk = todo[start:start + BATCH_SYSTEMS]
+            found: Dict[str, List[dict]] = {name: [] for name in chunk}
+            for entry in self._get({"chemsys": ",".join(chunk), "_fields": FIELDS + ",chemsys", "_limit": 1000}):
+                name = "-".join(sorted((entry.get("chemsys") or "").split("-")))
+                if name in found:
+                    found[name].append(entry)
+            for name, entries in found.items():
+                known[name] = {"asked": now, "entries": entries}
+            if (start // BATCH_SYSTEMS) % SAVE_EVERY == SAVE_EVERY - 1:
+                self.save()
+            if progress:
+                progress(min(start + BATCH_SYSTEMS, len(todo)), len(todo))
+        return {s: known.get(s, {}).get("entries", []) for s in wanted}
+
     def structures(self, ids: Iterable[str]) -> Dict[str, Optional[dict]]:
         known = self.cache["structures"]
         wanted = list(dict.fromkeys(ids))
@@ -315,6 +350,9 @@ class Verdict:
     icsd: str = ""
     above_hull: Optional[float] = None
     rivals: str = ""
+    parent: str = ""         # the compound whose structure was used, when it is not the material's own formula
+    source: str = ""         # the database it comes from: Materials Project, COD …
+    url: str = ""
 
 
 def check_text(crystal_structure: str, verdict: Verdict) -> str:
@@ -362,9 +400,116 @@ def judge(formula: str, entries: List[dict], structures: Dict[str, Optional[dict
     return verdict
 
 
+# ------------------------------------------------------------------------------------------------ the parents
+# A doped or non-stoichiometric composition has no entry of its own: its parent compound has (Li6.4La3Zr1.4Ta0.6O12 →
+# Li7La3Zr2O12, Li1.3Al0.3Ti1.7(PO4)3 → LiTi2(PO4)3). A dopant is a cation that shares a site with a larger amount
+# of another (the large sites of a garnet or a perovskite, the small ones, the mobile ions) or a minor anion; its
+# amount goes to that other element, and the compounds of the elements left are asked for.
+DOPANT_SHARE = 0.5     # a cation below half the amount of the main one of its site is a dopant
+MINOR_ANION = 0.2      # an anion below a fifth of the main one is a dopant
+# How far a compound may be from the composition, element by element (relative): the mobile ions vary most.
+ROOM = {"mobile": 0.35, "framework": 0.2, "centre": 0.15, "anion": 0.15}
+
+
+def fractional(material: str) -> Optional[Dict[str, float]]:
+    """The composition of a formula written with numbers, whole or not ("Li6.4La3Zr1.4Ta0.6O12"); None for a name, a
+    formula with x, an element alone."""
+    text = "".join(str(material or "").split())
+    if not _PLAIN.fullmatch(text):
+        return None
+    try:
+        from pymatgen.core import Composition, Element
+        if not all(Element.is_valid_symbol(s) for s in re.findall(r"[A-Z][a-z]?", text)):
+            return None
+        amounts = {e.symbol: float(v) for e, v in Composition(text).items() if v > 1e-9}
+    except Exception:
+        return None
+    return amounts if len(amounts) >= 2 else None
+
+
+def _role(symbol: str, anions: set) -> str:
+    from .classify import _POLYANION_CENTRES, _large
+    if symbol in anions:
+        return "anion"
+    if symbol in _MOBILE:
+        return "mobile"
+    if symbol in _POLYANION_CENTRES:
+        return "centre"
+    return "large" if _large(symbol) else "small"
+
+
+def hosts(amounts: Dict[str, float]) -> List[Tuple[str, Dict[str, float]]]:
+    """The chemical systems to look for a parent compound in, each with the composition its dopants merged into the
+    main element of their site: first with the dopants alone set aside, then with every site down to its main
+    element (Li3Er0.6Y0.4Cl6: Er-Y-Li-Cl, then Cl-Er-Li)."""
+    anions = (set(amounts) & _ANIONS) or ({"P", "As", "Sb"} & set(amounts))
+    groups: Dict[str, Dict[str, float]] = {}
+    for symbol, value in amounts.items():
+        if symbol == "H":
+            continue
+        groups.setdefault(_role(symbol, anions), {})[symbol] = value
+    found: List[Tuple[str, Dict[str, float]]] = []
+    for strict in (False, True):
+        merged: Dict[str, float] = {}
+        for role, members in groups.items():
+            main = max(members, key=lambda e: (members[e], e))
+            share = MINOR_ANION if role == "anion" else DOPANT_SHARE
+            for symbol, value in members.items():
+                if role == "centre":  # P, Si, Ge … of the polyanions: each is the structure's
+                    merged[symbol] = merged.get(symbol, 0.0) + value
+                elif symbol == main or (not strict and value >= share * members[main]):
+                    merged[symbol] = merged.get(symbol, 0.0) + value
+                else:
+                    merged[main] = merged.get(main, 0.0) + value
+        system = "-".join(sorted(merged))
+        if len(merged) >= 2 and system not in [s for s, _ in found]:
+            found.append((system, merged))
+    return found
+
+
+def distance(composition: Dict[str, float], compound: Dict[str, float]) -> Optional[float]:
+    """How far a compound is from a composition of the same elements, both per anion: the sum of the relative
+    differences, element by element; None when one element is further off than ROOM allows."""
+    if set(composition) != set(compound):
+        return None
+    anions = (set(composition) & _ANIONS) or ({"P", "As", "Sb"} & set(composition)) or set(composition)
+    per_a = sum(composition[e] for e in anions) or 1.0
+    per_b = sum(compound[e] for e in anions) or 1.0
+    total = 0.0
+    for symbol in composition:
+        a, b = composition[symbol] / per_a, compound[symbol] / per_b
+        off = abs(a - b) / max(a, b)
+        role = _role(symbol, anions)
+        if off > ROOM.get(role, ROOM["framework"]):
+            return None
+        total += off
+    return total
+
+
+def nearest(composition: Dict[str, float], entries: List[dict]) -> Optional[str]:
+    """The reduced formula of the observed compound nearest the composition, among entries of its system."""
+    best: Optional[Tuple[float, float, str]] = None
+    for entry in entries:
+        if entry.get("theoretical"):
+            continue
+        try:
+            from pymatgen.core import Composition
+            compound = {e.symbol: float(v) for e, v in Composition(entry.get("formula_pretty") or "").items()}
+        except Exception:
+            continue
+        far = distance(composition, compound)
+        if far is None:
+            continue
+        key = (far, entry.get("energy_above_hull") or 0.0, _canonical(entry["formula_pretty"]))
+        best = key if best is None or key < best else best
+    return best[2] if best else None
+
+
+# ------------------------------------------------------------------------------------------------- the check
 def check(materials: List[Dict[str, str]], lookup: Lookup,
-          progress: Optional[Callable[[str, int, int], None]] = None) -> List[Dict[str, object]]:
-    """One row per material of all_materials.csv: its family in Materials Project, and how it stands beside the
+          progress: Optional[Callable[[str, int, int], None]] = None, others=None) -> List[Dict[str, object]]:
+    """One row per material of all_materials.csv: its family in Materials Project — its own entry, else that of its
+    parent compound — else in the other databases (`others`: an optimade.Others, COD), and how it stands beside the
     classification's."""
     say = progress or (lambda *args: None)
     formulas = {row.get("material_key", ""): whole_formula(row.get("material", "")) for row in materials}
@@ -372,29 +517,66 @@ def check(materials: List[Dict[str, str]], lookup: Lookup,
     families = Families(reference_structures(lookup))
     names = sorted({f for f in formulas.values() if f})
     entries = lookup.summaries(names, lambda done, total: say("entries", done, total))
-    wanted = [e["material_id"] for f in names for e in entries.get(f, []) if not e.get("theoretical")]
+    # The parents of the compositions that have no entry of their own: doped, non-stoichiometric, or not observed.
+    compositions = {row.get("material_key", ""): fractional(row.get("material", "")) for row in materials}
+    candidates = {key: hosts(amounts) for key, amounts in compositions.items() if amounts
+                  and (not formulas.get(key) or not any(not e.get("theoretical") for e in entries.get(formulas[key], [])))}
+    systems = lookup.systems(sorted({system for found in candidates.values() for system, _ in found}),
+                             lambda done, total: say("parents", done, total))
+    parents: Dict[str, str] = {}
+    for key, found in candidates.items():
+        for system, merged in found:
+            parent = nearest(merged, systems.get(system, []))
+            if parent and parent != formulas.get(key):
+                parents[key] = parent
+                break
+    named = set(parents.values())
+    for system_entries in systems.values():  # the parents' entries, as those of a formula (copies: the cache's stay)
+        for entry in system_entries:
+            name = _canonical(entry.get("formula_pretty") or "")
+            if name in named:
+                have = entries[name] = list(entries.get(name, []))
+                if entry["material_id"] not in {e["material_id"] for e in have}:
+                    have.append(entry)
+    judged = sorted({*names, *parents.values()})
+    wanted = [e["material_id"] for f in judged for e in entries.get(f, []) if not e.get("theoretical")]
     structures: Dict[str, Optional[dict]] = {}
     for start in range(0, len(wanted), 250):  # in parts: the progress shows, the cache is saved as it goes
         structures.update(lookup.structures(wanted[start:start + 250]))
         say("structures", min(start + 250, len(wanted)), len(wanted))
         lookup.save()
     verdicts: Dict[str, Verdict] = {}
-    for index, name in enumerate(names):
+    for index, name in enumerate(judged):
         verdicts[name] = judge(name, entries.get(name, []), structures, families)
+        if verdicts[name].mp_id:
+            verdicts[name].source, verdicts[name].url = MP_SOURCE, PAGE + verdicts[name].mp_id
         if index % 25 == 0:
-            say("comparing", index, len(names))
+            say("comparing", index, len(judged))
+    found: Dict[str, Verdict] = {}
+    for row in materials:
+        key = row.get("material_key", "")
+        formula, parent = formulas.get(key), parents.get(key)
+        verdict = verdicts.get(formula) if formula else None
+        if parent and parent in verdicts and (verdict is None or verdict.why == NO_ENTRY):
+            verdict = Verdict(**{**verdicts[parent].__dict__, "parent": parent})
+        found[key] = verdict or Verdict(why=NOT_LOOKED_UP)
+    if others is not None:  # what Materials Project left without a family: the other databases (COD …)
+        left = {key: compositions[key] for key, v in found.items()
+                if not v.family and v.why in (NO_ENTRY, NOT_LOOKED_UP) and compositions.get(key)}
+        for key, verdict in others.identify(left, families, lambda done, total: say("others", done, total)).items():
+            if verdict.family or found[key].why == NOT_LOOKED_UP:
+                found[key] = verdict
     rows = []
     for row in materials:
-        formula = formulas.get(row.get("material_key", ""))
-        verdict = verdicts.get(formula) if formula else Verdict(why=NOT_LOOKED_UP)
-        rows.append({"material": row.get("material", ""), "material_key": row.get("material_key", ""),
-                     "formula": formula or "", "crystal_structure": row.get("crystal_structure", ""),
+        key = row.get("material_key", "")
+        verdict = found[key]
+        rows.append({"material": row.get("material", ""), "material_key": key,
+                     "formula": formulas.get(key) or "", "crystal_structure": row.get("crystal_structure", ""),
                      "mp_family": verdict.family, "mp_check": check_text(row.get("crystal_structure", ""), verdict),
-                     "mp_like": verdict.like, "mp_id": verdict.mp_id,
-                     "mp_url": PAGE + verdict.mp_id if verdict.mp_id else "", "mp_space_group": verdict.space_group,
-                     "icsd_ids": verdict.icsd,
+                     "mp_like": verdict.like, "mp_id": verdict.mp_id, "mp_url": verdict.url,
+                     "mp_space_group": verdict.space_group, "icsd_ids": verdict.icsd,
                      "energy_above_hull_eV": "" if verdict.above_hull is None else f"{verdict.above_hull:.4f}",
-                     "rivals": verdict.rivals})
+                     "rivals": verdict.rivals, "parent": verdict.parent, "source": verdict.source})
     return rows
 
 
@@ -410,6 +592,52 @@ def _write(path: Path, columns: Iterable[str], rows: List[Dict[str, object]]) ->
         writer.writeheader()
         writer.writerows(rows)
     part.replace(path)
+
+
+def identified(out_dir: Optional[Path]) -> Dict[str, Tuple[str, str]]:
+    """material_key → (family, basis): the families the last check found in an observed structure, for the
+    classification (database.classify gives them to the materials its papers give no family)."""
+    path = Path(out_dir) / FILE if out_dir else None
+    if path is None or not path.exists():
+        return {}
+    found = {}
+    for row in _read(path):
+        family = row.get("mp_family", "")
+        if not family:
+            continue
+        where = row.get("source") or MP_SOURCE
+        ids = ", ".join(x for x in (row.get("mp_id", ""), row.get("mp_space_group", "")) if x)
+        basis = f"{OBSERVED}: {family} in {where}" + (f" ({ids})" if ids else "")
+        if row.get("parent"):
+            basis += f", that of its parent compound {row['parent']}"
+        found[row.get("material_key", "")] = (family, basis)
+    return found
+
+
+def pending(out_dir: Path) -> int:
+    """How many materials of the classification in `out_dir` a new classification would change with the families
+    the last check found: a family found for a material classified without one, or a family taken from an earlier
+    check that this one no longer gives the same. 0: the classes already hold what the check found."""
+    every = Path(out_dir) / "all_materials.csv"
+    found = identified(out_dir)
+    if not every.exists():
+        return 0
+    from .classify import NO_FAMILY
+    count = 0
+    for row in _read(every):
+        key, family = row.get("material_key", ""), row.get("crystal_structure", "")
+        if _given_here(row):
+            count += found.get(key, ("",))[0] != family
+        elif key in found and (family in ("", NO_FAMILY, UNCLASSIFIED) or (
+                str(row.get("crystal_structure_basis", "")).startswith("inferred: the type of its analogues")
+                and found[key][0] != family)):
+            count += 1
+    return count
+
+
+def _given_here(row: Dict[str, str]) -> bool:
+    """Whether the classification took the material's family from the check (its basis says so)."""
+    return str(row.get("crystal_structure_basis", "")).startswith(OBSERVED)
 
 
 def merge(out_dir: Path) -> int:
@@ -435,7 +663,8 @@ def merge(out_dir: Path) -> int:
             continue
         verdict = Verdict(family=mine.get("mp_family", ""),
                           why=mine.get("mp_check", "") if not mine.get("mp_family") else "")
-        row.update({"mp_family": verdict.family, "mp_check": check_text(row.get("crystal_structure", ""), verdict),
+        said = MP_ONLY if verdict.family and _given_here(row) else check_text(row.get("crystal_structure", ""), verdict)
+        row.update({"mp_family": verdict.family, "mp_check": said,
                     "mp_id": mine.get("mp_id", ""), "mp_space_group": mine.get("mp_space_group", ""),
                     "icsd_ids": mine.get("icsd_ids", "")})
         with_family += bool(verdict.family)
@@ -481,7 +710,8 @@ def history(out_dir: Path) -> History:
             continue
         family = current.get("crystal_structure", row.get("crystal_structure", ""))
         verdict = Verdict(family=row.get("mp_family", ""), why="" if row.get("mp_family") else row.get("mp_check", ""))
-        mine = dict(row, crystal_structure=family, mp_check=check_text(family, verdict))
+        said = MP_ONLY if verdict.family and _given_here(current) else check_text(family, verdict)
+        mine = dict(row, crystal_structure=family, mp_check=said)
         found.rows.append(mine)
         found.counts[mine["mp_check"]] = found.counts.get(mine["mp_check"], 0) + 1
     found.new = sum(1 for key in now if key not in keys)
@@ -489,7 +719,8 @@ def history(out_dir: Path) -> History:
 
 
 def run(out_dir: Path, client=None, key: Optional[str] = None,
-        progress: Optional[Callable[[str, int, int], None]] = None) -> Optional[Dict[str, int]]:
+        progress: Optional[Callable[[str, int, int], None]] = None,
+        providers: Optional[Dict[str, Tuple[str, str]]] = None) -> Optional[Dict[str, int]]:
     """The check of the classification in `out_dir`: materials_project.csv written, its columns added to
     all_materials.csv. Returns how many materials stand how (mp_check → count); None — nothing asked — without a key
     or a classification."""
@@ -507,8 +738,10 @@ def run(out_dir: Path, client=None, key: Optional[str] = None,
         from WebScraping.averageScrap.http import PoliteClient
         client = PoliteClient(os.environ.get("MME_EMAIL", ""))
     lookup = Lookup(client, key, out_dir / CACHE)
+    from .optimade import Others  # the other databases (COD), for what Materials Project leaves without a family
+    others = Others(client, lookup.cache, lookup.save, providers) if providers != {} else None
     try:
-        rows = check(_read(every), lookup, progress)
+        rows = check(_read(every), lookup, progress, others)
     finally:
         lookup.save()
     _write(out_dir / FILE, COLUMNS, rows)
