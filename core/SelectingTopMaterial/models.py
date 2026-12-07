@@ -83,6 +83,9 @@ class Measurement:
     arrhenius: str = ""           # the Arrhenius cross-check (LocalExtraction.arrhenius): consistent / inconsistent / ""
     arrhenius_text: str = ""      # what the cross-check found, in words
     temperature_assumed: bool = False  # no temperature given: taken to be room temperature (a conductivity)
+    # The families 3 · Classification gave the material (Classification/link.py): "" when it was not classified.
+    crystal_family: str = ""
+    chemical_family: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,6 +110,8 @@ class Filters:
     # One conducting ion only ("Li+", "Na+": LocalExtraction.species.conducting_ion): a Li+ conductor and a Na+ conductor
     # are ranked apart, as the components are. A value carried by no conducting ion (electron, Co) is in no ranking of one.
     mobile_ion: str = ""
+    # One crystal family of 3 · Classification only ("garnet", "NASICON", "no known crystal family").
+    crystal_family: str = ""
 
     def keeps(self, value: Measurement) -> bool:
         return ((self.include_flagged or not value.plausibility.startswith("check"))
@@ -118,6 +123,7 @@ class Filters:
                 and (not self.verified_only or bool(value.verification))
                 and (not self.stated_temperature or not value.temperature_assumed)
                 and (not self.mobile_ion or conducting_ion(value.mobile_ion) == self.mobile_ion)
+                and (not self.crystal_family or value.crystal_family == self.crystal_family)
                 and all(element in value.elements for element in self.elements))
 
     def describe(self) -> str:
@@ -125,6 +131,8 @@ class Filters:
         parts = []
         if self.mobile_ion:
             parts.append(f"{self.mobile_ion} transport")
+        if self.crystal_family:
+            parts.append(f"{self.crystal_family} materials")
         if self.origin:
             parts.append(f"{self.origin} values")
         if self.attribution:

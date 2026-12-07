@@ -32,7 +32,7 @@ from .about import DEFAULT_RESULTS, NAME, PROJECT_ROOT, results_folder
 from .cli import (ENERGY_KINDS, FORMATS, RANK_BY, ranking_run, ranking_settings, ranking_stamp, record_ranking,
                   source_folder, write_rankings)
 from .console import origin_summary
-from .exporters import rank_interval
+from .exporters import NOT_CLASSIFIED, rank_interval, tally
 from .criteria import (DOMAIN_CRITERIA, POLICIES, QUANTITIES, Criteria, CriteriaError, Quantity, criteria_file)
 from .models import COMPONENTS, Filters, RankedMaterial, Selection, component_word, ranking_key
 from .palette import REJECTED, class_colours
@@ -41,7 +41,7 @@ from .selection import select_from_each
 _ANY = "any"
 # (column, heading, width, anchor)
 _COLUMNS = (("rank", "#", 44, "e"), ("material", "material", 230, "w"), ("class", "class", 104, "w"),
-            ("ea", "Ea (eV)", 70, "e"), ("range", "range (eV)", 110, "w"), ("values", "values", 58, "e"),
+            ("family", "crystal family", 130, "w"), ("ea", "Ea (eV)", 70, "e"), ("range", "range (eV)", 110, "w"), ("values", "values", 58, "e"),
             ("papers", "papers", 58, "e"), ("interval", "rank 95 %", 80, "w"), ("evidence", "evidence", 70, "w"),
             ("origin", "origin", 130, "w"), ("checks", "checks", 300, "w"))
 
@@ -235,6 +235,15 @@ class App:
             options, text="Only conductivities whose temperature the paper states (not those quoted without one)",
             variable=self.stated_var)
         self.stated_box.grid(row=9, column=0, columnspan=5, sticky="w", pady=(2, 0))
+        # The crystal families of 3 · Classification: the extraction knows the family of some materials only.
+        from Classification.classify import KNOWN_FAMILIES, NO_FAMILY
+        ttk.Label(options, text="Crystal family").grid(row=10, column=0, sticky="w", pady=(6, 0))
+        self.family_var = tk.StringVar(value=_ANY)
+        ttk.Combobox(options, values=(_ANY, *sorted(KNOWN_FAMILIES, key=str.lower), NO_FAMILY),
+                     textvariable=self.family_var, state="readonly", width=17).grid(
+            row=10, column=1, sticky="w", padx=4, pady=(6, 0))
+        ttk.Label(options, text="(the families of 3 · Classification)", foreground="#8c8c8c").grid(
+            row=10, column=2, columnspan=3, sticky="w", pady=(6, 0))
 
         # Where the ranking is written, and the buttons
         actions = ttk.Frame(top, padding=(12, 6, 12, 4))
@@ -245,6 +254,11 @@ class App:
         files.pack(fill="x")
         self._files_row = files
         self._materials_project_row(top)
+        # Whether the families are those of an up-to-date classification (3 · Classification).
+        self.classes_status = tk.StringVar(value="")
+        from LocalExtraction.gui.widgets import WrapLabel as _Wrap
+        self.classes_label = _Wrap(top, textvariable=self.classes_status, wraplength=900, padding=(12, 0, 12, 4))
+        self.classes_label.pack(fill="x")
         self.rank_button = ttk.Button(actions, text="Rank", command=self.rank)
         self.rank_button.pack(side="left")
         # How far a ranking is (shown while it runs): reading and ranking, writing the files, Materials Project.
@@ -263,7 +277,7 @@ class App:
         self.open_workbook_button.pack(side="left", padx=4)
         delete_outputs_button(files, "rank", after=self._outputs_deleted).pack(side="right", padx=(4, 0))
         from LocalExtraction.gui.csv_browser import results_buttons
-        self.open_folder_button, self.browse_button = results_buttons(files, "3 · Ranking",
+        self.open_folder_button, self.browse_button = results_buttons(files, "4 · Ranking",
                                                                       lambda: self.out_var.get(),
                                                                       statistics=self._statistics)
 
@@ -285,6 +299,17 @@ class App:
         self.book.select(0)
         self.book.bind("<<NotebookTabChanged>>", lambda event: self._buttons())
         self._fields_for_quantity()
+        self._show_classes([folder for folder, var, _ in self.sources if var.get()])
+
+    def _show_classes(self, folders: Sequence[Path]):
+        """The classes of 3 · Classification for the folders ranked, and a line that says whether they are there and
+        up to date: without them a material takes only the family its papers or its composition give."""
+        from Classification.link import OK, Link
+        classes = Link()
+        level, text = classes.status(folders)
+        self.classes_status.set(("✓ " if level == OK else "⚠ ") + text)
+        self.classes_label.configure(foreground="#2e7d32" if level == OK else "#c45f00")
+        return classes if classes.available else None
 
     def _materials_project_row(self, parent: ttk.Frame) -> None:
         """The person's own Materials Project key (typed hidden, saved with the other keys in
@@ -510,7 +535,8 @@ class App:
                        component=self.component_var.get().strip(), elements=elements(self.elements_var.get()),
                        kind="" if kind == _ANY else kind, include_flagged=self.flagged_var.get(),
                        verified_only=self.verified_var.get() and energy,
-                       stated_temperature=self.stated_var.get() and not energy)
+                       stated_temperature=self.stated_var.get() and not energy,
+                       crystal_family="" if self.family_var.get() == _ANY else self.family_var.get())
 
     def criteria(self) -> Criteria:
         """The classes of what is ranked — by activation energy, those of the domain chosen (as mme-rank --domain) —
@@ -598,6 +624,8 @@ class App:
             messagebox.showinfo(NAME, "Type your Materials Project key first (free at "
                                       "next-gen.materialsproject.org/api): the ranking is made without the entries.",
                                 parent=self.root)
+        # The families of the last classification (3 · Classification), said above the ranking.
+        classes = self._show_classes(folders)
         done: list = []
 
         def work() -> None:
@@ -608,7 +636,7 @@ class App:
                 settings = ranking_settings(folders, criteria, policy, by_phase, filters, top, FORMATS)
                 run = ranking_run(out_dir, settings, filters)
                 selections = select_from_each(folders, criteria, root=PROJECT_ROOT, policy=policy,
-                                              by_phase=by_phase, filters=filters)
+                                              by_phase=by_phase, filters=filters, classes=classes)
                 written_by, problem, entries = {}, "", None
                 if write and any(s.materials for s in selections.values()):
                     steps.append(("rank-write", 0, 0, ""))
@@ -809,7 +837,8 @@ class App:
             spread = (f"{q.fmt(m.energy_min_eV)} – {q.fmt(m.energy_max_eV)}"
                       if len(m.values) > 1 else q.fmt(m.energy_min_eV))
             table.insert("", "end", iid=str(index), tags=(m.energy_class.name, *(("stripe",) if index % 2 else ())), values=(
-                m.rank, m.material, m.energy_class.name, q.fmt(m.energy_eV), spread, len(m.values),
+                m.rank, m.material, m.energy_class.name, tally(v.crystal_family or "–" for v in m.values),
+                q.fmt(m.energy_eV), spread, len(m.values),
                 len(m.papers), rank_interval(m) or "–", m.evidence_tier + (f" ✓{m.verified}" if m.verified else ""),
                 origin_summary(m), " | ".join(m.checks) or "ok"))
         self.book.tab(tab["frame"], text=f"{word.capitalize()} ({len(selection.materials)})")
@@ -877,6 +906,8 @@ class App:
             text.insert("end", f"Rank {m.rank}, 95 % interval {rank_interval(m)} · in the top 10 in "
                                f"{round(100 * m.p_top)} % of the resamplings · evidence {m.evidence_tier} · "
                                f"{m.verified} of {len(m.values)} values checked by hand\n", "dim")
+        text.insert("end", "Crystal family: " + tally(v.crystal_family or NOT_CLASSIFIED for v in m.values)
+                    + " · chemical family: " + tally(v.chemical_family or NOT_CLASSIFIED for v in m.values) + "\n", "dim")
         text.insert("end", "\n")
         for v in m.values:
             text.insert("end", f"{q.text(v.energy_eV)} — {v.reported_as}\n", "head")

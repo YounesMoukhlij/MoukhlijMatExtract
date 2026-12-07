@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 from LocalExtraction.tests.test_gui import has_screen
-from WebScraping.averageScrap.job import ENV_SETTINGS, KEY_GROUPS, read_env
+from WebScraping.averageScrap.job import ENV_SETTINGS, KEY_GROUPS, STRUCTURE_KEY_GROUPS, read_env
 
 
 class GroupTests(unittest.TestCase):
@@ -27,6 +27,12 @@ class GroupTests(unittest.TestCase):
             self.assertTrue(group.opens and group.fields, group.organization)
             if group.fields[0][0] != "MME_EMAIL":  # an e-mail is your own: nothing to sign up for
                 self.assertTrue(group.signup.startswith("https://"), group.organization)
+
+    def test_the_classification_opens_the_keys_of_the_structure_databases(self):
+        self.assertEqual([g.organization for g in STRUCTURE_KEY_GROUPS],
+                         ["Materials Project", "MPDS (Pearson's Crystal Data)", "ICSD (FIZ Karlsruhe)"])
+        for group in STRUCTURE_KEY_GROUPS:
+            self.assertIn("3 · Classification", group.opens, group.organization)
 
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")
@@ -72,6 +78,18 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(saved["ELSEVIER_API_KEY"], "els-456")
         self.assertEqual(saved["MME_EMAIL"], "me@uni.edu")
         self.assertEqual(saved.get("CORE_API_KEY", ""), "")
+
+    def test_the_keys_of_the_structure_databases_alone_keep_the_others(self):
+        from WebScraping.averageScrap.gui.dialogs import SettingsDialog
+        window = SettingsDialog(self.root, path=self.env, groups=STRUCTURE_KEY_GROUPS, title="Structure keys")
+        window.attributes("-alpha", 0.0)
+        self.assertEqual(list(window.status), [g.organization for g in STRUCTURE_KEY_GROUPS])
+        self.assertNotIn("CORE_API_KEY", window._vars)
+        window._vars[STRUCTURE_KEY_GROUPS[-1].fields[0][0]].set("icsd-789")
+        window._save()
+        saved = read_env(self.env)
+        self.assertEqual(saved[STRUCTURE_KEY_GROUPS[-1].fields[0][0]], "icsd-789")
+        self.assertEqual((saved["CORE_API_KEY"], saved["MME_EMAIL"]), ("core-123", "me@uni.edu"))  # kept
 
     def test_an_address_that_is_not_an_email_is_not_saved(self):
         window = self.dialog()

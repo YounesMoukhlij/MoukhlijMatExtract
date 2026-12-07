@@ -63,7 +63,7 @@ class WindowTests(unittest.TestCase):
         rows = self.rows()
         self.assertEqual([(r[1], r[2]) for r in rows],
                          [("Li6PS5Cl", "Superionic"), ("Li7La3Zr2O12", "Acceptable"), ("LiFePO4", "Rejected")])
-        self.assertEqual(rows[0][5], "2")  # two values behind the first one
+        self.assertEqual(rows[0][6], "2")  # two values behind the first one
         self.assertIn("3 materials", self.app.summary.get())
         self.assertFalse(self.out.exists())
         self.assertEqual(str(self.app.open_report_button["state"]), "disabled")

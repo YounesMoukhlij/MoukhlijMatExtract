@@ -1,4 +1,4 @@
-# SelectingTopMaterial — Part 3
+# SelectingTopMaterial — Part 4
 
 A part of [MoukhlijMatExtract (MME)](../../README.md) · Author: Younes Moukhlij
 
@@ -192,6 +192,7 @@ A check never moves a material to another class.
 | `checks` | `ok`, or the checks above |
 | `confidence` | Mean extraction confidence of its values |
 | `structure`, `data_origin`, `transport_component`, `attribution`, `temperature` | What its values say of each; when they differ, each answer with its count: `simulation (2) \| experimental (1)` |
+| `crystal_family`, `chemical_family` | The families 3 · Classification gave the material (garnet, NASICON, … and oxide, sulfide, …); `not classified (run 3 · Classification)` when there is no classification yet or the database changed after it |
 | `papers` | The papers its values come from |
 | `articles` | The titles of those papers, in the same order |
 | `source_paper`, `source_title`, `source_page`, `source_sentence` | Where the reported value closest to its Ea was read: the paper, its title, the page and the sentence |
@@ -213,6 +214,7 @@ python -m SelectingTopMaterial --attribution this-work   the papers' own results
 python -m SelectingTopMaterial --component bulk          one transport component only (bulk, grain_boundary, total)
 python -m SelectingTopMaterial --ion Na+                 one mobile ion only (Li+, Na+, K+, …; Na is enough)
 python -m SelectingTopMaterial --element Na              the sodium conductors
+python -m SelectingTopMaterial --family garnet           one crystal family of 3 · Classification
 python -m SelectingTopMaterial --min-confidence 0.5      leave out the least sure extractions
 python -m SelectingTopMaterial --policy conservative     a material is as good as its worst value
 python -m SelectingTopMaterial --by-phase                the phases of a composition apart

@@ -53,7 +53,7 @@ RANK_OPTS   = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call opt,CRIT
               $(call opt,ATTRIBUTION,--attribution) $(call opt,COMPONENT,--component) $(call opt,ION,--ion) \
               $(call list,ELEMENT,--element) $(call opt,MIN_CONFIDENCE,--min-confidence) $(call opt,TOP,--top) \
               $(call switch,INCLUDE_FLAGGED,--include-flagged) $(call switch,VERIFIED_ONLY,--verified-only) \
-              $(call switch,MATERIALS_PROJECT,--materials-project) \
+              $(call switch,MATERIALS_PROJECT,--materials-project) $(call opt,FAMILY,--family) \
               $(call opt,BOOTSTRAP,--bootstrap) $(call list,FORMAT,--format) $(call switch,NO_FILES,--no-files) $(call switch,OPEN,--open) \
               $(call switch,QUIET,--quiet) $(call switch,NO_COLOR,--no-color) $(call switch,FORCE,--force)
 RANK_GUI_OPTS = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call opt,CRITERIA,--criteria) \
@@ -133,7 +133,11 @@ help:
 	@echo "  make web-cathode    the whole run for cathodes: configs/cathode.yaml -> WebScraping/web_output_cathode (every web option)"
 	@echo "  make web-anode      the whole run for anodes:   configs/anode.yaml -> WebScraping/web_output_anode (every web option)"
 	@echo ""
-	@echo "3 · Ranking (python -m SelectingTopMaterial)"
+	@echo "3 · Classification (python -m Classification)"
+	@echo "  make classify       classify the materials by structure     SOURCE='<folder> <folder>' OUT=<folder> FORCE=1 MATERIALS_PROJECT=1"
+	@echo "  make classify-gui   the window                    SOURCE= OUT= NO_WRITE=1"
+	@echo ""
+	@echo "4 · Ranking (python -m SelectingTopMaterial)"
 	@echo "  make rank           rank the materials by activation energy (RANK_BY=ionic-conductivity: by conductivity)"
 	@echo "                      SOURCE='<folder> <folder>' OUT=<folder> CRITERIA=<file.toml> POLICY=consensus|optimistic|conservative"
 	@echo "                      BY_PHASE=1 ORIGIN=experimental|simulation ATTRIBUTION=this-work|cited"
@@ -141,14 +145,11 @@ help:
 	@echo "                      ION=Li+|Na+|… (one mobile ion only; by default each is ranked apart, into results/<ion>/<component>/)"
 	@echo "                      DOMAIN=electrolyte|cathode|anode (the criteria of that domain)"
 	@echo "                      KIND=arrhenius|migration_barrier|bvse|local_hop|vtf|unspecified (one kind of energy)"
+	@echo "                      FAMILY=garnet|NASICON|… (one crystal family of 3 · Classification)"
 	@echo "                      FORMAT='csv xlsx json html' NO_FILES=1 OPEN=1 QUIET=1 NO_COLOR=1 FORCE=1"
 	@echo "  make rank-gui       the window                    SOURCE= OUT= CRITERIA="
 	@echo "  make rank-cathode   rank WebScraping/web_output_cathode with the cathode criteria -> SelectingTopMaterial/results_cathode"
 	@echo "  make rank-anode     rank WebScraping/web_output_anode with the anode criteria -> SelectingTopMaterial/results_anode"
-	@echo ""
-	@echo "4 · Classification (python -m Classification)"
-	@echo "  make classify       classify the materials by structure     SOURCE='<folder> <folder>' OUT=<folder> FORCE=1 MATERIALS_PROJECT=1"
-	@echo "  make classify-gui   the window                    SOURCE= OUT= NO_WRITE=1"
 	@echo ""
 	@echo "Evaluation — how accurate is the extraction? (python -m Evaluation)"
 	@echo "  make eval-sheet     draw papers at random, write the workbook to annotate (Evaluation/annotation.xlsx)"
@@ -288,7 +289,7 @@ web-cathode:
 web-anode:
 	$(PYTHON) -m WebScraping run --job configs/anode.yaml --output WebScraping/web_output_anode $(WEB_OPTS)
 
-# ---- 3 · Ranking ------------------------------------------------------------------------------------
+# ---- 4 · Ranking ------------------------------------------------------------------------------------
 rank:
 	$(PYTHON) -m SelectingTopMaterial $(RANK_OPTS)
 
@@ -303,7 +304,7 @@ rank-anode:
 	$(PYTHON) -m SelectingTopMaterial --domain anode --source WebScraping/web_output_anode \
 	    --out SelectingTopMaterial/results_anode $(RANK_OPTS)
 
-# ---- 4 · Classification -----------------------------------------------------------------------------
+# ---- 3 · Classification -----------------------------------------------------------------------------
 classify:
 	$(PYTHON) -m Classification $(CLASSIFY_OPTS)
 

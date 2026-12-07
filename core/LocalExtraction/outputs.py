@@ -33,7 +33,8 @@ _RANKING = (*(ion_folder(ion) for ion in ION_ORDER),  # one folder per mobile io
             "bulk", "grain_boundary", "total", "surface", "not_reported", "summary.csv",  # one folder per component
             "top_materials.csv", "all_materials.csv", "values.csv", "selection.json", "selection.xlsx",  # earlier versions
             "report.html", ".mme_done.json")
-_CLASSES = ("crystal_structure", "structure_families", "by_property", "all_materials.csv", ".mme_done.json",
+_CLASSES = ("crystal_structure", "structure_families", "by_property", "all_materials.csv", "material_links.csv",
+            ".mme_done.json",
             ".crystal_structure.writing", ".structure_families.writing", ".by_property.writing",
             "materials_project.csv", ".materials_project_cache.json.gz")
 
@@ -71,14 +72,14 @@ PARTS: Dict[str, Tuple[str, Tuple[Group, ...]]] = {
               os.path.join("WebScraping", "papers")),
         Group("database", "The extracted web database (tables, workbook, look-up cache)",
               os.path.join("WebScraping", "web_output")))),
-    "rank": ("3 · Ranking", (
+    "classify": ("3 · Classification", (
+        Group("classes", "The class databases (crystal_structure/, structure_families/, all_materials.csv)",
+              "Classification", _CLASSES),)),
+    "rank": ("4 · Ranking", (
         Group("results", "The ranking by activation energy (tables, workbook, report)",
               os.path.join("SelectingTopMaterial", "results"), _RANKING),
         Group("results_conductivity", "The ranking by ionic conductivity (tables, workbook, report)",
               os.path.join("SelectingTopMaterial", "results_ionic_conductivity"), _RANKING))),
-    "classify": ("4 · Classification", (
-        Group("classes", "The class databases (crystal_structure/, structure_families/, all_materials.csv)",
-              "Classification", _CLASSES),)),
     "ml": ("5 · ML datasets", (
         Group("datasets", "The datasets prepared for machine learning (Ready for ML/)", "Ready for ML"),)),
 }

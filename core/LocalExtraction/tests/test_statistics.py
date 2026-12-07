@@ -299,7 +299,7 @@ class StatisticsWindowTests(unittest.TestCase):
 
     def test_nothing_to_show_is_said(self):
         from LocalExtraction.gui import statistics
-        window = statistics.open_statistics(self.root, "3 · Ranking", lambda: ("ranking", lambda: []))
+        window = statistics.open_statistics(self.root, "4 · Ranking", lambda: ("ranking", lambda: []))
         window.attributes("-alpha", 0.0)
         self.settle(window)
         self.assertIn("No statistics yet", window.status.get())

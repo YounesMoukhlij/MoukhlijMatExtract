@@ -528,10 +528,12 @@ class WritingTests(TemporaryFolder):
         self.assertEqual([top.cell(row=2, column=i).value for i in (1, 2, 3, 4)], [1, "Li6PS5Cl", "Superionic", 0.24])
         self.assertEqual((top.max_row, workbook["All materials"].max_row, workbook["Values"].max_row), (4, 5, 6))
         self.assertEqual(top.freeze_panes, "C2")
-        sentences = [cell.value for cell in workbook["Values"]["X"] if isinstance(cell.value, str)]
+        values = workbook["Values"]
+        column = next(cell.column_letter for cell in values[1] if cell.value == "sentence")
+        sentences = [cell.value for cell in values[column] if isinstance(cell.value, str)]
         formula = next(s for s in sentences if s.startswith("=SUM"))
         self.assertNotIn("\x0b", formula)  # a character a workbook refuses
-        cell = next(c for c in workbook["Values"]["X"] if c.value == formula)
+        cell = next(c for c in values[column] if c.value == formula)
         self.assertEqual(cell.data_type, "s")  # text, not a formula
         self.assertEqual(workbook["Rule"]["A3"].value, "Superionic")
 

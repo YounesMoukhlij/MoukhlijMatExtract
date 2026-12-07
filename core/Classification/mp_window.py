@@ -37,7 +37,7 @@ COLUMNS = [("material", "Material", 170), ("crystal_structure", "Family (papers)
            ("mp_family", "Family (databases)", 130), ("mp_check", "Check", 210), ("parent", "Parent compound", 130),
            ("source", "Database", 130), ("mp_id", "Entry", 110), ("structure_type", "Structure type", 200),
            ("mp_space_group", "Space group", 90)]
-README = """Your own CIF files, for the Materials Project check of 4 · Classification.
+README = """Your own CIF files, for the Materials Project check of 3 · Classification.
 
 Put here CIF files of measured structures you are allowed to use: exported from a database your institution has a
 licence for (ICSD Web, SpringerMaterials, Pearson's Crystal Data …) or from anywhere else. One folder per database,
@@ -67,6 +67,7 @@ class MaterialsProjectWindow(Dialog):
         self.open_button = ttk.Button(buttons, text=f"Open {mp.FILE}", command=self._open_file)
         self.open_button.pack(side="left", padx=(6, 0))
         ttk.Button(buttons, text="Your CIF files…", command=self._open_structures).pack(side="left", padx=(6, 0))
+        ttk.Button(buttons, text="API keys…", command=self.open_keys).pack(side="left", padx=(6, 0))
         ttk.Button(buttons, text="Close", command=self.destroy).pack(side="right")
         progress = ttk.Frame(body)
         progress.pack(side="bottom", fill="x", pady=(8, 0))
@@ -158,7 +159,7 @@ class MaterialsProjectWindow(Dialog):
         load_env()
         asked, waiting = ["Materials Project" if os.environ.get(mp.KEY, "").strip() else None], []
         if asked[0] is None:
-            asked, waiting = [], ["Materials Project (its free key: API keys… of 2 · Web scraping)"]
+            asked, waiting = [], ["Materials Project (its free key: API keys… here)"]
         cifs = CifFolder({}, self._folder() / STRUCTURES_FOLDER).count()
         (asked if cifs else waiting).append(f"your CIF files ({cifs:,})" if cifs else
                                             "your CIF files (none in Classification/structures/)")
@@ -168,6 +169,12 @@ class MaterialsProjectWindow(Dialog):
         from .optimade import PROVIDERS
         asked += list(PROVIDERS)
         return "Asked: " + ", ".join(asked) + "." + (" Not asked: " + "; ".join(waiting) + "." if waiting else "")
+
+    def open_keys(self):
+        """The API keys of Materials Project, MPDS and ICSD (the cards of the Web scraping window's “API keys…”, in
+        the same ~/MoukhlijMatExtract/.env); saved, the list of the databases asked is said again."""
+        from WebScraping.averageScrap.gui.dialogs import open_structure_keys
+        return open_structure_keys(self, on_saved=self.refresh)
 
     def _open_structures(self) -> None:
         """The folder of your own CIF files, made with a note on what to put in it."""

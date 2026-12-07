@@ -419,6 +419,8 @@ def write(classified: Classified, out_dir: Path) -> dict[str, pd.DataFrame]:
     every = every.sort_values(["crystal_structure", "structure_family", "material"],
                               key=lambda c: c.str.casefold() if c.dtype == object else c)
     _write_csv(every, out_dir / "all_materials.csv")
+    from .link import write_links  # each value's classes, for 4 · Ranking and 5 · ML datasets
+    write_links(classified, out_dir)
     return summaries
 
 

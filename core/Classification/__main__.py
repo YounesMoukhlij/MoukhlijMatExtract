@@ -1,6 +1,6 @@
 """python -m Classification        (from the project root; the window: python -m Classification gui)
 
-Part 4 of MoukhlijMatExtract — Crystal and Structure Classification."""
+Part 3 of MoukhlijMatExtract — Crystal and Structure Classification."""
 
 import sys
 from pathlib import Path

@@ -45,11 +45,13 @@ def ranking_settings(databases: Sequence[Path], criteria: Criteria, policy: str 
     """What a ranking is made of, as the command and the window both record it (its fingerprint and its run): with
     the checks a person made of the values (other checks, another ranking) and the resamplings of the rank
     intervals."""
+    from Classification.link import stamp
     from LocalExtraction.verification import Verifications
     return {"databases": [str(Path(d).resolve()) for d in databases], "criteria": repr(criteria),
             "policy": policy, "by_phase": by_phase, "filters": repr(filters), "top": top,
             "formats": sorted(formats), "bootstrap": bootstrap, "seed": SEED,
-            "checked_by_hand": {Path(d).name: Verifications.of(Path(d)).digest() for d in databases}}
+            "checked_by_hand": {Path(d).name: Verifications.of(Path(d)).digest() for d in databases},
+            "classified": stamp()}  # the families of 3 · Classification
 
 
 def ranking_stamp(databases: Sequence[Path], settings: dict) -> str:
@@ -134,6 +136,10 @@ def build_parser() -> argparse.ArgumentParser:
                              "transport: impedance, molecular dynamics), migration_barrier (a static barrier of one hop, "
                              "NEB), bvse, local_hop (NMR relaxation), vtf. Different kinds are different quantities; by "
                              "default all take part")
+    values.add_argument("--family", metavar="NAME",
+                        help="Only the materials of this crystal family, as 3 · Classification gives it (garnet, "
+                             "NASICON, argyrodite, \"no known crystal family\", …). Run the classification first: the "
+                             "extraction knows the family of some materials only")
     values.add_argument("--element", nargs="+", action="extend", metavar="SYMBOL", type=_element,
                         help="Only the materials that contain these elements (--element Na: the sodium conductors)")
     values.add_argument("--min-confidence", type=_confidence, default=0.0, metavar="0-1",
@@ -171,6 +177,18 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Rank again even when nothing has changed since the last ranking written")
     parser.add_argument("--version", action="version", version=version_text("mme-rank"))
     return parser
+
+
+def _family(name: str | None) -> str:
+    """--family as 3 · Classification writes it: "nasicon" is NASICON, "lgps" LGPS-type."""
+    if not name:
+        return ""
+    from Classification.classify import KNOWN_FAMILIES, NO_FAMILY, structure_labels
+    for family in (*KNOWN_FAMILIES, NO_FAMILY):
+        if family.lower() == name.strip().lower():
+            return family
+    types = structure_labels(name).types
+    return types[0] if types else name.strip()
 
 
 def _main(argv: Sequence[str] | None = None) -> int:
@@ -215,7 +233,11 @@ def _main(argv: Sequence[str] | None = None) -> int:
                       attribution=(args.attribution or "").replace("-", " "), component=args.component or "",
                       kind=args.kind or "", elements=tuple(dict.fromkeys(args.element or ())), include_flagged=args.include_flagged,
                       verified_only=args.verified_only, stated_temperature=args.stated_temperature_only,
-                      mobile_ion=args.ion or "")
+                      mobile_ion=args.ion or "", crystal_family=_family(args.family))
+    # The families of 3 · Classification: said when there are none, or when a database changed after them.
+    from Classification.link import OK, Link
+    classes = Link()
+    level, said = classes.status(databases)
     # The same databases, criteria, options and code as the ranking already in --out: already done.
     settings = ranking_settings(databases, criteria, args.policy, args.by_phase, filters, args.top,
                                 args.format or FORMATS, args.bootstrap)
@@ -232,8 +254,11 @@ def _main(argv: Sequence[str] | None = None) -> int:
 
     run = ranking_run(out_dir, settings, filters)
     selections = select_from_each(databases, criteria, root=PROJECT_ROOT, policy=args.policy,
-                                  by_phase=args.by_phase, filters=filters, bootstrap=args.bootstrap)
+                                  by_phase=args.by_phase, filters=filters, bootstrap=args.bootstrap,
+                                  classes=classes if classes.available else None)
     ranked = any(s.materials for s in selections.values())
+    if ranked and level != OK and not args.quiet:  # a word of advice, not an error: the ranking is made
+        print(f"\n  ⚠ {said}")
 
     written_by: dict[str, list[Path]] = {}
     if ranked and not args.no_files:

@@ -8,6 +8,17 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **The ranking and the ML datasets take the families of the classification.** The extraction knows the crystal family
+  of some materials only; 3 · Classification gives every material one. It now writes `material_links.csv`: each material
+  of each database (database, paper, material id) with its crystal family, chemical family and nature. 4 · Ranking
+  shows each material's crystal family (a `crystal family` column in the window; `crystal_family` and `chemical_family`
+  in its files) and can rank one family only ("Crystal family" in the window, `mme-rank --family garnet`). 5 · ML
+  datasets fills `crystal_structure` and `structure_family` of a whole database's values from it, and the datasheet
+  says where the families come from. Both say when there is no classification yet, or when a database was extracted
+  again after it. A new classification makes a new ranking: the ranking's fingerprint holds its time.
+- **Classification: an "API keys…" window for the structure databases.** The keys of Materials Project, MPDS and ICSD
+  are typed in the Classification window (and in its Materials Project check window), in the same `.env` as the keys
+  of 2 · Web scraping, whose other keys are kept.
 - **Classification: the crystal families of solid electrolytes, cathodes and anodes.** New families: LGPS-type (no
   longer only a type named after a compound), Na3PS4-type, Li3MX6-type (Li3YCl6, Li3InCl6, Li2ZrCl6, trigonal or
   monoclinic), beta-alumina, Li3N-type, pyrochlore, apatite, melilite, brownmillerite, Ruddlesden-Popper, tysonite;
@@ -298,6 +309,10 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
   - The progress never stops a step: a display that fails is ignored.
 
 ### Changed
+
+- **The order of the parts: 3 · Classification, 4 · Ranking, 5 · ML datasets.** The classification comes before the
+  ranking and the ML datasets, since both take its families. The main window, the process diagram, the guide, the
+  manual, `make help` and the labels of every window follow the new order.
 
 - **Web scraping: "After 2 · Search, download the papers proposed" is greyed out while a step runs.** The box is read
   once, when 2 · Search starts, so ticking it during a search changed nothing. It now cannot be changed until the step

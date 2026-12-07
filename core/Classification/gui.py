@@ -271,7 +271,7 @@ class App:
         self.classify_button = ttk.Button(buttons, text=CLASSIFY_ALL, command=self.classify, style="Next.TButton")
         self.classify_button.pack(side="right")
         from LocalExtraction.gui.csv_browser import results_buttons
-        results_buttons(buttons, "4 · Classification", lambda: str(_folder(self.out.get())))
+        results_buttons(buttons, "3 · Classification", lambda: str(_folder(self.out.get())))
         self.delete_button = delete_outputs_button(buttons, "classify", after=self._outputs_deleted)
         self.delete_button.pack(side="right")
         # The views of the classes on a line of their own (the line above is full at the window's smallest):
@@ -281,13 +281,15 @@ class App:
         views.pack(fill="x", pady=(4, 0))
         ttk.Button(views, text="Classification flow…", command=self.show_flow).pack(side="left")
         from LocalExtraction.gui.statistics import statistics_button
-        statistics_button(views, "4 · Classification", self._statistics, side="left")
+        statistics_button(views, "3 · Classification", self._statistics, side="left")
         from LocalExtraction.gui.totals import totals_button
-        totals_button(views, "4 · Classification", self._summary, side="left",
+        totals_button(views, "3 · Classification", self._summary, side="left",
                       subtitle="the share of each family, crystal and structure")
         # It opens a small window: the checks done before, and the button that starts one.
         self.mp_button = ttk.Button(views, text=MP_BUTTON, command=self.open_materials_project)
         self.mp_button.pack(side="left", padx=(6, 0))
+        # The keys of the structure databases the check asks: Materials Project (free), MPDS and ICSD (paid).
+        ttk.Button(views, text="API keys…", command=self.open_keys).pack(side="left", padx=(6, 0))
         outputs.register("classify", self.busy, "a classification is running")
 
         line = ttk.Frame(top)
@@ -455,6 +457,12 @@ class App:
         folder = _folder(self.out.get())
         return "classification", lambda: classification_sections(folder)
 
+    def open_keys(self):
+        """The API keys of Materials Project, MPDS and ICSD, the databases of the Materials Project check."""
+        from WebScraping.averageScrap.gui.dialogs import open_structure_keys
+        window = self.mp_window()
+        return open_structure_keys(self.root, on_saved=window.refresh if window is not None else None)
+
     def mp_window(self):
         """The window of the Materials Project check, if it is open."""
         window = self._mp_window
@@ -497,7 +505,7 @@ class App:
         if not os.environ.get("MP_API_KEY", "").strip():
             messagebox.showinfo(TITLE, "The check needs a Materials Project API key (free): log in at "
                                 "https://next-gen.materialsproject.org/api, copy the key, and put it in "
-                                "“API keys…” of 2 · Web scraping (Materials Project), or as MP_API_KEY in "
+                                "“API keys…” of this window (Materials Project), or as MP_API_KEY in "
                                 "~/MoukhlijMatExtract/.env.", parent=parent)
             return False
         from .materials_project import FILE, WITH_FAMILY, run as check

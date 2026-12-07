@@ -45,7 +45,7 @@ class MLWindow:
         WrapLabel(self.frame, foreground=_QUIET, justify="left", text=(
             "ⓘ  Choose step by step what the dataset holds; each choice shows how many values it keeps. The dataset is "
             "written into ~/MoukhlijMatExtract/Ready for ML/ with one row per material, every value with its sentence "
-            "and page, what was left out and why, and a datasheet. The families are the classes of 4 · Classification "
+            "and page, what was left out and why, and a datasheet. The families are the classes of 3 · Classification "
             "(run it again after new extractions), and the databases themselves.")).pack(fill="x", pady=(0, 10))
 
         self.families = export.families(self.home)
@@ -76,7 +76,7 @@ class MLWindow:
     def _family_step(self) -> None:
         step = self._new_step(0, "Family of materials")
         if not self.families:
-            WrapLabel(step, foreground="#b3261e", text="No family yet: run 4 · Classification (or extract a database) "
+            WrapLabel(step, foreground="#b3261e", text="No family yet: run 3 · Classification (or extract a database) "
                                                        "first.").pack(fill="x")
             return
         labels = [f"{f.label}" for f in self.families]
@@ -88,12 +88,25 @@ class MLWindow:
         self.family_box.pack(side="left", padx=8)
         self.family_box.bind("<<ComboboxSelected>>", lambda event: self.choose_family(self.family_box.current()))
         WrapLabel(step, foreground=_QUIET, justify="left", text="Crystal structures (garnet, NASICON …) and structure "
-                  "families (oxide, sulfide …) come from 4 · Classification; a database is every material of one results "
+                  "families (oxide, sulfide …) come from 3 · Classification; a database is every material of one results "
                   "folder.").pack(fill="x", anchor="w", pady=(6, 0))
+        # Whether the families are those of an up-to-date classification: a database takes them from it.
+        self.classes_status = tk.StringVar()
+        self.classes_label = WrapLabel(step, textvariable=self.classes_status, justify="left")
+        self.classes_label.pack(fill="x", anchor="w", pady=(6, 0))
+        self._show_classes(export.classification(root=self.home).status(
+            [f.folder for f in self.families if f.kind == "database"]))
+
+    def _show_classes(self, status) -> None:
+        from Classification.link import OK
+        level, text = status
+        self.classes_status.set(("✓ " if level == OK else "⚠ ") + text)
+        self.classes_label.configure(foreground="#2e7d32" if level == OK else "#c45f00")
 
     def choose_family(self, index: int) -> None:
         self.family = self.families[index]
         self.vars["family"].set(self.family.label)
+        self._show_classes(export.classification_status(self.family, self.home))
         step = self._new_step(1, "Property")
         self.vars["target"] = tk.StringVar()
         found = export.counts(self.family)
