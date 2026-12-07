@@ -8,6 +8,7 @@ import logging
 import os
 import subprocess
 import threading
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -797,6 +798,33 @@ def warm_up() -> threading.Thread:
     return worker
 
 
+def print_live_banner(home: Path, version: str) -> float:
+    """The banner the terminal shows while the window is open (mme-gui): what runs, where it works, and that the
+    terminal is its console — closing it closes the program, Ctrl-C closes the window. Returns when it opened."""
+    from LocalExtraction.about import FULL_NAME, print_banner
+    opened = time.time()
+    try:
+        print_banner(f"{FULL_NAME} {version} · mme-gui", "The window of the program: one button per part — local extraction, "
+                     "web scraping, ranking, classification, ML export and evaluation.")
+        print(f"  ● Running since {time.strftime('%H:%M', time.localtime(opened))} · main folder: {home}")
+        print("    Keep this terminal open while you work: closing it closes the program.")
+        print("    Ctrl-C here closes the window (a step that runs is stopped and saved first).")
+        print(f"    An unexpected error is written to {home / 'logs'}, and said here.\n", flush=True)
+    except (OSError, ValueError, AttributeError):  # no terminal to print to (opened from the app): nothing said
+        pass
+    return opened
+
+
+def print_closed(opened: float) -> None:
+    """The last line of the banner, once the window is closed: how long it was open."""
+    minutes = int((time.time() - opened) // 60)
+    lasted = f"{minutes // 60} h {minutes % 60:02d} min" if minutes >= 60 else f"{minutes} min"
+    try:
+        print(f"  ■ {time.strftime('%H:%M')} · the window was closed (open {lasted}).", flush=True)
+    except (OSError, ValueError, AttributeError):
+        pass
+
+
 def main(argv=None) -> None:
     import argparse
 
@@ -833,8 +861,13 @@ def main(argv=None) -> None:
     if dock.should_offer():
         dock.offer(root, delay_ms=2500)
     warm_up()
+    from LocalExtraction.about import version
+    opened = print_live_banner(PROJECT_HOME, version() or "dev")
     from LocalExtraction.crashlog import run
-    run(root)  # the loop, then the window closed cleanly
+    try:
+        run(root)  # the loop, then the window closed cleanly
+    finally:
+        print_closed(opened)
 
 
 if __name__ == "__main__":

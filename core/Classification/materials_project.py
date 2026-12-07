@@ -35,7 +35,7 @@ import logging
 import os
 import re
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
@@ -54,6 +54,7 @@ CACHE = ".materials_project_cache.json.gz"
 CACHE_DAYS = 180
 WINDOW_EV = 0.03  # eV/atom: an observed polymorph this close to the most stable one is as likely the paper's
 BATCH_FORMULAS, BATCH_IDS = 40, 25
+SAVE_EVERY = 10  # requests of entries between two saves of the cache
 
 # What the check says of a material (`mp_check`).
 AGREES = "agrees"
@@ -190,6 +191,8 @@ class Lookup:
                     found[name].append(entry)
             for name, entries in found.items():
                 known[name] = {"asked": now, "entries": entries}
+            if (start // BATCH_FORMULAS) % SAVE_EVERY == SAVE_EVERY - 1:
+                self.save()  # a check stopped half-way (the window closed) keeps what it was told
             if progress:
                 progress(min(start + BATCH_FORMULAS, len(todo)), len(todo))
         return {f: known.get(f, {}).get("entries", []) for f in wanted}
@@ -438,6 +441,51 @@ def merge(out_dir: Path) -> int:
         with_family += bool(verdict.family)
     _write(every, columns, rows)
     return with_family
+
+
+@dataclass
+class History:
+    """What the checks done before left in a classification folder, as the classification there stands now."""
+    when: Optional[datetime] = None                     # when materials_project.csv was written; None: never checked
+    rows: List[Dict[str, str]] = field(default_factory=list)  # each material checked that is still classified
+    counts: Dict[str, int] = field(default_factory=dict)      # mp_check → how many of them
+    total: int = 0      # the materials of the classification
+    new: int = 0        # of them, classified since the last check: not asked yet
+    gone: int = 0       # checked, but no longer in the classification
+    cached: bool = False  # what Materials Project said is kept: a new check asks only for what it was not asked
+
+    @property
+    def with_family(self) -> int:
+        return sum(self.counts.get(k, 0) for k in WITH_FAMILY)
+
+
+def history(out_dir: Path) -> History:
+    """The checks done before in `out_dir`: materials_project.csv, each material's check said for the family the
+    classification gives now (as merge() writes it into all_materials.csv), and what is not asked yet."""
+    out_dir = Path(out_dir)
+    checked_file, every_file = out_dir / FILE, out_dir / "all_materials.csv"
+    every = _read(every_file) if every_file.exists() else []
+    now = {row.get("material_key", ""): row for row in every}
+    found = History(total=len(every), new=len(every), cached=(out_dir / CACHE).exists())
+    if not checked_file.exists():
+        return found
+    checked = _read(checked_file)
+    found.when = datetime.fromtimestamp(checked_file.stat().st_mtime)
+    keys = set()
+    for row in checked:
+        key = row.get("material_key", "")
+        keys.add(key)
+        current = now.get(key)
+        if current is None:
+            found.gone += 1
+            continue
+        family = current.get("crystal_structure", row.get("crystal_structure", ""))
+        verdict = Verdict(family=row.get("mp_family", ""), why="" if row.get("mp_family") else row.get("mp_check", ""))
+        mine = dict(row, crystal_structure=family, mp_check=check_text(family, verdict))
+        found.rows.append(mine)
+        found.counts[mine["mp_check"]] = found.counts.get(mine["mp_check"], 0) + 1
+    found.new = sum(1 for key in now if key not in keys)
+    return found
 
 
 def run(out_dir: Path, client=None, key: Optional[str] = None,

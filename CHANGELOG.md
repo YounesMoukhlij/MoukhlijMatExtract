@@ -8,6 +8,13 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **🔎 Materials Project check, in Classification: a window first.** The button opens a small window that shows the
+  checks done before in the classification folder: when the last one ran, how many materials it checked, how each
+  stands beside the family the papers give (said again for the families of the current classification), and which
+  materials were classified since and are not asked yet. A table lists the materials checked, those whose family
+  differs first; a double click opens a material's page in Materials Project. The check starts from the window's
+  button, with its progress in the window, and the window shows what it found when it is done. A classification that
+  runs meanwhile keeps the button greyed out until it is done.
 - **🕘 Tracking…, in Local extraction and Web scraping: everything tracked, by time.** A live window (read again by
   itself while a step runs) with the tabs Timeline (every download and every PDF read, newest first), Downloads (web:
   where each paper stands now), Extractions (what came of each PDF) and Runs (each download and extraction, when and
@@ -285,6 +292,12 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
   The package now installs nine commands.
 
 ### Fixed
+
+- **Classification: a Materials Project check stopped half-way keeps what it was told.** The answers of Materials
+  Project are now saved to `.materials_project_cache.json.gz` every ten requests while the entries are asked, not
+  only at the end, so a check stopped half-way (the window closed) does not ask them again. What a finished check
+  writes was already kept: `materials_project.csv` and the cache stay in the classification folder when classifying
+  again, and the columns `mp_family`, `mp_check` … come back into `all_materials.csv` (now tested through the window).
 
 - **Web scraping: no crash when the question "Check the skipped articles" cannot be shown.** On macOS, Tk's yes-or-no
   box can fail with an empty `TclError` when attached to the window, right after the relevance score is switched in
