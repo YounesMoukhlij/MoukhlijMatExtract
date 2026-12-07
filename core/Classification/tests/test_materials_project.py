@@ -158,6 +158,14 @@ class ParentTests(unittest.TestCase):
         mixed = [system for system, _ in mp.hosts(mp.fractional("Li3Er0.6Y0.4Cl6"))]
         self.assertEqual(mixed, ["Cl-Er-Li-Y", "Cl-Er-Li"])  # two main cations, then the larger alone
         self.assertIsNone(mp.fractional("Li7-xLa3Zr2O12"))
+        # Mistakes found on real data: anions and mobile ions are never brought down to one; hydrogen, no parent.
+        self.assertEqual([s for s, _ in mp.hosts(mp.fractional("Li3ClO"))], ["Cl-Li-O"])
+        self.assertEqual([s for s, _ in mp.hosts(mp.fractional("Li6Br4O"))], ["Br-Li-O"])
+        self.assertEqual([s for s, _ in mp.hosts(mp.fractional("CsLi3Cl4"))], ["Cl-Cs-Li"])
+        self.assertEqual(mp.hosts(mp.fractional("Na3HS")), [])
+        self.assertEqual(mp.hosts(mp.fractional("K0.01Li1.98H0.99ClO0.99")), [])
+        self.assertEqual(mp.hosts(mp.fractional("K0.02Li1.98ClO"))[0][0], "Cl-Li-O")  # K: a dopant of the Li sites
+        self.assertIsNone(mp.nearest(mp.fractional("La2Ga3O7.5"), [{"formula_pretty": "LaGaO3", "theoretical": False}]))
 
     def test_the_nearest_observed_compound_is_the_parent(self):
         entries = [{"formula_pretty": "Li7La3Zr2O12", "theoretical": False, "energy_above_hull": 0.0},
