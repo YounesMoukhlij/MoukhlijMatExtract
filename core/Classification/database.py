@@ -92,8 +92,11 @@ class Classified:
     sources: list[Source]
 
 
-def classify(sources: list[Source]) -> Classified:
-    """Every material of the databases, one per composition, each with its two classes."""
+def classify(sources: list[Source], identified: dict[str, tuple[str, str]] | None = None) -> Classified:
+    """Every material of the databases, one per composition, each with its two classes. `identified`
+    (materials_project.identified): material_key → (family, basis), the families found in an observed structure
+    (Materials Project, COD); a material its papers and its composition give no family takes it, before the
+    analogues are looked at — so a doped variant of it takes it too."""
     materials: dict[str, Material] = {}
     link: dict[tuple[str, str, str], str] = {}
     for source in sources:
@@ -117,6 +120,8 @@ def classify(sources: list[Source]) -> Classified:
                     materials[key].mobile_ions[ion] += 1
     for material in materials.values():
         material.classify()
+        if material.structure_type == UNCLASSIFIED and identified and material.key in identified:
+            material.structure_type, material.structure_type_basis = identified[material.key]
     classify_the_rest(list(materials.values()))
     return Classified(materials, link, sources)
 

@@ -8,6 +8,20 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **Classification: the crystal family of doped compositions and of the materials the papers leave without one,
+  from observed structures.** The Materials Project check now also looks up the parent compound of a doped or
+  non-stoichiometric composition: each dopant is set aside to the main element of its site, and the nearest observed
+  compound of the elements left gives its family (Li6.4La3Zr1.4Ta0.6O12 → Li7La3Zr2O12, a garnet;
+  Li1.3Al0.3Ti1.7(PO4)3 → LiTi2(PO4)3, NASICON). What Materials Project leaves without a family is then looked up in
+  COD, the Crystallography Open Database, through OPTIMADE (`Classification/optimade.py`; a database that does not
+  answer is skipped and said in the log). A material its papers and its composition give no family is classified with
+  the family found, which goes into the class folders and so to the ranking of a class and the ML export; its basis
+  says where it came from, and a doped variant of it takes it as it takes any family of its analogues. A family the
+  papers give is never replaced. After a check that found such families, the window (and `mme-classify
+  --materials-project`) classifies again by itself. New columns of materials_project.csv: `parent`, `source`.
+- **mme-gui: a banner in the terminal while the window is open.** What runs, since when, the main folder, that
+  closing the terminal closes the program and that Ctrl-C closes the window; a last line when the window is closed,
+  with how long it was open.
 - **🔎 Materials Project check, in Classification: a window first.** The button opens a small window that shows the
   checks done before in the classification folder: when the last one ran, how many materials it checked, how each
   stands beside the family the papers give (said again for the families of the current classification), and which

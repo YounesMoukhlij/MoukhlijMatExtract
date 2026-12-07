@@ -65,7 +65,7 @@ class Result:
     error: str = ""
 
 
-def run(folders: Sequence[Path], out_dir: Path | None, progress=None) -> Result:
+def run(folders: Sequence[Path], out_dir: Path | None, progress=None, check_dir: Path | None = None) -> Result:
     """Reads the databases, classifies their materials and — given a folder — writes the classes. `progress`
     (optional) gets (how far, 0 to 1; what it does now; the phase — read, classify, write, by_property —; how many of
     how many in it), at each step and for each family of the classification by property, the longest step."""
@@ -91,7 +91,8 @@ def run(folders: Sequence[Path], out_dir: Path | None, progress=None) -> Result:
     from .cli import classify_run, record_classes  # recorded as the command records it
     record = classify_run(sources, out_dir) if out_dir is not None else None
     say(0.10, f"Step 2 of {steps} · classifying the materials by crystal family and chemical family …", "classify")
-    classified = classify(sources)
+    from .materials_project import identified  # the families the Materials Project check found, for what has none
+    classified = classify(sources, identified(check_dir or out_dir))
     result = Result(sources, classified, energies_of(classified), conductivities_of(classified))
     if out_dir is not None:
         say(0.35, f"Step 3 of {steps} · writing one database per class …", "write")
@@ -512,8 +513,7 @@ class App:
             except Exception as error:  # the key refused, the site down: said, the window stays
                 said.put(("error", f"{type(error).__name__}: {error}"))
 
-        words = {"references": "the reference structures", "entries": "the entries of each composition",
-                 "structures": "their observed structures", "comparing": "comparing the structures"}
+        from .mp_window import WORDS as words
 
         def poll() -> None:
             while True:
@@ -525,7 +525,7 @@ class App:
                 window = self.mp_window()
                 if message[0] == "step":
                     _, phase, done, total = message
-                    self.status.configure(text=f"Materials Project: {words.get(phase, phase)} — {done:,} of {total:,} …")
+                    self.status.configure(text=f"{words.get(phase, phase)} — {done:,} of {total:,} …")
                     if window is not None:
                         window.progress(phase, done, total)
                     continue
@@ -542,6 +542,15 @@ class App:
                 found = sum(counts.get(k, 0) for k in WITH_FAMILY)
                 self.status.configure(text=f"Materials Project: {found:,} materials have a family in their observed "
                                            f"structure — {_shown(folder / FILE)}")
+                from .materials_project import pending
+                if pending(folder):  # families found for materials without one: into their classes, at once
+                    self.status.configure(text=self.status.cget("text") + " · classifying again so that they go into "
+                                                                          "their classes …")
+                    if window is not None:
+                        window.finished(counts, again=True)
+                    self.write_files.set(True)
+                    self.classify()
+                    return
                 if window is not None:  # the window shows what was found; else, as before, a question
                     window.finished(counts)
                     return
@@ -575,6 +584,7 @@ class App:
             messagebox.showinfo(TITLE, "Tick at least one database to classify.", parent=self.root)
             return
         out_dir = _folder(self.out.get()) if self.write_files.get() else None
+        check_dir = _folder(self.out.get())  # where the Materials Project check is: its families are used
         self._busy = True
         from LocalExtraction.gui import theme
         theme.mark(self.classify_button)  # stays blue while it runs
@@ -607,7 +617,7 @@ class App:
 
         def work() -> None:
             try:
-                self._queue.put(run(folders, out_dir, progress=lambda *said: steps.put(said)))
+                self._queue.put(run(folders, out_dir, progress=lambda *said: steps.put(said), check_dir=check_dir))
             except Exception as error:  # the window must survive a failed run
                 self._queue.put(Result(error=f"The classification failed: {type(error).__name__}: {error}"))
 

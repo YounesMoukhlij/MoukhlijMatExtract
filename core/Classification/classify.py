@@ -277,7 +277,9 @@ def chemical_family(amounts: dict[str, float | str], formula: str) -> tuple[str,
 _STATE_CLASSES = {"amorphous", "glass-ceramic"}
 # What classified a material well enough for it to stand as an analogue of another: its composition,
 # what most of its papers state, or a prototype — not a type few papers state, nor a state.
-_ESTABLISHED = ("known for this composition", "stated by ", "inferred: the family of its composition type")
+# "observed structure": the family of its measured structure in Materials Project or COD (materials_project.py)
+_ESTABLISHED = ("known for this composition", "stated by ", "inferred: the family of its composition type",
+                "observed structure")
 
 
 def roles(amounts: dict[str, float | str]) -> tuple[frozenset, frozenset, frozenset]:

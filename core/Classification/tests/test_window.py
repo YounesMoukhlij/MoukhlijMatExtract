@@ -245,6 +245,7 @@ class WindowTests(unittest.TestCase):
         self.assertIs(self.app.open_materials_project(), window)  # one window, brought to the front
         with mock.patch.object(mp, "REFERENCES", REFERENCES), \
                 mock.patch.object(mp, "Lookup", lambda *args: FakeLookup()), \
+                mock.patch("Classification.optimade.PROVIDERS", {}), \
                 mock.patch("WebScraping.averageScrap.job.load_env"), \
                 mock.patch.dict("os.environ", {"MP_API_KEY": "k"}), \
                 mock.patch("tkinter.messagebox.askyesno") as asked:
