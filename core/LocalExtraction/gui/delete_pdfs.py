@@ -54,17 +54,24 @@ def _in_background(widget: tk.Misc, work: Callable[[], object], then: Callable[[
     widget.after(_POLL_MS, poll)
 
 
-def question(chosen: List[dict], to_trash: bool, web: bool) -> str:
-    """What the confirmation says: how many, how much room, what is kept, what becomes of them."""
-    total = sum(int(item["bytes"]) for item in chosen)
-    names = "\n".join(f"  • {item['file']}" for item in chosen[:6]) + (f"\n  … and {len(chosen) - 6} more"
-                                                                         if len(chosen) > 6 else "")
+def question(chosen: List[dict], to_trash: bool, web: bool, leftovers: Optional[List[dict]] = None) -> str:
+    """What the confirmation says: how many, how much room, what is kept, what becomes of them. `leftovers`: the
+    download records (.json) that PDFs deleted earlier left in the folder; they go too."""
+    leftovers = leftovers or []
+    total = sum(int(item["bytes"]) for item in chosen) + sum(int(item["bytes"]) for item in leftovers)
     where = "They are moved to the Trash, so they can be got back." if to_trash else \
         "There is no Trash here: they are deleted for good."
+    records = (f"\n\nThe {len(leftovers):,} download record(s) (.json) left by PDFs deleted earlier go too."
+               if leftovers else "")
+    if not chosen:
+        return (f"Delete {len(leftovers):,} leftover download record(s) (.json, {size_text(total)})?\n\n"
+                "Their PDFs were deleted earlier; what they hold is in the database. " + where)
+    names = "\n".join(f"  • {item['file']}" for item in chosen[:6]) + (f"\n  … and {len(chosen) - 6} more"
+                                                                         if len(chosen) > 6 else "")
     again = (" They are tracked as extracted: the next download does not get them again." if web else "")
     return (f"Delete {len(chosen):,} extracted PDF(s) ({size_text(total)})?\n\n{names}\n\n"
-            f"Their values stay in the database. {where}{again}\n\n"
-            "Damaged, failed and not yet extracted PDFs are kept.")
+            f"Their values stay in the database. Each one's download record (.json) goes with it. {where}{again}"
+            f"{records}\n\nDamaged, failed and not yet extracted PDFs are kept.")
 
 
 def offer_deletion(parent: tk.Misc, output_dir: str, input_dir: str, files: Optional[List[str]] = None,
@@ -75,25 +82,28 @@ def offer_deletion(parent: tk.Misc, output_dir: str, input_dir: str, files: Opti
     `on_done(result)`. `web`: the PDFs of a web job (the question says they are not downloaded again)."""
     from .. import outputs
 
-    def found(chosen: object) -> None:
-        if isinstance(chosen, Exception):
-            tell(TITLE, f"The PDFs could not be checked: {chosen}", parent=parent)
+    def found(result: object) -> None:
+        if isinstance(result, Exception):
+            tell(TITLE, f"The PDFs could not be checked: {result}", parent=parent)
             return
-        if not chosen:
+        chosen, leftovers = result
+        if not chosen and not leftovers:
             tell(TITLE, "No extracted PDF to delete: every PDF still in the folder is damaged, failed, not yet "
                         "extracted, or was deleted already." if files is None else
                         "None of the chosen PDFs can be deleted: only an extracted PDF still in the folder can.",
                  parent=parent)
             return
-        if not confirm(TITLE, question(chosen, outputs.TO_TRASH, web), parent=parent, icon="warning"):
+        if not confirm(TITLE, question(chosen, outputs.TO_TRASH, web, leftovers), parent=parent, icon="warning"):
             return
-        _in_background(parent, lambda: filestatus.delete_extracted(output_dir, input_dir, chosen=chosen), deleted)
+        _in_background(parent, lambda: filestatus.delete_extracted(output_dir, input_dir, chosen=chosen,
+                                                                   leftovers=leftovers), deleted)
 
     def deleted(result: object) -> None:
         if isinstance(result, Exception):
             tell(TITLE, f"The PDFs could not be deleted: {result}", parent=parent)
             return
         line = (f"{result['deleted']:,} PDF(s) deleted ({size_text(result['bytes'])} freed)"
+                + (f", with {result['records']:,} download record(s) (.json)" if result.get("records") else "")
                 + (", moved to the Trash." if result["to_trash"] else "."))
         if result["failed"]:
             line += f"\n\n{len(result['failed'])} could not be deleted:\n" + "\n".join(
@@ -102,4 +112,7 @@ def offer_deletion(parent: tk.Misc, output_dir: str, input_dir: str, files: Opti
         if on_done is not None:
             on_done(result)
 
-    _in_background(parent, lambda: filestatus.deletable(output_dir, input_dir, files), found)
+    def find() -> tuple:
+        leftovers = filestatus.leftover_sidecars(output_dir, input_dir) if files is None else []
+        return filestatus.deletable(output_dir, input_dir, files), leftovers
+    _in_background(parent, find, found)

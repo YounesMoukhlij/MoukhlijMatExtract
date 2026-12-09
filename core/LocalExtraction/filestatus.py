@@ -265,23 +265,68 @@ def deletable(output_dir: str, input_dir: str, files: Optional[List[str]] = None
     return found
 
 
+def sidecar_of(pdf_path: str) -> Optional[str]:
+    """The JSON the web download wrote next to this PDF (WebScraping/averageScrap/sidecar.py: same name, .json), when
+    there is one. Only a file that is such a record counts: a JSON object naming its source and checksum — never a
+    JSON of your own that happens to share the name. Its content is in papers.csv once the PDF is extracted."""
+    import json
+    path = os.path.splitext(pdf_path)[0] + ".json"
+    if not os.path.isfile(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return path if isinstance(data, dict) and "sha256" in data and "source_service" in data else None
+
+
+def leftover_sidecars(output_dir: str, input_dir: str) -> List[Dict[str, object]]:
+    """The download records left in the folder by a PDF deleted earlier (before deleting took its record along): the
+    paper read in full and in the database, its PDF gone. Each one as {file, path, bytes}."""
+    sums = _checksums(output_dir)
+    found = []
+    for row in read(output_dir):
+        name = row["file"]
+        if row.get("result") not in DELETABLE or name not in sums:
+            continue
+        pdf = os.path.join(input_dir, name)
+        if os.path.isfile(pdf) or os.path.isfile(row.get("path") or ""):
+            continue
+        sidecar = sidecar_of(pdf)
+        if sidecar:
+            found.append({"file": os.path.basename(sidecar), "path": sidecar, "bytes": os.path.getsize(sidecar)})
+    return found
+
+
 def delete_extracted(output_dir: str, input_dir: str, files: Optional[List[str]] = None,
-                     chosen: Optional[List[Dict[str, object]]] = None) -> Dict[str, object]:
+                     chosen: Optional[List[Dict[str, object]]] = None,
+                     leftovers: Optional[List[Dict[str, object]]] = None) -> Dict[str, object]:
     """Moves the deletable PDFs (`deletable`; `chosen`: what it gave, already checked) to the Trash (deleted for good
-    where there is none), then brings extraction_status.csv up to date. Returns {deleted, bytes, failed: [(file, why)],
-    to_trash}. A web paper whose PDF is deleted this way is not downloaded again: it is extracted."""
+    where there is none), each with the download record next to it (`sidecar_of`), and the records left by PDFs
+    deleted earlier (`leftovers`: what `leftover_sidecars` gave; found here for the whole folder when not given), then
+    brings extraction_status.csv up to date. Returns {deleted, bytes, records, failed: [(file, why)], to_trash}. A web
+    paper whose PDF is deleted this way is not downloaded again: it is extracted."""
     from pathlib import Path
     from . import outputs
     if chosen is None:
         chosen = deletable(output_dir, input_dir, files)
+    if leftovers is None:
+        leftovers = leftover_sidecars(output_dir, input_dir) if files is None else []
     failed = outputs.delete([Path(str(item["path"])) for item in chosen])
     gone = {str(path) for path, _ in failed}
     done = [item for item in chosen if str(item["path"]) not in gone]
+    # A record goes only with its PDF: a PDF that could not be deleted keeps it.
+    records = [p for p in (sidecar_of(str(item["path"])) for item in done) if p]
+    records += [str(item["path"]) for item in leftovers if os.path.isfile(str(item["path"]))]
+    record_failed = outputs.delete([Path(p) for p in records])
+    failed += record_failed
+    freed = sum(int(item["bytes"]) for item in done)
     from .exporter import read_table
     papers = os.path.join(output_dir, "papers.csv")
     try:
         ExtractionStatus(output_dir, input_dir).save(read_table(papers) if os.path.exists(papers) else None)
     except Exception:
         pass  # the status is brought up to date by the next run
-    return {"deleted": len(done), "bytes": sum(int(item["bytes"]) for item in done),
+    return {"deleted": len(done), "bytes": freed, "records": len(records) - len(record_failed),
             "failed": [(os.path.basename(str(path)), why) for path, why in failed], "to_trash": outputs.TO_TRASH}
