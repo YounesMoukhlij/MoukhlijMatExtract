@@ -100,6 +100,33 @@ class DeletingTests(Folder):
         self.extract()  # the next run reads nothing again: the deleted PDFs are not new
         self.assertEqual(len([r for r in filestatus.read_log(self.out) if r["result"] != "damaged"]), 2)
 
+    def sidecar(self, stem, data=None):
+        import json
+        with open(os.path.join(self.pdfs, f"{stem}.json"), "w", encoding="utf-8") as f:
+            json.dump({"doi": "10.1/x", "source_service": "openalex", "sha256": "0" * 64} if data is None else data, f)
+
+    def test_each_pdf_takes_its_download_record_along(self):
+        self.sidecar("good")
+        self.sidecar("broken")  # damaged: its PDF stays, so does its record
+        result = filestatus.delete_extracted(self.out, self.pdfs)
+        self.assertEqual((result["deleted"], result["records"], result["failed"]), (2, 1, []))
+        self.assertEqual(sorted(os.listdir(self.pdfs)), ["broken.json", "broken.pdf"])
+
+    def test_a_json_of_your_own_is_never_taken_for_a_record(self):
+        self.sidecar("good", {"notes": "mine"})
+        result = filestatus.delete_extracted(self.out, self.pdfs)
+        self.assertEqual(result["records"], 0)
+        self.assertIn("good.json", os.listdir(self.pdfs))
+
+    def test_the_records_left_by_pdfs_deleted_earlier_go_too(self):
+        os.remove(os.path.join(self.pdfs, "good.pdf"))  # deleted before deleting took the record along
+        self.sidecar("good")
+        self.sidecar("broken")
+        self.assertEqual([item["file"] for item in filestatus.leftover_sidecars(self.out, self.pdfs)], ["good.json"])
+        result = filestatus.delete_extracted(self.out, self.pdfs)
+        self.assertEqual((result["deleted"], result["records"]), (1, 1))  # empty.pdf, and good.json
+        self.assertEqual(sorted(os.listdir(self.pdfs)), ["broken.json", "broken.pdf"])
+
     def test_the_question_says_what_goes_and_what_stays(self):
         from LocalExtraction.gui.delete_pdfs import question
         chosen = filestatus.deletable(self.out, self.pdfs)
