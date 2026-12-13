@@ -37,7 +37,36 @@ def _destroyed_once_settled():
         except tkinter.TclError:
             pass
         destroy(self)
+        _live_roots.discard(self)
+        _default_root_kept()
     tkinter.Tk.destroy = settled_destroy
+
+    made = tkinter.Tk.__init__
+
+    def counted(self, *args, **kwargs):
+        made(self, *args, **kwargs)
+        _live_roots.add(self)
+    tkinter.Tk.__init__ = counted
+
+
+import weakref  # noqa: E402
+
+_live_roots: "weakref.WeakSet" = weakref.WeakSet()  # the Tk windows of the tests not destroyed yet
+
+
+def _default_root_kept():
+    """The program makes one Tk window per process, so a Tk variable made without its window (tk.StringVar(value=…))
+    belongs to that one. The tests make several, one per test: when the first is destroyed, Tk forgets its default
+    window although others are open, and such a variable fails ("Too early to create variable: no default root
+    window") — in whichever test comes next, depending on the order. A window still open becomes the default again."""
+    if getattr(tkinter, "_default_root", None) is None:
+        for root in list(_live_roots):
+            try:
+                if root.winfo_exists():
+                    tkinter._default_root = root
+                    return
+            except tkinter.TclError:
+                continue
 
 
 def pytest_configure(config):
