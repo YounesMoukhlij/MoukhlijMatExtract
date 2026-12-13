@@ -35,22 +35,37 @@ jobs:
       - name: Install Tesseract (for scanned pages) — Linux
         if: runner.os == 'Linux'
         # Retried: a mirror that does not answer once (a DNS failure on the runner) must not fail the tests.
+        # A failed update does not stop the install: a source of the runner image that this project does not use
+        # (packages.microsoft.com answered 403 on 2026-12-13) failed every update, though Ubuntu's own lists were read.
         run: |
           for attempt in 1 2 3 4 5; do
-            sudo apt-get update && sudo apt-get install -y tesseract-ocr && exit 0
-            echo "apt-get failed (attempt $attempt of 5); trying again in 30 s"
+            sudo apt-get update || echo "apt-get update failed in part; installing from the lists it did read"
+            sudo apt-get install -y tesseract-ocr && exit 0
+            echo "apt-get install failed (attempt $attempt of 5); trying again in 30 s"
             sleep 30
           done
           exit 1
 
       - name: Install Tesseract — macOS
         if: runner.os == 'macOS'
-        run: brew install tesseract
+        run: |
+          for attempt in 1 2 3; do
+            brew install tesseract && exit 0
+            echo "brew install failed (attempt $attempt of 3); trying again in 30 s"
+            sleep 30
+          done
+          exit 1
 
       - name: Install Tesseract — Windows
         if: runner.os == 'Windows'
         run: |
-          choco install tesseract --no-progress -y
+          foreach ($attempt in 1..3) {
+            choco install tesseract --no-progress -y
+            if ($LASTEXITCODE -eq 0) { break }
+            if ($attempt -eq 3) { exit 1 }
+            Write-Host "choco install failed (attempt $attempt of 3); trying again in 30 s"
+            Start-Sleep -Seconds 30
+          }
           echo "C:\Program Files\Tesseract-OCR" >> $env:GITHUB_PATH
 
       - name: Install the package and test tools
