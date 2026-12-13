@@ -184,14 +184,28 @@ try:  # a computer with no screen (the Linux runners of GitHub): a test that ope
     def _tk_or_skip(self, *args, **kwargs):
         """Every test of a window says @skipUnless(has_screen()); one that forgets it would fail where there is no
         screen ("no display name and no $DISPLAY"). That failure, and only that one, skips the test instead: any
-        other error of Tk is raised as before."""
+        other error of Tk is raised as before. Only inside a test: has_screen() itself makes a window while the test
+        files are read, and must get the TclError it waits for (a skip there stops the whole run)."""
         try:
             return _tk_made(self, *args, **kwargs)
         except _tkinter.TclError as error:
-            if "no display name" in str(error) or "couldn't connect to display" in str(error):
+            no_screen = "no display name" in str(error) or "couldn't connect to display" in str(error)
+            if no_screen and _a_test_runs:
                 pytest.skip(f"the window needs a screen ({error})")
             raise
 
     _tkinter.Tk.__init__ = _tk_or_skip
 except ImportError:
     pass
+
+_a_test_runs = False  # True from the start of a test's setup to the end of its teardown
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_protocol(item, nextitem):
+    global _a_test_runs
+    _a_test_runs = True
+    try:
+        return (yield)
+    finally:
+        _a_test_runs = False
