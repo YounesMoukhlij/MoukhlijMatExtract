@@ -37,7 +37,36 @@ def _destroyed_once_settled():
         except tkinter.TclError:
             pass
         destroy(self)
+        _live_roots.discard(self)
+        _default_root_kept()
     tkinter.Tk.destroy = settled_destroy
+
+    made = tkinter.Tk.__init__
+
+    def counted(self, *args, **kwargs):
+        made(self, *args, **kwargs)
+        _live_roots.add(self)
+    tkinter.Tk.__init__ = counted
+
+
+import weakref  # noqa: E402
+
+_live_roots: "weakref.WeakSet" = weakref.WeakSet()  # the Tk windows of the tests not destroyed yet
+
+
+def _default_root_kept():
+    """The program makes one Tk window per process, so a Tk variable made without its window (tk.StringVar(value=…))
+    belongs to that one. The tests make several, one per test: when the first is destroyed, Tk forgets its default
+    window although others are open, and such a variable fails ("Too early to create variable: no default root
+    window") — in whichever test comes next, depending on the order. A window still open becomes the default again."""
+    if getattr(tkinter, "_default_root", None) is None:
+        for root in list(_live_roots):
+            try:
+                if root.winfo_exists():
+                    tkinter._default_root = root
+                    return
+            except tkinter.TclError:
+                continue
 
 
 def pytest_configure(config):
@@ -145,3 +174,38 @@ if os.name == "nt":  # Windows: a window drawn fully transparent is skipped by �
         _tk.Tk.__init__ = _tk_started
     except ImportError:
         pass
+
+
+try:  # a computer with no screen (the Linux runners of GitHub): a test that opens a window is skipped, never failed
+    import tkinter as _tkinter
+
+    _tk_made = _tkinter.Tk.__init__
+
+    def _tk_or_skip(self, *args, **kwargs):
+        """Every test of a window says @skipUnless(has_screen()); one that forgets it would fail where there is no
+        screen ("no display name and no $DISPLAY"). That failure, and only that one, skips the test instead: any
+        other error of Tk is raised as before. Only inside a test: has_screen() itself makes a window while the test
+        files are read, and must get the TclError it waits for (a skip there stops the whole run)."""
+        try:
+            return _tk_made(self, *args, **kwargs)
+        except _tkinter.TclError as error:
+            no_screen = "no display name" in str(error) or "couldn't connect to display" in str(error)
+            if no_screen and _a_test_runs:
+                pytest.skip(f"the window needs a screen ({error})")
+            raise
+
+    _tkinter.Tk.__init__ = _tk_or_skip
+except ImportError:
+    pass
+
+_a_test_runs = False  # True from the start of a test's setup to the end of its teardown
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_protocol(item, nextitem):
+    global _a_test_runs
+    _a_test_runs = True
+    try:
+        return (yield)
+    finally:
+        _a_test_runs = False

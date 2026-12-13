@@ -62,3 +62,17 @@ class FileChoicesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShortPathTests(unittest.TestCase):
+    def test_a_path_on_another_drive_is_taken_as_it_is(self):
+        from unittest import mock
+        from LocalExtraction.gui.widgets import short_path
+        path = os.path.join(tempfile.gettempdir(), "job.yaml")
+        # Windows: the project on D:, the file on C: — relpath raises instead of answering
+        with mock.patch("os.path.relpath", side_effect=ValueError("path is on mount 'C:', start on mount 'D:'")):
+            self.assertEqual(short_path(path), path)
+
+    def test_a_path_inside_the_working_folder_is_shown_the_short_way(self):
+        from LocalExtraction.gui.widgets import short_path
+        self.assertEqual(short_path(os.path.join(os.getcwd(), "configs", "sse.yaml")), os.path.join("configs", "sse.yaml"))

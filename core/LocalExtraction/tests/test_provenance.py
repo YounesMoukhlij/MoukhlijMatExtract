@@ -46,12 +46,16 @@ class ProvenanceTests(unittest.TestCase):
         self.assertRegex(text, r"en_core_\w+ \d|no language model")
 
 
+from LocalExtraction.tests.docs_here import needs_docs  # noqa: E402  (docs/ is kept out of git)
+
+
 class DictionaryTests(unittest.TestCase):
     def test_every_column_is_described(self):
         self.assertEqual(schema.missing(), [])
         for row in schema.rows():
             self.assertTrue(row["description"].strip(), row)
 
+    @needs_docs
     def test_the_published_dictionary_is_current(self):
         doc = schema.DOC
         self.assertTrue(doc.exists(), "docs/DATA_DICTIONARY.md is missing: make dictionary")

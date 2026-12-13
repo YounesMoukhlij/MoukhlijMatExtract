@@ -15,6 +15,16 @@ _MAX_LOG_LINES = 5000
 _FLUSH_MS = 50  # how often the log shows the lines written since (in one go)
 
 
+
+def short_path(path: str) -> str:
+    """A path inside the working folder the short way, as the terminal commands write it; any other one as it is —
+    on Windows, one on another drive too (relpath cannot go from D: to C:, and raises)."""
+    try:
+        relative = os.path.relpath(path)
+    except ValueError:
+        return path
+    return path if relative.startswith("..") else relative
+
 class Stopped(Exception):
     """Stop was pressed while a task was still waiting for its turn."""
 
@@ -376,9 +386,7 @@ class FolderRow(ttk.Frame):
         self._menu.add_command(label="Browse…", command=self._browse)
 
     def _take(self, path: str) -> None:
-        # Inside the project a path is shown the short way, as the terminal commands write it.
-        relative = os.path.relpath(path)
-        self.var.set(relative if not relative.startswith("..") else path)
+        self.var.set(short_path(path))
         self._changed()
 
 
