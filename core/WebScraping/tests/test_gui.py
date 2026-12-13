@@ -229,7 +229,7 @@ class WindowTests(WindowTest):
             return 1
 
         def fetch(limit=None, stop_event=None, progress_callback=None):
-            done.append(("fetch", limit))
+            done.append(("fetch", limit() if callable(limit) else limit))  # read live: the box as it is now
             wanted = harvest.ledger.get("10.1000/wanted")
             harvest.ledger.update("10.1000/wanted", status=DOWNLOADED, source_used="osti")
             logging.info("[1/1] downloaded: 10.1000/wanted via osti")  # as Harvest.fetch logs each paper
@@ -237,7 +237,7 @@ class WindowTests(WindowTest):
             return {DOWNLOADED: 1}
 
         def extract(max_workers=4, stop_event=None, progress_callback=None):
-            done.append(("extract", max_workers, harvest.output_dir))
+            done.append(("extract", max_workers() if callable(max_workers) else max_workers, harvest.output_dir))
             return 0
 
         with mock.patch.object(harvest, "discover", side_effect=discover), \
@@ -559,23 +559,25 @@ class WindowTests(WindowTest):
         with mock.patch("WebScraping.averageScrap.gui.panel.messagebox.askyesno", return_value=False):
             self.assertFalse(web._ask_yes_no("T", "M"))
 
-    def test_the_box_download_after_the_search_cannot_be_changed_while_a_step_runs(self):
-        """The box is read when 2 · Search starts: greyed out while a step runs, back once it ends."""
+    def test_the_box_download_after_the_search_holds_when_ticked_during_the_search(self):
+        """The box is read when 2 · Search ends: ticked during the search, the download follows; it stays usable."""
         web = self.app.panel
         self._slow_steps()
         harvest = web._harvest()
         box = web.search_then_download_box
-        self.assertTrue(box.instate(["!disabled"]))
+        web.search_then_download.set(False)
 
         def slow(**kwargs):
             time.sleep(0.5)
             return 0
-        with mock.patch.object(harvest, "discover", side_effect=slow), mock.patch.object(harvest, "screen", return_value=0):
+        with mock.patch.object(harvest, "discover", side_effect=slow), mock.patch.object(harvest, "screen", return_value=0), \
+                mock.patch.object(web, "download") as download:
             web.search()
             self.assertTrue(web.running())
-            self.assertTrue(box.instate(["disabled"]))
+            self.assertTrue(box.instate(["!disabled"]))  # it can be changed during the step
+            web.search_then_download.set(True)  # ticked during the search
             self.assertTrue(self.pump(until=lambda: not web.running() and web.search_button.instate(["!disabled"])))
-        self.assertTrue(box.instate(["!disabled"]))
+            self.assertTrue(self.pump(until=lambda: download.called, limit=3))
 
     def test_search_alone_when_the_box_is_not_ticked_or_when_stopped(self):
         from LocalExtraction import runcontrol
@@ -795,7 +797,7 @@ class WindowTests(WindowTest):
         fetched = []
 
         def fetch(limit=None, stop_event=None, progress_callback=None):
-            fetched.append(limit)
+            fetched.append(limit() if callable(limit) else limit)  # read live: the box as it is now
             harvest.taken_in = 1
             return {DOWNLOADED: 0, CLOSED: 0, "failed": 0, "waiting": 0}
         web.then_extract.set(False)

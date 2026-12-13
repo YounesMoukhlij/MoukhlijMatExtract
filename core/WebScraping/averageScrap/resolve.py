@@ -234,7 +234,7 @@ class Resolver:
         self._local.refused = []
         self._local.skipped = []
         seen = set()
-        for service in self.sources:
+        for service in list(self.sources):  # as they are now: changed during the download, the next paper follows
             for option in getattr(self, f"_{service}")(candidate):
                 link = _ARXIV_LINK.match(option.url)
                 if link:  # an arXiv PDF: first from arXiv's bulk copy, which asks for no pause between two files

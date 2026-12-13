@@ -279,7 +279,7 @@ class WindowTests(WindowTest):
         calls = []
 
         def extraction(folder, output, max_workers=4, stop_event=None, progress_callback=None, **more):
-            calls.append((folder, output, max_workers))
+            calls.append((folder, output, max_workers() if callable(max_workers) else max_workers))  # read live
             progress_callback("new.pdf", paper("new.pdf", LOCAL))
             return 0
 

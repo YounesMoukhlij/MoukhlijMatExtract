@@ -1,0 +1,159 @@
+# WebScraping/tests/test_live_settings.py
+"""The settings of a job changed while a step runs hold for that step (Harvest.follow / apply_settings)."""
+
+import os
+import shutil
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+from LocalExtraction import runcontrol
+from WebScraping.averageScrap.fetch import Downloader
+from WebScraping.averageScrap.harvest import Harvest
+from WebScraping.averageScrap.job import ExtractConfig, FetchConfig, Job, ScreenConfig, SearchConfig, dump_job
+from WebScraping.averageScrap.ledger import Candidate
+from WebScraping.tests.test_web import FakeSession, client_for
+
+
+class LiveSettingsTests(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.job_path = os.path.join(self.root, "job.yaml")
+        self.job = Job(name="live", search=SearchConfig(queries=["q1", "q2", "q3"], sources=["openalex"]),
+                       screen=ScreenConfig(topic_words=["electrolyte"], property_words=["conductivity"]),
+                       fetch=FetchConfig(folder=os.path.join(self.root, "papers"), sources=["openalex"], workers=3),
+                       extract=ExtractConfig(domain="electrolyte"))
+        self.save(self.job)
+        self.harvest = Harvest(self.job, os.path.join(self.root, "out"), client=client_for(FakeSession()))
+        self.addCleanup(self.harvest.ledger.close)
+        self.control = runcontrol.RunControl()
+        for patch in (mock.patch.object(runcontrol, "WATCH_EVERY", 0.0),
+                      mock.patch("WebScraping.averageScrap.harvest.ROUNDS_MINUTES", ())):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def save(self, job):
+        with open(self.job_path, "w", encoding="utf-8") as f:
+            f.write(dump_job(job))
+        stamp = time.time() + 5 + len(job.search.queries)  # a new modification time, whatever the clock's tick
+        os.utime(self.job_path, (stamp, stamp))
+
+    def changed(self, **search):
+        """The job file as a settings window saves it during the step."""
+        job = Job(name="live", search=SearchConfig(**{**vars(self.job.search), **search}),
+                  screen=ScreenConfig(**vars(self.job.screen)), fetch=FetchConfig(**vars(self.job.fetch)),
+                  extract=ExtractConfig(**vars(self.job.extract)))
+        return job
+
+    def search_with(self, on_query):
+        asked = []
+        harvest = self.harvest
+
+        class Source:
+            def available(self):
+                return True
+
+            def search(self, query, years, limit, preprints):
+                asked.append(query)
+                on_query(query)
+                yield Candidate(key=f"10.9/{query}", doi=f"10.9/{query}", title=f"{query} electrolyte")
+        with mock.patch("WebScraping.averageScrap.harvest.sources.make", lambda *a, **k: Source()), \
+                runcontrol.bound(self.control):
+            forget = harvest.follow(self.job_path, self.control)
+            try:
+                harvest._search_all(refresh=False)
+            finally:
+                forget()
+        return asked
+
+    def test_a_keyword_taken_away_during_the_search_is_not_asked_and_one_added_is(self):
+        def on_query(query):
+            if query == "q1":  # saved while the search runs
+                self.save(self.changed(queries=["q1", "q2", "q4"]))
+        asked = self.search_with(on_query)
+        self.assertEqual(asked, ["q1", "q2", "q4"])
+        self.assertEqual(self.harvest.job.search.queries, ["q1", "q2", "q4"])
+
+    def test_the_settings_the_step_holds_are_the_same_objects_with_the_new_values(self):
+        screen = self.harvest.job.screen  # what screening.screen is handed
+
+        def on_query(query):
+            if query == "q1":
+                job = self.changed()
+                job.screen.relevance_score = False  # the selection criterion turned off during the search
+                job.screen.approve_rejected = True
+                self.save(job)
+        with self.assertLogs(level="INFO") as logs:
+            self.search_with(on_query)
+        self.assertIs(self.harvest.job.screen, screen)
+        self.assertEqual((screen.relevance_score, screen.approve_rejected), (False, True))
+        self.assertTrue(any("followed from now on" in line and "screen.relevance_score" in line for line in logs.output))
+
+    def test_a_source_taken_away_during_the_search_is_asked_no_more(self):
+        self.job.search.sources[:] = ["openalex", "crossref"]
+        asked_of = []
+        harvest = self.harvest
+
+        class Source:
+            def __init__(self, name):
+                self.name = name
+
+            def available(self):
+                return True
+
+            def search(self, query, years, limit, preprints):
+                asked_of.append((self.name, query))
+                if (self.name, query) == ("openalex", "q1"):
+                    job = Job(name="live", search=SearchConfig(**{**vars(harvest.job.search), "sources": ["openalex"]}),
+                              screen=harvest.job.screen, fetch=harvest.job.fetch, extract=harvest.job.extract)
+                    self.save(job)
+                yield from ()
+        test = self
+        Source.save = lambda self_, job: test.save(job)
+        with mock.patch("WebScraping.averageScrap.harvest.sources.make", lambda name, *a, **k: Source(name)), \
+                runcontrol.bound(self.control):
+            forget = harvest.follow(self.job_path, self.control)
+            harvest._search_all(refresh=False)
+            forget()
+        self.assertNotIn("crossref", {name for name, _ in asked_of})
+
+    def test_the_folder_is_kept_and_the_sources_of_copies_follow(self):
+        folder = self.harvest.folder
+        job = self.changed()
+        job.fetch.folder = os.path.join(self.root, "elsewhere")
+        job.fetch.sources = ["openalex", "elsevier"]
+        job.fetch.workers, job.fetch.max_pdf_mb = 1, 5
+        with mock.patch("WebScraping.averageScrap.harvest.Elsevier.from_env", return_value=object()):
+            changed = self.harvest.apply_settings(job)
+        self.assertNotIn("fetch.folder", changed)
+        self.assertEqual((self.harvest.job.fetch.folder, self.harvest.folder), (self.job.fetch.folder, folder))
+        self.assertIsNotNone(self.harvest.elsevier)  # turned on during the step: made
+        self.assertEqual((self.harvest.job.fetch.workers, self.harvest.job.fetch.max_pdf_mb), (1, 5))
+        job = self.changed()
+        job.fetch.sources = ["openalex"]
+        self.harvest.apply_settings(job)
+        self.assertIsNone(self.harvest.elsevier)  # turned off: let go
+
+    def test_the_domain_holds_for_the_extraction_under_way_and_then_follows(self):
+        pipeline = mock.Mock()
+        self.harvest._pipeline = pipeline  # an extraction under way
+        job = self.changed()
+        job.extract.domain, job.extract.properties = "cathode", ["Ionic_Conductivity"]
+        with self.assertLogs(level="WARNING"):
+            self.harvest.apply_settings(job)
+        self.assertEqual(self.harvest.job.extract.domain, "electrolyte")
+        pipeline.set_options.assert_called_with(["Ionic_Conductivity"], False)  # the properties follow at once
+
+    def test_the_largest_pdf_is_read_for_each_file(self):
+        most = [60]
+        downloader = Downloader(self.root, client_for(FakeSession()), mock.Mock(), lambda: most[0])
+        self.assertEqual(downloader.max_bytes, 60 * 1024 * 1024)
+        most[0] = 5
+        self.assertEqual(downloader.max_bytes, 5 * 1024 * 1024)
+        self.assertEqual(Downloader(self.root, client_for(FakeSession()), mock.Mock(), 7).max_bytes, 7 * 1024 * 1024)
+
+
+if __name__ == "__main__":
+    unittest.main()

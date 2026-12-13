@@ -25,7 +25,8 @@ import time
 from contextlib import contextmanager
 from typing import Callable, Iterator, List, Optional
 
-_CHECK_EVERY = 10.0  # seconds between two checks of the connection while it is down
+_CHECK_EVERY = 10.0
+WATCH_EVERY = 1.0  # seconds between two looks of a step at its settings (RunControl.watch)  # seconds between two checks of the connection while it is down
 _PROBES = ("https://www.gstatic.com/generate_204", "https://1.1.1.1/", "https://www.baidu.com/")
 WAITING = "No internet connection — waiting for it to come back (checked every 10 s) …"
 BACK = "The internet connection is back — going on."
@@ -40,6 +41,35 @@ class RunControl(threading.Event):
         super().__init__()
         self._running = threading.Event()
         self._running.set()
+        # What the step looks at again at its checkpoints, at most every WATCH_EVERY seconds: its settings files
+        # (livesettings.FileWatch), so that a setting changed while it runs holds from its next checkpoint.
+        self._watchers: List[Callable[[], object]] = []
+        self._watched_at = 0.0
+        self._watch_lock = threading.Lock()
+
+    def watch(self, watcher: Callable[[], object]) -> Callable[[], None]:
+        """Adds something the step looks at again at its checkpoints; returns the function that takes it away."""
+        self._watchers.append(watcher)
+        return lambda: watcher in self._watchers and self._watchers.remove(watcher)
+
+    def look(self, force: bool = False) -> None:
+        """Runs the watchers (one thread at a time, at most every WATCH_EVERY seconds unless `force`). A watcher that
+        fails is said in the log; the step goes on."""
+        if not self._watchers or (not force and time.monotonic() - self._watched_at < WATCH_EVERY):
+            return
+        if not self._watch_lock.acquire(blocking=False):
+            return
+        try:
+            self._watched_at = time.monotonic()
+            for watcher in list(self._watchers):
+                try:
+                    watcher()
+                except StepStopped:
+                    raise
+                except Exception as error:
+                    _log.warning(f"The settings could not be looked at again: {error}")
+        finally:
+            self._watch_lock.release()
 
     def pause(self) -> None:
         self._running.clear()
@@ -104,6 +134,8 @@ def check(control: Optional[threading.Event] = None) -> None:
     checkpoint(control)
     if stopped(control):
         raise StepStopped()
+    for one in _controls(control):
+        one.look()
 
 
 def sleep(seconds: float) -> None:
