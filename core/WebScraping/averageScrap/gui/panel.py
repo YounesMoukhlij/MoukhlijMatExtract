@@ -254,15 +254,20 @@ class WebPanel(Pausable, ttk.LabelFrame):
         options.pack(fill="x", pady=(6, 0))
         # 2 · Search can go on by itself into 3 · Download, and 3 · Download into 4 · Extract.
         self.search_then_download = tk.BooleanVar(value=False)
-        # Read once, when 2 · Search starts: greyed out while a step runs, since ticking it then would change nothing.
+        # Read when 2 · Search ends: ticked or unticked during the search, it holds.
         self.search_then_download_box = ttk.Checkbutton(options, text="After 2 · Search, download the papers proposed",
                                                         variable=self.search_then_download)
         self.search_then_download_box.pack(side="left")
         ttk.Label(options, text="·  Download at most", foreground=_QUIET).pack(side="left", padx=(10, 0))
         self.limit_var = tk.StringVar()
+        self.limit_var.trace_add("write", lambda *_: self._limit_changed())
         ttk.Entry(options, textvariable=self.limit_var, width=5).pack(side="left", padx=4)
         ttk.Label(options, text="papers (empty: all)  ·", foreground=_QUIET).pack(side="left")
         self.then_extract = tk.BooleanVar(value=True)
+        # Plain copies of the window's settings, for the step's thread (Tk is read on the window's thread only):
+        # a step reads them as it goes, so that a box ticked or a number changed during it holds.
+        self._then_extract_on, self._articles_on, self._limit_now = True, True, None
+        self.then_extract.trace_add("write", lambda *_: setattr(self, "_then_extract_on", self.then_extract.get()))
         ttk.Checkbutton(options, text="then extract them (4 · Extract)", variable=self.then_extract).pack(
             side="left", padx=(6, 0))
         self._chain_download = False  # the search under way goes on into the download (the box above)
@@ -394,7 +399,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         if os.path.abspath(path) != self._filter_job_path:  # another job file: its own articles filter
             self._filter_job_path = os.path.abspath(path)
             self.articles_filter.set(self.job.screen.articles_filter)
-        self.job.screen.articles_filter = self.articles_filter.get()
+        self.job.screen.articles_filter = self._articles_on = self.articles_filter.get()
         self._follow_job()
         search = self.job.search
         years = f" · {search.years[0]}–{search.years[1]}" if search.years else ""
@@ -466,10 +471,34 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self._buttons()
         self.show_candidates()
 
+    def _limit_changed(self) -> None:
+        """“Download at most”, as it is now (a download under way reads it as each paper starts): empty is all; a
+        number being typed that is not one yet keeps the last one."""
+        text = self.limit_var.get().strip()
+        if not text:
+            self._limit_now = None
+        elif text.isdigit():
+            self._limit_now = int(text)
+
+    def _window_ticks(self, job: Job) -> None:
+        """What the window sets on top of the job file (read on the step's thread: plain values, no Tk)."""
+        job.screen.articles_filter = self._articles_on
+
+    def _settings_followed(self, changed: List[str]) -> None:
+        """The step under way took up settings saved during it: said in the log and the status line."""
+        self.activity.write(f"--- Settings changed during the step, followed from now on: {', '.join(changed)}.")
+        self.status.set("Settings changed — the step under way follows them now.")
+        if self.job is not None:
+            search = self.job.search
+            years = f" · {search.years[0]}–{search.years[1]}" if search.years else ""
+            self.job_summary.set(f"{len(search.queries)} keywords{years} in {len(search.sources)} sources · "
+                                 f"{len(self.job.fetch.sources)} sources of copies · PDFs go to {self.job.fetch.folder}")
+
     def _articles_filter_changed(self) -> None:
         """The articles filter ticked or unticked. A search under way reads it when it gets to the abstracts and to the
         scoring, so it holds for those phases if they have not begun (an abstract lookup under way goes on to its end)."""
         on = self.articles_filter.get()
+        self._articles_on = on  # kept for the step's thread, when the job file is read again during it
         if self.job is not None:
             self.job.screen.articles_filter = on  # the same job the search under way reads
         self.status.set(("Articles filter on: missing abstracts are looked up and every paper is scored."
@@ -520,9 +549,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.load_job()
 
     def _edit_job(self) -> None:
-        if self.running():
-            messagebox.showinfo("MoukhlijMatExtract", "A step is running: change the settings once it is done.", parent=self)
-            return
+        # Open during a step too: saved, the settings hold for the step under way from its next checkpoint (_run).
         path = self.job_file.get()
         if path and os.path.exists(path):
             open_job_settings(self, path, self._job_saved)
@@ -530,9 +557,6 @@ class WebPanel(Pausable, ttk.LabelFrame):
             JobDialog(self, self.job or Job(), path or os.path.join("configs", "my_job.yaml"), self._job_saved)
 
     def _webscraping_settings(self) -> None:
-        if self.running():
-            messagebox.showinfo("MoukhlijMatExtract", "A step is running: change the settings once it is done.", parent=self)
-            return
         path = self.job_file.get()
         if not path or not os.path.exists(path):
             messagebox.showinfo("MoukhlijMatExtract", "Choose a job file first, or write one with “Search settings…”: "
@@ -542,6 +566,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
         open_webscraping_settings(self, path, self._webscraping_saved)
 
     def _webscraping_saved(self, path: str) -> None:
+        if self.running():  # the step under way reads the file again at its next checkpoint (_settings_followed says it)
+            self.status.set("Webscraping settings saved — the step under way follows them from its next checkpoint.")
+            return
         was = self.job.screen.relevance_score if self.job is not None else None
         approving_before = self.job is not None and self.job.screen.approve_rejected
         self.load_job()
@@ -624,6 +651,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self.load_job()
 
     def _job_saved(self, path: str) -> None:
+        if self.running():  # the step under way reads the file again at its next checkpoint (_settings_followed says it)
+            self.status.set("Settings saved — the step under way follows them from its next checkpoint.")
+            return
         from LocalExtraction.gui.widgets import short_path
         self.job_file.set(short_path(path))  # on another drive (Windows): as it is
         self.load_job()
@@ -722,7 +752,6 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.webscraping_settings_button.configure(state=ready)  # saved in the job file: one is needed
         self.delete_button.configure(state="disabled" if busy else "normal")
         self.evaluate_button.configure(state="disabled" if busy else "normal")
-        self.search_then_download_box.configure(state="disabled" if busy else "normal")
 
     def holds_ledger(self) -> bool:
         return self.harvest is not None
@@ -783,8 +812,14 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self._started, self._services, self._fetched_titles = time.time(), Counter(), []
         self._pace = Pace()  # the time left of the phase under way
         self._missed: List[Tuple[str, str]] = []  # (key, status) of the papers the download did not get
+        # The job file is followed while the step runs: saved again (a settings window, by hand), what changed holds
+        # for the step from its next checkpoint. The window's own ticks are kept on top of the file.
+        job_path, harvest = self.job_file.get(), self.harvest
+        if harvest is not None:
+            harvest.on_settings = lambda changed: self.app.post(self._settings_followed, changed)
 
         def guarded() -> None:
+            unfollow = harvest.follow(job_path, self.stop_event, self._window_ticks) if harvest is not None else None
             try:
                 with runcontrol.bound(self.stop_event):  # its web requests pause with the step
                     work(*arguments)
@@ -800,6 +835,12 @@ class WebPanel(Pausable, ttk.LabelFrame):
                                                    actions=[("Show the log", lambda: self.book.select(self.activity))],
                                                    started=self._started))
             finally:
+                if unfollow is not None:
+                    try:  # a last look: settings saved in the step's last second hold for what comes next
+                        self.stop_event.look(force=True)
+                    except BaseException:  # stopped meanwhile: nothing to look at any more
+                        pass
+                    unfollow()
                 # The list of papers for the table, read here — tens of thousands of them: read by the window,
                 # it would freeze it for seconds after each step (and after Stop).
                 papers = None
@@ -959,7 +1000,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
 
     def _searched(self, added: int, everything: List[Candidate]) -> None:
         # Searched to the end: the download follows, when asked for, once the buttons are back.
-        self._download_next, self._chain_download = self._chain_download and not self.stop_event.is_set(), False
+        # The box as it is now: ticked or unticked during the search, it holds.
+        self._download_next, self._chain_download = self.search_then_download.get() and not self.stop_event.is_set(), False
         # Proposed: marked yes and not fetched yet, whatever screening left them as (screened or approved).
         proposed = sum(1 for c in everything if c.status in _REVIEWABLE and c.decision == YES)
         self.activity.write(f"Search {'stopped' if self.stop_event.is_set() else 'finished'}: {added} papers new to "
@@ -1245,7 +1287,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self._track("3 · Download", phases, {"download": self._total}, f"Downloading {what}",
                     "every PDF downloaded so far is saved, and the next download goes on with the rest"
                     + (" (and what was already extracted stays in the database)" if then_extract else ""))
-        self._run(self._download_work, harvest, limit, then_extract, self.output.get(), self.app.workers())
+        self._limit_now = limit
+        self._run(self._download_work, harvest, lambda: self._limit_now, then_extract, self.output.get(),
+                  self.app.workers)
 
     def _download_work(self, harvest: Harvest, limit: Optional[int], then_extract: bool, output: str, workers: int) -> None:
         results = harvest.fetch(limit=limit, stop_event=self.stop_event,
@@ -1259,6 +1303,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self.app.post(self._tell_missed, dict(results), harvest.email_problem)
         self._downloads = dict(results)
         # Then extract: what this download brought, and any PDF downloaded before and not extracted yet.
+        then_extract = self._then_extract_on  # as it is now: ticked or unticked during the download
         if then_extract and not self.stop_event.is_set() and (results.get(DOWNLOADED, 0)
                                                               or pending_pdfs(harvest.folder, output)):
             self.app.post(self._current, self.extract_button)  # the download goes on into the extraction
@@ -1414,7 +1459,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self._current(self.extract_button)
         self._track("4 · Extract", [("extract", "Extracting the PDFs", "PDFs")], {}, "Extracting the downloaded PDFs",
                     "every PDF already extracted stays in the database, and the next extraction reads only the rest")
-        self._run(self._extract_work, self._harvest(), self.output.get(), self.app.workers())
+        self._run(self._extract_work, self._harvest(), self.output.get(), self.app.workers)
 
     def _extract_work(self, harvest: Harvest, output: str, workers: int) -> None:
         harvest.output_dir = output

@@ -13,7 +13,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Set
 
 import pandas as pd
 
-from . import filestatus, metadata, runcontrol
+from . import filestatus, livesettings, metadata, runcontrol
 from .exporter import CATEGORY_FIELDS, StrictExporter, read_table
 from .extractor import ExtractorEngine, warn_if_no_language_model
 from .models import ExtractedField, PaperData
@@ -24,6 +24,7 @@ from .ranking import Ranker
 # Papers are saved to the database in batches of this many, so a crash or a Ctrl-C part-way through
 # a long run loses at most one batch instead of everything.
 BATCH_SIZE = 50
+MAX_WORKERS = 32  # the most PDFs read at once the window allows (its “PDFs read at once”)
 _META_KEYS = ("title", "authors", "journal", "doi", "publication_year")
 _MISSING = (None, "", "NONE")
 # A file named after its DOI, as the web part saves them: 10.1002_aenm.201570133.pdf
@@ -90,6 +91,13 @@ class NaLiXPipeline:
         # What came of each PDF of a run (filestatus.py: extraction_status.csv), and why a PDF gave no paper.
         self.status: Optional[filestatus.ExtractionStatus] = None
         self.errors: Dict[str, BaseException] = {}
+
+    def set_options(self, properties: Optional[Iterable[str]] = None, require_material: bool = False) -> None:
+        """The wished properties and require_material changed during the step: the PDFs read from now on follow
+        them (those read already keep what they gave). The domain is not changed during a step: one database holds
+        one domain."""
+        self.properties = set(properties) if properties else None
+        self.require_material = require_material
 
     def known_papers(self) -> pd.DataFrame:
         """The papers the database already has (papers.csv). Raises UnreadableTable when it cannot be
@@ -345,14 +353,14 @@ class NaLiXPipeline:
         extra.setdefault("openalex_id", "not found in OpenAlex" if self.lookup and not unreachable else f"not looked up ({not_asked})")
         return extra
 
-    def execute(self, max_workers: int = 4, stop_event: Optional[threading.Event] = None,
+    def execute(self, max_workers: "int | Callable[[], int]" = 4, stop_event: Optional[threading.Event] = None,
                 progress_callback: Optional[Callable[[str, Optional[PaperData]], None]] = None,
                 batch_size: int = BATCH_SIZE) -> int:
         """See _execute. The computer is kept from going to sleep while it runs (runcontrol.stay_awake)."""
         with runcontrol.stay_awake("MoukhlijMatExtract is extracting papers"):
             return self._execute(max_workers, stop_event, progress_callback, batch_size)
 
-    def _execute(self, max_workers: int = 4, stop_event: Optional[threading.Event] = None,
+    def _execute(self, max_workers: "int | Callable[[], int]" = 4, stop_event: Optional[threading.Event] = None,
                  progress_callback: Optional[Callable[[str, Optional[PaperData]], None]] = None,
                  batch_size: int = BATCH_SIZE) -> int:
         """Runs extraction over every not-yet-processed PDF and exports the results; returns how
@@ -365,12 +373,16 @@ class NaLiXPipeline:
         `callback(filename, paper_or_none)` — `None` on failure — so a caller can show live
         per-paper feedback instead of waiting for the whole batch to end.
         `batch_size`: papers are saved to the database every this many, not only at the end.
+        `max_workers`: how many PDFs are read at once — a number, or a function read again as each PDF starts (the
+        window's “PDFs read at once”, changed during the step: fewer or more PDFs are read from then on). The
+        properties and require_material are read for each PDF too (set_options, during the step).
         """
+        workers_now = max_workers if callable(max_workers) else (lambda: max_workers)
         warn_if_no_language_model()
         # 1. What the database holds, and what is left to extract (a rebuild under way included)
         run = Run("extraction", Path(self.output_dir), with_model=True, settings={
             "input": os.path.abspath(self.input_dir), "output": os.path.abspath(self.output_dir),
-            "workers": max_workers, "origin": self.origin, "metadata_lookup": self.lookup,
+            "workers": workers_now(), "origin": self.origin, "metadata_lookup": self.lookup,
             "properties": sorted(self.properties) if self.properties else "all",
             "require_material": self.require_material, "domain": self.domain})
         known = self.known_papers()
@@ -414,9 +426,14 @@ class NaLiXPipeline:
         # 3. Process only the new files (spaCy/pint/pymatgen are safe to share read-only
         # across these worker threads — see the module-level notes in extractor.py/normalizer.py).
         # Submitted (rather than mapped) so a stop request can cancel PDFs that haven't started yet.
-        with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+        # As many threads as could be asked for; the throttle lets `max_workers` of them read at once, read again as
+        # each PDF starts.
+        throttle = livesettings.Throttle(workers_now, wait=lambda: runcontrol.check(stop_event))
+        most = MAX_WORKERS if callable(max_workers) else max(1, int(max_workers))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=most) as executor:
             # Each PDF waits for its turn while the step is paused (Pause in the window)
-            futures = {executor.submit(runcontrol.task(stop_event, self.process_document, w.filename, w.path)): w
+            futures = {executor.submit(runcontrol.task(stop_event, livesettings.wrap(throttle, self.process_document),
+                                                       w.filename, w.path)): w
                        for w in new_pdfs}
             for future in concurrent.futures.as_completed(futures):
                 item = futures[future]

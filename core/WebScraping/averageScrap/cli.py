@@ -129,6 +129,11 @@ def run_web(args: argparse.Namespace) -> int:
     try:
         with runcontrol.ctrl_c_stops("Web scraping") as control:
             harvest = Harvest(job, args.output)
+            # The job file is followed while the stages run: saved again (in an editor, or by the window), what changed
+            # holds from the next checkpoint. --snowball given here stays on top of the file.
+            snowball = getattr(args, "snowball", False)
+            harvest.follow(args.job, control,
+                           (lambda new: setattr(new.search, "snowball", True)) if snowball else None)
             if getattr(args, "update", False):
                 _since_last_search(job, harvest.ledger.last_search())
             code = _run_stages(args, job, harvest, control)

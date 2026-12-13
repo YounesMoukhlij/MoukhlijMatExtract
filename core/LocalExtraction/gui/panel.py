@@ -152,7 +152,7 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         self.activity.write(f"--- Extraction of {folder} into {output}: {self._total} new PDF(s)")
         self.book.select(self.activity)
         self._working = True
-        self._thread = threading.Thread(target=self._work, args=(folder, output, self.app.workers()), daemon=True)
+        self._thread = threading.Thread(target=self._work, args=(folder, output, self.app.workers), daemon=True)
         self._thread.start()
         self.set_pause_button(True)
 

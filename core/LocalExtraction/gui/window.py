@@ -107,6 +107,9 @@ class Window:
         top.pack(fill="x")
         self.header_buttons(top)
         self.workers_var = tk.IntVar(value=workers)
+        # A plain copy for the steps' threads: a step reads it as each PDF starts, so a change holds during it.
+        self._workers_now = max(1, int(workers))
+        self.workers_var.trace_add("write", lambda *_: self._workers_changed())
         ttk.Spinbox(top, from_=1, to=32, textvariable=self.workers_var, width=4).pack(side="right", padx=(4, 16))
         ttk.Label(top, text="PDFs read at once:").pack(side="right")
         ttk.Button(top, text="About & methods", command=self.about).pack(side="left")
@@ -153,11 +156,16 @@ class Window:
     # ------------------------------------------------------------------
     # What the panel needs from its window
     # ------------------------------------------------------------------
-    def workers(self) -> int:
+    def _workers_changed(self) -> None:
         try:
-            return max(1, int(self.workers_var.get()))
+            self._workers_now = max(1, int(self.workers_var.get()))
         except (tk.TclError, ValueError):
-            return 4
+            pass  # being typed: the last number holds
+
+    def workers(self) -> int:
+        """“PDFs read at once”, as it is now (safe to call from a step's thread: pass the method itself to a step, it
+        reads it again as each PDF starts)."""
+        return self._workers_now
 
     def post(self, function: Callable[..., Any], *arguments: Any) -> None:
         """Asks the window's thread to call a function: the way a working thread touches a widget."""

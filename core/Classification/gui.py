@@ -230,8 +230,15 @@ class App:
         # of its own, classified with the others only when asked.
         from SelectingTopMaterial.loader import job_databases
         self._other_jobs = [] if sources else job_databases(PROJECT_ROOT)
+        # A setting changed while it classifies (the databases ticked, the folder, writing the class folders):
+        # classified again with it once that classification ends (LocalExtraction/gui/live.py).
+        from LocalExtraction.gui.live import RerunOnChange
+        self._classifying = False
+        self.live = RerunOnChange(root, lambda: self._classifying, self.classify,
+                                  say=lambda text: self.status.configure(text=text))
         self._build(list(sources) if sources else [*DEFAULT_SOURCES, *self._other_jobs], out_dir, write_files,
                     chosen=bool(sources))
+        self.live.watch(self.write_files, self.out.var)
         if start and any(var.get() for var in self.sources.values()):
             self.classify()
         elif start:  # a fresh project: nothing extracted yet, so nothing to tick
@@ -416,6 +423,7 @@ class App:
     def _add_source(self, folder: Path, ticked: bool) -> None:
         var = tk.BooleanVar(value=ticked)
         self.sources[folder] = var
+        self.live.watch(var)
         index = len(self.sources) - 1  # four to a line
         ttk.Checkbutton(self.sources_frame, text=_shown(folder), variable=var).grid(
             row=index // _PER_LINE, column=index % _PER_LINE, sticky="w", padx=4)
@@ -593,7 +601,7 @@ class App:
             return
         out_dir = _folder(self.out.get()) if self.write_files.get() else None
         check_dir = _folder(self.out.get())  # where the Materials Project check is: its families are used
-        self._busy = True
+        self._busy = self._classifying = True
         from LocalExtraction.gui import theme
         theme.mark(self.classify_button)  # stays blue while it runs
         self.classify_button.configure(state="disabled")
@@ -657,7 +665,7 @@ class App:
         except queue.Empty:
             self.root.after(100, self._poll)
             return
-        self._busy = False
+        self._busy = self._classifying = False
         if self.mp_window() is not None:  # the check said again for the families of this classification (merge)
             self.mp_window().refresh()
         self.progress.pack_forget()
@@ -669,6 +677,8 @@ class App:
         theme.unmark(self.classify_button)
         self.classify_button.configure(state="normal", style="Next.TButton")  # the one button stays the one to press
         self.delete_button.configure(state="normal")
+        if self.live.finished():  # a setting changed during it: classified again with the settings as they are now
+            return
         if result.error:
             self.status.configure(text=result.error)
             self.card.show(Outcome("Classification not done", FAILED, result.error, started=self._started))

@@ -134,6 +134,7 @@ class EvaluationDialog(Dialog):
         self.second: Optional[Path] = None  # the second annotator's copy (step 4)
         self._about_of: Optional[Path] = None  # the workbook whose seed and folder were last read back
         self._busy = False
+        self._step = ""  # the step under way: "make", "score" or "compare"
 
         # From the bottom up: the bottom row and the status line keep their room on any screen; above them, the
         # settings and the steps (scrolling when the window is short) and, below a line to drag, the text box.
@@ -221,6 +222,15 @@ class EvaluationDialog(Dialog):
                                         command=lambda: open_path(str(self.scores / "report.md")))
         self.report_button.pack(side="left", padx=6)
         self.rescore = tk.BooleanVar(value=False)
+        # A setting a step reads, changed while it runs: the step is made again with it once it ends
+        # (LocalExtraction/gui/live.py) — the papers drawn again, the scores computed again.
+        from LocalExtraction.gui.live import RerunOnChange
+        self.live = {
+            "make": RerunOnChange(self, lambda: self._busy and self._step == "make", lambda: self.make(again=True),
+                                  say=self.status.set),
+            "score": RerunOnChange(self, lambda: self._busy and self._step == "score", self.score, say=self.status.set)}
+        self.live["make"].watch(self.draw_from, self.seed, self.count)
+        self.live["score"].watch(self.draw_from, self.seed, self.rescore)
         ttk.Checkbutton(three, text="Score the values now in the folder drawn from (after the program changed and the "
                                     "papers were extracted again)", variable=self.rescore).pack(anchor="w", pady=(6, 0))
 
@@ -323,10 +333,12 @@ class EvaluationDialog(Dialog):
         theme.suggest(self.open_button, has_book and not has_report)
         theme.suggest(self.score_button, has_book and has_report)
 
-    def _in_background(self, what: str, work: Callable[[], object], done: Callable[[object], None]) -> None:
+    def _in_background(self, what: str, work: Callable[[], object], done: Callable[[object], None],
+                       step: str = "") -> None:
         """Runs `work` on its own thread (reading the databases and the bootstrap take seconds) and gives its
-        result to `done` on the window's thread; an error is shown, not raised."""
-        self._busy = True
+        result to `done` on the window's thread; an error is shown, not raised. `step`: which one ("make", "score"):
+        its settings changed meanwhile, it is made again with them instead of its result being shown."""
+        self._busy, self._step = True, step
         self.status.set(what + " …")
         self.configure(cursor="watch")
         self._refresh()
@@ -355,6 +367,9 @@ class EvaluationDialog(Dialog):
                 return
             self.configure(cursor="")
             self.status.set("")
+            if step in self.live and self.live[step].finished():  # its settings changed during it: made again
+                self._refresh()
+                return
             if "error" in box:
                 messagebox.showerror("Evaluate", str(box["error"]), parent=self)
             else:
@@ -398,7 +413,9 @@ class EvaluationDialog(Dialog):
         self.second_note.set(path.name)
         self._refresh()
 
-    def make(self) -> None:
+    def make(self, again: bool = False) -> None:
+        """`again`: made again because its settings changed while it ran — the file it just made is replaced without
+        asking (the earlier one is still kept next to it, with the date in its name)."""
         from .steps import keep_old, make_sheet
         try:
             count = int(self.count.get())
@@ -415,7 +432,7 @@ class EvaluationDialog(Dialog):
             messagebox.showerror("Evaluate", f"There is no database in {folder} yet: extract papers first.",
                                  parent=self)
             return
-        if workbook.exists():
+        if workbook.exists() and not again:
             if not messagebox.askyesno(
                     "Evaluate", f"{workbook.name} is already there, and it may hold your checks.\n\nMake a new one? "
                     "The old one is kept next to it, with the date in its name.", parent=self):
@@ -445,7 +462,7 @@ class EvaluationDialog(Dialog):
             lines.append("Next: open the Excel file and check the values (step 2).")
             self._write("Excel file made", "\n".join(lines))
 
-        self._in_background("Drawing the papers and writing the Excel file", work, done)
+        self._in_background("Drawing the papers and writing the Excel file", work, done, step="make")
 
     def score(self) -> None:
         from .steps import score_sheet
@@ -459,7 +476,8 @@ class EvaluationDialog(Dialog):
             remember_workbook(self._key, workbook)
             self._show_scores(result[0], result[2].warnings)
 
-        self._in_background("Computing the scores", lambda: score_sheet(workbook, scores, sources, seed=seed), done)
+        self._in_background("Computing the scores", lambda: score_sheet(workbook, scores, sources, seed=seed), done,
+                            step="score")
 
     def compare(self) -> None:
         from .steps import agree_sheets
