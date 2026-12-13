@@ -22,10 +22,18 @@ S2_URL = f"https://{S2}/graph/v1/paper/search"
 
 
 def _ask(home, interval, count, queue):
-    """One process of the program asking a host `count` times; the moments its requests leave."""
+    """One process of the program asking a host `count` times; the moment each request was given (its slot). The slot,
+    not the clock read after the sleep: a process woken late by a busy computer reads a later time, and the gap to the
+    next request looks shorter than the pace that was kept."""
     for _ in range(count):
-        ratelimit.wait_turn("test.example", time.sleep, interval, Path(home))
-        queue.put(time.time())
+        read = []
+
+        def clock():
+            read.append(time.time())
+            return read[-1]
+        wait = ratelimit.reserve("test.example", interval, Path(home), now=clock)
+        queue.put(read[-1] + wait)  # the moment taken: max(now, the next free one)
+        time.sleep(wait)
 
 
 class Home(unittest.TestCase):
@@ -67,7 +75,7 @@ class ReserveTests(Home):
         for worker in workers:
             worker.join(30)
         gaps = [b - a for a, b in zip(sent, sent[1:])]
-        self.assertGreaterEqual(min(gaps), interval - 0.02, gaps)
+        self.assertGreaterEqual(min(gaps), interval - 0.001, gaps)  # the file keeps the moments to the microsecond
 
 
 class ClientTests(Home):

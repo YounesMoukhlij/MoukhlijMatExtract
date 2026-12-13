@@ -145,3 +145,24 @@ if os.name == "nt":  # Windows: a window drawn fully transparent is skipped by â
         _tk.Tk.__init__ = _tk_started
     except ImportError:
         pass
+
+
+try:  # a computer with no screen (the Linux runners of GitHub): a test that opens a window is skipped, never failed
+    import tkinter as _tkinter
+
+    _tk_made = _tkinter.Tk.__init__
+
+    def _tk_or_skip(self, *args, **kwargs):
+        """Every test of a window says @skipUnless(has_screen()); one that forgets it would fail where there is no
+        screen ("no display name and no $DISPLAY"). That failure, and only that one, skips the test instead: any
+        other error of Tk is raised as before."""
+        try:
+            return _tk_made(self, *args, **kwargs)
+        except _tkinter.TclError as error:
+            if "no display name" in str(error) or "couldn't connect to display" in str(error):
+                pytest.skip(f"the window needs a screen ({error})")
+            raise
+
+    _tkinter.Tk.__init__ = _tk_or_skip
+except ImportError:
+    pass

@@ -11,6 +11,7 @@ import unittest
 from contextlib import redirect_stdout
 
 from mme_gui import commands, manual
+from LocalExtraction.tests.docs_here import needs_docs  # docs/ is kept out of git: checked where it is
 
 ROOT = manual.ROOT
 # The make target that runs each command, and the targets that may hold some of its options too.
@@ -68,6 +69,7 @@ class MakeCoversEveryOptionTests(unittest.TestCase):
 
 
 class ReferenceTests(unittest.TestCase):
+    @needs_docs
     def test_the_reference_names_every_command_and_every_option(self):
         text = (ROOT / "docs" / "COMMANDS.md").read_text(encoding="utf-8")
         for command in manual.COMMANDS:
@@ -108,6 +110,7 @@ class MmeTests(unittest.TestCase):
         self.assertEqual({name[len("mme-"):] for name in scripts if name != "mme"}, set(commands.PARTS))
 
 
+@needs_docs
 class ManualTests(unittest.TestCase):
     def test_every_make_target_the_manual_names_exists(self):
         text = (ROOT / "docs" / "MANUAL.md").read_text(encoding="utf-8")

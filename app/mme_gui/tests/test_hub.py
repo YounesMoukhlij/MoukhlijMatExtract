@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from LocalExtraction.tests import docs_here
 from LocalExtraction.tests.test_gui import has_screen
 from mme_gui import hub
 
@@ -46,7 +47,9 @@ class BannerTests(unittest.TestCase):
             opened = hub.print_live_banner(Path("/home/folder"), "9.9")
             hub.print_closed(opened - 3 * 3600 - 5 * 60)
         text = said.getvalue()
-        for words in ("MoukhlijMatExtract (MME) 9.9 · mme-gui", "● Running since", "/home/folder", "Keep this terminal open",
+        # The folder as this computer writes it (\\home\\folder on Windows).
+        for words in ("MoukhlijMatExtract (MME) 9.9 · mme-gui", "● Running since", str(Path("/home/folder")),
+                      "Keep this terminal open",
                       "Ctrl-C", "the window was closed (open 3 h 05 min)"):
             self.assertIn(words, text)
 
@@ -189,7 +192,8 @@ class FolderButtonTests(unittest.TestCase):
         told.assert_called_once()
         self.assertTrue((self.home / "LocalExtraction" / "papers").is_dir())
         self.assertTrue((self.home / "configs" / "garnet_nasicon.yaml").is_file())  # the job files with it
-        self.assertTrue((self.home / "docs" / "MANUAL.md").is_file())  # … and the documents
+        if docs_here.HERE:  # … and the documents (docs/ is kept out of git: none to copy without it)
+            self.assertTrue((self.home / "docs" / "MANUAL.md").is_file())
         self.assertTrue((self.home / "Classification" / "crystal_structure").is_dir())
         self.assertEqual(self.button(row).cget("text"), "Open the main results folder")
         with mock.patch("LocalExtraction.gui.widgets.open_path") as opened:
@@ -208,7 +212,8 @@ class FolderButtonTests(unittest.TestCase):
             hub._open(self.root, opened.append, what="Web scraping")
         self.assertEqual(len(opened), 1)
         self.assertTrue((self.home / "configs" / "garnet_nasicon.yaml").is_file())
-        self.assertTrue((self.home / "docs" / "MANUAL.md").is_file())
+        if docs_here.HERE:  # docs/ is kept out of git: no document to copy without it
+            self.assertTrue((self.home / "docs" / "MANUAL.md").is_file())
 
     def test_deleted_job_files_are_said_and_made_again_without_touching_the_edited_ones(self):
         import mme_home

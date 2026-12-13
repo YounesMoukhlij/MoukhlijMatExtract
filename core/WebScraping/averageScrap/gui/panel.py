@@ -163,7 +163,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.stop_event = runcontrol.RunControl()  # Stop, and Pause / Resume
         self._last_count = ""  # the last answer to "how many new DOIs?", offered again
         self._thread: Optional[threading.Thread] = None
-        self._working = False  # a step is under way (set by _run, cleared by the step when it ends)
+        # A step is under way: set by _run, cleared by _finished on the window's thread — after everything the step posted
+        # before it (its card, its table) is shown, so that "not running" means its results are on the screen.
+        self._working = False
         self._candidates: Dict[str, Candidate] = {}
         self._papers: List[PaperData] = []
         self._done = self._total = 0
@@ -622,8 +624,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self.load_job()
 
     def _job_saved(self, path: str) -> None:
-        relative = os.path.relpath(path)
-        self.job_file.set(relative if not relative.startswith("..") else path)
+        from LocalExtraction.gui.widgets import short_path
+        self.job_file.set(short_path(path))  # on another drive (Windows): as it is
         self.load_job()
 
     def _check(self) -> None:
@@ -807,7 +809,6 @@ class WebPanel(Pausable, ttk.LabelFrame):
                     except Exception:
                         papers = None
                 self._papers_read = None
-                self._working = False
                 self.app.post(self._finished, papers)
 
         self._working = True
@@ -818,6 +819,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self._buttons()
 
     def _finished(self, papers: Optional[List[Candidate]] = None) -> None:
+        self._working = False  # here, after what the step posted before (running(): its results are shown)
         if self.tracker is not None and self.tracker.ended is None:
             self.tracker.finish("failed" if getattr(self, "_step_failed", False) else
                                 "stopped" if self.stop_event.is_set() else "done")

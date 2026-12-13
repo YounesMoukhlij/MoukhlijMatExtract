@@ -197,6 +197,7 @@ class FormTests(Folder):
         self.assertEqual(window.heard, [self.path])
 
 
+@unittest.skipUnless(has_screen(), "the window needs a screen")
 class WebscrapingSettingsTests(Folder):
     """“Webscraping settings…” of the web window: the selection criterion (the relevance score) on or off."""
     setUp = FormTests.setUp
