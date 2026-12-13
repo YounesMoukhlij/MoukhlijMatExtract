@@ -17,7 +17,7 @@ import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from html.parser import HTMLParser
-from typing import List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 from urllib.parse import urljoin, urlsplit
 
 import requests
@@ -231,14 +231,19 @@ def _host(url: str) -> str:
 
 
 class Downloader:
-    def __init__(self, folder: str, client: PoliteClient, resolver: Resolver, max_mb: int = 60,
+    def __init__(self, folder: str, client: PoliteClient, resolver: Resolver, max_mb: "int | Callable[[], int]" = 60,
                  blocks: Optional[SiteBlocks] = None, elsewhere=None):
         self.folder, self.client, self.resolver = folder, client, resolver
         self.elsewhere = elsewhere  # what the other jobs of the main folder hold (elsewhere.Elsewhere), or None
-        self.max_bytes = max_mb * 1024 * 1024
+        # The largest PDF taken: a number, or a function read for each file (a setting changed during the download).
+        self._max_mb = max_mb
         self._disabled = set()
         self._lock = threading.Lock()
         self.blocks = blocks if blocks is not None else SiteBlocks()
+
+    @property
+    def max_bytes(self) -> int:
+        return int(self._max_mb() if callable(self._max_mb) else self._max_mb) * 1024 * 1024
 
     def _disable(self, service: str, reason: str) -> None:
         with self._lock:

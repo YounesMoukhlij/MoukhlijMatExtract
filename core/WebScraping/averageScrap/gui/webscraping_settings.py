@@ -48,7 +48,7 @@ class WebscrapingSettings(Dialog):
         super().__init__(parent, f"{TITLE} — {os.path.basename(path)}", "640x580")
         self.path, self._on_saved = path, on_saved
         WrapLabel(self.body, justify="left",
-                  text=f"Saved in {os.path.abspath(path)}. The next search and re-screen use them.").pack(fill="x")
+                  text=f"Saved in {os.path.abspath(path)}. A step under way follows them from its next checkpoint; the next search and re-screen use them too.").pack(fill="x")
 
         ttk.Label(self.body, text="Selection criterion", font=("TkDefaultFont", 12, "bold")).pack(
             anchor="w", pady=(14, 2))

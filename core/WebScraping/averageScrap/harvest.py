@@ -17,14 +17,14 @@ from typing import Callable, Dict, Iterator, List, Optional, Tuple
 import requests
 
 from LocalExtraction.exporter import read_table
-from LocalExtraction import runcontrol
+from LocalExtraction import livesettings, runcontrol
 from WebScraping.averageScrap import screening
 from WebScraping.averageScrap import abstracts, by_hand, download_log, learn, sources
 from WebScraping.averageScrap.elsevier import Elsevier
 from WebScraping.averageScrap.fetch import HAND_LIST, NOT_ENTITLED_MARK, Downloader, Outcome, SiteBlocks, _host
 from WebScraping.averageScrap.http import HttpError, PoliteClient
 from WebScraping.averageScrap.ids import arxiv_id, candidate_key, normalize_doi
-from WebScraping.averageScrap.job import KEY_SIGNUP, Job
+from WebScraping.averageScrap.job import KEY_SIGNUP, LIMITS, Job
 from WebScraping.averageScrap.ledger import (DOI_LIST, APPROVED, CLOSED, DOWNLOADED, EXTRACTED, FAILED, NEW, REJECTED,
                                              SCREENED, SEARCH_KEPT_DAYS, YES,
                                              Candidate, Ledger)
@@ -177,6 +177,11 @@ class Harvest:
         self.on_notice: Optional[Callable[[str], None]] = None
         self.elsevier = Elsevier.from_env() if "elsevier" in job.fetch.sources else None
         self.wiley = Wiley.from_env() if "wiley" in job.fetch.sources else None
+        self._resolver: Optional[Resolver] = None  # the resolver of the download under way (its sources follow)
+        self._pipeline = None  # the extraction under way (its wished properties follow)
+        # Told the settings that changed when the job file is saved during a step (follow): the window says it.
+        self.on_settings: Optional[Callable[[List[str]], None]] = None
+        self._searched: set = set()  # (source, query) handled by the keyword search of this run
         # What a site refused, checked again later; and the count of what was checked (watcher.py).
         self.watcher = Watcher(self.ledger, sleep=self.client.pause)
         # The steps of the search, as they begin (SEARCH_STEPS keys; None: the search is over): the window
@@ -190,6 +195,63 @@ class Harvest:
         self.on_progress: Callable[[str, int, int, str, int], None] = lambda *args: None
         self._keyword_tally: Optional[List[int]] = None  # [done, total, new] while the keywords are searched
         self._keys_refused: set = set()  # the search sources that refused their key this run (HTTP 401/403)
+
+    # ------------------------------------------------------------------
+    # Settings changed during a step (LocalExtraction/livesettings.py)
+    # ------------------------------------------------------------------
+    def apply_settings(self, new: Job) -> List[str]:
+        """The job's settings changed (its file saved again during a step): they are copied into the job this harvest
+        reads, so the step follows them from its next checkpoint — a keyword or a source taken away is not asked, one
+        added is asked, a filter turned off filters no more, the downloads at once and the largest PDF hold for the
+        next papers. What was done before stays. The folder of the PDFs is not changed during a step. Returns the
+        settings that changed."""
+        # The folder of the PDFs, and — while an extraction runs — its domain (one database holds one domain): kept as
+        # they are for the step, taken up by the next one.
+        extracting = getattr(self, "_pipeline", None) is not None
+        kept = ("fetch.folder",) + (("extract.domain",) if extracting else ())
+        if extracting and new.extract.domain != self.job.extract.domain:
+            logging.warning(f"The domain was changed to {new.extract.domain!r} during the extraction: one database holds "
+                            f"one domain, so this extraction stays {self.job.extract.domain!r}; the next one follows it.")
+            self._domain_later = new.extract.domain
+        changed = livesettings.update_in_place(self.job, new, keep=kept)
+        if not changed:
+            return changed
+        self._follow_sources()
+        logging.info(f"Settings changed during the step — followed from now on: {livesettings.said(changed)}.")
+        if getattr(self, "on_settings", None) is not None:
+            try:
+                self.on_settings(changed)
+            except Exception as error:  # what tells it must not stop the step
+                logging.debug(f"on_settings raised: {error}")
+        return changed
+
+    def follow(self, path: str, control: Optional[threading.Event],
+               adjust: Optional[Callable[[Job], None]] = None) -> Callable[[], None]:
+        """While the step that `control` controls runs, the job file at `path` is followed: saved again, its settings
+        hold for the step (apply_settings). `adjust(job)`: what the window sets on top of the file (its own ticks).
+        Returns the function that stops following it."""
+        from WebScraping.averageScrap.job import load_job
+        if not path or not isinstance(control, runcontrol.RunControl):
+            return lambda: None
+
+        def apply(new: Job) -> None:
+            if adjust is not None:
+                adjust(new)
+            self.apply_settings(new)
+        return control.watch(livesettings.FileWatch(path, load_job, apply, "settings of the job"))
+
+    def _follow_sources(self) -> None:
+        """The Elsevier and Wiley sources turned on or off: made, or let go (the download under way asks them, or not,
+        from its next paper)."""
+        on = self.job.fetch.sources
+        if ("elsevier" in on) != (self.elsevier is not None):
+            self.elsevier = Elsevier.from_env() if "elsevier" in on else None
+        if ("wiley" in on) != (self.wiley is not None):
+            self.wiley = Wiley.from_env() if "wiley" in on else None
+        if getattr(self, "_resolver", None) is not None:
+            self._resolver.elsevier, self._resolver.wiley = self.elsevier, self.wiley
+        if getattr(self, "_pipeline", None) is not None:
+            self._pipeline.set_options(self.job.extract.properties or None, self.job.extract.require_material)
 
     def _progress(self, phase: str, done: int, total: int, detail: str = "", new: int = 0) -> None:
         try:
@@ -379,6 +441,9 @@ class Harvest:
                 cited += self.ledger.add(candidate)
             for done, seed in enumerate(todo, 1):
                 runcontrol.check()  # between two papers: Pause holds here, Stop ends it
+                if not s.snowball:  # turned off during the snowballing: what it found is kept, the rest not asked
+                    logging.info("Snowballing turned off in the settings — the papers not yet snowballed are not asked.")
+                    break
                 for candidate in source.citing(seed, s.years, s.snowball_citing, s.include_preprints):
                     citing += self.ledger.add(candidate)
                 self.ledger.mark_searched(search(seed), s.snowball_citing)
@@ -399,29 +464,50 @@ class Harvest:
         # What waits from an earlier run and no longer belongs to the job is forgotten.
         self.watcher.forget(SEARCH, lambda row: row["item"] in s.queries and row["service"] in s.sources)
         added = 0
-        active = [(name, source) for name in s.sources for source in [self._source(name)] if source is not None]
-        total = len(active) * len(s.queries)
-        finished = {name: 0 if refresh else self._finished_in(name) for name, _ in active}
-        self._keyword_tally = [sum(finished.values()), total, 0]
+        made: Dict[str, object] = {}  # each source made once (one whose key is missing says so once)
+        self._searched = set()
+
+        def source_of(name: str):
+            if name not in made:
+                made[name] = self._source(name)
+            return made[name]
+
+        def total() -> int:  # read again as it goes: a keyword or a source added or taken away changes it
+            return sum(1 for name in s.sources if made.get(name, True) is not None) * len(s.queries)
+
+        def waiting(name: str) -> List[str]:
+            return [q for q in s.queries if (name, q) not in self._searched]
+
+        finished = 0 if refresh else sum(self._finished_in(name) for name in s.sources)
+        self._keyword_tally = [finished, total(), 0]
         if self._keyword_tally[0]:
-            logging.info(f"Search: {self._keyword_tally[0]:,} of the {total:,} searches were finished by an earlier run "
-                         "and are skipped; the others are asked now.")
-            self._progress("keywords", self._keyword_tally[0], total, "the searches an earlier run finished: skipped", 0)
+            logging.info(f"Search: {self._keyword_tally[0]:,} of the {total():,} searches were finished by an earlier "
+                         "run and are skipped; the others are asked now.")
+            self._progress("keywords", self._keyword_tally[0], total(), "the searches an earlier run finished: skipped", 0)
         try:
-            for name, source in active:
-                before = self._keyword_tally[0]
-                added += self._search_queries(source, name, s.queries, refresh)
-                # Every search of this source is handled now: asked, or (a source given up on) left for the watcher.
-                self._keyword_tally[0] = before + len(s.queries) - finished[name]
-                self._progress("keywords", self._keyword_tally[0], total, name, added)
+            # The sources and keywords are read again after each search: a source or a keyword added during the search
+            # is asked by it, one taken away is not asked any more.
+            while True:
+                runcontrol.check()
+                name = next((n for n in s.sources if waiting(n) and source_of(n) is not None), None)
+                if name is None:
+                    break
+                added += self._search_queries(source_of(name), name, lambda n=name: waiting(n), refresh,
+                                              still=lambda n=name: n in s.sources)
+                for query in waiting(name):  # not asked (given up on, key refused): handled for this run
+                    self._searched.add((name, query))
+                self._progress("keywords", min(self._keyword_tally[0], total()), total(), name, added)
             # Handled is not answered: a search refused, cut short or whose source refused the key is asked again next
             # run, so the next search starts from the answered ones — said now rather than discovered then.
-            unanswered = total - sum(self._finished_in(name) for name, _ in active)
-            if unanswered:
-                self._progress("keywords", total, total, f"{unanswered:,} not answered (refused, key refused or cut "
+            asked = [name for name in s.sources if made.get(name) is not None]
+            unanswered = total() - sum(self._finished_in(name) for name in asked)
+            if unanswered > 0:
+                self._progress("keywords", total(), total(), f"{unanswered:,} not answered (refused, key refused or cut "
                                "short) — asked again next run", added)
-                logging.info(f"Search: {total - unanswered:,} of the {total:,} searches answered (or given up); "
+                logging.info(f"Search: {total() - unanswered:,} of the {total():,} searches answered (or given up); "
                              f"{unanswered:,} were not answered and are asked again by the next search.")
+            else:
+                self._progress("keywords", total(), total(), "every search answered", added)
         finally:
             self._keyword_tally = None
         return added + self._recheck_searches(refresh)
@@ -449,7 +535,14 @@ class Harvest:
         s = self.job.search
         source = OpenAlex(self.client, self.job.email())
         added = 0
-        for number, query in enumerate(s.fulltext_queries, 1):
+        handled: set = set()
+        while True:  # the full-text searches read again after each one: added during the step, asked; taken away, not
+            runcontrol.check()
+            query = next((q for q in s.fulltext_queries if q not in handled), None)
+            if query is None:
+                break
+            handled.add(query)
+            number = len(handled)
             search = f"openalex_fulltext|{query.strip().lower()}|{s.years}|{s.include_preprints}|{s.fulltext_open_only}"
             when = None if refresh else self.ledger.searched(search, s.fulltext_max)
             if when:
@@ -481,7 +574,13 @@ class Harvest:
                     if found % 200 == 0:
                         runcontrol.check()  # Pause holds here, Stop ends it
                         self._progress("fulltext", found, max(total[0], found), label, added + new)
-                self.ledger.mark_searched(search, s.fulltext_max)
+                        if query not in s.fulltext_queries:  # taken off the job during it: asked no further
+                            logging.info(f"OpenAlex full text: {query!r} was taken off the settings — not asked further.")
+                            break
+                        if found >= s.fulltext_max:  # the most taken lowered during it
+                            break
+                else:
+                    self.ledger.mark_searched(search, s.fulltext_max)
             except (HttpError, requests.RequestException, ValueError) as error:
                 logging.warning(f"OpenAlex full text: the search for {query!r} stopped early: {error}. What it found "
                                 "is kept; it is asked again next time.")
@@ -502,15 +601,26 @@ class Harvest:
             return None
         return source
 
-    def _search_queries(self, source, name: str, queries: List[str], refresh: bool, later: bool = False,
-                        give_up_after: int = _RATE_LIMITED_IN_A_ROW) -> int:
+    def _search_queries(self, source, name: str, queries, refresh: bool, later: bool = False,
+                        give_up_after: int = _RATE_LIMITED_IN_A_ROW, still: Callable[[], bool] = lambda: True) -> int:
         """One source asked these queries. A source that refuses `give_up_after` in a row is not asked
         the rest: they go on the watch list unasked — each such push counts as a refusal, so a source out of its
-        quota run after run is given up too (watcher.MAX_TRIES)."""
+        quota run after run is given up too (watcher.MAX_TRIES). `queries`: a list, or a function giving the ones still
+        to ask (read again after each search, so that the keywords changed during the step hold); `still()`: False once
+        the source is taken off the job — it is asked no more."""
         added, refused, given_up = 0, 0, 0
-        for index, query in enumerate(queries):
+        done: set = set()
+        if not hasattr(self, "_searched"):  # a harvest made without __init__ (tests)
+            self._searched = set()
+        while True:
+            pending = [q for q in (queries() if callable(queries) else queries) if q not in done]
+            if not pending or not still():
+                break
+            query = pending[0]
+            done.add(query)
+            self._searched.add((name, query))
             if refused >= give_up_after:
-                rest = [q for q in queries[index:]
+                rest = [q for q in pending
                         if (refresh or not self.ledger.searched(self._search_key(name, q), self.job.search.max_per_query))
                         and (refresh or not self.watcher.given_up(SEARCH, q, name))]
                 dropped = sum(self.watcher.defer(SEARCH, q, name, "not asked: the source kept refusing") > MAX_WATCH_TRIES
@@ -603,6 +713,8 @@ class Harvest:
             by_source: Dict[str, List[str]] = {}
             for row in self.watcher.pending(SEARCH):
                 name = row["service"]
+                if name not in self.job.search.sources or row["item"] not in self.job.search.queries:
+                    continue  # taken off the job (during the step too): not asked again
                 if name not in made:
                     made[name] = self._source(name)
                 if made[name] is not None and name not in self._keys_refused:
@@ -613,7 +725,9 @@ class Harvest:
             self.watcher.wait(minutes, f"{waiting} search(es)", number)
             for name, queries in by_source.items():
                 if name not in self._keys_refused:
-                    added += self._search_queries(made[name], name, queries, refresh, later=True, give_up_after=2)
+                    added += self._search_queries(
+                        made[name], name, lambda q=queries: [x for x in q if x in self.job.search.queries], refresh,
+                        later=True, give_up_after=2, still=lambda n=name: n in self.job.search.sources)
         return added
 
     # ------------------------------------------------------------------
@@ -733,13 +847,14 @@ class Harvest:
         self.watcher.fetched(candidate.key, status, refused=False, later=later)
         return status
 
-    def fetch(self, limit: Optional[int] = None, stop_event: Optional[threading.Event] = None,
+    def fetch(self, limit: "Optional[int] | Callable[[], Optional[int]]" = None, stop_event: Optional[threading.Event] = None,
               progress_callback: Optional[Callable[[Candidate, Outcome, int, int], None]] = None) -> Dict[str, int]:
         """Takes the review list's decisions, then fetches every approved paper (and retries the ones
         that failed before, those the watcher was waiting for first). The papers a site refused are
         checked again in the watcher's rounds. Returns how the fetched papers ended — downloaded,
         closed (no legal copy), failed, waiting (still refused). `progress_callback` (optional) is
-        called after each paper as `callback(candidate, outcome, done, total)`."""
+        called after each paper as `callback(candidate, outcome, done, total)`. `limit`: the most papers downloaded, or
+        a function read as each paper starts (the window's “Download at most”, changed during the download)."""
         self.watcher.start(DOWNLOAD)
         self.run_id = datetime.now().strftime("%Y-%m-%d %H:%M:%S")  # the run each line of download_log.csv belongs to
         decided = self.ledger.apply_decisions(self.review_path)
@@ -758,7 +873,8 @@ class Harvest:
         retry = [c for c in self.ledger.all(FAILED) if c.attempts < MAX_ATTEMPTS]
         retry.sort(key=lambda c: c.key not in watched)  # what the watcher waits for goes first
         todo = self.ledger.all(APPROVED) + retry
-        if limit is not None:
+        cap = limit if callable(limit) else None
+        if limit is not None and cap is None:
             todo = todo[:limit]
         self.elsewhere = self._elsewhere(todo)
         self.email_problem = ""
@@ -775,7 +891,7 @@ class Harvest:
         tried = {c.key for c in todo}
         rounds = 0
         try:
-            self._fetch_batch(todo, stop_event, progress_callback)
+            self._fetch_batch(todo, stop_event, progress_callback, cap=cap)
             # The papers a busy service refused ("too many requests"): tried again at the end, after a pause that
             # grows round by round, one after another and spaced, at the pace the services asked for.
             for number, minutes in enumerate(ROUNDS_MINUTES, 1):
@@ -949,14 +1065,18 @@ class Harvest:
 
     def _fetch_batch(self, todo: List[Candidate], stop_event: Optional[threading.Event],
                      progress_callback: Optional[Callable[[Candidate, Outcome, int, int], None]],
-                     later: bool = False, spacing: float = 0.0) -> int:
+                     later: bool = False, spacing: float = 0.0,
+                     cap: Optional[Callable[[], Optional[int]]] = None) -> int:
         """Downloads these papers with a new resolver (a service left alone in an earlier round is asked again):
         in parallel, or — `spacing` given, for the papers tried again at the end — one after another, `spacing`
         seconds apart (a Pause holds the wait, a Stop ends it). Returns how many ended without a copy."""
+        # The sources, the largest PDF and the downloads at once are read for each paper: changed during the download,
+        # they hold for the next papers (the job's list itself is handed on, so a source ticked or not is followed).
         resolver = Resolver(self.client, self.job.fetch.sources, self.job.email(), self.elsevier, self.wiley)
+        self._resolver = resolver
         if self.blocks is None:
             self.blocks = SiteBlocks()
-        downloader = Downloader(self.folder, self.client, resolver, self.job.fetch.max_pdf_mb, blocks=self.blocks,
+        downloader = Downloader(self.folder, self.client, resolver, lambda: self.job.fetch.max_pdf_mb, blocks=self.blocks,
                                 elsewhere=getattr(self, "elsewhere", None))
         missed = 0
         try:  # Semantic Scholar asked about every paper at once (500 a request), not paper by paper
@@ -989,13 +1109,23 @@ class Harvest:
             logging.info(f"[{done}/{len(todo)}] {status}: {candidate.key} {detail}")
             if progress_callback is not None:
                 try:
-                    progress_callback(candidate, outcome, done, len(todo))
+                    most = cap() if cap is not None else None  # “Download at most” as it is now
+                    progress_callback(candidate, outcome, done, len(todo) if most is None else min(most, len(todo)))
                 except Exception as error:  # what shows the progress must not stop the run
                     logging.warning(f"progress_callback raised for {candidate.key}: {error}")
 
+        throttle = livesettings.Throttle(lambda: self.job.fetch.workers, wait=lambda: runcontrol.check(stop_event))
+        started, count_lock = [0], threading.Lock()
+
         def run(candidate: Candidate, resume: Optional[Outcome] = None) -> Optional[Outcome]:
+            if cap is not None and resume is None:  # “Download at most”, read as each paper starts
+                with count_lock:
+                    most = cap()
+                    if most is not None and started[0] >= most:
+                        return None  # over the most asked for now: left for the next download
+                    started[0] += 1
             try:
-                return runcontrol.task(stop_event, downloader.fetch, candidate,
+                return runcontrol.task(stop_event, livesettings.wrap(throttle, downloader.fetch), candidate,
                                        *([resume] if resume is not None else []))()
             except runcontrol.StepStopped:  # stopped while it was under way: tried again next run
                 raise
@@ -1047,7 +1177,8 @@ class Harvest:
                                      "goes on with them); the papers under way are filed as they end.")
                 return not stop_said
 
-            with ThreadPoolExecutor(max_workers=self.job.fetch.workers) as pool:
+            # As many threads as the most downloads at once allowed; the throttle lets `workers` of them work.
+            with ThreadPoolExecutor(max_workers=LIMITS["workers"][1]) as pool:
                 if drain({pool.submit(run, c): (c, None) for c in todo}) and later:
                     sites = Counter(_host(option.url) for _, outcome in later for option in outcome.later)
                     logging.info(f"{len(later)} paper(s) were left for the end of this batch: "
@@ -1062,6 +1193,7 @@ class Harvest:
                     done += 1
                     finish(candidate, outcome, done)
                 later.clear()
+        self._resolver = None
         self.email_problem = self.email_problem or resolver.email_problem
         self.down = getattr(self, "down", set()) | resolver.down
         return missed
@@ -1069,7 +1201,7 @@ class Harvest:
     # ------------------------------------------------------------------
     # 4. Extract
     # ------------------------------------------------------------------
-    def extract(self, max_workers: int = 4, stop_event: Optional[threading.Event] = None,
+    def extract(self, max_workers: "int | Callable[[], int]" = 4, stop_event: Optional[threading.Event] = None,
                 progress_callback: Optional[Callable] = None) -> int:
         """Runs the Project 1 pipeline over the fetched PDFs, with the metadata the sources gave."""
         from LocalExtraction.pipeline import NaLiXPipeline  # spaCy and the PDF models: loaded when needed, not
@@ -1078,7 +1210,14 @@ class Harvest:
             self.folder, self.output_dir, provenance=read_provenance(self.folder),
             properties=self.job.extract.properties or None, require_material=self.job.extract.require_material,
             origin="web", lookup=True, domain=self.job.extract.domain)
-        added = pipeline.execute(max_workers=max_workers, stop_event=stop_event, progress_callback=progress_callback)
+        self._pipeline = pipeline  # its properties follow the settings changed during the step (_follow_sources)
+        try:
+            added = pipeline.execute(max_workers=max_workers, stop_event=stop_event, progress_callback=progress_callback)
+        finally:
+            self._pipeline = None
+            later, self._domain_later = getattr(self, "_domain_later", None), None
+            if later is not None:  # changed during the extraction: the next step follows it
+                self.job.extract.domain = later
         self._mark_extracted()
         self.write_status()
         return added

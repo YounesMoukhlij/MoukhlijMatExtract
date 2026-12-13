@@ -73,6 +73,15 @@ def elements(text: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(symbols))
 
 
+
+def _stamp(path: Path) -> "tuple | None":
+    """When a file was last written, and its size (None: no file)."""
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    return info.st_mtime_ns, info.st_size
+
 class App:
     def __init__(self, root: tk.Tk, sources: Sequence[Path] | None = None, out_dir: Path | None = None,
                  criteria_path: str | None = None, quantity: str = "activation_energy"):
@@ -102,7 +111,16 @@ class App:
         # The databases of the other web jobs (WebScraping/web_output_<job>) are offered, not ticked: each is a
         # corpus of its own, ranked with the others only when asked.
         self._other_jobs = [] if sources else loader.job_databases(PROJECT_ROOT)
+        # An option changed while a ranking runs: ranked again with it once that ranking ends (LocalExtraction/gui/live.py).
+        from LocalExtraction.gui.live import RerunOnChange
+        self._last_write: bool | None = False
+        self.live = RerunOnChange(root, lambda: self._ranking, lambda: self.rank(write=self._last_write),
+                                  say=lambda text: self.summary.set(text))
         self._build(list(sources) if sources else known + self._other_jobs, out_dir, ticked_missing=bool(sources))
+        self.live.watch(*(getattr(self, name) for name in (
+            "rank_by_var", "policy_var", "origin_var", "attribution_var", "component_var", "elements_var",
+            "confidence_var", "by_phase_var", "top_var", "rejected_var", "domain_var", "kind_var", "flagged_var",
+            "verified_var", "stated_var", "family_var", "write_var", "out_var", "mp_var", "mp_key_var")))
         self.rank(write=False)  # what the folders hold, at once; the files are written on “Rank”
 
     # ------------------------------------------------------------------
@@ -500,6 +518,8 @@ class App:
         ttk.Label(self._sources_frame, textvariable=status, foreground="#8c8c8c").grid(row=row, column=1, sticky="w", padx=8)
         status.set(self._source_status(folder))
         self.sources.append((folder, ticked_var, status))
+        if hasattr(self, "live"):
+            self.live.watch(ticked_var)
 
     def _pick_source(self) -> None:
         chosen = filedialog.askdirectory(parent=self.root, title=f"A results folder (it holds {self.quantity.table})",
@@ -595,6 +615,10 @@ class App:
         if not ensure_home(self.root, "The ranking"):  # the main folder deleted meanwhile: made again, or nothing done
             return
         self._ranking = True
+        self._last_write = write
+        # The criteria file is a setting too: saved again while it ranks, ranked again with it (finish).
+        criteria_source = Path(self.criteria_path or criteria_file(self.quantity.key, self.domain_var.get()))
+        criteria_stamp = _stamp(criteria_source)
         self.root.configure(cursor="watch")
         self.rank_button.configure(state="disabled")
         steps: list = []  # (phase, done, total, what it does), said by the working thread
@@ -676,6 +700,10 @@ class App:
             self.root.configure(cursor="")
             self.rank_button.configure(state="normal")
             selections, written_by, problem, entries = done[0]
+            if criteria_stamp != _stamp(criteria_source):
+                self.live.pending = True  # the criteria file changed during it
+            if self.live.finished():  # an option changed during it: ranked again with the options as they are now
+                return
             if problem:
                 messagebox.showerror(NAME, problem, parent=self.root)
             self._mp_entries = entries

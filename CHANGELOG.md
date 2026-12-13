@@ -8,6 +8,24 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **Every setting holds for the step under way.** A setting changed while a step runs is no longer kept for the next
+  run: the step follows it.
+  - *Long steps follow it as they go.* 2 · Web scraping reads its job file again at each checkpoint of a search, a
+    download or an extraction (at most once a second): saved by “Search settings…” or “Webscraping settings…” (both
+    open during a step now), by hand or by another program, what changed holds from there on. A keyword or a source
+    taken away is not asked any more, one added is asked by the same search; snowballing or a full-text search turned
+    off stops; the selection criterion, the articles filter, the rejected and closed papers hold for the screening that
+    ends the search; the sources of copies, the largest PDF, the downloads at once and “Download at most” hold for the
+    next papers of the download; the wished properties hold for the next PDFs extracted. `mme-web` follows its job file
+    the same way. “After 2 · Search, download the papers proposed” and “then extract them” are read when the search or
+    the download ends. “PDFs read at once” holds for the next PDFs of an extraction under way (1 · Local and 2 · Web).
+    What was finished before the change stays as it was; a PDF being read or downloaded ends as it began. Two settings
+    wait for the next step: the folder of the PDFs, and the domain during an extraction (one database holds one domain);
+    the log says so.
+  - *Short steps are made again.* An option of 4 · Ranking (the criteria file included), the databases or the folder of
+    3 · Classification, or the folder, the seed, the number of papers or the re-scoring of the evaluation, changed while
+    that step runs: once it ends it is made again with the settings as they are, so what the window shows and writes
+    follows them.
 - **Web scraping: download the papers the screening rejected.** A new box in “Webscraping settings…”, “Download the
   papers the screening rejected” (`screen.approve_rejected` in the job file). On, every paper the screening left out
   and not downloaded yet is approved for download at the end of every search and when “3 · Download” starts, including
