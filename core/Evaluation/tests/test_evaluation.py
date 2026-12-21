@@ -81,9 +81,13 @@ class MatchingTests(unittest.TestCase):
 # ---- a small database whose right answers are known --------------------------------------------------
 
 def _write_database(folder: Path) -> None:
+    from LocalExtraction.fileurls import file_url
     folder.mkdir(parents=True)
+    (folder / "pdfs").mkdir()
+    for n in range(1, 5):  # the PDFs are on this computer: only such papers are drawn
+        (folder / "pdfs" / f"p{n}.pdf").write_bytes(b"%PDF-1.4 test")
     pd.DataFrame([{"paper_id": f"p{n}.pdf", "filename": f"p{n}.pdf", "title": f"Paper {n}", "doi": f"10.1/p{n}",
-                   "publication_year": "2024", "source_url": f"file:///papers/p{n}.pdf", "file_sha256": f"s{n}",
+                   "publication_year": "2024", "source_url": file_url(folder / "pdfs" / f"p{n}.pdf"), "file_sha256": f"s{n}",
                    "source_service": "unpaywall"}
                   for n in range(1, 5)]).to_csv(folder / "papers.csv", index=False)
     rows = [  # paper, material, value, component
@@ -155,6 +159,21 @@ class WorkbookAndScoreTests(unittest.TestCase):
         workbook = openpyxl.load_workbook(book)
         self.assertEqual(workbook["Papers"].max_row - 1, 2)
         self.assertEqual(workbook["Values"].max_row, 1)  # the header only: the missed values go in "Missed"
+
+    def test_deleted_papers_are_not_drawn_and_the_link_opens_the_local_pdf(self):
+        (self.db / "pdfs" / "p1.pdf").unlink()  # deleted to free the disk
+        book = self.base / "local.xlsx"
+        counts = sheet.make([self.db], book, count=10, seed=1, version="test")
+        self.assertEqual((counts["papers"], counts["deleted"]), (3, 1))
+        papers = openpyxl.load_workbook(book)["Papers"]
+        ids = [papers.cell(row=r, column=2).value for r in range(2, papers.max_row + 1)]
+        self.assertNotIn("p1.pdf", ids)
+        values = openpyxl.load_workbook(book)["Values"]
+        self.assertNotIn("p1.pdf", [values.cell(row=r, column=3).value for r in range(2, values.max_row + 1)])
+        for r in range(2, papers.max_row + 1):
+            link = papers.cell(row=r, column=6).hyperlink.target
+            self.assertTrue(link.startswith("file:///"))
+            self.assertTrue((self.db / "pdfs" / Path(link).name).is_file())
 
     def test_only_papers_with_a_legal_copy_are_drawn(self):
         papers = pd.read_csv(self.db / "papers.csv", dtype=str, keep_default_na=False)

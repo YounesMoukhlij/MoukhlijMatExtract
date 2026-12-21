@@ -172,6 +172,8 @@ def run_sheet(args) -> int:
           f"  Next: open it, read its Guide sheet, annotate, then: {command_name('mme-eval', NAME)} score")
     if counts.get("left_out"):
         print(f"  {counts['left_out']} paper(s) with no record of a legal copy were not drawn (--all-papers draws them).")
+    if counts.get("deleted"):
+        print(f"  {counts['deleted']} paper(s) whose PDF is no longer on this computer were not drawn.")
     if counts["papers"] < args.papers:
         print(f"  (only {counts['papers']} papers to draw from)")
     return 0

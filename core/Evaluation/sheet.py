@@ -6,6 +6,7 @@ for the values the program missed. The reference ("gold") values come from it; s
 from __future__ import annotations
 
 import hashlib
+import os
 import random
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -13,6 +14,8 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence
 
 import pandas as pd
+
+from LocalExtraction.fileurls import file_url, path_from_url
 
 from .about import COMPONENTS, ERROR_TYPES, ORIGINS, PROPERTIES, VERDICTS
 
@@ -34,7 +37,7 @@ MISSED_COLUMNS = ["paper_id", "property", "material", "value", "unit", "componen
 GUIDE = """How to annotate — read this once
 Goal: a reference set to measure how accurately MoukhlijMatExtract extracts values. Work paper by paper.
 
-1. Papers sheet: open the paper (pdf column; else the DOI). Read the whole paper, tables and figures' captions included.
+1. Papers sheet: open the paper (pdf column: the PDF on this computer). Read the whole paper, tables and figures' captions included.
 2. Values sheet: for every row of that paper, set "verdict":
    • correct — a value the paper reports for that material, and every shown field (material, value, unit, component,
      origin) is right.
@@ -124,8 +127,39 @@ def sample_papers(databases: Sequence[Database], count: int, seed: int) -> pd.Da
 
 
 def _pdf_link(row) -> str:
-    url = str(row.get("source_url", "") or "")
-    return url if url.startswith(("file:", "http")) else ""
+    """The link of the paper's PDF on this computer ("" when the paper has none): Excel opens the file itself."""
+    path = str(row.get("pdf_path", "") or "")
+    return file_url(path) if path else ""
+
+
+def _local_pdf(folder: Path, row) -> str:
+    """Where the PDF of a paper is on this computer now, "" when it was deleted (or never was here). Looked for where
+    the extraction recorded it (the status file of the folder), in the place papers.csv says it was read from, then
+    in the folder's own `papers` of the same name."""
+    from LocalExtraction import filestatus
+    name = str(row.get("filename", "") or "")
+    candidates = []
+    for line in filestatus.read(str(folder)):
+        if line.get("file") == name or (row.get("paper_id") and line.get("paper_id") == row.get("paper_id")):
+            candidates.append(line.get("path") or "")
+    candidates.append(path_from_url(str(row.get("source_url", "") or "")))
+    return next((os.path.abspath(c) for c in candidates if c and os.path.isfile(c)), "")
+
+
+def _only_with_pdf(databases: Sequence["Database"]) -> int:
+    """Keeps in each database only the papers whose PDF is still on this computer — a deleted PDF cannot be read by
+    the annotator, so its paper is not drawn; returns how many were left out. Each kept paper gets `pdf_path`."""
+    left_out = 0
+    for db in databases:
+        if db.papers.empty:
+            continue
+        paths = [_local_pdf(db.folder, row) for _, row in db.papers.iterrows()]
+        keep = pd.Series([bool(p) for p in paths], index=db.papers.index)
+        left_out += int((~keep).sum())
+        db.papers = db.papers.assign(pdf_path=paths)[keep].reset_index(drop=True)
+        if len(db.values):
+            db.values = db.values[db.values["paper_id"].isin(set(db.papers["paper_id"]))].reset_index(drop=True)
+    return left_out
 
 
 def build(databases: Sequence[Database], count: int, seed: int) -> Dict[str, pd.DataFrame]:
@@ -308,6 +342,7 @@ def make(sources: Sequence[Path], out: Path, count: int, seed: int, version: str
     databases = [read_database(Path(s)) for s in sources if Path(s).is_dir()]
     papers_in_all = sum(len(db.papers) for db in databases)
     left_out = _legal_only(databases, log) if legal_only else 0
+    deleted = _only_with_pdf(databases)
     sheets = build(databases, count, seed)
     about = {
         "made": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
@@ -317,6 +352,7 @@ def make(sources: Sequence[Path], out: Path, count: int, seed: int, version: str
         "papers in the databases": str(papers_in_all),
         "papers drawn from": ("only those with a legal copy recorded (or the authors' own): "
                               f"{papers_in_all - left_out} of {papers_in_all}") if legal_only else "every paper",
+        "papers without their PDF here (not drawn)": str(deleted),
         "papers drawn": str(len(sheets["papers"])),
         "seed": str(seed),
         "values to check": str(len(sheets["values"])),
@@ -325,4 +361,4 @@ def make(sources: Sequence[Path], out: Path, count: int, seed: int, version: str
     write(out, sheets, about)
     return {"papers": len(sheets["papers"]), "values": len(sheets["values"]),
             "without_values": int((sheets["papers"]["values_extracted"] == 0).sum()) if len(sheets["papers"]) else 0,
-            "left_out": left_out}
+            "left_out": left_out, "deleted": deleted}
