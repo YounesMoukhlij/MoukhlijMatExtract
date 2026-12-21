@@ -24,7 +24,7 @@ DESCRIPTION = (
 REPOSITORY = "https://github.com/YounesMoukhlij/MoukhlijMatExtract"
 # The project's website: how to use the program, step by step, and an overview of the project. Every window links to
 # it (its footer); the main window announces it when it opens.
-WEBSITE = "https://moukhlijmatextract.vercel.app"
+WEBSITE = "https://younesmoukhlij.github.io/MoukhlijMatExtractWebSite"
 CONTACT_EMAIL = "younes.moukhlij@usms.ac.ma"
 LICENSE_NAME = "GNU AGPL-3.0-or-later"
 ABOUT_PROJECT = (

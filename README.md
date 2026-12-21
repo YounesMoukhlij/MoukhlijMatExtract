@@ -9,7 +9,7 @@
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20|%20Linux%20|%20Windows-lightgrey)](https://pypi.org/project/moukhlijmatextract/)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://github.com/YounesMoukhlij/MoukhlijMatExtract/blob/main/LICENSE)
 
-**Step-by-step guide:** [moukhlijmatextract.vercel.app](https://moukhlijmatextract.vercel.app)
+**Step-by-step guide:** [younesmoukhlij.github.io/MoukhlijMatExtractWebSite](https://younesmoukhlij.github.io/MoukhlijMatExtractWebSite)
 
 ---
 
@@ -161,7 +161,7 @@ Each database comes as CSV, Excel and JSON. Every column is explained in its `da
 
 - **In the program:** the **☰ Manual** button lists every command with every option. **⇄ Flow** shows the whole
   process and where you are.
-- **Online:** the step-by-step guide at [moukhlijmatextract.vercel.app](https://moukhlijmatextract.vercel.app).
+- **Online:** the step-by-step guide at [younesmoukhlij.github.io/MoukhlijMatExtractWebSite](https://younesmoukhlij.github.io/MoukhlijMatExtractWebSite).
 - **A problem or a question:** open an [issue on GitHub](https://github.com/YounesMoukhlij/MoukhlijMatExtract/issues),
   or write to [younes.moukhlij@usms.ac.ma](mailto:younes.moukhlij@usms.ac.ma).
 

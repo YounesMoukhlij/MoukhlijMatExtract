@@ -335,6 +335,10 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Changed
 
+- **The website moved** to
+  [younesmoukhlij.github.io/MoukhlijMatExtractWebSite](https://younesmoukhlij.github.io/MoukhlijMatExtractWebSite).
+  The windows, the README and `pyproject.toml` point to it.
+
 - **The order of the parts: 3 · Classification, 4 · Ranking, 5 · ML datasets.** The classification comes before the
   ranking and the ML datasets, since both take its families. The main window, the process diagram, the guide, the
   manual, `make help` and the labels of every window follow the new order.

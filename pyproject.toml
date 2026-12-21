@@ -52,7 +52,7 @@ dependencies = [
 dev = ["pytest"]
 
 [project.urls]
-Website = "https://moukhlijmatextract.vercel.app"
+Website = "https://younesmoukhlij.github.io/MoukhlijMatExtractWebSite"
 Homepage = "https://github.com/YounesMoukhlij/MoukhlijMatExtract"
 Repository = "https://github.com/YounesMoukhlij/MoukhlijMatExtract"
 Documentation = "https://github.com/YounesMoukhlij/MoukhlijMatExtract/blob/main/docs/MANUAL.md"
