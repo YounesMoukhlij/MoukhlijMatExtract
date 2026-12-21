@@ -23,8 +23,9 @@ from .scope import DOMAINS, ELECTROLYTE, material_scope
 from .species import mobile_species, paper_ion, plausibility
 from .study import technique
 
-# Characters XML (and therefore .xlsx) cannot store.
-_ILLEGAL_XML_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+# Characters XML (and therefore .xlsx) cannot store: the control characters, the lone surrogates and the two
+# non-characters U+FFFE / U+FFFF (PDF text sometimes holds them; openpyxl's own filter misses them, lxml refuses them).
+_ILLEGAL_XML_CHARS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 # Paper-level (not tied to a single material) categorized property dicts on PaperData.
 # Records kept next to the database, not tables of it (filestatus.RECORDS): what came of each PDF, and its history.
@@ -877,7 +878,7 @@ class StrictExporter:
                 except UnreadableTable as error:
                     logging.warning(f"The workbook has no {name} sheet: {error}")
                     continue
-                table = self._strict_none(table)
+                table = self._for_workbook(self._strict_none(table))
                 too_long = table.apply(lambda col: col.map(lambda v: isinstance(v, str) and len(v) > _EXCEL_CELL_LIMIT))
                 if too_long.values.any():
                     logging.info(f"{int(too_long.values.sum())} cell(s) of the {name} sheet hold more text than a "
@@ -886,7 +887,7 @@ class StrictExporter:
                         lambda v: v[:_EXCEL_CELL_LIMIT - 1] + "…" if isinstance(v, str) and len(v) > _EXCEL_CELL_LIMIT else v))
                 table.to_excel(writer, sheet_name=name[:31], index=False)
             from .schema import rows
-            pd.DataFrame(rows()).to_excel(writer, sheet_name="data_dictionary", index=False)
+            self._for_workbook(pd.DataFrame(rows())).to_excel(writer, sheet_name="data_dictionary", index=False)
 
     # ------------------------------------------------------------------
     # Helpers
@@ -918,6 +919,12 @@ class StrictExporter:
                 new_df[column] = ADDED_BY_HAND
         columns = list(new_df.columns)
         return cls._strict_none(pd.concat([old[columns], new_df[columns]], ignore_index=True))
+
+    @staticmethod
+    def _for_workbook(df: pd.DataFrame) -> pd.DataFrame:
+        """The frame with no character a workbook cannot store, in the column names as well as the cells."""
+        df = df.rename(columns=lambda c: _ILLEGAL_XML_CHARS.sub("", c) if isinstance(c, str) else c)
+        return df.apply(lambda col: col.map(lambda v: _ILLEGAL_XML_CHARS.sub("", v) if isinstance(v, str) else v))
 
     @staticmethod
     def _strict_none(df: pd.DataFrame) -> pd.DataFrame:

@@ -479,7 +479,11 @@ class NaLiXPipeline:
         if rebuilt_from and not stopped:
             added += self._bring_back(rebuilt_from, excel=False)
         if added:
-            exporter.export_excel()
+            try:  # the workbook is a copy of the CSV files: failing to build it must not undo the rest of the run
+                exporter.export_excel()
+            except Exception as error:
+                logging.warning(f"database.xlsx could not be built ({type(error).__name__}: {error}); the CSV files "
+                                "and database.json hold every paper.")
             logging.info(f"Successfully added {added} new papers to the database.")
         self._save_status(status)
         try:  # what this run did, with what — appended to <output>/run_manifest.json
