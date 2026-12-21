@@ -770,6 +770,14 @@ class ExportTests(unittest.TestCase):
         self.assertEqual((len(sheet.caption[0]), sheet.caption[0][-1]), (32767, "…"))
         self.assertEqual(self.table("tables").caption[0], long_caption)
 
+    def test_characters_a_workbook_cannot_store_do_not_stop_it_being_built(self):
+        StrictExporter(self.folder).export([self.paper("Li6PS5Cl has an ionic conductivity of 3 mS/cm.")], excel=False)
+        pd.DataFrame([{"paper_id": "paper.pdf", "bad\ufffe header": "a\ufffeb\uffffc\x0bde", "caption": "ok"}]).to_csv(
+            os.path.join(self.folder, "tables.csv"), index=False, encoding="utf-8-sig")
+        StrictExporter(self.folder).export_excel()
+        sheet = pd.read_excel(os.path.join(self.folder, "database.xlsx"), sheet_name="tables", dtype=str, keep_default_na=False)
+        self.assertEqual(sheet.iloc[0]["bad header"], "abcde")
+
     def test_an_older_database_is_not_mixed_with_the_new_columns(self):
         self.assertFalse(StrictExporter.is_outdated(self.folder))
         pd.DataFrame([{"paper_id": "a.pdf", "filename": "a.pdf", "title": "An older one"}]).to_csv(
