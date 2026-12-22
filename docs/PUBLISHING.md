@@ -53,8 +53,7 @@ HOME=/tmp/mme-home /tmp/mme-check/bin/mme-local extract -i "$PWD/resources/examp
 ```
 
 `HOME=/tmp/mme-home` keeps the check away from your own `~/MoukhlijMatExtract`. The extraction must give the 11
-values of `resources/examples/expected_values.csv`. `scripts/audit/clean_install.sh` in the audit folder does all of this for
-several Python versions.
+values of `resources/examples/expected_values.csv`.
 
 ## 3 · TestPyPI
 
@@ -116,6 +115,6 @@ From then on, pushing a tag `vX.Y.Z`:
 
 | Choice | Now | Suggested | Why |
 |---|---|---|---|
-| Development status | `5 - Production/Stable` | `4 - Beta` | the measured precision of the extraction (§ 2 of LIMITATIONS) is below what "stable" suggests to a reader of PyPI |
+| Development status | `4 - Beta` | keep until the precision is measured | "stable" would promise more than the measurements of LIMITATIONS § 2 show |
 | Upper bounds on dependencies | none | keep none, but test `requirements.lock` and the newest versions in CI | upper bounds break installs next to other packages; a lock file records what the results were made with |
 | Optional parts | everything installed | keep as is | the OCR (`pytesseract`, `opencv`) and the windows are part of normal use; splitting them out would need the code to run without them first |

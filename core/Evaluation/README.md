@@ -1,8 +1,8 @@
 # Evaluation — how accurate is the extraction?
 
 `mme-eval` (or `python -m Evaluation`) measures how accurately MoukhlijMatExtract extracts **activation
-energies, ionic and electronic conductivities and diffusion coefficients**, against values checked by a
-person. It reads the databases of parts 1 and 2 and writes into `~/MoukhlijMatExtract/Evaluation/`.
+energies, ionic and electronic conductivities and diffusion coefficients**, and every other property chosen in
+the extraction settings, against values checked by a person. It reads the databases of parts 1 and 2 and writes into `~/MoukhlijMatExtract/Evaluation/`.
 
 | Input | Output |
 |---|---|
@@ -83,7 +83,7 @@ The values the workbook was made from are scored straight from your marks, for e
   values involved (extracted, true, or both), the share the program got right;
 - each with a **95 % bootstrap interval** (2,000 resamplings of the papers);
 - precision, recall and F1 **field by field** (number, material, component, origin, and kind, attribution or
-  ion), from the `true_` columns filled on the rows marked `partly`;
+  ion or temperature), from the `true_` columns filled on the rows marked `partly`;
 - precision by where the value was read (text or table), and the errors the annotators named;
 - `errors.csv`: every false positive and false negative, with its paper, title and sentence.
 
@@ -178,6 +178,17 @@ mme-eval reference --no-fetch --predictions cde_reference.csv
 It is slow: its BERT model takes about 5 s per paragraph on a laptop CPU (10–30 minutes a paper) and about
 3 GB of memory per process. Two papers are read at a time by default (`--jobs`); a paper that takes more than
 an hour (`--timeout`) is stopped and reported.
+
+## 8 · Benchmark and gold standard
+
+```bash
+mme-eval benchmark --tool ChemDataExtractor=cde.csv    # against a keyword baseline and other tools
+mme-eval gold --second Evaluation/annotation_B.xlsx    # the annotated papers as a public dataset (Zenodo-ready)
+```
+
+`benchmark` scores MoukhlijMatExtract, a keyword baseline and each tool given on the annotated papers
+(`Evaluation/benchmark/`). `gold` packages the reference values into `Evaluation/gold_standard/<name>/`, with the
+agreement of the two annotators when a second workbook is given. `--help` lists the options of each.
 
 ## make
 

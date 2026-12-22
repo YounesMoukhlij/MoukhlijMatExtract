@@ -63,10 +63,10 @@ class Item:
 
 
 # The fields a marked value is also scored in, one by one. Each of the first four has its true_ columns in the Values
-# sheet; "other" is what has none (the kind of energy, this work or cited, the ion): partly, with no true_ column filled.
+# sheet; "other" is what has none (the kind of energy, this work or cited, the ion, the temperature): partly, with no true_ column filled.
 FIELDS = ("number", "material", "component", "origin", "other")
 FIELD_WORDS = {"number": "number (value and unit)", "material": "material", "component": "component",
-               "origin": "origin", "other": "kind, attribution, ion"}
+               "origin": "origin", "other": "kind, attribution, ion, temperature"}
 _TRUE_COLUMNS = {"number": ("true_value", "true_unit"), "material": ("true_material",),
                  "component": ("true_component",), "origin": ("true_origin",)}
 
@@ -435,7 +435,7 @@ def _interval(per_paper: Dict[str, Dict[str, Tuple[int, int, int]]], level: str,
 
 
 MARKS_NOTE = ("from the annotator's marks: TP = extracted values marked correct (every field right: number, material, "
-              "component, origin, kind, attribution, ion); FP = extracted values marked partly or wrong; FN = values of "
+              "component, origin, kind, attribution, ion, temperature); FP = extracted values marked partly or wrong; FN = values of "
               "the papers the program did not get right (marked partly, or missed). Precision = TP/(TP+FP), recall = "
               "TP/(TP+FN), F1 = 2PR/(P+R), accuracy (Jaccard index) = TP/(TP+FP+FN)")
 MARK_SCORES = ("precision", "recall", "f1", "accuracy")
@@ -633,7 +633,7 @@ def report_text(metrics: Dict, annotation: Annotation, extracted_label: str, abo
                          f"{s['missed']} | " + " | ".join(f"{_pct(s[k])}{_ci(s['ci95'][k])}" for k in MARK_SCORES) + " |")
         lines += ["", "## Scores field by field", "",
                   "A value counts here when that one field of it is right: a value marked partly is wrong in the fields "
-                  "whose true_ column is filled (none filled: kind, attribution or ion); a value marked wrong, in all.",
+                  "whose true_ column is filled (none filled: kind, attribution, ion or temperature); a value marked wrong, in all.",
                   "", "| Property | Field | Precision | Recall | F1 |", "|---|---|---|---|---|"]
         for scope, s in marks.items():
             name = "**All**" if scope == "all" else scope.replace("_", " ")

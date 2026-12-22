@@ -55,7 +55,7 @@ It covers three domains, each with its own search and its own database:
 | 1 · Local extraction | `mme-local` | your PDFs | a database |
 | 2 · Web scraping | `mme-dois`, `mme-web` | keywords and DOIs | legal open-access PDFs, then a database |
 | 3 · Classification | `mme-classify` | one or more databases | every material with its crystal family and chemical family, sorted by both |
-| 4 · Ranking | `mme-rank` | one or more databases, and the families of part 3 | materials ranked by activation energy, with an HTML report |
+| 4 · Ranking | `mme-rank` | one or more databases, and the families of part 3 | materials ranked by activation energy or room-temperature ionic conductivity, with an HTML report |
 | 5 · ML datasets | `mme-ml-export` | a class of part 3, or a database with the families of part 3 | one dataset for machine learning in `Ready for ML/` |
 | Evaluation | `mme-eval` | a database and a person's checks | precision, recall, F1 with intervals; recall against curated databases |
 
@@ -94,7 +94,7 @@ make install-locked     # instead: the exact versions of requirements.lock, to r
 ```bash
 mme --version           # MoukhlijMatExtract <version> (mme)
 mme help                # every command at a glance
-make test               # source code only: the whole test suite (about 3 minutes)
+make test               # source code only: the whole test suite (several minutes)
 make demo               # two open-access example papers through every part -> resources/examples/output/
 ```
 
@@ -257,8 +257,7 @@ mme-local --rebuild                                # extract every PDF again
 mme-local gui                                      # the same, in a window
 ```
 
-Paywalled papers your institution gives you access to are read this way. They are released as your own copies
-(§ 10).
+Paywalled papers your institution gives you access to are read this way. They count as your own copies (§ 10).
 
 ### 6.2 · Papers from the web — `mme-dois` and `mme-web`
 
@@ -333,6 +332,7 @@ review does:
 
 ```bash
 mme-rank                                              # every database found, every component apart
+mme-rank --rank-by ionic-conductivity                 # by ionic conductivity at room temperature
 mme-rank --kind arrhenius                             # one kind of energy only (§ 7)
 mme-rank --origin experimental --attribution this-work   # measured values, from the papers' own work
 mme-rank --component bulk --element Na --top 20
@@ -500,10 +500,13 @@ Extracted values must be checked before they support a conclusion. The measured 
 ```bash
 mme-eval sheet --papers 60              # papers drawn at random -> Evaluation/annotation.xlsx (a Guide sheet inside)
 #   a person marks each value correct / partly / wrong, and adds the values missed
-mme-eval score                          # precision, recall, F1 with 95 % intervals -> Evaluation/scores/report.md
+mme-eval score                          # precision, recall, F1, accuracy, and field by field, with 95 % intervals
+#                                         -> Evaluation/scores/report.md
 mme-eval agree a.xlsx b.xlsx            # two annotators: Cohen's kappa and F1 between them
 mme-eval reference                      # recall against the curated OBELiX and Liverpool databases
 mme-eval score --predictions other.csv  # another tool scored on the same papers, side by side
+mme-eval benchmark                      # against a keyword baseline (and other tools: --tool NAME=CSV)
+mme-eval gold                           # the annotated papers as a public dataset
 ```
 
 **Your database against the curated ones** (`mme-eval reference --against WebScraping/web_output_garnet`):
@@ -543,8 +546,8 @@ Everything needed to reproduce a database or a ranking is recorded:
 
 ```bash
 pip install moukhlijmatextract==<the version in its run manifest>
-mme-local --input <the released PDFs> --output LocalExtraction/reproduced --offline --domain <its domain>
-# compare activation_energy.csv etc. with the released ones (same values; rows may be in another order)
+mme-local --input <the PDFs of the publication> --output LocalExtraction/reproduced --offline --domain <its domain>
+# compare activation_energy.csv etc. with the published ones (same values; rows may be in another order)
 mme-rank --source LocalExtraction/reproduced --domain <its domain> <the filters of the publication>
 ```
 
@@ -575,8 +578,9 @@ mme-rank --source LocalExtraction/reproduced --domain <its domain> <the filters 
 - **Safety:** the ledgers are read, never changed.
 
 **What is evaluated:**
-- The papers to annotate are drawn only among the web papers whose legal source is recorded, and your own PDFs.
-- A paper with no such record, or recorded as coming from a shadow library, is never drawn.
+- By default the papers to annotate are drawn only among the web papers whose legal source is recorded, and your own
+  PDFs: a paper with no such record, or recorded as coming from a shadow library, is not drawn (`--all-papers` draws
+  from every paper).
 
 ---
 
@@ -589,10 +593,10 @@ mme-rank --source LocalExtraction/reproduced --domain <its domain> <the filters 
 | `mme-local` | read your PDFs into a database | `make local`, `local-gui`, `local-rebuild`, `local-cathode`, `local-anode` |
 | `mme-dois` | collect the DOIs of the job's keywords | `make doi` |
 | `mme-web` | search, review, download, extract | `make web`, `web-check`, `web-fetch`, `web-extract`, `web-dois`, `web-gui`, `web-cathode`, `web-anode` |
-| `mme-rank` | rank by activation energy | `make rank`, `rank-gui`, `rank-cathode`, `rank-anode` |
+| `mme-rank` | rank by activation energy or ionic conductivity | `make rank`, `rank-gui`, `rank-cathode`, `rank-anode` |
 | `mme-classify` | sort by crystal-structure type and family | `make classify`, `classify-gui` |
 | `mme-ml-export` | a dataset for machine learning, into `Ready for ML/` | `make ml-export`, `ml-gui` |
-| `mme-eval` | `sheet`, `score`, `agree`, `reference` | `make eval-sheet`, `eval-score`, `eval-agree`, `eval-reference` |
+| `mme-eval` | `sheet`, `score`, `agree`, `benchmark`, `gold`, `reference` | `make eval-sheet`, `eval-score`, `eval-agree`, `eval-reference` |
 | (source folder) | install, tests, docs | `make install`, `install-locked`, `lock`, `test`, `demo`, `dictionary`, `commands`, `clean`, `version` |
 
 Every option of each: [COMMANDS.md](COMMANDS.md).

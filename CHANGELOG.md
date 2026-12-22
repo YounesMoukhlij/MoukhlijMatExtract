@@ -6,6 +6,14 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ## [Unreleased] — after 1.1.0
 
+### Evaluation and documents (December 2026)
+- `mme-eval score` also gives precision, recall and F1 field by field; `mme-eval agree`, Cohen's kappa field by field.
+- The documents say what the program does: bootstrap intervals only, no calibration scores, the current commands,
+  setup steps and download sources, the measured precision, and an evaluation protocol that can be followed.
+- `scripts/families/make_family_jobs.py` writes the family job files as they are (their own full-text searches and
+  every download source) instead of overwriting them with older settings.
+- Development status: Beta.
+
 ### Added
 
 - **Every setting holds for the step under way.** A setting changed while a step runs is no longer kept for the next

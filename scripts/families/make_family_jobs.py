@@ -649,6 +649,32 @@ GARNET_EXCLUDE = ["metamorphic", "eclogite", "granulite", "geothermobarometry", 
                   "luminescence", "scintillator"]
 
 
+# The material each family's full-text searches name: every paper whose full text holds "activation energy" or
+# "Arrhenius", one of these words and "ionic conductivity".
+FULLTEXT_TERMS = {
+    "antiperovskite": ["antiperovskite"],
+    "argyrodite": ["argyrodite"],
+    "beta_alumina": ["beta-alumina", "β-alumina"],
+    "complex_hydride": ["complex hydride", "borohydride", "closo-borate"],
+    "fluoride": ["fluoride-ion conductor", "fluoride ion conductor"],
+    "garnet": ["garnet"],
+    "halide": ["halide solid electrolyte", "chloride solid electrolyte"],
+    "hybrid": ["composite polymer electrolyte", "composite solid electrolyte"],
+    "lgps": ["Li10GeP2S12", "LGPS"],
+    "lipon": ["LiPON"],
+    "lisicon": ["LISICON"],
+    "mixed_anion": ["mixed-anion", "oxysulfide"],
+    "multivalent": ["magnesium ion conductor", "magnesium solid electrolyte"],
+    "nasicon": ["NASICON"],
+    "nitride": ["lithium nitride", "nitridophosphate"],
+    "oxide_chemistry": ["lithium niobate", "lithium borate"],
+    "oxide_structure": ["spinel", "pyrochlore"],
+    "perovskite": ["perovskite solid electrolyte", "LLTO"],
+    "polymer": ["polymer electrolyte"],
+    "sulfide_glass": ["thiophosphate", "sulfide glass"],
+}
+
+
 # ----------------------------------------------------------------------------------------------------------------
 # Reading the base job (its comment headings tell the groups apart)
 # ----------------------------------------------------------------------------------------------------------------
@@ -683,7 +709,12 @@ def _base_parts(text: str) -> Dict[str, Dict[str, Groups]]:
     """The base job's query and topic groups, sorted into garnet's and NASICON's."""
     parts: Dict[str, Dict[str, Groups]] = {"garnet": {"queries": [], "topic": []}, "nasicon": {"queries": [], "topic": []}}
     for kind, start, stop in (("queries", "  queries:", "  years:"), ("topic", "  topic_words:", "  property_words:")):
+        headings: set = set()
         for heading, items in _groups(text, start, stop):
+            # A transport heading met a second time was added to the base by this script: not read back.
+            if heading.endswith(TRANSPORT_HEADING) and heading in headings:
+                continue
+            headings.add(heading)
             whole = _which(heading)
             if whole in ("garnet", "nasicon"):
                 parts[whole][kind].append((heading, items))
@@ -711,6 +742,9 @@ def _list(groups: Groups, indent: str = "    ") -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
+TRANSPORT_HEADING = "every transport measurement and method"
+
+
 def _transport(names: List[str], ions: List[str], seen: set) -> Groups:
     groups = []
     for name in names:
@@ -722,7 +756,7 @@ def _transport(names: List[str], ions: List[str], seen: set) -> Groups:
                     seen.add(query.lower())
                     items.append(query)
         if items:
-            groups.append((f"{name}: every transport measurement and method", items))
+            groups.append((f"{name}: {TRANSPORT_HEADING}", items))
     return groups
 
 
@@ -752,8 +786,17 @@ def _dedupe(groups: Groups, seen: set, dashes: bool = False) -> Groups:
     return out
 
 
+def _fulltext(shared: str, key: str) -> str:
+    """The base job's full-text searches replaced by the family's own."""
+    lines = "".join(f"    - {_q(f'"{word}" "{term}" "ionic conductivity"')}\n"
+                    for term in FULLTEXT_TERMS[key] for word in ("activation energy", "Arrhenius"))
+    new, count = re.subn(r"(\n  fulltext_queries:\n)(?:    - .*\n)+", lambda m: m.group(1) + lines, shared)
+    assert count == 1, f"{key}: the base job has no full-text searches to replace"
+    return new
+
+
 def job_text(key: str, title: str, about: str, queries: Groups, topic: Groups, exclude: List[str], shared: str,
-             property_block: str, extra_properties: Groups = ()) -> str:
+             property_block: str, sources: str, extra_properties: Groups = ()) -> str:
     n_queries = sum(len(items) for _, items in queries)
     n_topic = sum(len(items) for _, items in topic)
     wrapped = re.sub(r"(.{1,110})(\s+|$)", r"# \1\n", about).rstrip()
@@ -781,7 +824,7 @@ contact_email: ""
 search:
   queries:
 {_list(queries)}
-{shared.replace("dois_garnet_nasicon", f"dois_{key}")}
+{_fulltext(shared, key).replace("dois_garnet_nasicon", f"dois_{key}")}
 screen:
   topic_words:
 {_list(topic)}
@@ -798,8 +841,7 @@ screen:
 
 fetch:
   folder: WebScraping/papers_{key}
-  sources: [elsevier, wiley, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
-            semanticscholar, ads, openaire, core, crossref]
+{sources}
   workers: 4
   max_pdf_mb: 60
 
@@ -856,6 +898,7 @@ def main() -> int:
     base = BASE.read_text(encoding="utf-8")
     shared = "  years:" + base.split("\n  years:", 1)[1].split("\nscreen:", 1)[0].rstrip("\n")
     property_block = "  property_words:\n" + base.split("\n  property_words:\n", 1)[1].split("\n  # \"Garnet\" can refer", 1)[0]
+    sources = re.search(r"\n(  sources: \[[^\]]*\])", base.split("\nfetch:\n", 1)[1]).group(1)
     parts = _base_parts(base)
     OUT.mkdir(parents=True, exist_ok=True)
     written = {}
@@ -870,7 +913,7 @@ def main() -> int:
         exclude = list(dict.fromkeys(family["exclude"] + SHARED_EXCLUDE))
         properties = [MECHANISM_WORDS, *family.get("properties", [])]
         text = job_text(key, family["title"], family["about"], queries, topic, exclude, shared, property_block,
-                        properties)
+                        sources, properties)
         path = OUT / f"{key}.yaml"
         path.write_text(text, encoding="utf-8")
         job = load_job(str(path))  # the loader is the judge of a job file

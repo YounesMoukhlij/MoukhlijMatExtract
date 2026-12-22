@@ -11,7 +11,7 @@ put in a made-up class. Each row says how its classes were decided.
 | | |
 |---|---|
 | **Input** | the databases `LocalExtraction/local_output/` and `WebScraping/web_output/` (whichever exist) |
-| **Output** | `crystal_structure/`, `structure_families/`, `all_materials.csv` and `material_links.csv`, in this folder |
+| **Output** | `crystal_structure/`, `structure_families/`, `all_materials.csv` and `material_links.csv`, in `~/MoukhlijMatExtract/Classification/` |
 | **Uses** | the chemistry of [LocalExtraction](../LocalExtraction/README.md) (`chemistry.py`): keep the two folders side by side |
 
 | Folder | Classified by | Classes |
@@ -21,25 +21,20 @@ put in a made-up class. Each row says how its classes were decided.
 
 ## Set up (once)
 
-The whole project works inside one virtual environment (venv), `.venv/` in the project folder.
-From the project folder (the one that holds `Classification/`), with Python
-3.11 or newer:
+Install once, as the [main README](../../README.md#install) says (Tesseract included): `pip install moukhlijmatextract`,
+or from the source code:
 
 ```bash
-python3 -m venv .venv                     # create the venv, once
-source .venv/bin/activate                 # enter it (Windows: .venv\Scripts\activate)
-pip install -r requirements.txt           # install the packages inside it
-python -m spacy download en_core_web_sm   # and the language model (for parts 1 and 2)
+make install                 # .venv/, the packages, the project and the language model
+source .venv/bin/activate    # in every new terminal (Windows: .venv\Scripts\activate)
 ```
 
-Then work inside it: enter it (`source .venv/bin/activate`) in every new terminal before you run
-the commands below; your prompt then starts with `(.venv)`. The
-[main README](../../README.md#installation) has the whole setup.
+Without `make`: `pip install -r requirements.txt`, `pip install -e .` and
+`python -m spacy download en_core_web_sm`, inside a virtual environment.
 
 ## Run it
 
-From the project folder, inside the venv — the folder's name has spaces, so it is run as a folder,
-in quotes:
+From the project folder, inside the venv:
 
 ```bash
 python -m Classification                                   # both databases
@@ -449,7 +444,7 @@ before trusting either side.
 ## Tests
 
 ```bash
-python -m pytest Classification
+python -m pytest core/Classification      # from the root of the source code
 ```
 
 They run on small made-up databases in a temporary folder and never read or write the project's
