@@ -275,7 +275,9 @@ says which:
    sample in one paper does not make the material a glass.
 5. **The family of its composition type**: a lithium-rich A3–4MX4 orthooxide (Li3PO4, Li4SiO4)
    is LISICON, its sulfide (Li3PS4, Li4GeS4) thio-LISICON, a lithium halide A2–4MX6 (Li3YCl6,
-   Li3InCl6, Li2ZrCl6, Li3-xEr1-xZrxCl6) Li3MX6-type — a halide may be made amorphous, so this comes
+   Li3InCl6, Li2ZrCl6, Li3-xEr1-xZrxCl6) Li3MX6-type, an oxide ABO3 of large A cations (La, Pr, Nd, Ca, Sr,
+   Ba, K, Na, with Li beside them) whose sites and charges balance a perovskite (Li3xLa2/3-xTiO3, La0.56TiO3,
+   Na0.25La0.25NbO3, Ba0.98Li0.02TiO2.99; not CaNb2O6, a columbite, nor Li2La2Ti3O10, layered) — a halide may be made amorphous, so this comes
    after what the papers state. Basis: `inferred: the family of its composition type …`. ("Layered", said of a Li3MX6 halide, describes the stacking of its anions,
    not the family of the layered oxides, and is not taken for one.)
 6. **A family or a state stated by fewer of its papers** than in steps 3 and 4. Basis: `stated by only 1 of the 13 paper(s)`.

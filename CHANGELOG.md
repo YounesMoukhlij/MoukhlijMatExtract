@@ -16,6 +16,12 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **Classification: perovskites that were left without a crystal family.** An oxide ABO3 of large A cations is now
+  recognised by its composition when no paper states its structure: the series Li3xLa2/3-xTiO3 (LLTO, read only at
+  x = 0.25, where it has more A cations than sites), the titanates and niobates of a partly empty A site (La0.56TiO3,
+  Na0.25La0.25NbO3), and doped titanates, zirconates, hafnates and stannates of Ca, Sr, Ba, K and Na. The sites must be filled as in a
+  perovskite and the charges balance, so columbites, tungsten bronzes and layered titanates stay out; what the papers
+  state still comes first.
 - **ML datasets: all the transport ions in one dataset.** `mme-ml-export --ion all`, or “all ions in one dataset” under
   *Mobile ion* in the window, writes one dataset with every conducting ion (`…_all_ions`) instead of one per ion, which
   stays the default. It is the per-ion datasets put together: a material with values of two ions has a row for each, and
