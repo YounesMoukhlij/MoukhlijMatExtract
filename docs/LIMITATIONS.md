@@ -65,7 +65,7 @@ depend on the annotation and are not in this document**: report them from `Evalu
 | F | 76 | 37 % (27–48 %) | 62 % (51–72 %) |
 | G (after fixing what F showed) | 82 | 41 % (31–52 %) | 57 % (47–67 %) |
 
-(95 % Wilson intervals.)
+(95 % intervals.)
 
 **What the numbers mean.**
 - **The number itself** is read correctly almost always (95 % on an earlier round of 80 values).
