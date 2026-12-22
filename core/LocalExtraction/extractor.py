@@ -19,7 +19,7 @@ from .context import (AMBIENT_PRESSURE, EXPERIMENTAL, NEARBY, ROOM_TEMPERATURE, 
                      value_context, without_type_labels)
 from .models import (EquationRecord, ExtractedField, FigureRecord, Material, Relation, TableRecord, WorkflowStep,
                      as_written)
-from .normalizer import DataNormalizer
+from .normalizer import CANONICAL_UNITS, DataNormalizer
 from .energy import energy_kind
 from .species import mobile_species, paper_ion
 from .study import DYNAMIC, LOCAL_PROBE, STATIC, Study, is_quoted, names_interface, technique
@@ -1642,11 +1642,21 @@ class ExtractorEngine:
         if not m:
             return None
         value_str, unit_str = m.group(1), (m.group(2) or "").strip()
-        if not unit_str:
-            # Last bracketed group: "Ea (GB) (eV)" has a qualifier before the unit.
-            header_units = [next(g for g in u.groups() if g) for u in _HEADER_UNIT.finditer(header)]
-            unit_str = header_units[-1].strip() if header_units else ""
-        normalized = DataNormalizer.normalize((value_str, unit_str), norm_type)
+        # Last bracketed group: "Ea (GB) (eV)" has a qualifier before the unit.
+        header_units = [next(g for g in u.groups() if g) for u in _HEADER_UNIT.finditer(header)]
+        header_unit = header_units[-1].strip() if header_units else ""
+        if prop in QUANTITY_PROPERTIES:
+            # The four quantities go to a column of one unit (eV, S/cm, cm2/s): a cell is taken only in that unit,
+            # never with a unit the normalizer keeps as it is ("25" under "(MPa)", "281 Wh/kg"), whose number would be
+            # written as eV or S/cm. The cell's whole unit first ("12 mS cm −1", which the pattern stops at "mS"),
+            # then the unit read, then the column's ("0.02 at 30 °C" under "(S/cm)").
+            rest = re.split(r"[(\[;,]|/-", cell_value.strip()[m.end(1):], maxsplit=1)[0].strip()
+            target = " " + CANONICAL_UNITS[norm_type]
+            normalized = next((n for unit in dict.fromkeys(u for u in (rest, unit_str, header_unit) if u)
+                               for n in [DataNormalizer.normalize((value_str, unit), norm_type)] if n.endswith(target)),
+                              "NONE")
+        else:
+            normalized = DataNormalizer.normalize((value_str, unit_str or header_unit), norm_type)
         if normalized == "NONE" or (prop in EA_PROPERTIES and not float(normalized.split(" ", 1)[0]) > 0):
             return None
         unit = normalized.split(" ", 1)[1] if " " in normalized else "NONE"

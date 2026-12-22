@@ -203,7 +203,9 @@ class EvaluationDialog(Dialog):
         two.pack(fill="x", pady=(10, 0))
         WrapLabel(two, text="Open the Excel file (its first sheet, Guide, explains it). For each value, look at the "
                             "paper at the page given and choose correct, partly or wrong; write the values it missed in "
-                            "the Missed sheet; write yes under done for each paper you finished; save.").pack(fill="x")
+                            "the Missed sheet (every property of the extraction settings is in its list); write yes "
+                            "under done for each paper you finished; save. “open the PDF”, in the Papers and the "
+                            "Values sheet, opens the paper.").pack(fill="x")
         row = ttk.Frame(two)
         row.pack(fill="x", pady=(6, 0))
         self.open_button = ttk.Button(row, text="Open the Excel file", command=self.open_workbook)

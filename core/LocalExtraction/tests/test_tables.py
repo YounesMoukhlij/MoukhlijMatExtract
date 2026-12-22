@@ -73,6 +73,22 @@ class HeaderTests(unittest.TestCase):
             field = ExtractorEngine._extract_cell_value(cell, header, cat, prop, "1", "Results", {"caption": "x"})
             self.assertEqual(field.normalized_value, value, header)
 
+    def test_a_quantity_is_taken_only_in_the_unit_of_its_column(self):
+        """A cell of a transport quantity goes to a column of one unit (S/cm, eV): its own unit read whole, else the
+        header's — and a cell in another unit is left out, never written as S/cm or eV."""
+        cases = (("12 mS cm −1", "Ionic Conductivity", "Ionic_Conductivity", "0.012 S/cm"),  # was 12 S/cm
+                 ("8.92 × 10 −4 S cm −1 (RT)/-", "σ", "Ionic_Conductivity", "0.000892 S/cm"),
+                 ("0.02 at 30 °C", "Ionic conductivity (S/cm)", "Ionic_Conductivity", "0.02 S/cm"),
+                 ("3.5", "σ (mS cm−1)", "Ionic_Conductivity", "0.0035 S/cm"),
+                 ("35 kJ/mol", "Ea", "Activation_Energy", "0.3627 eV"),
+                 ("25", "σ (MPa)", "Ionic_Conductivity", None),        # a flexural strength, once 25 S/cm
+                 ("281", "Ea (Wh/kg)", "Activation_Energy", None),     # an energy density, once 281 eV
+                 ("96 %", "σ", "Ionic_Conductivity", None))
+        for cell, header, prop, value in cases:
+            field = ExtractorEngine._extract_cell_value(cell, header, "ELECTROCHEMICAL", prop, "1", "Results",
+                                                        {"caption": "x"})
+            self.assertEqual(field and field.normalized_value, value, cell)
+
     def test_a_subscript_put_after_the_unit(self):
         self.assertEqual(ExtractorEngine._match_header_property("E (eV) a"), ("ELECTROCHEMICAL", "Activation_Energy"))
 

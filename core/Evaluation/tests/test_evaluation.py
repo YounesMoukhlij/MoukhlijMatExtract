@@ -17,6 +17,7 @@ import openpyxl
 import pandas as pd
 
 from Evaluation import cli, compare, score, sheet
+from Evaluation.about import PROPERTIES
 
 
 class NumbersAndUnitsTests(unittest.TestCase):
@@ -145,7 +146,7 @@ class WorkbookAndScoreTests(unittest.TestCase):
 
     def test_the_workbook_holds_every_paper_and_value(self):
         book = openpyxl.load_workbook(self.book)
-        self.assertEqual(book.sheetnames, ["Guide", "Papers", "Values", "Missed", "About"])
+        self.assertEqual(book.sheetnames, ["Guide", "Papers", "Values", "Missed", "Properties", "About"])
         self.assertEqual(book["Papers"].max_row - 1, 4)   # p4, without values, is drawn too
         self.assertEqual(book["Values"].max_row - 1, 5)
         self.assertTrue(book["Values"].data_validations.dataValidation)  # drop-down lists
@@ -562,3 +563,107 @@ class AgainstDatabaseTests(unittest.TestCase):
         written = base / "reference" / "against_output.csv"
         self.assertTrue(written.is_file())
         self.assertIn("2 of its 3 room-temperature materials", out.getvalue())
+
+
+class EveryPropertyTests(unittest.TestCase):
+    """The workbook offers every property chosen in the extraction settings, not only the four; each value row opens
+    its paper's PDF."""
+
+    def setUp(self):
+        import json
+        self.base = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.base, True)
+        self.db = self.base / "web_output"
+        _write_database(self.db)
+        (self.db / "run_manifest.json").write_text(json.dumps({"about": "", "runs": [
+            {"part": "extraction", "settings": {"properties": ["Activation_Energy", "Ionic_Conductivity",
+                                                               "Ionic_Radius", "Band_Gap", "Space_Group"]}}]}))
+        pd.DataFrame([
+            {"paper_id": "p1.pdf", "title": "t", "material_formula": "Li6PS5Cl", "property_name": "Ionic_Radius",
+             "raw_value": "0.76 Å", "normalized_value": "0.76 angstrom", "unit": "angstrom", "extracted_from": "Text",
+             "page": "2", "data_origin": "experimental", "confidence": "0.8", "sentence": "r = 0.76 Å"},
+            {"paper_id": "p1.pdf", "title": "t", "material_formula": "Li6PS5Cl", "property_name": "Space_Group",
+             "raw_value": "F-43m", "normalized_value": "F-43m", "unit": "", "extracted_from": "Text", "page": "3",
+             "data_origin": "experimental", "confidence": "0.7", "sentence": "space group F-43m"},
+            {"paper_id": "p1.pdf", "title": "t", "material_formula": "Li6PS5Cl", "property_name": "Activation_Energy",
+             "raw_value": "0.31 eV", "normalized_value": "0.31 eV", "unit": "eV", "extracted_from": "Text",
+             "page": "1", "data_origin": "experimental", "confidence": "0.7", "sentence": "s"},  # in its own table too
+        ]).to_csv(self.db / "properties.csv", index=False)
+        self.book = self.base / "annotation.xlsx"
+        sheet.make([self.db], self.book, count=10, seed=7, version="test")
+
+    def test_the_properties_sheet_and_the_missed_drop_down_list_every_chosen_property(self):
+        book = openpyxl.load_workbook(self.book)
+        listed = [r[0] for r in book["Properties"].iter_rows(min_row=2, values_only=True) if r[0] and r[1] is not None
+                  or (r[0] and r[0].islower())]
+        self.assertEqual(listed[:4], list(PROPERTIES))  # the four first
+        for prop in ("ionic_radius", "band_gap", "space_group"):
+            self.assertIn(prop, listed)
+        units = {r[0]: r[1] for r in book["Properties"].iter_rows(min_row=2, values_only=True) if r[0]}
+        self.assertEqual((units["ionic_radius"], units["band_gap"]), ("Å", "eV"))
+        formulas = [str(dv.formula1) for dv in book["Missed"].data_validations.dataValidation]
+        self.assertIn(f"=Properties!$A$2:$A${len(listed) + 1}", formulas)
+
+    def test_the_values_of_other_properties_are_listed_once(self):
+        values = pd.read_excel(self.book, sheet_name="Values", dtype=str)
+        mine = values[values["paper_id"] == "p1.pdf"]
+        self.assertEqual(sorted(mine["property"]), ["activation_energy", "activation_energy", "ionic_radius",
+                                                    "space_group"])  # the activation energy not twice more
+        radius = mine[mine["property"] == "ionic_radius"].iloc[0]
+        self.assertEqual((float(radius["value"]), radius["unit"]), (0.76, "Å"))
+
+    def test_every_value_row_opens_its_paper(self):
+        book = openpyxl.load_workbook(self.book)
+        values = book["Values"]
+        head = [c.value for c in values[1]]
+        self.assertIn("pdf", head)
+        for r in range(2, values.max_row + 1):
+            cell = values.cell(row=r, column=head.index("pdf") + 1)
+            paper = values.cell(row=r, column=head.index("paper_id") + 1).value
+            self.assertEqual(cell.value, "open the PDF")
+            self.assertEqual(Path(cell.hyperlink.target).name, paper)
+
+    def test_a_missed_value_of_another_property_is_scored(self):
+        verdicts = {("p1.pdf", 0.76): {"verdict": "correct"}, ("p1.pdf", "F-43m"): {"verdict": "correct"}}
+        missed = [("p1.pdf", "ionic_radius", "Li6PS5Cl", "0.092", "nm"),  # 0.92 Å, as the paper writes it
+                  ("p2.pdf", "band_gap", "Na3PSe4", "2.1", ""),          # no unit: the database's (eV)
+                  ("p2.pdf", "space_group", "Na3PSe4", "I-43m", "")]
+        done = self.base / "done.xlsx"
+        _annotate(self.book, done, {**VERDICTS, **verdicts}, missed, done={"p1.pdf", "p2.pdf"})
+        annotation = score.read_annotation(done)
+        missed_items = {g.prop: g.value for g in annotation.gold if g.kind == "missed"}
+        self.assertAlmostEqual(missed_items["ionic_radius"], 0.92)
+        self.assertEqual((missed_items["band_gap"], missed_items["space_group"]), (2.1, "I-43m"))
+        marks = score.evaluate(annotation)["marks"]
+        self.assertEqual((marks["ionic_radius"]["correct"], marks["ionic_radius"]["missed"]), (1, 1))
+        self.assertEqual(marks["space_group"]["correct"], 1)
+        self.assertEqual(marks["band_gap"]["missed"], 1)
+
+    def test_a_property_not_offered_is_refused_with_the_list(self):
+        done = self.base / "done.xlsx"
+        _annotate(self.book, done, VERDICTS, [("p4.pdf", "melting_point", "X", "900", "K")], done={"p4.pdf"})
+        with self.assertRaisesRegex(score.AnnotationError, "melting_point.*ionic_radius"):
+            score.read_annotation(done)
+
+    def test_a_workbook_made_before_the_properties_sheet_is_still_scored(self):
+        book = openpyxl.load_workbook(self.book)
+        del book["Properties"]
+        old = self.base / "old.xlsx"
+        book.save(old)
+        _annotate(old, old, {**VERDICTS, ("p1.pdf", 0.76): {"verdict": "correct"},
+                             ("p1.pdf", "F-43m"): {"verdict": "correct"}}, MISSED)
+        self.assertEqual(score.read_annotation(old).done, ["p1.pdf", "p2.pdf", "p3.pdf", "p4.pdf"])
+
+
+class PropertyNamesTests(unittest.TestCase):
+    def test_names_units_and_conversion(self):
+        from Evaluation import properties as props
+        self.assertEqual(props.key("Ionic_Radius"), "ionic_radius")
+        self.assertEqual(props.key("Migration_Barrier"), "activation_energy")  # an older name: the present one
+        self.assertEqual(props.unit_of("lattice_parameter_a"), "Å")
+        self.assertEqual(props.to_database_unit("lattice_parameter_a", "1.2", "nm"), (12.0, ""))
+        self.assertEqual(props.to_database_unit("bulk_modulus", "30000", "MPa"), (30.0, ""))
+        number, why = props.to_database_unit("bulk_modulus", "30", "furlongs")
+        self.assertIsNone(number)
+        self.assertIn("GPa", why)
+        self.assertEqual(props.order(["band_gap", "ionic_radius", "activation_energy"])[0], "activation_energy")

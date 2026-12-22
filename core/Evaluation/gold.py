@@ -29,6 +29,7 @@ import pandas as pd
 from LocalExtraction.about import AUTHOR, NAME as PROGRAM, REPOSITORY, version
 
 from .about import DEFAULT_SOURCES, PROJECT_ROOT, PROPERTIES
+from .properties import order, unit_of
 from .score import AnnotationError, agreement, read_annotation
 
 LICENSE = "CC-BY-4.0"
@@ -101,13 +102,19 @@ def rows(annotation, workbook: Path, licenses: Dict[str, Tuple[str, str]]) -> Tu
     doi_of = {r["paper_id"]: _text(r.get("doi", "")) for _, r in papers.iterrows()}
     withheld = 0
     gold_rows = []
-    for item in sorted(annotation.gold, key=lambda i: (annotation.done.index(i.paper), i.prop, i.material, i.value)):
+    def in_order(item):  # a value may be a word (a space group) or missing: compared as text after the numbers
+        number = isinstance(item.value, (int, float))
+        return (annotation.done.index(item.paper), item.prop, item.material, not number,
+                item.value if number else str(item.value or ""))
+
+    for item in sorted(annotation.gold, key=in_order):
         sentence = item.sentence
         if sentence and not shareable(licenses.get(item.paper, ("not stated", ""))[0]):
             sentence, withheld = "", withheld + 1
         page = page_of.get(item.row_id, "") if item.row_id else missed_pages.get((item.paper, item.prop, item.material), "")
         gold_rows.append({"paper_id": item.paper, "doi": doi_of.get(item.paper, ""), "property": item.prop,
-                          "material": item.material, "value": f"{item.value:.6g}", "unit": PROPERTIES[item.prop][1],
+                          "material": item.material, "value": f"{item.value:.6g}" if isinstance(item.value, (int, float)) else str(item.value or ""),
+                          "unit": unit_of(item.prop),
                           "component": item.component, "origin": item.origin, "kind": item.kind, "page": page,
                           "sentence": sentence})
     count = {p: sum(r["paper_id"] == p for r in gold_rows) for p in annotation.done}
@@ -158,7 +165,7 @@ def zenodo(name: str, papers: int, values: int, kappa: Optional[float]) -> Dict:
 
 def readme(name: str, papers: List[Dict], gold_rows: List[Dict], withheld: int, agreed: Optional[Dict]) -> str:
     kinds = {k: sum(r["kind"] == k for r in gold_rows) for k in ("correct", "partly", "missed")}
-    props = {p: sum(r["property"] == p for r in gold_rows) for p in PROPERTIES}
+    props = {p: sum(r["property"] == p for r in gold_rows) for p in order([*PROPERTIES, *(r["property"] for r in gold_rows)])}
     lines = [f"# Gold standard: {name}", "",
              f"{len(gold_rows)} values of ion transport found by hand in {len(papers)} papers on solid-state "
              f"electrolytes, to score text-mining tools on. Made with {PROGRAM} {version() or ''} "

@@ -32,7 +32,7 @@ def evaluation_charts(scores: Path, benchmark: Path = None) -> List[Chart]:
         overall = marks.get("all") or {}
         charts.append(Chart("scores-marks", f"Accuracy {100 * float(overall.get('accuracy') or 0):.0f} % "
                                             f"({metrics.get('papers', 0)} annotated papers)",
-                            "grouped", [_NAMES.get(s, s) for s in names], series=series, percent=True,
+                            "grouped", [_NAMES.get(s, s.replace("_", " ").capitalize()) for s in names], series=series, percent=True,
                             note=f"From the marks in {Path(scores) / 'metrics.json'}; the 95 % intervals are in "
                                  "report.md"))
     for level, words in (("value", "the right value"), ("record", "the right value for the right material")):
@@ -47,7 +47,7 @@ def evaluation_charts(scores: Path, benchmark: Path = None) -> List[Chart]:
         overall = scopes.get("all") or {}
         charts.append(Chart(f"scores-{level}", f"F1 {100 * float(overall.get('f1') or 0):.0f} % for {words} "
                                                f"({metrics.get('papers', 0)} annotated papers)",
-                            "grouped", [_NAMES.get(s, s) for s in names], series=series, percent=True,
+                            "grouped", [_NAMES.get(s, s.replace("_", " ").capitalize()) for s in names], series=series, percent=True,
                             note=f"From {Path(scores) / 'metrics.json'}; the 95 % intervals are in report.md"))
     if benchmark is not None:
         table = [r for r in rows(Path(benchmark) / "benchmark.csv") if r.get("property") == "all"

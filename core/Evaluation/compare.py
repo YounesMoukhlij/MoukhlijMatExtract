@@ -71,7 +71,11 @@ def parse_number(text) -> Optional[float]:
 
 
 def to_database_unit(prop: str, value, unit: str = "") -> Tuple[Optional[float], str]:
-    """(the value in the unit of the database, "") or (None, why not)."""
+    """(the value in the unit of the database, "") or (None, why not). A property other than the four: in the unit
+    the extraction normalizes it to; a text property (a space group): the text itself."""
+    if prop not in PROPERTIES:
+        from .properties import to_database_unit as other
+        return other(prop, value, unit)
     number = parse_number(value)
     if number is None:
         return None, f"“{value}” is not a number"
@@ -84,6 +88,11 @@ def to_database_unit(prop: str, value, unit: str = "") -> Tuple[Optional[float],
 def same_value(prop: str, a: Optional[float], b: Optional[float]) -> bool:
     if a is None or b is None:
         return False
+    if prop not in PROPERTIES:  # another property chosen in the extraction settings
+        from .properties import same_number, same_text
+        if isinstance(a, str) or isinstance(b, str):
+            return same_text(a, b)
+        return same_number(a, b)
     if PROPERTIES[prop][2]:  # compared on a log scale
         if a <= 0 or b <= 0:
             return a == b
