@@ -316,6 +316,9 @@ def run_agree(args) -> int:
     print(f"{result['papers']} papers done by both, {result['rows']} extracted values judged by both.")
     print(f"  Cohen's kappa of the verdicts: {show(result['kappa'], pct=False)}   (raw agreement "
           f"{show(result['raw_agreement'])})")
+    from .score import FIELD_WORDS
+    print("  kappa field by field: "
+          + "; ".join(f"{FIELD_WORDS[f]} {show(k, pct=False)}" for f, k in result["kappa_fields"].items()))
     print(f"  F1 of one reference set against the other: value level {show(result['value_f1'])}, "
           f"record level {show(result['record_f1'])}")
     if result["confusion"]:

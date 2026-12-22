@@ -256,7 +256,7 @@ def export(workbook: Path, out: Path, second: Optional[Path] = None, name: Optio
     agreed = None
     if second:
         result = agreement(annotation, read_annotation(Path(second)))
-        agreed = {k: v for k, v in result.items() if k in ("papers", "rows", "kappa", "raw_agreement", "value_f1",
+        agreed = {k: v for k, v in result.items() if k in ("papers", "rows", "kappa", "kappa_fields", "raw_agreement", "value_f1",
                                                            "record_f1", "confusion")}
         (folder / "agreement.json").write_text(json.dumps(agreed, indent=2, default=str), encoding="utf-8")
     elif (folder / "agreement.json").exists():

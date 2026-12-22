@@ -17,7 +17,8 @@ and overall:
 A newer run or another tool has no marks of its own: its values are paired one to one with the reference
 values, at two levels (value: the right number for the right property in the right paper; record: the same,
 for the right material too), for precision, recall and F1. Every figure has a 95 % interval from resampling
-the papers (bootstrap). Also the precision by where the value was read and the errors the annotators named."""
+the papers (bootstrap). The marks are also scored field by field (FIELDS): precision, recall and F1 of the number,
+the material, the component, the origin and the rest, and the agreement of two annotators on each. Also the precision by where the value was read and the errors the annotators named."""
 
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import pandas as pd
 
@@ -61,6 +62,15 @@ class Item:
     kind: str = ""  # gold: "correct", "partly" or "missed"
 
 
+# The fields a marked value is also scored in, one by one. Each of the first four has its true_ columns in the Values
+# sheet; "other" is what has none (the kind of energy, this work or cited, the ion): partly, with no true_ column filled.
+FIELDS = ("number", "material", "component", "origin", "other")
+FIELD_WORDS = {"number": "number (value and unit)", "material": "material", "component": "component",
+               "origin": "origin", "other": "kind, attribution, ion"}
+_TRUE_COLUMNS = {"number": ("true_value", "true_unit"), "material": ("true_material",),
+                 "component": ("true_component",), "origin": ("true_origin",)}
+
+
 @dataclass
 class Annotation:
     path: Path
@@ -73,6 +83,7 @@ class Annotation:
     titles: Dict[str, str]
     warnings: List[str] = field(default_factory=list)
     properties: List[str] = field(default_factory=lambda: list(PROPERTIES))  # those the workbook offers
+    wrong_fields: Dict[str, Set[str]] = field(default_factory=dict)  # row_id -> the FIELDS marked wrong
 
     def props(self) -> List[str]:
         """Every property scored: those the workbook offers and any of its values, the four first."""
@@ -143,6 +154,7 @@ def read_annotation(path: Path) -> Annotation:
     extracted: List[Item] = []
     verdicts: Dict[str, str] = {}
     error_types: Counter = Counter()
+    wrong_fields: Dict[str, Set[str]] = {}
     unfinished = set()
     for n, row in values.iterrows():
         paper = _text(row["paper_id"])
@@ -165,6 +177,11 @@ def read_annotation(path: Path) -> Annotation:
                                       + ", ".join(VERDICTS))
             continue
         verdicts[item.row_id] = verdict
+        if verdict == "partly":
+            named = {name for name, columns in _TRUE_COLUMNS.items() if any(_text(row.get(c)) for c in columns)}
+            wrong_fields[item.row_id] = named or {"other"}
+        else:  # a wrong value is right in no field
+            wrong_fields[item.row_id] = set(FIELDS) if verdict == "wrong" else set()
         if item.error_type:
             error_types[item.error_type] += 1
         if verdict == "wrong":
@@ -221,7 +238,7 @@ def read_annotation(path: Path) -> Annotation:
                          _text(row.get("origin")), title=titles.get(paper, ""), sentence=_text(row.get("sentence")),
                          kind="missed"))
     return Annotation(path, done, gold, extracted, verdicts, error_types, sources, titles, warnings,
-                      props.order(known))
+                      props.order(known), wrong_fields)
 
 
 def extracted_from_databases(annotation: Annotation, folders: Sequence[Path]) -> List[Item]:
@@ -443,8 +460,9 @@ def from_marks(annotation: Annotation, seed: int = 7, rounds: int = BOOTSTRAP) -
     for e in annotation.extracted:
         verdict = annotation.verdicts.get(e.row_id)
         if verdict is not None:
+            right = [f"right_{f}" for f in FIELDS if f not in annotation.wrong_fields[e.row_id]]
             for scope in ("all", e.prop):
-                per[scope][e.paper][verdict] += 1
+                per[scope][e.paper].update([verdict, *right])
     for g in annotation.gold:
         if g.kind == "missed":
             for scope in ("all", g.prop):
@@ -457,23 +475,44 @@ def from_marks(annotation: Annotation, seed: int = 7, rounds: int = BOOTSTRAP) -
                  "correct": totals["correct"], "partly": totals["partly"], "wrong": totals["wrong"],
                  "missed": totals["missed"]}
         entry.update(_from_marks(totals))
-        entry["ci95"] = _marks_interval([papers[p] for p in sorted(papers)], seed, rounds)
+        rows = [papers[p] for p in sorted(papers)]
+        entry["ci95"] = _marks_interval(rows, seed, rounds)
+        # The same seed: the same resamplings of the papers as for the scores above.
+        values, intervals = _field_scores(totals), _marks_interval(rows, seed, rounds, _field_scores, FIELD_SCORES)
+        entry["fields"] = {f: {**{m: values[f, m] for m in FIELD_MEASURES},
+                               "ci95": {m: intervals[f, m] for m in FIELD_MEASURES}} for f in FIELDS}
         result[scope] = entry
     return result
 
 
-def _marks_interval(rows: List[Counter], seed: int, rounds: int) -> Dict[str, Optional[Tuple[float, float]]]:
-    """95 % percentile intervals of the four scores, resampling the papers."""
+FIELD_MEASURES = ("precision", "recall", "f1")
+FIELD_SCORES = tuple((f, m) for f in FIELDS for m in FIELD_MEASURES)
+
+
+def _field_scores(c: Counter) -> Dict[Tuple[str, str], Optional[float]]:
+    """Precision, recall and F1 of each field: a value counts when that field of it is right, over the values judged
+    (precision) and over the true values: marked correct, partly, or missed (recall)."""
+    judged, true = c["correct"] + c["partly"] + c["wrong"], c["correct"] + c["partly"] + c["missed"]
+    scores = {}
+    for f in FIELDS:
+        right = c[f"right_{f}"]
+        prf = _prf(right, judged - right, true - right)
+        scores.update({(f, m): prf[m] for m in FIELD_MEASURES})
+    return scores
+
+
+def _marks_interval(rows: List[Counter], seed: int, rounds: int, score_of=_from_marks, names=MARK_SCORES) -> Dict:
+    """95 % percentile intervals of the scores named, resampling the papers."""
     if len(rows) < 2:
-        return {name: None for name in MARK_SCORES}
+        return {name: None for name in names}
     rng = random.Random(seed)
-    samples: Dict[str, List[float]] = {name: [] for name in MARK_SCORES}
+    samples: Dict = {name: [] for name in names}
     for _ in range(rounds):
         total: Counter = Counter()
         for _ in rows:
             total.update(rows[rng.randrange(len(rows))])
-        scores = _from_marks(total)
-        for name in MARK_SCORES:
+        scores = score_of(total)
+        for name in names:
             if scores[name] is not None:
                 samples[name].append(scores[name])
     result = {}
@@ -549,7 +588,9 @@ def agreement(first: Annotation, second: Annotation) -> Dict:
     gold_b = [g for g in second.gold if g.paper in keep]
     matches = match(gold_a, gold_b)
     per_paper = _counts(matches, shared, props.order([*first.props(), *second.props()]))
-    result = {"papers": len(shared), "rows": len(rows), "kappa": cohen_kappa(a, b),
+    by_field = {f: cohen_kappa([f not in first.wrong_fields[r] for r in rows],
+                               [f not in second.wrong_fields[r] for r in rows]) for f in FIELDS}
+    result = {"papers": len(shared), "rows": len(rows), "kappa": cohen_kappa(a, b), "kappa_fields": by_field,
               "raw_agreement": (sum(x == y for x, y in zip(a, b)) / len(rows)) if rows else None,
               "confusion": dict(Counter(f"{x} / {y}" for x, y in zip(a, b)))}
     for level in ("value", "record"):
@@ -590,6 +631,15 @@ def report_text(metrics: Dict, annotation: Annotation, extracted_label: str, abo
             name = "**All**" if scope == "all" else scope.replace("_", " ")
             lines.append(f"| {name} | {s['papers']} | {s['judged']} | {s['correct']} | {s['partly']} | {s['wrong']} | "
                          f"{s['missed']} | " + " | ".join(f"{_pct(s[k])}{_ci(s['ci95'][k])}" for k in MARK_SCORES) + " |")
+        lines += ["", "## Scores field by field", "",
+                  "A value counts here when that one field of it is right: a value marked partly is wrong in the fields "
+                  "whose true_ column is filled (none filled: kind, attribution or ion); a value marked wrong, in all.",
+                  "", "| Property | Field | Precision | Recall | F1 |", "|---|---|---|---|---|"]
+        for scope, s in marks.items():
+            name = "**All**" if scope == "all" else scope.replace("_", " ")
+            for f, x in s["fields"].items():
+                lines.append(f"| {name} | {FIELD_WORDS[f]} | "
+                             + " | ".join(f"{_pct(x[m])}{_ci(x['ci95'][m])}" for m in FIELD_MEASURES) + " |")
         lines.append("")
     if marks is None:
         lines += ["Precision, recall and F1 in %, from pairing these values one to one with the reference values, with "

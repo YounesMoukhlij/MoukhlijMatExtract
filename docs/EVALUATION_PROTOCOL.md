@@ -18,7 +18,8 @@ For each property:
 
 Each is given with a 95 % bootstrap interval (2,000 resamples, seed 20261114). The papers are resampled, not
 the values, because the values of one paper are not independent.
-Precision is reported **per field**, so a reader sees which part fails:
+Precision, recall and F1 are also reported **per field**, so a reader sees which part fails. A value marked `partly`
+is wrong in the fields whose `true_` column is filled; a value marked `wrong` is wrong in every field.
 
 | Field | Right when |
 |---|---|
@@ -26,7 +27,7 @@ Precision is reported **per field**, so a reader sees which part fails:
 | material | the stored formula is the sample the value belongs to. A doped sample stored under its parent formula (Li7La3Zr2O12 for a Ta-doped sample) is **wrong** |
 | component | bulk, grain boundary or total, as the paper states; "assumed" counts as right only if the paper does not say |
 | origin | experimental or computed |
-| energy kind, attribution, mobile ion | `energy_kind`, this work / cited, the ion: the fields the article's ranking filters on. The workbook has no correction column for them yet (audit finding N-15): until it has, a wrong one is marked `partly` with `error_type` "kind", "attribution" or "ion" and the right answer in `note` |
+| energy kind, attribution, mobile ion | `energy_kind`, this work / cited, the ion: the fields the article's ranking filters on. The workbook has no correction column for them: a wrong one is marked `partly`, with the right answer in `note`. A `partly` row with no `true_` column filled counts as wrong here |
 
 A value is **fully correct** only when every field is right. That headline figure is the one compared with the earlier
 audit's 41 % (95 % interval 31–52 %, held-out round G of 2026-11-11, all solid electrolytes).

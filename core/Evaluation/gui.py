@@ -34,6 +34,7 @@ from LocalExtraction.gui.widgets import WrapLabel, open_path
 from LocalExtraction.gui.window import fit_to_screen
 
 from .about import DEFAULT_DIR
+from .score import FIELD_WORDS
 
 _QUIET = "#8c8c8c"
 _BOLD = ("TkDefaultFont", 11, "bold")
@@ -550,6 +551,8 @@ class EvaluationDialog(Dialog):
         lines = [f"{first.name} and {second.name}: {result['papers']} papers done by both, {result['rows']} extracted "
                  "values judged by both.", "",
                  f"Cohen's κ of the verdicts: {kappa}   (raw agreement {_pct(result['raw_agreement'])})",
+                 "κ field by field: " + "; ".join(f"{FIELD_WORDS[f]} " + ("–" if k is None else f"{k:.3f}")
+                                                  for f, k in result["kappa_fields"].items()),
                  f"F1 of one reference set against the other: value level {_pct(result['value_f1'])}, record level "
                  f"{_pct(result['record_f1'])}"]
         if result["confusion"]:

@@ -82,6 +82,8 @@ The values the workbook was made from are scored straight from your marks, for e
 - **accuracy** = TP / (TP + FP + FN), the Jaccard index of the extracted and the true values: of all the
   values involved (extracted, true, or both), the share the program got right;
 - each with a **95 % bootstrap interval** (2,000 resamplings of the papers);
+- precision, recall and F1 **field by field** (number, material, component, origin, and kind, attribution or
+  ion), from the `true_` columns filled on the rows marked `partly`;
 - precision by where the value was read (text or table), and the errors the annotators named;
 - `errors.csv`: every false positive and false negative, with its paper, title and sentence.
 
