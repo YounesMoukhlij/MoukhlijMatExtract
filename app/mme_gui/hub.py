@@ -51,7 +51,7 @@ MoukhlijMatExtract of your home folder (~/MoukhlijMatExtract), whatever folder y
     - 4 · Extract — reads them into a database at  WebScraping/web_output/ .
     - “Search settings…” changes what it looks for (searches, years, sources, words).
 • 3 · Classification — sorts the materials by crystal family (NASICON, garnet, …) and by structure
-  family (oxide, sulfide, halide, …), one database per class in  Classification/ ; “By property”
+  family (oxide, sulfide, halide, …), one folder per class in  Classification/by_property/ ; “By property”
   then splits each family by property, mobile ion, transport component and origin. The extraction does not
   know the family of every material: run it before ranking and the ML datasets, which take each material's
   family from it (they say when it is missing or older than the databases).
@@ -325,7 +325,7 @@ def restore(root) -> bool:
         message = (f"Made {shown}, with a folder for each part:\n\n"
                    "LocalExtraction/papers — put your own PDFs here\nLocalExtraction/local_output\n"
                    "WebScraping/papers, web_output\nSelectingTopMaterial/results\n"
-                   "Classification/crystal_structure, structure_families\n"
+                   "Classification\n"
                    f"configs — the {len(jobs)} job files of the web search: {', '.join(jobs)}\n"
                    f"docs — the {len(documents)} documents: {', '.join(documents)}")
     elif written:

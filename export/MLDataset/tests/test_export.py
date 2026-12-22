@@ -41,7 +41,7 @@ def write(path: Path, columns, rows):
 class ExportTests(unittest.TestCase):
     def setUp(self):
         self.home = Path(tempfile.mkdtemp())
-        garnet = self.home / "Classification" / "crystal_structure" / "garnet"
+        garnet = self.home / "Classification" / "by_property" / "crystal_structure" / "garnet" / "all_values"
         self.rows = [ea("p1", "Li7La3Zr2O12", "0.30"), ea("p2", "Li7La3Zr2O12", "0.34"),
                      ea("p3", "Li6.4La3Zr1.4Ta0.6O12", "0.40"),
                      ea("p4", "Li7La3Zr2O12", "0.50", component="total"),
@@ -76,6 +76,13 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(export.find_family("GARNET", self.home).key, "crystal_structure/garnet")
         with self.assertRaises(ValueError):
             export.find_family("perovskite", self.home)
+
+    def test_the_class_folders_of_earlier_versions_are_read_until_the_next_classification(self):
+        old = self.home / "Classification" / "crystal_structure"
+        write(old / "NASICON" / "activation_energy.csv", EA, [ea("p1", "Li1.3Al0.3Ti1.7(PO4)3", "0.30")])
+        self.assertEqual([f.key for f in export.families(self.home)], ["crystal_structure/garnet"])  # the new ones win
+        (self.home / "Classification" / "by_property").rename(self.home / "elsewhere")
+        self.assertEqual([f.key for f in export.families(self.home)], ["crystal_structure/NASICON"])
 
     def test_each_filter_keeps_only_comparable_values_and_says_why_the_others_went(self):
         chosen = export.select(self.settings(), self.home)

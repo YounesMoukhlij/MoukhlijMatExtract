@@ -25,7 +25,7 @@ def ion(row, species):
 class PerIonTests(unittest.TestCase):
     def setUp(self):
         self.home = Path(tempfile.mkdtemp())
-        write(self.home / "Classification" / "crystal_structure" / "NASICON" / "activation_energy.csv", EA, [
+        write(self.home / "Classification" / "by_property" / "crystal_structure" / "NASICON" / "all_values" / "activation_energy.csv", EA, [
             ion(ea("p1", "Li1.3Al0.3Ti1.7(PO4)3", "0.30"), "Li+"),
             ion(ea("p2", "LiZr2(PO4)3", "0.40"), "Li+"),
             ion(ea("p3", "Na3Zr2Si2PO12", "0.28"), "Na+"),

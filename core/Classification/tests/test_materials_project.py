@@ -359,6 +359,22 @@ class ClassifiedAgainTests(unittest.TestCase):
         self.assertEqual(len(mp.history(out).rows), 2)
         self.assertEqual(mp.history(out).new, 0)
 
+    def test_a_measured_structure_comes_before_the_perovskite_rule(self):
+        """CaTiO3 is a perovskite by its formula; the structure measured for it says so better, and its variants
+        (Ca0.95La0.05TiO3 …) still take their family from it."""
+        from Classification.database import classify, read
+        from Classification.tests.test_classification import COMPOSITIONS, make_database
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        with mock.patch.dict(COMPOSITIONS, {"CaTiO3": {"Ca": 1, "Ti": 1, "O": 3}}):
+            source = read(make_database(tmp / "web_output", [("A.pdf", "CaTiO3", "NONE")], [("A.pdf", "CaTiO3", 0.3)]))
+        (alone,) = classify([source]).materials.values()
+        self.assertEqual(alone.structure_type, "perovskite")
+        self.assertIn("composition type", alone.structure_type_basis)
+        found = {alone.key: ("perovskite", f"{mp.OBSERVED}: perovskite in Materials Project (mp-1)")}
+        (measured,) = classify([source], found).materials.values()
+        self.assertEqual((measured.structure_type, measured.structure_type_basis), found[alone.key])
+
     @mock.patch.object(mp, "REFERENCES", REFERENCES)
     def test_the_families_found_go_into_the_classes(self):
         """A material its papers give no family: the family of its observed structure classifies it, and goes into

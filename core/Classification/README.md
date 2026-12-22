@@ -81,35 +81,36 @@ Classification/
 │                                  classes: what 4 · Ranking and 5 · ML datasets read (see below)
 ├── materials_project.csv          the Materials Project check, when it was run (see below)
 ├── structures/                    your own CIF files, one folder per database (see below)
-├── crystal_structure/
-│   ├── summary.csv                one line per class: materials, papers, activation energies, lowest Ea —
-│   │                              and the bulk, grain-boundary and total activation energies apart
-│   ├── activation_energy_by_component.csv   per class, mobile ion and component: count, lowest (whose), median, highest
-│   ├── crystal_structure.xlsx     the summary, the activation energies by component and one sheet per class
-│   ├── NASICON/
-│   │   ├── materials.csv                 its materials, lowest activation energy first
-│   │   ├── activation_energy.csv         every activation energy of them (with `database`, `crystal_structure`, `structure_family`)
-│   │   ├── ionic_conductivity.csv        every ionic conductivity of them
-│   │   ├── electronic_conductivity.csv   every electronic conductivity of them
-│   │   ├── diffusion_coefficient.csv     every diffusion coefficient of them
-│   │   ├── properties.csv                every value of them, of any property
-│   │   ├── papers.csv                    the papers they come from
-│   │   ├── Na/                           its Na+ values alone — the same files, of the values of Na+ only
-│   │   │   ├── bulk/                     sub-class: Na+ NASICON for bulk transport — the same files, bulk values only
-│   │   │   ├── grain_boundary/           sub-class: Na+ NASICON for grain-boundary transport
-│   │   │   └── total/                    sub-class: Na+ NASICON for the transport of the whole sample
-│   │   └── Li/   K/   …                  every other mobile ion its values are of (the same files and sub-classes)
-│   └── garnet/   argyrodite/   thio-LISICON/   amorphous/   ...   (the same files; known families only)
-└── structure_families/
-    ├── summary.csv   structure_families.xlsx
-    └── oxide/   sulfide/   halide/   oxyhalide/   ...   (the same files)
+└── by_property/                   everything sorted, in one folder
+    ├── tree.csv   README.md       every clean table (branch) with its counts and range; the same as a tree
+    ├── crystal_structure/
+    │   ├── summary.csv            one line per class: materials, papers, activation energies, lowest Ea —
+    │   │                          and the bulk, grain-boundary and total activation energies apart
+    │   ├── activation_energy_by_component.csv   per class, mobile ion and component: count, lowest (whose), median, highest
+    │   ├── crystal_structure.xlsx the summary, the activation energies by component and one sheet per class
+    │   ├── NASICON/
+    │   │   ├── all_values/                       every value of the class, unfiltered: a database of its own
+    │   │   │   ├── materials.csv                 its materials, lowest activation energy first
+    │   │   │   ├── activation_energy.csv         every activation energy of them (with `database`, `mobile_ion`, `crystal_structure` …)
+    │   │   │   ├── ionic_conductivity.csv        every ionic conductivity of them
+    │   │   │   ├── electronic_conductivity.csv   every electronic conductivity of them
+    │   │   │   ├── diffusion_coefficient.csv     every diffusion coefficient of them
+    │   │   │   ├── properties.csv                every value of them, of any property
+    │   │   │   └── papers.csv                    the papers they come from
+    │   │   ├── activation_energy/                its clean, comparable values: one table per ion, type and origin
+    │   │   │   └── Na/bulk/experimental/         dataset.csv (one row per material), values.csv
+    │   │   └── ionic_conductivity/   diffusion_coefficient/   electronic_conductivity/
+    │   └── garnet/   argyrodite/   thio-LISICON/   amorphous/   ...   (the same; known families only)
+    └── structure_families/
+        ├── summary.csv   activation_energy_by_component.csv   structure_families.xlsx
+        └── oxide/   sulfide/   halide/   oxyhalide/   ...   (the same)
 ```
 
-A class folder has the shape of the databases it was read from, so the ranking reads it too —
+The `all_values/` folder of a class has the shape of the databases it was read from, so the ranking reads it too —
 the best garnets, the best sulfides:
 
 ```bash
-python -m SelectingTopMaterial --source Classification/crystal_structure/garnet --out garnet_ranking
+python -m SelectingTopMaterial --source Classification/by_property/crystal_structure/garnet/all_values --out garnet_ranking
 ```
 
 `materials.csv` has one line per material (one composition, whatever the spelling or the paper):
@@ -120,7 +121,7 @@ energies (count, min, median, max) — and the lowest bulk, grain-boundary and t
 highest ionic conductivity — and `mobile_ions`, the conducting ions its values are of, the most values first
 (`Li+`, or `Ag+ | Li+` for AgI, whose papers also give one Li+ value; `no transport value of a conducting
 ion` for a material with none, or only values of electrons). Its `papers` column is followed by `articles`, the titles of those papers;
-every table of values in a class folder has the article's `title` after `paper_id`.
+every table of values in `all_values/` has the article's `title` after `paper_id`.
 
 ## Bulk, grain boundary, total
 
@@ -129,7 +130,8 @@ between them (**grain boundary**), or through the whole sample (**total**, what 
 gives when its parts are not separated); the extraction records which in `transport_component`, for
 the conductivities and diffusion coefficients too.
 
-**Each mobile ion of a class apart, then three sub-classes**, one per component:
+**Each mobile ion of a class apart, then three sub-classes**, one per component: a Li+ NASICON and a Na+ one are never
+in one sub-class.
 
 ```
 crystal structures:                                structure families:
@@ -139,24 +141,11 @@ crystal structures:                                structure families:
            └── Li+ ── …                                 └── Na+ ── …
 ```
 
-A class folder holds every value of the class, of every ion. Inside it, one folder per mobile ion its values
-are of — `NASICON/Na/`, `NASICON/Li/` (`Li`, `Na`, `K`, `Mg2`, `H`, `O2-`, …) — is a database of the class's
-values of that ion alone: its materials with their values of that ion (`materials.csv`), the tables of values,
-`properties.csv` (the other properties of these materials, and the transport values found in that ion's
-tables) and the papers. A Li+ NASICON and a Na+ one are never in one sub-class. A value no conducting ion
-carries (electrons, Co) is in no ion folder; a database of an earlier version, which does not record the ion,
-is read as Li+ (as the ranking reads it). The summary gives each class's ions: `mobile_ions` (`Na+ 40 | Li+
-6`, materials per ion).
-
-Inside each ion's folder, a sub-class is a folder per component — `NASICON/Na/bulk/`,
-`NASICON/Na/grain_boundary/`, `NASICON/Na/total/` (and `surface/` for an ion with a surface value) — and a
-database of its own: the values of that component only (its activation energies, ionic and
-electronic conductivities and diffusion coefficients), the materials they are of (`materials.csv`,
-with `transport_component`, their values of that component and the papers that report them) and
-those papers. An ion of a class with no value of a component still has that sub-class, empty: its tables have
-their headers and no row, and `activation_energy_by_component.csv` says `no grain-boundary activation
-energy reported`. (A database of an earlier version, which does not record the component, gives
-empty sub-classes.) The terminal shows the tree:
+`activation_energy_by_component.csv` counts them over every value of the class, and the folders by property hold the
+clean values of each (see [below](#by-property-and-by-mobile-ion)). The complete tables of `all_values/` hold every value
+of every ion and component together: filter them on their `mobile_ion` and `transport_component` columns. A database of
+an earlier version, which does not record the ion, is read as Li+ (as the ranking reads it). The summary gives each
+class's ions: `mobile_ions` (`Na+ 40 | Li+ 6`, materials per ion). The terminal shows the tree:
 
 ```
     NASICON                        46 materials    33 Ea    41 papers
@@ -168,22 +157,15 @@ empty sub-classes.) The terminal shows the tree:
         ├─ …
 ```
 
-Being databases too, an ion's folder and its sub-classes can be ranked on their own:
-
-```bash
-python -m SelectingTopMaterial --source Classification/crystal_structure/NASICON/Na --out nasicon_na
-python -m SelectingTopMaterial --source Classification/crystal_structure/NASICON/Na/bulk --out nasicon_na_bulk
-```
-
-The window's tree (below) shows each class with its components over every ion; the folders and
-`activation_energy_by_component.csv` keep the ions apart.
+The window's tree (below) shows each class with its components over every ion;
+`activation_energy_by_component.csv` keeps the ions apart.
 
 Each class's activation energies are also counted and compared per component:
 
 | File | What |
 |---|---|
 | `summary.csv` (each axis) | per class: `n_Ea_bulk`, `Ea_bulk_min_eV`, `Ea_bulk_min_material`, `Ea_bulk_median_eV`, and the same for `grain_boundary` and `total` (`no … value reported` when the class has none) |
-| `activation_energy_by_component.csv` (each axis) | every class with its sub-classes under it — NASICON Na+ bulk, NASICON Na+ grain boundary, NASICON Na+ total, NASICON Li+ bulk, … , one line each (`mobile_ion`, `component`): `n_values`, `n_materials`, `min_eV`, `min_material`, `median_eV`, `max_eV`, `n_component_stated` / `n_component_assumed`, and the sub-class's `folder` |
+| `activation_energy_by_component.csv` (each axis) | every class with its sub-classes under it — NASICON Na+ bulk, NASICON Na+ grain boundary, NASICON Na+ total, NASICON Li+ bulk, … , one line each (`mobile_ion`, `component`): `n_values`, `n_materials`, `min_eV`, `min_material`, `median_eV`, `max_eV`, `n_component_stated` / `n_component_assumed` |
 | `materials.csv` (each class), `all_materials.csv` | per material: `n_Ea_bulk`, `Ea_bulk_min_eV`, … |
 
 **Stated or assumed.** Few papers say in so many words which component a value is; when the sentence
@@ -214,7 +196,8 @@ garnet ▸ activation energy ▸ Na+ ▸ bulk ▸ experimental
 Each branch is a folder, `by_property/<axis>/<family>/<property>/<ion>/<type>/<origin>/` (`<ion>`: `Li`, `Na`,
 `Mg2`, `O2-` …, `electron` for the electronic conductivity), with `dataset.csv` (one row per material) and `values.csv` (every value, its sentence and page).
 `by_property/tree.csv` lists the branches with their counts and range (its column `mobile_ion`), and
-`by_property/README.md` shows them as a tree. A branch no value reaches is not written.
+`by_property/README.md` shows them as a tree. A branch no value reaches is not written. A branch keeps the comparable
+values only; every value of the family is beside its properties, in `all_values/`.
 
 ## The window
 

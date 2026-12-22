@@ -254,6 +254,7 @@ class DatabaseTests(unittest.TestCase):
                                   ("10.1_b.pdf", "Li1+xTi2-xAlx(PO4)3", 0.35)])
         self.before = {name: checksum(folder) for name, folder in (("local", self.local), ("web", self.web))}
         self.out = self.tmp / "classes"
+        self.results = self.out / "by_property"
         self.summaries = write(classify([read(self.local), read(self.web)]), self.out)
 
     def read_csv(self, *parts: str) -> list[dict]:
@@ -262,38 +263,62 @@ class DatabaseTests(unittest.TestCase):
 
     def test_one_database_per_class_on_each_axis(self):
         # LiAlCl4, of which nothing is stated, is of no known crystal family: no folder of that axis holds it.
-        self.assertEqual(sorted(p.name for p in (self.out / "crystal_structure").iterdir() if p.is_dir()),
+        self.assertEqual(sorted(p.name for p in (self.results / "crystal_structure").iterdir() if p.is_dir()),
                          ["NASICON", "argyrodite", "garnet"])
-        self.assertEqual(sorted(p.name for p in (self.out / "structure_families").iterdir() if p.is_dir()),
+        self.assertEqual(sorted(p.name for p in (self.results / "structure_families").iterdir() if p.is_dir()),
                          ["halide", "oxide", "sulfide"])
         for axis in ("crystal_structure", "structure_families"):
-            self.assertTrue((self.out / axis / "summary.csv").is_file())
-            self.assertTrue((self.out / axis / f"{axis}.xlsx").is_file())
-        garnet = self.out / "crystal_structure" / "garnet"
+            self.assertTrue((self.results / axis / "summary.csv").is_file())
+            self.assertTrue((self.results / axis / f"{axis}.xlsx").is_file())
+        garnet = self.results / "crystal_structure" / "garnet" / "all_values"
         self.assertEqual(sorted(p.name for p in garnet.iterdir()),
-                         ["Li", "activation_energy.csv", "diffusion_coefficient.csv", "electronic_conductivity.csv",
-                          "ionic_conductivity.csv", "materials.csv", "papers.csv", "properties.csv"])  # its mobile ions
-        self.assertEqual(sorted(p.name for p in (garnet / "Li").iterdir() if p.is_dir()),
-                         ["bulk", "grain_boundary", "total"])  # and in each, its sub-classes: bulk, grain boundary, total
+                         ["activation_energy.csv", "diffusion_coefficient.csv", "electronic_conductivity.csv",
+                          "ionic_conductivity.csv", "materials.csv", "papers.csv", "properties.csv"])
         everything = self.read_csv("all_materials.csv")
         self.assertFalse(any("unclassified" in str(v) for row in everything for v in row.values()))
         halide = next(row for row in everything if row["material"] == "LiAlCl4")
         self.assertEqual((halide["crystal_structure"], halide["composition_type"], halide["structure_family"]),
                          (NO_FAMILY, "AMX4 halide", "halide"))  # and in structure_families/halide/
 
+    def test_everything_is_in_one_folder_and_those_of_earlier_versions_go(self):
+        from Classification.branches import write_all
+        for axis in ("crystal_structure", "structure_families"):  # as earlier versions wrote them
+            (self.out / axis / "garnet").mkdir(parents=True)
+            (self.out / axis / "summary.csv").write_text("x", encoding="utf-8")
+        classified = classify([read(self.local), read(self.web)])
+
+        def fails(results):
+            raise OSError("disk full")
+        with self.assertRaises(OSError):  # a failed run leaves everything as it was
+            write(classified, self.out, fails)
+        self.assertTrue((self.out / "crystal_structure" / "summary.csv").is_file())
+        self.assertTrue((self.results / "crystal_structure" / "garnet" / "all_values" / "materials.csv").is_file())
+        write(classified, self.out, lambda results: write_all(results, self.tmp))
+        self.assertEqual(sorted(p.name for p in self.out.iterdir()), ["all_materials.csv", "by_property", "material_links.csv"])
+        garnet = self.results / "crystal_structure" / "garnet"
+        self.assertTrue((garnet / "all_values" / "materials.csv").is_file())
+        self.assertTrue((self.results / "tree.csv").is_file())
+
+    def test_a_folder_of_the_same_name_that_it_did_not_write_is_kept(self):
+        mine = self.out / "crystal_structure" / "notes.txt"
+        mine.parent.mkdir()
+        mine.write_text("mine", encoding="utf-8")
+        write(classify([read(self.local)]), self.out)
+        self.assertTrue(mine.is_file())
+
     def test_a_material_of_both_databases_is_one_material_with_all_its_values(self):
-        materials = self.read_csv("crystal_structure", "garnet", "materials.csv")
+        materials = self.read_csv("by_property", "crystal_structure", "garnet", "all_values", "materials.csv")
         self.assertEqual([(m["material"], m["n_papers"], m["databases"], m["Ea_min_eV"], m["Ea_max_eV"]) for m in materials],
                          [("Li7La3Zr2O12", "2", "local_output | web_output", "0.32", "0.45")])
-        energies = self.read_csv("crystal_structure", "garnet", "activation_energy.csv")
+        energies = self.read_csv("by_property", "crystal_structure", "garnet", "all_values", "activation_energy.csv")
         self.assertEqual(sorted((e["database"], e["activation_energy_eV"], e["crystal_structure"], e["structure_family"])
                                 for e in energies),
                          [("local_output", "0.32", "garnet", "oxide"), ("web_output", "0.45", "garnet", "oxide")])
-        self.assertEqual({p["paper_id"] for p in self.read_csv("crystal_structure", "garnet", "papers.csv")},
+        self.assertEqual({p["paper_id"] for p in self.read_csv("by_property", "crystal_structure", "garnet", "all_values", "papers.csv")},
                          {"A.pdf", "10.1_b.pdf"})
 
     def test_every_value_is_in_one_class_of_each_axis(self):
-        counted = {axis: sum(int(row["n_activation_energies"]) for row in self.read_csv(axis, "summary.csv"))
+        counted = {axis: sum(int(row["n_activation_energies"]) for row in self.read_csv("by_property", axis, "summary.csv"))
                    for axis in ("crystal_structure", "structure_families")}
         # every value in one family of compounds; in a crystal family, those of a material of one (not LiAlCl4's)
         self.assertEqual(counted, {"crystal_structure": 4, "structure_families": 5})
@@ -308,7 +333,7 @@ class DatabaseTests(unittest.TestCase):
     def test_a_class_with_no_material_left_does_not_linger(self):
         shutil.rmtree(self.web)
         write(classify([read(self.local)]), self.out)
-        self.assertEqual(sorted(p.name for p in (self.out / "crystal_structure").iterdir() if p.is_dir()),
+        self.assertEqual(sorted(p.name for p in (self.results / "crystal_structure").iterdir() if p.is_dir()),
                          ["argyrodite", "garnet"])
 
     def test_the_command(self):

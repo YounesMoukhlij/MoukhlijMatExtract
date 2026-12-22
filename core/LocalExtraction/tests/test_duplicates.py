@@ -86,7 +86,7 @@ class MLExportCountsOnceTests(unittest.TestCase):
     def setUp(self):
         self.home = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.home, True)
-        garnet = self.home / "Classification" / "crystal_structure" / "garnet"
+        garnet = self.home / "Classification" / "by_property" / "crystal_structure" / "garnet" / "all_values"
         repeat = dict(ea("p1", "Li7La3Zr2O12", "0.30"), page="9", sentence="In short, 0.30 eV.")
         write(garnet / "activation_energy.csv", EA, [ea("p1", "Li7La3Zr2O12", "0.30"), repeat,
                                                      ea("p2", "Li7La3Zr2O12", "0.34")])

@@ -194,7 +194,7 @@ class FolderButtonTests(unittest.TestCase):
         self.assertTrue((self.home / "configs" / "garnet_nasicon.yaml").is_file())  # the job files with it
         if docs_here.HERE:  # … and the documents (docs/ is kept out of git: none to copy without it)
             self.assertTrue((self.home / "docs" / "MANUAL.md").is_file())
-        self.assertTrue((self.home / "Classification" / "crystal_structure").is_dir())
+        self.assertTrue((self.home / "Classification").is_dir())
         self.assertEqual(self.button(row).cget("text"), "Open the main results folder")
         with mock.patch("LocalExtraction.gui.widgets.open_path") as opened:
             self.button(row).invoke()

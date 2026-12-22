@@ -79,10 +79,10 @@ def part_tables(part: str, home: Path = PROJECT_HOME) -> Tuple[str, Path, List[T
         folder = home / "Classification"
         return "3 · Classification — by crystal structure and structure family", folder, [
             ("All materials and their classes", folder / "all_materials.csv"),
-            ("Crystal families", folder / "crystal_structure/summary.csv"),
-            ("Crystal families — Ea by component", folder / "crystal_structure/activation_energy_by_component.csv"),
-            ("Structure families", folder / "structure_families/summary.csv"),
-            ("Structure families — Ea by component", folder / "structure_families/activation_energy_by_component.csv"),
+            ("Crystal families", folder / "by_property/crystal_structure/summary.csv"),
+            ("Crystal families — Ea by component", folder / "by_property/crystal_structure/activation_energy_by_component.csv"),
+            ("Structure families", folder / "by_property/structure_families/summary.csv"),
+            ("Structure families — Ea by component", folder / "by_property/structure_families/activation_energy_by_component.csv"),
         ]
     raise ValueError(f"unknown part {part!r}")
 

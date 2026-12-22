@@ -33,9 +33,8 @@ _RANKING = (*(ion_folder(ion) for ion in ION_ORDER),  # one folder per mobile io
             "bulk", "grain_boundary", "total", "surface", "not_reported", "summary.csv",  # one folder per component
             "top_materials.csv", "all_materials.csv", "values.csv", "selection.json", "selection.xlsx",  # earlier versions
             "report.html", ".mme_done.json")
-_CLASSES = ("crystal_structure", "structure_families", "by_property", "all_materials.csv", "material_links.csv",
-            ".mme_done.json",
-            ".crystal_structure.writing", ".structure_families.writing", ".by_property.writing",
+_CLASSES = ("by_property", "all_materials.csv", "material_links.csv", ".mme_done.json", ".by_property.writing", ".by_property.old",
+            "crystal_structure", "structure_families", ".crystal_structure.writing", ".structure_families.writing",  # earlier versions
             "materials_project.csv", ".materials_project_cache.json.gz")
 
 
@@ -73,7 +72,7 @@ PARTS: Dict[str, Tuple[str, Tuple[Group, ...]]] = {
         Group("database", "The extracted web database (tables, workbook, look-up cache)",
               os.path.join("WebScraping", "web_output")))),
     "classify": ("3 · Classification", (
-        Group("classes", "The class databases (crystal_structure/, structure_families/, all_materials.csv)",
+        Group("classes", "The classes (by_property/, all_materials.csv)",
               "Classification", _CLASSES),)),
     "rank": ("4 · Ranking", (
         Group("results", "The ranking by activation energy (tables, workbook, report)",

@@ -18,4 +18,8 @@ DEFAULT_OUT = PROJECT_ROOT / "Classification"
 # The two ways a material is classified, and the folder each one is written to.
 CRYSTAL_STRUCTURE = "crystal_structure"      # the known crystal families: NASICON, LISICON, garnet, argyrodite, ...
 STRUCTURE_FAMILIES = "structure_families"    # oxide, sulfide, halide, oxyhalide, nitride, hydride, ...
+# Everything the classification sorts is in one folder: by_property/<axis>/<class>/, with the class's complete tables
+# in all_values/ and, beside it, one folder per property (branches.py).
+RESULTS = "by_property"
+ALL_VALUES = "all_values"
 UNCLASSIFIED = "unclassified"   # only while a material is being classified: none is left so
