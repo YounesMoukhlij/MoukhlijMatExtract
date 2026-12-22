@@ -71,7 +71,8 @@ ML_OPTS = $(call switch,LIST,--list) $(call opt,SETTINGS,--settings) $(call opt,
               $(call switch,PER_VALUE,--per-value) $(call switch,KEEP_DUPLICATES,--keep-duplicates) $(call opt,MIN_VALUES,--min-values) $(call opt,NAME,--name) \
               $(call opt,OUT,--out)
 EVAL_SHEET_OPTS = $(call list,SOURCE,--source) $(call opt,PAPERS,--papers) $(call opt,SEED,--seed) \
-              $(call opt,OUT,--out) $(call switch,FORCE,--force) $(call switch,ALL_PAPERS,--all-papers)
+              $(call opt,OUT,--out) $(call switch,FORCE,--force) $(call switch,DELETE_OLD,--delete-old) \
+              $(call switch,ALL_PAPERS,--all-papers)
 EVAL_SCORE_OPTS = $(call opt,GOLD,--gold) $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call opt,SEED,--seed) \
               $(call list,PREDICTIONS,--predictions)
 EVAL_BENCH_OPTS = $(call opt,GOLD,--gold) $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call opt,SEED,--seed) \
@@ -153,7 +154,8 @@ help:
 	@echo ""
 	@echo "Evaluation — how accurate is the extraction? (python -m Evaluation)"
 	@echo "  make eval-sheet     draw papers at random, write the workbook to annotate (Evaluation/annotation.xlsx)"
-	@echo "                      SOURCE='<folder> <folder>' PAPERS=<n, default 60> SEED=<n> OUT=<file.xlsx> FORCE=1"
+	@echo "                      SOURCE='<folder> <folder>' PAPERS=<n, default 60> SEED=<n> OUT=<file.xlsx>"
+	@echo "                      FORCE=1 (keep the old workbook, renamed with the date) DELETE_OLD=1 (delete it)"
 	@echo "                      ALL_PAPERS=1 (draw from every paper, not only those with a recorded legal copy)"
 	@echo "  make eval-score     precision, recall, F1 (95 % intervals), calibration, errors -> Evaluation/scores/"
 	@echo "                      GOLD=<annotated.xlsx> SOURCE='<folder> ...' (score a newer run) OUT=<folder> SEED=<n>"

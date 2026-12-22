@@ -57,6 +57,30 @@ class StepsTests(unittest.TestCase):
         result = steps.agree_sheets(first, second)
         self.assertEqual((result["papers"], result["kappa"], result["record_f1"]), (4, 1.0, 1.0))
 
+    def test_an_old_workbook_is_kept_deleted_or_left_alone(self):
+        book = self.base / "annotation.xlsx"
+        book.write_text("my checks")
+        with self.assertRaises(steps.WorkbookExists):  # nothing said about it: nothing done
+            steps.make_sheet([self.db], book, papers=10)
+        self.assertEqual(book.read_text(), "my checks")
+        counts = steps.make_sheet([self.db], book, papers=10, existing=steps.KEEP)
+        self.assertEqual(counts["kept"].read_text(), "my checks")
+        self.assertNotEqual(book.read_bytes(), b"my checks")
+        before = sorted(self.base.glob("annotation.*.xlsx"))
+        counts = steps.make_sheet([self.db], book, papers=10, existing=steps.DELETE)
+        self.assertIsNone(counts["kept"])
+        self.assertEqual(sorted(self.base.glob("annotation.*.xlsx")), before)  # deleted, not kept again
+        self.assertEqual(sorted(p.name for p in self.base.iterdir() if p.name.startswith(".")), [])  # nothing left
+
+    def test_the_old_workbook_stays_when_making_the_new_one_fails(self):
+        book = self.base / "annotation.xlsx"
+        book.write_text("my checks")
+        with mock.patch("Evaluation.sheet.build", side_effect=RuntimeError("broken")):
+            with self.assertRaises(RuntimeError):
+                steps.make_sheet([self.db], book, papers=10, existing=steps.DELETE)
+        self.assertEqual(book.read_text(), "my checks")
+        self.assertEqual([p.name for p in self.base.iterdir() if p.suffix == ".xlsx"], ["annotation.xlsx"])
+
     def test_the_old_workbook_is_kept(self):
         book = self.base / "annotation.xlsx"
         book.write_text("x")
@@ -120,9 +144,22 @@ class WindowTests(unittest.TestCase):
         metrics = json.loads((self.base / "Evaluation" / "scores_local" / "metrics.json").read_text())
         self.assertEqual(metrics["papers"], 4)
 
-        with mock.patch("tkinter.messagebox.askyesno", return_value=False) as asked:  # a workbook with checks
+        made = book.read_bytes()
+        with mock.patch("LocalExtraction.gui.dialogs.ask_choice", return_value=None) as asked:  # cancelled
             dialog.make()
         asked.assert_called_once()
+        self.assertEqual(book.read_bytes(), made)
+        self.assertFalse(dialog._busy)
+        with mock.patch("LocalExtraction.gui.dialogs.ask_choice", return_value="keep"):
+            dialog.make()
+        self._until(lambda: not dialog._busy)
+        self.assertEqual(len(list(book.parent.glob("annotation_local.*.xlsx"))), 1)
+        self.assertIn("old file is kept", dialog.result.get("1.0", "end"))
+        with mock.patch("LocalExtraction.gui.dialogs.ask_choice", return_value="delete"):
+            dialog.make()
+        self._until(lambda: not dialog._busy)
+        self.assertEqual(len(list(book.parent.glob("annotation_local.*.xlsx"))), 1)
+        self.assertIn("old file was deleted", dialog.result.get("1.0", "end"))
         self.assertTrue(book.exists())
         dialog.destroy()
 

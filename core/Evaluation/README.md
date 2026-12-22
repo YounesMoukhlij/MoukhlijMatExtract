@@ -29,7 +29,13 @@ mme-eval sheet --papers 100 --seed 3 --out Evaluation/second_round.xlsx
 Papers are drawn **at random from every paper of the databases**, with or without extracted values, so the
 recall is measured honestly. The same databases and seed always give the same papers. The workbook
 records the date, the software version, the seed and a fingerprint of the databases (About sheet). An
-existing workbook is never replaced (`--force` replaces it and keeps the old one as `<name>.<date>.xlsx`).
+existing workbook is never replaced without asking: in a terminal `mme-eval sheet` asks whether to delete it or keep
+it (renamed `<name>.<date>.xlsx`), and so does the Evaluate window; `--force` keeps it, `--delete-old` deletes it,
+without asking. The old workbook is touched only once the new one is whole: if drawing fails, it stays as it was.
+
+Only papers whose PDF is **still on this computer** are drawn: a paper is checked against its PDF, so one deleted
+to free the disk is left out (the About sheet says how many). "open the PDF" in the Papers sheet opens that file
+itself, where the last extraction read it.
 
 Only papers with a recorded legal copy, and your own PDFs (part 1), are drawn, so the scores never rest on a copy
 of unknown origin (`legal.py`). `--all-papers` draws from every paper.

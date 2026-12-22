@@ -206,7 +206,7 @@ class EvaluationDialog(Dialog):
                             "the Missed sheet; write yes under done for each paper you finished; save.").pack(fill="x")
         row = ttk.Frame(two)
         row.pack(fill="x", pady=(6, 0))
-        self.open_button = ttk.Button(row, text="Open the Excel file", command=lambda: open_path(str(self.workbook)))
+        self.open_button = ttk.Button(row, text="Open the Excel file", command=self.open_workbook)
         self.open_button.pack(side="left")
         self.workbook_note = tk.StringVar()
         ttk.Label(row, textvariable=self.workbook_note, foreground=_QUIET).pack(side="left", padx=8)
@@ -388,6 +388,18 @@ class EvaluationDialog(Dialog):
             self._show_workbook(Path(path))
             remember_workbook(self._key, self.workbook)
 
+    def open_workbook(self) -> None:
+        """Opens the Excel file with the program the system uses for it (Excel, Numbers, LibreOffice)."""
+        if not self.workbook.exists():
+            messagebox.showerror("Evaluate", f"There is no file {self.workbook} (any more): make it (step 1).",
+                                 parent=self)
+            self._refresh()
+            return
+        try:
+            open_path(str(self.workbook))
+        except OSError as error:
+            messagebox.showerror("Evaluate", f"{self.workbook.name} could not be opened: {error}", parent=self)
+
     def choose_folder(self) -> None:
         start = self._draw_folder()
         folder = filedialog.askdirectory(parent=self, title="The results folder to draw the papers from",
@@ -415,8 +427,8 @@ class EvaluationDialog(Dialog):
 
     def make(self, again: bool = False) -> None:
         """`again`: made again because its settings changed while it ran — the file it just made is replaced without
-        asking (the earlier one is still kept next to it, with the date in its name)."""
-        from .steps import keep_old, make_sheet
+        asking (what became of the one before was asked the first time)."""
+        from .steps import DELETE, KEEP, make_sheet
         try:
             count = int(self.count.get())
         except (tk.TclError, ValueError):
@@ -432,17 +444,27 @@ class EvaluationDialog(Dialog):
             messagebox.showerror("Evaluate", f"There is no database in {folder} yet: extract papers first.",
                                  parent=self)
             return
-        if workbook.exists() and not again:
-            if not messagebox.askyesno(
-                    "Evaluate", f"{workbook.name} is already there, and it may hold your checks.\n\nMake a new one? "
-                    "The old one is kept next to it, with the date in its name.", parent=self):
+        if again:
+            existing = DELETE  # the file this window has just made, with the settings changed since
+        elif workbook.exists():
+            from LocalExtraction.gui.dialogs import ask_choice
+            existing = ask_choice(
+                self, "The Excel file is already there",
+                f"{workbook.name} is already there, and it may hold your checks.\n\nWhat becomes of it? It is "
+                "changed only once the new file is made: if anything goes wrong, it stays as it is.",
+                [(DELETE, "Delete it and make a new one", "The old file and every check in it are deleted for good."),
+                 (KEEP, "Keep it and make a new one", f"The old file is renamed {workbook.stem}.<date>.xlsx, "
+                                                      "beside the new one.")])
+            if existing is None:
                 return
+        else:
+            existing = None
 
         def work():
-            kept = keep_old(workbook) if workbook.exists() else None
-            workbook.parent.mkdir(parents=True, exist_ok=True)
             # The PDFs of part 1 are the user's own; the web ones are drawn only with a record of a legal copy.
-            return kept, make_sheet([folder], workbook, papers=count, seed=seed, legal_only=self.part != "local")
+            counts = make_sheet([folder], workbook, papers=count, seed=seed, legal_only=self.part != "local",
+                                existing=existing)
+            return counts["kept"], counts
 
         def done(result) -> None:
             kept, counts = result
@@ -457,9 +479,14 @@ class EvaluationDialog(Dialog):
                 lines.append(f"Only {counts['papers']} papers could be drawn.")
             if counts.get("left_out"):
                 lines.append(f"{counts['left_out']} paper(s) without a record of a legal copy were not drawn.")
+            if counts.get("deleted"):
+                lines.append(f"{counts['deleted']} paper(s) whose PDF is no longer on this computer were not drawn.")
             if kept:
                 lines.append(f"The old file is kept as {kept.name}.")
-            lines.append("Next: open the Excel file and check the values (step 2).")
+            elif existing == DELETE and not again:
+                lines.append("The old file was deleted.")
+            lines.append("Next: open the Excel file and check the values (step 2); “open the PDF” in its Papers "
+                         "sheet opens each paper's PDF on this computer.")
             self._write("Excel file made", "\n".join(lines))
 
         self._in_background("Drawing the papers and writing the Excel file", work, done, step="make")

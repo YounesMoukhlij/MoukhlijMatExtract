@@ -54,8 +54,11 @@ def build_parser() -> argparse.ArgumentParser:
     sheet.add_argument("--seed", type=int, default=7, help="Seed of the random draw (default: 7)")
     sheet.add_argument("--out", "-o", type=Path, default=DEFAULT_SHEET, metavar="FILE",
                        help="Workbook to write (default: Evaluation/annotation.xlsx)")
-    sheet.add_argument("--force", action="store_true",
-                       help="Replace an existing workbook; the old one is kept as <name>.<date>.xlsx")
+    replace = sheet.add_mutually_exclusive_group()
+    replace.add_argument("--force", action="store_true",
+                         help="Replace an existing workbook; the old one is kept as <name>.<date>.xlsx")
+    replace.add_argument("--delete-old", action="store_true",
+                         help="Replace an existing workbook and delete the old one (and the checks in it)")
     sheet.add_argument("--all-papers", action="store_true",
                        help="Draw from every paper. By default only the papers with a legal copy recorded (or your own "
                             "PDFs, part 1) are drawn, so the scores never rest on a copy of unknown origin")
@@ -147,26 +150,53 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _ask_what_of(out: Path) -> "str | None":
+    """Asks in the terminal what becomes of the workbook already at `out`; None: leave everything as it is."""
+    from .steps import DELETE, KEEP
+    warning = f"{out} is already there — it may hold annotations."
+    if not sys.stdin.isatty():
+        print(warning + "\nScore it (mme-eval score), write elsewhere (--out), keep it and make a new one (--force: "
+              "renamed with the date), or delete it and make a new one (--delete-old).", file=sys.stderr)
+        return None
+    print(warning)
+    while True:
+        try:
+            answer = input("  [d] delete it and make a new one   [k] keep it (renamed with the date) and make a new "
+                           "one   [c] cancel: ").strip().lower()
+        except EOFError:
+            answer = "c"
+        if answer in ("d", "delete"):
+            return DELETE
+        if answer in ("k", "keep"):
+            return KEEP
+        if answer in ("c", "cancel", ""):
+            print("Nothing was changed.", file=sys.stderr)
+            return None
+
+
 def run_sheet(args) -> int:
-    from .steps import NoDatabase, keep_old, make_sheet
+    from .sheet import NoPaperToDraw
+    from .steps import DELETE, KEEP, NoDatabase, make_sheet
     sources = [Path(s).expanduser() for s in args.source] if args.source else list(DEFAULT_SOURCES)
     if not any((s / "papers.csv").exists() for s in sources):
         print("There is no database to draw from: extract papers first (mme-local or mme-web).\nLooked in: "
               + ", ".join(str(s) for s in sources), file=sys.stderr)
         return 1
     out = args.out.expanduser()
-    if out.exists():
-        if not args.force:
-            print(f"{out} is already there — it may hold annotations, so it is not replaced.\n"
-                  f"Score it (mme-eval score), write elsewhere (--out), or replace it (--force: the old one is kept).",
-                  file=sys.stderr)
+    existing = DELETE if args.delete_old else KEEP if args.force else None
+    if out.exists() and existing is None:
+        existing = _ask_what_of(out)
+        if existing is None:
             return 1
-        print(f"The old workbook is kept as {keep_old(out)}")
     try:
-        counts = make_sheet(sources, out, args.papers, args.seed, legal_only=not args.all_papers)
-    except NoDatabase as error:
+        counts = make_sheet(sources, out, args.papers, args.seed, legal_only=not args.all_papers, existing=existing)
+    except (NoDatabase, NoPaperToDraw) as error:
         print(error, file=sys.stderr)
         return 1
+    if counts.get("kept"):
+        print(f"The old workbook is kept as {counts['kept']}")
+    elif out.exists() and existing == DELETE:
+        print("The old workbook was deleted.")
     print(f"Wrote {out}\n  {counts['papers']} papers drawn (seed {args.seed}), {counts['without_values']} of them "
           f"without any extracted value; {counts['values']} extracted values to check.\n"
           f"  Next: open it, read its Guide sheet, annotate, then: {command_name('mme-eval', NAME)} score")

@@ -132,17 +132,31 @@ def _pdf_link(row) -> str:
     return file_url(path) if path else ""
 
 
-def _local_pdf(folder: Path, row) -> str:
-    """Where the PDF of a paper is on this computer now, "" when it was deleted (or never was here). Looked for where
-    the extraction recorded it (the status file of the folder), in the place papers.csv says it was read from, then
-    in the folder's own `papers` of the same name."""
+class NoPaperToDraw(ValueError):
+    """None of the papers of the databases can be drawn (no PDF of them is on this computer any more)."""
+
+
+def _recorded_paths(folder: Path) -> Dict[str, str]:
+    """Where the extraction last read each PDF of a results folder (its status file), by file name and by paper id.
+    Read once per folder: a database of tens of thousands of papers is looked through in a moment."""
     from LocalExtraction import filestatus
-    name = str(row.get("filename", "") or "")
-    candidates = []
+    found: Dict[str, str] = {}
     for line in filestatus.read(str(folder)):
-        if line.get("file") == name or (row.get("paper_id") and line.get("paper_id") == row.get("paper_id")):
-            candidates.append(line.get("path") or "")
-    candidates.append(path_from_url(str(row.get("source_url", "") or "")))
+        path = line.get("path") or ""
+        if not path:
+            continue
+        found.setdefault("file:" + (line.get("file") or ""), path)
+        if line.get("paper_id"):
+            found.setdefault("id:" + line["paper_id"], path)
+    return found
+
+
+def _local_pdf(recorded: Dict[str, str], row) -> str:
+    """Where the PDF of a paper is on this computer now, "" when it was deleted (or never was here): where the
+    extraction last read it (the status file), else where papers.csv says it was read from."""
+    candidates = [recorded.get("file:" + str(row.get("filename", "") or "")),
+                  recorded.get("id:" + str(row.get("paper_id", "") or "")),
+                  path_from_url(str(row.get("source_url", "") or ""))]
     return next((os.path.abspath(c) for c in candidates if c and os.path.isfile(c)), "")
 
 
@@ -153,7 +167,8 @@ def _only_with_pdf(databases: Sequence["Database"]) -> int:
     for db in databases:
         if db.papers.empty:
             continue
-        paths = [_local_pdf(db.folder, row) for _, row in db.papers.iterrows()]
+        recorded = _recorded_paths(db.folder)
+        paths = [_local_pdf(recorded, row) for row in db.papers.to_dict("records")]
         keep = pd.Series([bool(p) for p in paths], index=db.papers.index)
         left_out += int((~keep).sum())
         db.papers = db.papers.assign(pdf_path=paths)[keep].reset_index(drop=True)
@@ -343,6 +358,12 @@ def make(sources: Sequence[Path], out: Path, count: int, seed: int, version: str
     papers_in_all = sum(len(db.papers) for db in databases)
     left_out = _legal_only(databases, log) if legal_only else 0
     deleted = _only_with_pdf(databases)
+    if not any(len(db.papers) for db in databases):
+        raise NoPaperToDraw(
+            "No paper can be drawn: none of the papers" + (" with a record of a legal copy" if legal_only else "")
+            + f" has its PDF on this computer any more ({deleted:,} PDF(s) deleted or moved). A paper is checked "
+            "against its PDF, so only papers whose PDF is still here are drawn. Download or extract papers again, "
+            "then make the Excel file.")
     sheets = build(databases, count, seed)
     about = {
         "made": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),

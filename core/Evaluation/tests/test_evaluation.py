@@ -175,6 +175,43 @@ class WorkbookAndScoreTests(unittest.TestCase):
             self.assertTrue(link.startswith("file:///"))
             self.assertTrue((self.db / "pdfs" / Path(link).name).is_file())
 
+    def test_the_pdfs_are_found_where_the_status_file_says(self):
+        """papers.csv may name a place the PDFs were moved from; the status file of the last extraction is right."""
+        papers = pd.read_csv(self.db / "papers.csv", dtype=str, keep_default_na=False)
+        papers["source_url"] = "file:///moved/away.pdf"
+        papers.to_csv(self.db / "papers.csv", index=False)
+        lines = [{"file": f"p{n}.pdf", "result": "extracted", "paper_id": f"p{n}.pdf",
+                  "path": str(self.db / "pdfs" / f"p{n}.pdf")} for n in (1, 2)]
+        pd.DataFrame(lines).to_csv(self.db / "extraction_status.csv", index=False)
+        counts = sheet.make([self.db], self.base / "status.xlsx", count=10, seed=1, version="test")
+        self.assertEqual((counts["papers"], counts["deleted"]), (2, 2))
+
+    def test_no_pdf_left_says_so_and_writes_nothing(self):
+        for pdf in (self.db / "pdfs").iterdir():
+            pdf.unlink()
+        book = self.base / "none.xlsx"
+        with self.assertRaisesRegex(sheet.NoPaperToDraw, "PDF on this computer"):
+            sheet.make([self.db], book, count=10, seed=1, version="test")
+        self.assertFalse(book.exists())
+
+    def test_a_large_database_is_quick(self):
+        """Tens of thousands of papers: the status file is read once, not once per paper (it hung before)."""
+        import time
+        n = 20000
+        pd.DataFrame([{"paper_id": f"x{i}.pdf", "filename": f"x{i}.pdf", "title": "t", "doi": "",
+                       "source_url": f"file:///gone/x{i}.pdf", "source_service": "unpaywall"} for i in range(n)]
+                     + [{"paper_id": "p1.pdf", "filename": "p1.pdf", "title": "t", "doi": "10.1/p1",
+                         "source_url": "", "source_service": "unpaywall"}]).to_csv(self.db / "papers.csv", index=False)
+        pd.DataFrame([{"file": f"x{i}.pdf", "result": "extracted", "paper_id": f"x{i}.pdf",
+                       "path": f"/gone/x{i}.pdf"} for i in range(n)]
+                     + [{"file": "p1.pdf", "result": "extracted", "paper_id": "p1.pdf",
+                         "path": str(self.db / "pdfs" / "p1.pdf")}]).to_csv(self.db / "extraction_status.csv",
+                                                                            index=False)
+        start = time.monotonic()
+        counts = sheet.make([self.db], self.base / "big.xlsx", count=10, seed=1, version="test")
+        self.assertLess(time.monotonic() - start, 20)
+        self.assertEqual((counts["papers"], counts["deleted"]), (1, n))
+
     def test_only_papers_with_a_legal_copy_are_drawn(self):
         papers = pd.read_csv(self.db / "papers.csv", dtype=str, keep_default_na=False)
         papers["source_service"] = ["unpaywall", "a file of this computer", "pmc", "already in the folder"][:len(papers)]
@@ -340,12 +377,31 @@ class CommandTests(unittest.TestCase):
         code, out, _ = self._run("sheet", "--source", str(self.db), "--out", str(book))
         self.assertEqual(code, 0, out)
         self.assertIn("4 papers drawn", out)
-        code, _, err = self._run("sheet", "--source", str(self.db), "--out", str(book))
+        code, _, err = self._run("sheet", "--source", str(self.db), "--out", str(book))  # no terminal to ask in
         self.assertEqual(code, 1)
-        self.assertIn("not replaced", err)
+        self.assertIn("already there", err)
+        self.assertIn("--delete-old", err)
         code, out, _ = self._run("sheet", "--source", str(self.db), "--out", str(book), "--force")
         self.assertEqual(code, 0)
         self.assertEqual(len(list(self.base.glob("a.*.xlsx"))), 1)  # the old one is kept
+        code, out, _ = self._run("sheet", "--source", str(self.db), "--out", str(book), "--delete-old")
+        self.assertEqual(code, 0)
+        self.assertIn("old workbook was deleted", out)
+        self.assertEqual(len(list(self.base.glob("a.*.xlsx"))), 1)  # no second dated copy
+        self.assertTrue(book.exists())
+
+    def test_in_a_terminal_it_asks_what_becomes_of_the_old_workbook(self):
+        book = self.base / "a.xlsx"
+        self._run("sheet", "--source", str(self.db), "--out", str(book))
+        with mock.patch("sys.stdin.isatty", return_value=True), mock.patch("builtins.input", return_value="c"):
+            code, _, err = self._run("sheet", "--source", str(self.db), "--out", str(book))
+        self.assertEqual((code, list(self.base.glob("a.*.xlsx"))), (1, []))
+        with mock.patch("sys.stdin.isatty", return_value=True), mock.patch("builtins.input", return_value="k"):
+            code, out, _ = self._run("sheet", "--source", str(self.db), "--out", str(book))
+        self.assertEqual((code, len(list(self.base.glob("a.*.xlsx")))), (0, 1))
+        with mock.patch("sys.stdin.isatty", return_value=True), mock.patch("builtins.input", return_value="d"):
+            code, out, _ = self._run("sheet", "--source", str(self.db), "--out", str(book))
+        self.assertEqual((code, len(list(self.base.glob("a.*.xlsx")))), (0, 1))
 
     def test_score_end_to_end(self):
         book, done = self.base / "a.xlsx", self.base / "done.xlsx"

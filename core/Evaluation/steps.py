@@ -29,16 +29,46 @@ def keep_old(path: Path) -> Path:
     return kept
 
 
+KEEP, DELETE = "keep", "delete"  # what becomes of a workbook already there: kept under a dated name, or deleted
+
+
+class WorkbookExists(FileExistsError):
+    """The workbook is already there (it may hold checks) and nothing was said about it: keep it or delete it."""
+
+
 def make_sheet(sources: Sequence[Path], out: Path, papers: int = 60, seed: int = 7,
-               legal_only: bool = True) -> Dict[str, int]:
+               legal_only: bool = True, existing: Optional[str] = None) -> Dict[str, object]:
     """Draws `papers` papers at random from the databases in `sources` and writes the workbook `out`.
-    Only the papers with a legal copy recorded (or the user's own PDFs) are drawn unless `legal_only` is False."""
+    Only the papers with a legal copy recorded (or the user's own PDFs) are drawn unless `legal_only` is False.
+
+    A workbook already at `out` is left alone until the new one is whole: then it is kept as <name>.<date>.xlsx
+    (`existing` KEEP) or deleted (DELETE); with no `existing`, WorkbookExists is raised before anything is done.
+    Whatever goes wrong while drawing, the old workbook is still there, as it was. The result's "kept" is the
+    old workbook's new path (None when there was none, or it was deleted)."""
     from .sheet import make
+    out = Path(out)
     present = [Path(s) for s in sources if (Path(s) / "papers.csv").exists()]
     if not present:
         raise NoDatabase("There is no database to draw from: extract papers first.\nLooked in: "
                          + ", ".join(str(s) for s in sources))
-    return make(present, out, papers, seed, version(), legal_only=legal_only, log=EARLIER_LOG if legal_only else None)
+    if out.exists() and existing not in (KEEP, DELETE):
+        raise WorkbookExists(f"{out} is already there, and it may hold your checks.")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fresh = out.with_name(f".{out.stem}.new{out.suffix}")  # beside it: moved into place in one step
+    try:
+        counts: Dict[str, object] = dict(make(present, fresh, papers, seed, version(), legal_only=legal_only,
+                                              log=EARLIER_LOG if legal_only else None))
+        kept = None
+        if out.exists():
+            if existing == KEEP:
+                kept = keep_old(out)
+            else:
+                out.unlink()
+        fresh.replace(out)
+    finally:
+        fresh.unlink(missing_ok=True)
+    counts["kept"] = kept
+    return counts
 
 
 def score_sheet(gold: Path, out: Path, sources: Optional[Sequence[Path]] = None, seed: int = 7):
