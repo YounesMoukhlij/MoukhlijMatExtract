@@ -17,7 +17,7 @@ from .branches import AXES, FOLDER, PLURAL, read_tree
 
 INFO = ("ⓘ  One click on “▶ Classify everything” sorts every family (crystal and chemical) into its properties — "
         "activation energy, ionic conductivity, diffusion coefficient, electronic conductivity — each alone, then by "
-        "mobile ion (Li+, Na+, …), by type (bulk, grain boundary, total) and by origin (experimental, simulation). Each "
+        "mobile ion (Li+, Na+, …; electron for the electronic conductivity), by type (bulk, grain boundary, total) and by origin (experimental, simulation). Each "
         "branch is one table, never two quantities nor two ions mixed: open a branch to see its materials. Quality: the papers' own results, flagged values "
         "left out, Arrhenius Ea only, conductivities and diffusion at room temperature, hand checks applied.")
 _WORDS = {"bulk": "Bulk", "grain_boundary": "Grain boundary", "total": "Total", "experimental": "Experimental",

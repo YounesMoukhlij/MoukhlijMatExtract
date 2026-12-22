@@ -465,9 +465,9 @@ usage: mme-ml-export [-h] [--version] [--list] [--settings SETTINGS] [--family F
                      [--name NAME] [--out OUT]
 
 Prepare datasets for machine learning: one family of materials, one property, one transport
-component and origin, filtered for quality — one dataset per mobile ion (Li+, Na+, …), never two
-ions in one. Written to ~/MoukhlijMatExtract/Ready for ML/<name>_<ion>/ (dataset.csv, values.csv,
-excluded.csv, README.md, settings.json).
+component and origin, filtered for quality — one dataset per mobile ion (Li+, Na+, …), or one with
+all of them (--ion all). Written to ~/MoukhlijMatExtract/Ready for ML/<name>_<ion>/ (dataset.csv,
+values.csv, excluded.csv, README.md, settings.json).
 
 options:
   -h, --help            show this help message and exit
@@ -486,9 +486,10 @@ options:
   --attribution {this-work,cited,any}
                         The paper's own results, cited ones, or any (default: this-work)
   --kind KIND           Activation energies: kind of energy (default: arrhenius; any for all)
-  --ion ION             Mobile ion: Li+, Na+ … (Li or Na is enough), or each (the default: one
-                        dataset per ion, its name ending in _Li, _Na …; two ions are never in one
-                        dataset)
+  --ion ION             Mobile ion: Li+, Na+ … (Li or Na is enough), each (the default: one
+                        dataset per ion, its name ending in _Li, _Na …), or all (one dataset with
+                        every ion, told apart by its mobile_ion column, its name ending in
+                        _all_ions). Does not apply to sigma_e, which electrons carry: one dataset
   --temperature TEMPERATURE
                         Conductivities and diffusion: any, room, or a range in K such as 300-400
   --min VALUE_MIN       Smallest value kept (in the property's unit)
@@ -508,7 +509,7 @@ options:
 
 Examples: mme-ml-export --list · mme-ml-export --family garnet --target Ea --component bulk
 --origin experimental · mme-ml-export --family NASICON --target sigma --temperature room · mme-ml-
-export gui
+export --family NASICON --target Ea --ion all · mme-ml-export gui
 ```
 
 ## mme-ml-export gui

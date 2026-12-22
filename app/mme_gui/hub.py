@@ -62,8 +62,9 @@ MoukhlijMatExtract of your home folder (~/MoukhlijMatExtract), whatever folder y
   (results_ionic_conductivity/ by conductivity).
 • 5 · ML datasets — prepares datasets for machine learning, step by step: the family, the property,
   the transport component, measured or computed, the filters, then “Generate the dataset for ML”.
-  They are written into  Ready for ML/ , one per mobile ion (…_Li, …_Na): one row per material, every
-  value with its sentence and page, what was left out and why, and a datasheet.
+  They are written into  Ready for ML/ , one per mobile ion (…_Li, …_Na) or, if you choose so, one
+  with all the ions (…_all_ions): one row per material, every value with its sentence and page, what
+  was left out and why, and a datasheet.
 
 § Where your files go
 Everything lands in  ~/MoukhlijMatExtract , the main results folder:  LocalExtraction/ ,

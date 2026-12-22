@@ -73,6 +73,27 @@ class BranchTests(unittest.TestCase):
         readme = (out / branches.FOLDER / "README.md").read_text(encoding="utf-8")
         self.assertIn("    - Na+", readme)
 
+    def test_the_electronic_conductivities_are_under_electron(self):
+        home = Path(tempfile.mkdtemp())
+        out = home / "Classification"
+        columns = [c if c != "activation_energy_eV" else "electronic_conductivity_S_cm" for c in EA]
+        write(out / "crystal_structure" / "garnet" / "electronic_conductivity.csv", columns, [
+            {**ea(paper, formula, ""), "electronic_conductivity_S_cm": value, "mobile_ion": species,
+             "temperature": temperature} for paper, formula, value, species, temperature in (
+                ("p1", "Li7La3Zr2O12", "1e-9", "electron", "298 K"),
+                ("p2", "Li6.4La3Zr1.4Ta0.6O12", "1e-8", "", "room temperature"),  # the species not recorded
+                ("p3", "Li7La3Zr2O12", "1e-5", "electron", "573 K"))])  # not at room temperature: left out
+        write(out / "crystal_structure" / "garnet" / "activation_energy.csv", EA, [ea("p1", "Li7La3Zr2O12", "0.30")])
+        branch, = [b for b in branches.write_all(out, home) if b.target == "sigma_e"]
+        self.assertEqual((branch.ion, branch.values, branch.best_material), ("electron", 2, "Li7La3Zr2O12"))  # the lowest
+        self.assertEqual(Path(branch.folder).as_posix(), "by_property/crystal_structure/garnet/electronic_conductivity/"
+                                                         "electron/bulk/experimental")
+        self.assertTrue((out / branch.folder / "values.csv").is_file())
+        from Classification.flow_window import numbers
+        found = numbers(out)
+        self.assertEqual(found["property"]["Electronic conductivity"], 2)
+        self.assertEqual(found["ion"], {"Li+": 1, "Na+": 0, "other ions": 0})  # electrons are no “other ion”
+
 
 if __name__ == "__main__":
     unittest.main()

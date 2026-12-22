@@ -12,7 +12,7 @@ from typing import Dict, List, Optional, Tuple
 
 from LocalExtraction.gui import design, layout, theme
 
-from .branches import FOLDER, read_tree
+from .branches import ELECTRON, FOLDER, read_tree
 
 WIDTH, HEIGHT = 980, 1196
 PROPERTIES = (("Activation energy", "eV"), ("Ionic conductivity", "S/cm"), ("Diffusion coefficient", "cm²/s"),
@@ -48,10 +48,13 @@ def numbers(out_dir: Path) -> Dict[str, object]:
 
 
 def ion_counts(rows: List[Dict[str, str]]) -> Dict[str, int]:
-    """The values of each chip of the mobile ions: Li+, Na+, and every other ion together."""
+    """The values of each chip of the mobile ions: Li+, Na+, and every other ion together (the electronic conductivities, of
+    no ion, in none)."""
     counts = {ion: 0 for ion in IONS}
     for r in rows:
         ion = r.get("mobile_ion", "")
+        if ion == ELECTRON:
+            continue
         counts[ion if ion in IONS else "other ions"] += int(r["n_values"])
     return counts
 
@@ -141,7 +144,7 @@ class FlowDiagram(tk.Canvas):
                              font=("TkDefaultFont", 10))
         # ③ The mobile ion.
         self.arrow(mid, 462, mid, 488)
-        self.box(mid - 210, 490, 420, 40, "③  Mobile ion — each apart, never mixed", bold_size=12, fill=c["card"])
+        self.box(mid - 210, 490, 420, 40, "③  Mobile ion — each apart (electronic: electrons)", bold_size=12, fill=c["card"])
         for x, y in self.chips(546, IONS, f.get("ion", {}) if f else {}, h=54):
             self.arrow(mid, 530, x, y)
         # ④ The type.

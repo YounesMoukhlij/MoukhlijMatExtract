@@ -22,11 +22,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=command_name("mme-ml-export", "MLDataset"),
         description="Prepare datasets for machine learning: one family of materials, one property, one transport "
-                    "component and origin, filtered for quality — one dataset per mobile ion (Li+, Na+, …), never two "
-                    "ions in one. Written to ~/MoukhlijMatExtract/Ready for ML/<name>_<ion>/ (dataset.csv, values.csv, "
+                    "component and origin, filtered for quality — one dataset per mobile ion (Li+, Na+, …), or one with "
+                    "all of them (--ion all). Written to ~/MoukhlijMatExtract/Ready for ML/<name>_<ion>/ (dataset.csv, values.csv, "
                     "excluded.csv, README.md, settings.json).",
         epilog="Examples: mme-ml-export --list · mme-ml-export --family garnet --target Ea --component bulk "
                "--origin experimental · mme-ml-export --family NASICON --target sigma --temperature room · "
+               "mme-ml-export --family NASICON --target Ea --ion all · "
                "mme-ml-export gui")
     parser.add_argument("--version", action="version", version=version_text("mme-ml-export"))
     parser.add_argument("--list", action="store_true", help="List the families, with how many values of each property")
@@ -42,8 +43,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--attribution", choices=("this-work", "cited", ANY),
                         help="The paper's own results, cited ones, or any (default: this-work)")
     parser.add_argument("--kind", help="Activation energies: kind of energy (default: arrhenius; any for all)")
-    parser.add_argument("--ion", help="Mobile ion: Li+, Na+ … (Li or Na is enough), or each (the default: one dataset "
-                                      "per ion, its name ending in _Li, _Na …; two ions are never in one dataset)")
+    parser.add_argument("--ion", help="Mobile ion: Li+, Na+ … (Li or Na is enough), each (the default: one dataset per "
+                                      "ion, its name ending in _Li, _Na …), or all (one dataset with every ion, told "
+                                      "apart by its mobile_ion column, its name ending in _all_ions). Does not apply to sigma_e, "
+                                      "which electrons carry: one dataset")
     parser.add_argument("--temperature", help="Conductivities and diffusion: any, room, or a range in K such as 300-400")
     parser.add_argument("--min", type=float, dest="value_min", help="Smallest value kept (in the property's unit)")
     parser.add_argument("--max", type=float, dest="value_max", help="Largest value kept (in the property's unit)")
@@ -87,10 +90,12 @@ def settings_from(args: argparse.Namespace) -> Settings:
         from LocalExtraction.species import ION_ORDER, conducting_ion
         if args.ion.lower() in (export.EACH, export.ANY):
             base["mobile_ion"] = export.EACH
+        elif args.ion.lower() == export.ALL:
+            base["mobile_ion"] = export.ALL
         elif conducting_ion(args.ion):
             base["mobile_ion"] = conducting_ion(args.ion)
         else:
-            raise ValueError(f"--ion {args.ion}: choose each, or one of {', '.join(ION_ORDER)}")
+            raise ValueError(f"--ion {args.ion}: choose each, all, or one of {', '.join(ION_ORDER)}")
     if args.temperature:
         base["temperature"] = args.temperature
     if args.include_flagged:
@@ -141,7 +146,7 @@ def _main(argv: Optional[Sequence[str]] = None) -> int:
     except (ValueError, OSError) as error:
         print(f"mme-ml-export: {error}", file=sys.stderr)
         return 2
-    for folder in folders:  # one per mobile ion
+    for folder in folders:  # one per mobile ion, or one of them all
         n = export.written_counts(folder)
         print(f"Dataset written: {folder}")
         print(f"  {n['ion']}: {n['materials']} materials · {n['values']} values from {n['papers']} papers · "

@@ -417,13 +417,23 @@ writes it.
 mme-ml-export --list                                                       # the families and their values
 mme-ml-export --family garnet --target Ea --component bulk --origin experimental
 mme-ml-export --family NASICON --target sigma --temperature room --ion Li+
+mme-ml-export --family NASICON --target Ea --ion all                       # every mobile ion in one dataset
 mme-ml-export --family garnet --target Ea --verified-only --min-values 2   # checked by hand, 2 values or more
 mme-ml-export --settings "Ready for ML/<name>/settings.json"               # the same dataset again
 mme-ml-export gui                                                          # the window
 ```
 
+**The mobile ion** (`--ion`, or **Mobile ion** among the filters of the window):
+- `each`, the default: one dataset per ion, `…_Li`, `…_Na`, …;
+- `Li+`, `Na+`, …: the dataset of that ion only;
+- `all`: one dataset with every transport ion, `…_all_ions`. Its `mobile_ion` column says which ion each row is of, and
+  a material with values of two ions has a row for each. Give that column to the model as a feature. The datasheet
+  counts the materials, values and papers of each ion. Values no conducting ion carries (electrons, Co) stay out.
+
+An electronic conductivity (`--target sigma_e`) is carried by electrons: it has one dataset, never split by ion.
+
 **What a dataset folder holds** (`~/MoukhlijMatExtract/Ready for ML/<name>/`):
-- `dataset.csv`: one row per material, the median of its values as `target` (`log10_target` for conductivities and
+- `dataset.csv`: one row per material (and mobile ion, in its `mobile_ion` column), the median of its values as `target` (`log10_target` for conductivities and
   diffusion coefficients), their spread, the number of values and papers, and a `group` column for grouped splits;
 - `values.csv`: every value kept, with its paper, page and sentence;
 - `excluded.csv`: every value left out, with why;
