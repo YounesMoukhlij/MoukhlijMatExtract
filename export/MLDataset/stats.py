@@ -19,13 +19,15 @@ def dataset_charts(folder: Path) -> List[Chart]:
     if not data:
         return []
     note = f"From the dataset {folder.name} (dataset.csv)"
+    # A dataset of all the mobile ions has a row per material and ion.
+    what = "materials" if len({r.get("material") for r in data}) == len(data) else "materials × ions"
     charts: List[Chart] = []
     unit = (data[0].get("unit") or "").strip()
     targets = [v for r in data for v in [number(r.get("target"))] if v is not None]
     if targets:
         logarithmic = unit.lower().startswith(("s/cm", "cm")) and all(v > 0 for v in targets)
         middle = sorted(targets)[len(targets) // 2]
-        charts.append(Chart("target-distribution", f"{len(targets):,} materials, median target "
+        charts.append(Chart("target-distribution", f"{len(targets):,} {what}, median target "
                                                    f"{middle:.3g} {unit}".rstrip(),
                             "hist", values=targets, unit=f"target{', log10' if logarithmic else ''} ({unit})",
                             log10=logarithmic, bin_width=0.5 if logarithmic else 0.05 if unit == "eV" else 0.0,
@@ -34,8 +36,8 @@ def dataset_charts(folder: Path) -> List[Chart]:
     labels = ["1", "2", "3", "4", "5 or more"]
     values = [float(support.get(i, 0)) for i in range(1, 6)]
     if any(values):
-        charts.append(Chart("values-per-material", f"{share(values[0], len(data))} of the materials rest on a single "
-                                                   "value", "bar", labels, values, unit="materials", accent=0,
+        charts.append(Chart("values-per-material", f"{share(values[0], len(data))} of the {what} rest on a single "
+                                                   "value", "bar", labels, values, unit=what, accent=0,
                             note=note + " (n_values)"))
     excluded = rows(folder / "excluded.csv")
     if excluded:

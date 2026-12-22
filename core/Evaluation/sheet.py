@@ -46,6 +46,7 @@ Goal: a reference set to measure how accurately MoukhlijMatExtract extracts valu
      origin) is right.
    • partly — a real value of the paper for that property, but a field is wrong: write the right one in true_material,
      true_value (+ true_unit), true_component or true_origin. Leave the true_ columns of the right fields empty.
+     If the wrong field has no true_ column (the kind of energy, this work or cited, the ion, the temperature), say it in note.
    • wrong — not a value of this property for a material of this paper (another property, another species, a cited
      value, a duplicate, …). Pick an error_type.
    For partly and wrong rows, error_type says what went wrong (it feeds the error analysis).

@@ -296,6 +296,28 @@ class WorkbookAndScoreTests(unittest.TestCase):
         self.assertIn("without --source", text)
         self.assertIn("Record level", text)
 
+    def test_the_scores_field_by_field(self):
+        """5 judged: 3 correct, 1 partly (only the material wrong), 1 wrong; 1 missed. 5 true values."""
+        annotated = self.base / "done.xlsx"
+        _annotate(self.book, annotated, VERDICTS, MISSED)
+        annotation = score.read_annotation(annotated)
+        metrics = score.evaluate(annotation)
+        fields = metrics["marks"]["all"]["fields"]
+        for name, right in (("number", 4), ("material", 3), ("component", 4), ("origin", 4), ("other", 4)):
+            self.assertAlmostEqual(fields[name]["precision"], right / 5, msg=name)
+            self.assertAlmostEqual(fields[name]["recall"], right / 5, msg=name)
+            low, high = fields[name]["ci95"]["precision"]
+            self.assertTrue(low <= fields[name]["precision"] <= high, name)
+        report = score.report_text(metrics, annotation, "test", {})
+        self.assertIn("| **All** | material | 60.0 [", report)
+
+    def test_partly_with_no_true_column_is_wrong_in_the_other_fields_only(self):
+        annotated = self.base / "kind.xlsx"
+        _annotate(self.book, annotated, {**VERDICTS, ("p3.pdf", 0.33): {"verdict": "partly"}}, MISSED)
+        fields = score.evaluate(score.read_annotation(annotated))["marks"]["all"]["fields"]
+        self.assertAlmostEqual(fields["other"]["precision"], 3 / 5)
+        self.assertAlmostEqual(fields["number"]["precision"], 4 / 5)
+
     def test_the_scores_of_a_worked_example(self):
         """The example of the Methods: 300 extracted (240 correct, 30 partly, 30 wrong) and 60 missed."""
         scores = score._from_marks(Counter(correct=240, partly=30, wrong=30, missed=60))
@@ -351,6 +373,8 @@ class WorkbookAndScoreTests(unittest.TestCase):
         self.assertEqual(result["rows"], 5)
         self.assertAlmostEqual(result["raw_agreement"], 0.8)
         self.assertLess(result["kappa"], 1.0)
+        self.assertEqual(set(result["kappa_fields"]), set(score.FIELDS))
+        self.assertLess(result["kappa_fields"]["number"], 1.0)
         self.assertEqual(score.cohen_kappa(["a", "b"], ["a", "b"]), 1.0)
 
 

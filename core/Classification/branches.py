@@ -6,13 +6,14 @@ quantities, nor two ions, mixed.
     ① family      crystal (garnet, NASICON …) and chemical (oxide, sulfide …) — the class folders just written
     ② property    activation energy · ionic conductivity · diffusion coefficient · electronic conductivity
     ③ mobile ion  Li+ · Na+ · K+ · Ag+ · … · H+ · O2- · F- (LocalExtraction.species.conducting_ion): a Li+ garnet and
-                  a Na+ one are apart; a value no conducting ion carries (electrons, Co) is in no branch
+                  a Na+ one are apart; a value no conducting ion carries (electrons, Co) is in no branch —
+                  but the electronic conductivities, which electrons carry: all under “electron”, never split by ion
     ④ type        bulk · grain boundary · total
     ⑤ origin      experimental · simulation
     ⑥ quality     the defaults of the ML datasets: the papers' own results, the values the extraction flagged
                   left out, Arrhenius activation energies only, conductivities and diffusion coefficients at room
                   temperature, the checks of the Verify tab applied
-    ⑦ a table     Classification/by_property/<axis>/<family>/<property>/<ion>/<type>/<origin>/ (<ion>: Li, Na, Mg2 …)
+    ⑦ a table     Classification/by_property/<axis>/<family>/<property>/<ion>/<type>/<origin>/ (<ion>: Li, Na, Mg2 … electron)
                   dataset.csv (one row per material) and values.csv (every value, with its sentence and page)
 
 A branch no value reaches is not written. by_property/tree.csv lists every branch written, with its counts and its
@@ -32,6 +33,7 @@ from LocalExtraction.species import ion_folder
 from MLDataset.export import ANY, PROPERTIES, Family, Settings
 
 FOLDER = "by_property"
+ELECTRON = "electron"  # in the place of the ion, for the electronic conductivities
 AXES = (("crystal_structure", "crystal family"), ("structure_families", "chemical family"))
 PLURAL = {"crystal_structure": "Crystal families", "structure_families": "Chemical families"}
 # Which end of a property is the better one: a low activation energy and electronic conductivity, a high ionic
@@ -113,6 +115,8 @@ def write_all(out_dir: Path, home: Optional[Path] = None,
             # Each ion's values apart first: every branch then reads only its own (as fast as before the ions).
             by_ion = {ion: [r for r in rows if export.conducting_ion(r.get("mobile_ion", "")) == ion]
                       for ion in export.ions_of(rows)}
+            if target == export.ELECTRONIC:
+                by_ion = {ELECTRON: rows}
             for ion, component, origin in ((i, c, o) for i in by_ion for c in COMPONENTS for o in ORIGINS):
                 chosen = export.select(settings_for(family, target, ion, component, origin), home, family=family,
                                        rows=by_ion[ion])
@@ -155,7 +159,7 @@ def read_tree(out_dir: Path) -> List[Dict[str, str]]:
 def overview(branches: List[Branch]) -> str:
     lines = ["# Classification by property", "",
              "Every family, every property alone, every mobile ion, every transport component, every origin: one table "
-             "per branch "
+             "per branch (an electronic conductivity is of electrons, not of an ion) "
              "(`dataset.csv`: one row per material; `values.csv`: every value with its sentence and page).", "",
              "Quality: the papers' own results; values the extraction flagged left out; Arrhenius activation energies "
              "only; conductivities and diffusion coefficients at room temperature; the checks of the Verify tab "

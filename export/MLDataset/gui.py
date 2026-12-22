@@ -25,6 +25,8 @@ _WORDS = {"bulk": "Bulk", "grain_boundary": "Grain boundary", "total": "Total (s
 _STEP = ("①", "②", "③", "④", "⑤", "⑥")
 _QUIET = "#6b7280"
 _EACH = "each (one dataset per ion)"
+_ALL = "all ions in one dataset"
+_ION_CHOICES = {_EACH: export.EACH, _ALL: export.ALL}  # any other choice is the ion itself
 
 
 class MLWindow:
@@ -57,6 +59,7 @@ class MLWindow:
         self.result = tk.StringVar()
         self.preview = tk.StringVar()
         self.folder: Optional[Path] = None
+        self._made_name = ""  # the dataset name made from the settings: follows them until another is typed
         self._family_step()
 
     # ------------------------------------------------------------------ the steps
@@ -195,12 +198,15 @@ class MLWindow:
             ttk.Entry(box, textvariable=v["t_high"], width=6).pack(side="left", padx=4)
             ttk.Label(box, text="K").pack(side="left")
             line += 1
-        # One dataset per conducting ion (Li+, Na+, …): two ions are never in one dataset.
+        # One dataset per conducting ion (Li+, Na+, …), one of them only, or all in one dataset.
         v["mobile_ion"] = tk.StringVar(value=_EACH)
         label("Mobile ion")
-        ttk.Combobox(grid, values=(_EACH, *export.ions_of(self.rows)), textvariable=v["mobile_ion"], state="readonly",
-                     width=30).grid(row=line, column=1, sticky="w")
-        line += 1
+        if target == export.ELECTRONIC:
+            ttk.Label(grid, foreground=_QUIET, text="does not apply: electrons carry it (one dataset)").grid(
+                row=line, column=1, columnspan=2, sticky="w")
+            line += 1
+        else:
+            line = self._ion_choice(grid, line)
         unit = PROPERTIES[target].unit
         v["value_min"], v["value_max"] = tk.StringVar(), tk.StringVar()
         label("Value range")
@@ -255,6 +261,16 @@ class MLWindow:
         self._generate_step()
         self.update_preview()
 
+    def _ion_choice(self, grid: ttk.Frame, line: int) -> int:
+        """The choice of the mobile ion, from this line of the filters; returns the next line."""
+        ttk.Combobox(grid, values=(_EACH, _ALL, *export.ions_of(self.rows)), textvariable=self.vars["mobile_ion"], state="readonly",
+                     width=30).grid(row=line, column=1, sticky="w")
+        line += 1
+        WrapLabel(grid, foreground=_QUIET, justify="left", text="all ions in one dataset: the mobile_ion column says "
+                  "which ion each row is of; a material with values of two ions has a row for each.").grid(
+            row=line, column=1, columnspan=2, sticky="ew", pady=(0, 4))
+        return line + 1
+
     def _generate_step(self) -> None:
         step = self._new_step(5, "Generate")
         self.generate_button = ttk.Button(step, text="Generate the dataset for ML", style="Big.Current.TButton",
@@ -280,7 +296,8 @@ class MLWindow:
         return Settings(
             family=self.family.key, target=v["target"].get(), component=v["component"].get(), origin=v["origin"].get(),
             attribution=v["attribution"].get(), energy_kind=v["energy_kind"].get() if "energy_kind" in v else ANY,
-            mobile_ion=export.EACH if v["mobile_ion"].get() == _EACH else v["mobile_ion"].get(), temperature=temperature, value_min=optional("value_min"),
+            mobile_ion=_ION_CHOICES.get(v["mobile_ion"].get(), v["mobile_ion"].get()), temperature=temperature,
+            value_min=optional("value_min"),
             value_max=optional("value_max"), plausible_only=v["plausible_only"].get(),
             no_needs_check=v["no_needs_check"].get(), verified_only=v["verified_only"].get(),
             keep_duplicates=v["keep_duplicates"].get(),
@@ -303,18 +320,21 @@ class MLWindow:
             self.preview.set(f"⚠ {error}")
             self.generate_button.state(["disabled"])
             return
-        if not self.vars["name"].get().strip():
-            self.vars["name"].set(export.default_name(settings, self.family))
+        if self.vars["name"].get().strip() in ("", self._made_name):
+            self._made_name = export.default_name(settings, self.family)
+            self.vars["name"].set(self._made_name)
         ok = bool(chosen.kept)
         ions = export.ions_of(chosen.kept)
         each = f"  — one dataset per mobile ion: {', '.join(ions)}" if settings.mobile_ion == export.EACH and ions else ""
+        if settings.mobile_ion == export.ALL and ions:
+            each = f"  — all in one dataset: {', '.join(ions)}"
         self.preview.set(f"→ {chosen.materials():,} materials · {len(chosen.kept):,} values from {chosen.papers():,} "
                          f"papers  ({len(chosen.excluded):,} left out){each}" if ok else
                          f"→ no value passes these settings ({len(chosen.excluded):,} left out): loosen a filter")
         self.generate_button.state(["!disabled"] if ok else ["disabled"])
 
     def generate(self) -> Optional[Path]:
-        """Writes the datasets (one per mobile ion); returns the first, whose buttons are shown."""
+        """Writes the datasets (one per mobile ion, or one of them all); returns the first, whose buttons are shown."""
         try:
             self.folders = export.generate(self.settings(), self.home)
         except (ValueError, OSError) as error:
@@ -324,7 +344,7 @@ class MLWindow:
         written = "\n".join(f"   {export.written_counts(f)['ion']}: {f}" for f in self.folders)
         heading = (f"✓ {len(self.folders)} datasets written, one per mobile ion:" if len(self.folders) > 1
                    else "✓ Dataset written:")
-        self.result.set(f"{heading}\n{written}\n— dataset.csv (one row per material), values.csv, excluded.csv, README.md, "
+        self.result.set(f"{heading}\n{written}\n— dataset.csv, values.csv, excluded.csv, README.md, "
                         "settings.json" + (". The buttons open the first." if len(self.folders) > 1 else ""))
         for child in self.open_row.winfo_children():
             child.destroy()

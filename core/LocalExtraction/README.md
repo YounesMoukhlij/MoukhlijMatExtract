@@ -16,19 +16,16 @@ pipeline on the PDFs it fetches.
 
 ## Set up (once)
 
-The whole project works inside one virtual environment (venv), `.venv/` in the project folder.
-From the project folder (the one that holds `LocalExtraction/`), with Python 3.11 or newer:
+Install once, as the [main README](../../README.md#install) says (Tesseract included): `pip install moukhlijmatextract`,
+or from the source code:
 
 ```bash
-python3 -m venv .venv                     # create the venv, once
-source .venv/bin/activate                 # enter it (Windows: .venv\Scripts\activate)
-pip install -r requirements.txt           # install the packages inside it
-python -m spacy download en_core_web_sm   # and the language model
+make install                 # .venv/, the packages, the project and the language model
+source .venv/bin/activate    # in every new terminal (Windows: .venv\Scripts\activate)
 ```
 
-Then work inside it: enter it (`source .venv/bin/activate`) in every new terminal before you run
-the commands below; your prompt then starts with `(.venv)`. The
-[main README](../../README.md#installation) has the whole setup, Tesseract included.
+Without `make`: `pip install -r requirements.txt`, `pip install -e .` and
+`python -m spacy download en_core_web_sm`, inside a virtual environment.
 
 ## Run it
 
@@ -436,14 +433,12 @@ Checked by running the pipeline end to end on 208 solid-electrolyte papers (23 s
 185 fetched by the web project) and reading random samples of the result against the sentences
 they came from:
 
-- **Extraction is rule-based, not perfect.** In random samples of 40 rows of
-  `activation_energy.csv` read against their sentences, the value and the material it is tied to
-  were right in 8 to 9 rows out of 10. The usual mistakes: a value of a doped or otherwise modified
-  sample tied to the base compound; a value tied to the paragraph's material when the sentence was
-  about another one (`material_link` = `paragraph_topic` is the weakest link — sort by it to check
-  those first); a sentence that PDF extraction ran together with a neighbouring table or caption.
-  Treat `confidence` as a filter, not a guarantee, and spot-check anything used downstream: every
-  row carries its sentence.
+- **Extraction is rule-based, not perfect.** A value can be tied to the base compound instead of a doped or
+  modified sample, or to the paragraph's material when the sentence was about another one (`material_link` =
+  `paragraph_topic` is the weakest link: check those first), and PDF extraction can run a sentence together with a
+  table or caption. The measured precision is in [LIMITATIONS.md](../../docs/LIMITATIONS.md): on papers not used to
+  write the rules, 37–41 % of activation energies were right in every field. Check every value you rely on; each row
+  carries its sentence.
 - **A full row is not a fully documented one.** `activation_energy.csv` has no empty cell, but
   much of what fills it is a default, not something the paper says: on those 208 papers, 72% of
   the temperatures, 91% of the transport components, 99% of the pressures and 23% of the origins
@@ -479,7 +474,7 @@ they came from:
 ## Tests
 
 ```bash
-python -m pytest LocalExtraction      # or: python -m unittest discover -s LocalExtraction/tests -t . -v
+python -m pytest core/LocalExtraction      # from the root of the source code
 ```
 
 `tests/test_extraction.py` checks, on sentences, which numbers are read as which quantity, which

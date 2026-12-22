@@ -14,19 +14,16 @@ papers, fetch the ones you can legally read, and extract from them with the pipe
 
 ## Set up (once)
 
-The whole project works inside one virtual environment (venv), `.venv/` in the project folder.
-From the project folder (the one that holds `WebScraping/`), with Python 3.11 or newer:
+Install once, as the [main README](../../../README.md#install) says (Tesseract included): `pip install moukhlijmatextract`,
+or from the source code:
 
 ```bash
-python3 -m venv .venv                     # create the venv, once
-source .venv/bin/activate                 # enter it (Windows: .venv\Scripts\activate)
-pip install -r requirements.txt           # install the packages inside it
-python -m spacy download en_core_web_sm   # and the language model
+make install                 # .venv/, the packages, the project and the language model
+source .venv/bin/activate    # in every new terminal (Windows: .venv\Scripts\activate)
 ```
 
-Then work inside it: enter it (`source .venv/bin/activate`) in every new terminal before you run
-the commands below; your prompt then starts with `(.venv)`. The
-[main README](../../../README.md#installation) has the whole setup, Tesseract included.
+Without `make`: `pip install -r requirements.txt`, `pip install -e .` and
+`python -m spacy download en_core_web_sm`, inside a virtual environment.
 
 ## Run it
 
@@ -225,8 +222,8 @@ extraction.
 
 ## The job file
 
-`configs/sse.yaml` is a ready-made example for solid-state electrolytes. It sits in the project's
-`configs/` folder, not in `WebScraping/`, next to the other settings of the project. Every key is optional
+`configs/sse.yaml` is a ready-made example for solid-state electrolytes. The job files are in
+`~/MoukhlijMatExtract/configs/` (`resources/configs/` in the source code). Every key is optional
 except `search`; a key the loader does not know is an error (a misspelled `min_score` would
 otherwise quietly keep its default).
 
@@ -392,6 +389,7 @@ nothing that could be kept.
 |---|---|---|
 | `elsevier` | Elsevier's API: its open-access articles, and those your institution subscribes to | `ELSEVIER_API_KEY` (free) |
 | `wiley` | Wiley's text-and-data-mining API: its open-access articles, and subscribed ones from your university's network | `WILEY_TDM_TOKEN` (free) |
+| `springeroa` | Springer Nature's Open Access API: open-access Springer, Nature and BioMed Central articles | `SPRINGER_NATURE_OA_KEY` (free) |
 | `aps` | The American Physical Society's API for its open-access articles (Physical Review ...) | — |
 | `openalex` | The links the search records carry: the open-access files OpenAlex and the other search sources found (Zenodo, NTRS, OSF, Figshare, PLOS, …), then the repository pages that hold a copy (LA Referencia, theses.fr, BASE, DataCite — shown as `repository` in `source_service`), then the paper's own page when it is open | — |
 | `unpaywall` | The open-access links Unpaywall knows, often more repository copies | a contact email |
@@ -540,7 +538,7 @@ shrinks as the PDFs come in, and is removed once it is empty.
 ## Tests
 
 ```bash
-python -m pytest WebScraping          # or: python -m unittest discover -s WebScraping/tests -t . -v
+python -m pytest core/WebScraping          # from the root of the source code
 ```
 
 They run offline: every network call is answered by a fake session. `tests/test_gui.py` builds the

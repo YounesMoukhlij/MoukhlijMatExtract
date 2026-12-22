@@ -6,8 +6,28 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ## [Unreleased] — after 1.1.0
 
+### Evaluation and documents (December 2026)
+- `mme-eval score` also gives precision, recall and F1 field by field; `mme-eval agree`, Cohen's kappa field by field.
+- The documents say what the program does: bootstrap intervals only, no calibration scores, the current commands,
+  setup steps and download sources, the measured precision, and an evaluation protocol that can be followed.
+- `scripts/families/make_family_jobs.py` writes the family job files as they are (their own full-text searches and
+  every download source) instead of overwriting them with older settings.
+- Development status: Beta.
+
 ### Added
 
+- **ML datasets: all the transport ions in one dataset.** `mme-ml-export --ion all`, or “all ions in one dataset” under
+  *Mobile ion* in the window, writes one dataset with every conducting ion (`…_all_ions`) instead of one per ion, which
+  stays the default. It is the per-ion datasets put together: a material with values of two ions has a row for each, and
+  a measurement is never merged with one of another ion. Its datasheet counts each ion.
+  - `dataset.csv` has a `mobile_ion` column, in every dataset.
+  - In the window, the dataset name follows the settings until another is typed: it kept the name of the first ones.
+- **ML datasets of electronic conductivity are no longer empty.** Every value was left out as carried by no conducting
+  ion. The choice of an ion does not apply to this property now: it has one dataset (`garnet_sigma_e`), its
+  `mobile_ion` column saying `electron`; `--ion Li+` is refused for it.
+- **Classification by property: the electronic conductivities have their tables.** They were in no branch, for the same
+  reason. They are now under `electron` in the place of the ion
+  (`by_property/…/electronic_conductivity/electron/total/experimental/`).
 - **Every setting holds for the step under way.** A setting changed while a step runs is no longer kept for the next
   run: the step follows it.
   - *Long steps follow it as they go.* 2 · Web scraping reads its job file again at each checkpoint of a search, a

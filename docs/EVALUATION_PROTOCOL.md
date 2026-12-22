@@ -16,8 +16,10 @@ For each property:
 - **recall** — the share of the values the papers report that were extracted;
 - **F1**.
 
-Each is given with a 95 % interval (Wilson for proportions, bootstrap over papers for F1, seed 20261114).
-Precision is reported **per field**, so a reader sees which part fails:
+Each is given with a 95 % bootstrap interval (2,000 resamples, seed 20261114). The papers are resampled, not
+the values, because the values of one paper are not independent.
+Precision, recall and F1 are also reported **per field**, so a reader sees which part fails. A value marked `partly`
+is wrong in the fields whose `true_` column is filled; a value marked `wrong` is wrong in every field.
 
 | Field | Right when |
 |---|---|
@@ -25,10 +27,10 @@ Precision is reported **per field**, so a reader sees which part fails:
 | material | the stored formula is the sample the value belongs to. A doped sample stored under its parent formula (Li7La3Zr2O12 for a Ta-doped sample) is **wrong** |
 | component | bulk, grain boundary or total, as the paper states; "assumed" counts as right only if the paper does not say |
 | origin | experimental or computed |
-| energy kind, attribution, mobile ion | `energy_kind`, this work / cited, the ion: the fields the article's ranking filters on. The workbook has no correction column for them yet (audit finding N-15): until it has, a wrong one is marked `partly` with `error_type` "kind", "attribution" or "ion" and the right answer in `note` |
+| energy kind, attribution, mobile ion, temperature | `energy_kind`, this work / cited, the ion (the fields the article's ranking filters on) and the temperature. The workbook has no correction column for them: a wrong one is marked `partly`, with the right answer in `note`. A `partly` row with no `true_` column filled counts as wrong here |
 
-A value is **fully correct** only when every field is right. That headline figure is the one compared with the earlier
-audit's 41 % (Wilson 31–52 %, held-out round G of 2026-11-11, all solid electrolytes).
+A value is **fully correct** only when every field is right. That headline figure is the one compared with an earlier
+check's 41 % (95 % interval 31–52 %, held-out round G of 2026-11-11, all solid electrolytes).
 
 ## 2 · Code and data
 
@@ -42,28 +44,27 @@ audit's 41 % (Wilson 31–52 %, held-out round G of 2026-11-11, all solid electr
 
 ## 3 · Held-out papers
 
-Papers used before to develop or check the rules are left out of the draw:
-- `~/MoukhlijMatExtract-audit/p4/dev_papers.txt` and `test_papers.txt`;
-- the papers of `eval/sampleE.csv`, `sampleF1.csv`, `sampleF2.csv`, `sampleG1.csv` and `sampleG2.csv`.
-
-Before the draw, `scripts/audit/heldout_source.py` writes `Evaluation/heldout_source/`:
-- **what it is:** a copy of the rebuilt database without those papers;
-- **what it lists:** the papers left out, with the file they were found in.
-
-The draw reads that copy only.
+Papers used before to develop or check the rules are left out of the draw. The lists of those used before this
+protocol was written are no longer available (§ 8). For every list that exists (a text file of paper ids, one per
+line, or a CSV with a `paper_id` column), `scripts/audit/heldout_source.py <database> Evaluation/heldout_source
+<lists…>` writes a copy of the database without those papers, with `left_out.csv`, and the draw reads that copy.
+Without any list, the draw reads the database itself, and the article says that some of the papers drawn may have
+been used to develop the rules, which can make the scores optimistic.
 
 ## 4 · Draw and sample size
 
-- **Draw:** `mme-eval sheet --source Evaluation/heldout_source --papers 60 --seed 20261114
+- **Draw:** `mme-eval sheet --source <database or Evaluation/heldout_source, § 3> --papers 60 --seed 20261114
   --out Evaluation/annotation_A.xlsx`.
   - The draw takes papers with and without extracted values alike, so that recall counts the values the tool
     missed.
-  - Only papers with a recorded legal copy are drawn (the default; `--all-papers` is not used).
+  - Only papers with a recorded legal copy are drawn (the default; `--all-papers` is not used), and only those
+    whose PDF is still on the computer.
 - **Size:** 60 papers. The garnet/NASICON corpus gives about 1.1 activation energies per paper over all papers
   (737 values in 647 papers), and 3.5 per paper that has one. 60 papers give about 70 Ea values, plus the σ and D
   values. At p = 0.5 that is a 95 % half-width of about ±12 points for Ea precision. ±10 points needs about 96
-  values: if the first 60 papers give fewer than 96 Ea values, draw 30 more with the same seed (the next papers of
-  the same draw), decided now, not after looking.
+  values: if the first 60 papers give fewer than 96 Ea values, draw 30 more with the same seed, decided now, not after
+  looking: `--papers 90 --out Evaluation/annotation_A90.xlsx` on the same database holds the same 60 papers and 30
+  more (for a database of more than about 1,000 papers); the marks of the first 60 are copied into it.
 
 ## 5 · Annotation
 
@@ -74,8 +75,8 @@ The draw reads that copy only.
 
   Reading the paper before the extracted values limits anchoring on what the tool found.
 - **Annotator B** (a colleague in solid-state ionics, not involved in the code):
-  - annotates 12 of the 60 papers (20 %), drawn with seed 20261115, in a copy of the workbook
-    (`annotation_B.xlsx`);
+  - annotates 20 % of the papers (12 of 60), in a copy of the workbook (`annotation_B.xlsx`). Their
+    `paper_no` are drawn with `python -c "import random; print(sorted(random.Random(20261115).sample(range(1, 61), 12)))"`;
   - does so independently, without seeing A's answers.
 - **Agreement:** `mme-eval agree Evaluation/annotation_A.xlsx Evaluation/annotation_B.xlsx`, reported as Cohen's κ
   per field. If κ < 0.6 on a field, A and B settle the differences and refine the guideline below. The settled
@@ -109,15 +110,16 @@ The draw reads that copy only.
 ## 6 · Scoring
 
 ```
-mme-eval score --gold Evaluation/annotation_A.xlsx --source Evaluation/heldout_source --seed 20261114 \
-               --out Evaluation/scores
+mme-eval score --gold Evaluation/annotation_A.xlsx --seed 20261114 --out Evaluation/scores
 ```
 
-**Baseline:** ChemDataExtractor on the same 60 PDFs (`Evaluation/baselines/chemdataextractor_baseline.py`), scored
-with `--predictions`. It gives a paired comparison on the same papers.
+No `--source` is given: the annotator's marks judge the values the workbook was made from.
+
+**Baseline:** ChemDataExtractor on the same PDFs (`Evaluation/baselines/chemdataextractor_baseline.py`), scored by
+adding `--predictions cde.csv` to the command above. It gives a paired comparison on the same papers.
 
 **Reported:**
-- precision, recall and F1 per property and per field, with intervals;
+- precision, recall and F1 per property and per field, with intervals, and the accuracy `TP / (TP + FP + FN)`;
 - κ per field;
 - the CDE comparison;
 - the five most frequent error causes, each with its count.
@@ -133,4 +135,15 @@ with `--predictions`. It gives a paired comparison on the same papers.
 | < 50 % | The extraction is a search aid; the ranking is built from checked values only |
 
 The earlier figure (41 %, 31–52 %) is in the last row. If the ranking is built from values checked by hand, the
-dataset must say which values were checked. It has no column for that yet, so add one before it is shared.
+dataset must say which values were checked: the `verification` column of the rankings and ML datasets (the
+Verify tab, activation energies) does.
+
+## 8 · Changes since 2026-11-14
+
+Made in December 2026, before any paper was annotated:
+- **Held-out lists:** the lists of development papers were kept outside the repository and are no longer available.
+- **Intervals:** every interval is a bootstrap over papers; the Wilson intervals first planned for proportions are not
+  computed, because the values of one paper are not independent.
+- **Fields:** the temperature is judged with the kind of energy, the attribution and the ion, which have no `true_`
+  column.
+- **Scoring command:** `--source` is not given, since with it the annotator's marks are not used.

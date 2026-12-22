@@ -1,13 +1,15 @@
 # MLDataset/export.py
 """Datasets for machine learning, made from the databases of MoukhlijMatExtract: one property, one family of
 materials, one mobile ion, one transport component, one origin, filtered for quality, written to
-~/MoukhlijMatExtract/Ready for ML/. Each mobile ion has a dataset of its own (garnet_Ea_…_Li, garnet_Ea_…_Na): a Li+
-conductor and a Na+ conductor are never in one dataset.
+~/MoukhlijMatExtract/Ready for ML/. By default each mobile ion has a dataset of its own (garnet_Ea_…_Li,
+garnet_Ea_…_Na). Asked for all of them (`mobile_ion` all), one dataset holds every transport ion (garnet_Ea_…_all_ions),
+its `mobile_ion` column saying which: the per-ion datasets put together, a material of two ions having a row for each.
+An electronic conductivity is carried by electrons, not by an ion: it has one dataset, never split by ion.
 
 A family is a class the Classification part wrote (a crystal-structure type such as garnet or NASICON, or a structure
 family such as oxide or sulfide), or a whole database (web_output_garnet_nasicon …). Each dataset folder holds:
 
-  - dataset.csv   one row per material: the target (median of its values; log10 too for conductivities and
+  - dataset.csv   one row per material (and mobile ion): the target (median of its values; log10 too for conductivities and
                   diffusion coefficients), their spread, how many values and papers stand behind it;
   - values.csv    every value kept, with its paper, page and sentence, to check any of them;
   - excluded.csv  every value left out, and why;
@@ -36,6 +38,8 @@ READY = "Ready for ML"
 CLASS_KINDS = (("crystal_structure", "crystal structure"), ("structure_families", "structure family"))
 ANY = "any"
 EACH = "each"  # the mobile ion: one dataset per conducting ion (Li+, Na+, …), never two ions in one
+ALL = "all"    # the mobile ion: one dataset with every conducting ion, told apart by its mobile_ion column
+ELECTRONIC = "sigma_e"  # the property electrons carry: the choice of an ion does not apply to it
 
 
 @dataclass(frozen=True)
@@ -92,6 +96,7 @@ class Settings:
     attribution: str = "this work"    # this work | cited | any
     energy_kind: str = "arrhenius"    # activation energies only: arrhenius | migration_barrier | … | any
     mobile_ion: str = EACH            # Li+ | Na+ | … | each: one dataset per ion ("any", of earlier versions: each)
+                                      # | all: one dataset of every ion
     temperature: str = ANY            # any | room | "300-400" (K): conductivities and diffusion coefficients
     value_min: Optional[float] = None
     value_max: Optional[float] = None
@@ -293,6 +298,8 @@ def select(settings: Settings, root: Optional[Path] = None, family: Optional[Fam
                 continue
             row = dict(fixed)
         row["verification"] = verdict.verdict if verdict else ""
+        if settings.target == ELECTRONIC:
+            row["mobile_ion"] = "electron"  # by definition, also when the database does not say
         why = _why_not(row, settings, prop, low_T, high_T)
         if why:
             chosen.excluded.append((row, why))
@@ -300,11 +307,11 @@ def select(settings: Settings, root: Optional[Path] = None, family: Optional[Fam
             chosen.kept.append(row)
     _duplicates(chosen, prop, root, settings.keep_duplicates)
     if settings.min_values > 1:
-        per: Dict[str, int] = {}
-        for row in chosen.kept:
-            per[material_of(row)] = per.get(material_of(row), 0) + 1
-        few = [row for row in chosen.kept if per[material_of(row)] < settings.min_values]
-        chosen.kept = [row for row in chosen.kept if per[material_of(row)] >= settings.min_values]
+        def pair(row: Dict[str, str]) -> Tuple[str, str]:  # a material's values of each ion are counted apart
+            return material_of(row), conducting_ion(row.get("mobile_ion", ""))
+        per = Counter(pair(row) for row in chosen.kept)
+        few = [row for row in chosen.kept if per[pair(row)] < settings.min_values]
+        chosen.kept = [row for row in chosen.kept if per[pair(row)] >= settings.min_values]
         chosen.excluded += [(row, f"its material has fewer than {settings.min_values} values") for row in few]
     return chosen
 
@@ -329,9 +336,21 @@ def _years(root: Path) -> Dict[str, int]:
 
 def _duplicates(chosen: Selection, prop: Property, root: Path, keep: bool) -> None:
     """Each value kept, marked with its measurement (LocalExtraction.duplicates); unless `keep`, a value repeated in its
-    paper or quoted from another paper is left out: the original counts for it."""
+    paper or quoted from another paper is left out: the original counts for it. Each mobile ion apart: the same value
+    for Li+ and for Na+ is two measurements."""
     from LocalExtraction.duplicates import is_duplicate, mark
-    marked = mark(chosen.kept, prop.table, _years(root))
+    marked: List[Dict[str, str]] = []
+    measurements = 0
+    carriers = ions_of(chosen.kept)
+    if prop.key == ELECTRONIC:
+        carriers = [""]  # no conducting ion: every value together
+    for ion in carriers:
+        part = mark([row for row in chosen.kept if conducting_ion(row.get("mobile_ion", "")) == ion], prop.table,
+                    _years(root))
+        for row in part:  # numbered on from the ion before: an id is one measurement in the whole dataset
+            row["measurement_id"] = f"m{int(row['measurement_id'][1:]) + measurements:05d}"
+        measurements += len({row["measurement_id"] for row in part})
+        marked += part
     if keep:
         chosen.kept = marked
         return
@@ -394,9 +413,11 @@ def ions_of(rows: Iterable[Dict[str, str]]) -> List[str]:
 def _why_not(row: Dict[str, str], s: Settings, prop: Property, low_T, high_T) -> str:
     # The ion first: a value of another ion is left to that ion's dataset, whatever else would leave it out.
     ion = conducting_ion(row.get("mobile_ion", ""))
-    if not ion:
+    if s.target == ELECTRONIC:
+        pass  # carried by electrons: of no ion, and in its dataset all the same
+    elif not ion:
         return f"{NO_ION} ({row.get('mobile_ion') or 'not stated'})"
-    if s.mobile_ion not in (ANY, EACH) and ion != conducting_ion(s.mobile_ion):
+    elif s.mobile_ion not in (ANY, EACH, ALL) and ion != conducting_ion(s.mobile_ion):
         return f"{OTHER_ION} {ion}"
     value = number(row.get(prop.column))
     if value is None:
@@ -446,7 +467,11 @@ def default_name(s: Settings, family: Family) -> str:
     parts = [family.name, s.target, s.component, s.origin]
     if s.target == "Ea" and s.energy_kind != ANY:
         parts.append(s.energy_kind)
-    if s.mobile_ion not in (ANY, EACH):
+    if s.target == ELECTRONIC:
+        pass  # never split by ion
+    elif s.mobile_ion == ALL:
+        parts.append("all_ions")
+    elif s.mobile_ion not in (ANY, EACH):
         from LocalExtraction.species import ion_folder
         parts.append(ion_folder(conducting_ion(s.mobile_ion) or s.mobile_ion))
     if s.target != "Ea" and s.temperature != ANY:
@@ -461,17 +486,22 @@ VALUE_COLUMNS = ("material", "material_formula", "crystal_structure", "structure
                  "temperature_K", "confidence", "plausibility", "needs_check", "verification", "paper_id", "title",
                  "page", "extracted_from", "sentence", "database", "measurement_id", "duplicate_kind",
                  "n_papers_reporting", "original_paper")
-DATASET_COLUMNS = ("material", "material_formula", "crystal_structure", "structure_family", "target", "unit",
-                   "log10_target", "mean", "std", "min", "max", "n_values", "n_measurements", "n_papers", "verified_values", "group",
+DATASET_COLUMNS = ("material", "material_formula", "crystal_structure", "structure_family", "mobile_ion", "target",
+                   "unit", "log10_target", "mean", "std", "min", "max", "n_values", "n_measurements", "n_papers", "verified_values", "group",
                    "paper_ids")
 
 
 def generate(settings: Settings, root: Optional[Path] = None, out: Optional[Path] = None) -> List[Path]:
-    """Writes the dataset folders — one per mobile ion (`mobile_ion` each), or the one of the ion named — each replacing
-    one of the same name, whole or not at all. Returns their paths, in the order of the ions (Li+, Na+, …)."""
+    """Writes the dataset folders — one per mobile ion (`mobile_ion` each), the one of the ion named, or one of every
+    ion together (all) — each replacing one of the same name, whole or not at all. Returns their paths, in the order of the ions (Li+, Na+, …)."""
     root = Path(root or home())
     family = find_family(settings.family, root)
     settings.family = family.key
+    if settings.target == ELECTRONIC:
+        if settings.mobile_ion not in (ANY, EACH, ALL):
+            raise ValueError(f"An electronic conductivity is carried by electrons, not by {settings.mobile_ion}: leave "
+                             "the mobile ion out (one dataset holds every value).")
+        return [_generate_one(replace(settings, mobile_ion=EACH), family, root, out)]
     if settings.mobile_ion not in (ANY, EACH):
         return [_generate_one(settings, family, root, out)]
     rows = read_rows(family, settings.target)
@@ -489,8 +519,8 @@ def generate(settings: Settings, root: Optional[Path] = None, out: Optional[Path
 
 def _generate_one(settings: Settings, family: Family, root: Path, out: Optional[Path],
                   rows: Optional[List[Dict[str, str]]] = None) -> Path:
-    """The dataset of one mobile ion. Its excluded.csv holds the values of that ion left out: those of the other ions
-    are in their own datasets, those of no conducting ion (electrons) in none — the datasheet counts them."""
+    """The dataset of one mobile ion, or of all of them. Its excluded.csv holds the values of its ions left out: those of other ions are
+    in their own datasets, those of no conducting ion (electrons) in none — the datasheet counts them."""
     prop = PROPERTIES[settings.target]
     chosen = select(settings, root, family, rows)
     if not chosen.kept:
@@ -520,7 +550,7 @@ def _generate_one(settings: Settings, family: Family, root: Path, out: Optional[
 
 
 def written_counts(folder: Path) -> Dict[str, object]:
-    """What a dataset folder holds: its mobile ion, materials, values, papers and values left out."""
+    """What a dataset folder holds: its mobile ion (or “all ions (Li+, Na+)”), materials, values, papers and values left out."""
     def read(name: str) -> List[Dict[str, str]]:
         try:
             with open(Path(folder) / name, encoding="utf-8-sig", newline="") as f:
@@ -532,6 +562,10 @@ def written_counts(folder: Path) -> Dict[str, object]:
         ion = json.loads((Path(folder) / "settings.json").read_text(encoding="utf-8")).get("mobile_ion", "")
     except (OSError, ValueError):
         ion = ""
+    if any(v.get("mobile_ion") == "electron" for v in values):  # an electronic conductivity
+        ion = "electrons"
+    elif ion == ALL:
+        ion = f"all ions ({', '.join(ions_of(values))})"
     return {"ion": ion, "materials": len({v["material"] for v in values}), "values": len(values),
             "papers": len({v["paper_id"] for v in values}), "excluded": len(read("excluded.csv"))}
 
@@ -544,7 +578,8 @@ def _value_row(row: Dict[str, str], prop: Property) -> Dict[str, str]:
             "value": "" if value is None else f"{value:.6g}", "unit": prop.unit,
             "log10_value": f"{math.log10(value):.4f}" if prop.log and value and value > 0 else "",
             "transport_component": row.get("transport_component", ""), "component_basis": component_basis(row),
-            **{c: row.get(c, "") for c in ("data_origin", "attribution", "energy_kind", "mobile_ion", "temperature")},
+            **{c: row.get(c, "") for c in ("data_origin", "attribution", "energy_kind", "temperature")},
+            "mobile_ion": conducting_ion(row.get("mobile_ion", "")) or row.get("mobile_ion", ""),  # in one spelling
             "temperature_K": "" if low is None else f"{(low + high) / 2:.1f}",
             **{c: row.get(c, "") for c in ("confidence", "plausibility", "needs_check", "verification", "paper_id",
                                             "title", "page", "extracted_from", "sentence", "database",
@@ -553,17 +588,18 @@ def _value_row(row: Dict[str, str], prop: Property) -> Dict[str, str]:
 
 
 def _per_material(values: List[Dict[str, str]], prop: Property) -> List[Dict[str, str]]:
-    by: Dict[str, List[Dict[str, str]]] = {}
+    """One row per material — and mobile ion: the values of two ions are never in one median."""
+    by: Dict[Tuple[str, str], List[Dict[str, str]]] = {}
     for row in values:
-        by.setdefault(row["material"], []).append(row)
+        by.setdefault((row["material"], row["mobile_ion"]), []).append(row)
     out = []
-    for material, rows in sorted(by.items()):
+    for (material, ion), rows in sorted(by.items()):
         numbers = [float(r["value"]) for r in rows]
         middle = statistics.median(numbers)
         first = rows[0]
         out.append({"material": material, "material_formula": first["material_formula"],
                     "crystal_structure": first["crystal_structure"], "structure_family": first["structure_family"],
-                    "target": f"{middle:.6g}", "unit": prop.unit,
+                    "mobile_ion": ion, "target": f"{middle:.6g}", "unit": prop.unit,
                     "log10_target": f"{math.log10(middle):.4f}" if prop.log and middle > 0 else "",
                     "mean": f"{statistics.fmean(numbers):.6g}",
                     "std": f"{statistics.stdev(numbers):.4g}" if len(numbers) > 1 else "",
@@ -593,14 +629,16 @@ def _about() -> Dict[str, str]:
 
 
 def _elsewhere_note(s: Settings, elsewhere: Dict[str, int]) -> str:
-    """What the dataset of one ion leaves to others: the values of the other ions, those of no conducting ion."""
+    """What the dataset of one ion leaves to others: the values of the other ions, those of no conducting ion; for
+    all the ions together, only the latter."""
     parts = []
     if elsewhere.get(OTHER_ION):
         parts.append(f"{elsewhere[OTHER_ION]} values of other mobile ions are in their own datasets")
     if elsewhere.get(NO_ION):
         parts.append(f"{elsewhere[NO_ION]} values carried by no conducting ion (electrons, an element such as Co) are "
                      "in none")
-    return (f"\nOnly the values of {s.mobile_ion}: " + "; ".join(parts) + ".") if parts else ""
+    whose = "every conducting ion" if s.mobile_ion == ALL else s.mobile_ion
+    return (f"\nOnly the values of {whose}: " + "; ".join(parts) + ".") if parts else ""
 
 
 def _datasheet(s: Settings, family: Family, prop: Property, chosen: Selection, name: str,
@@ -614,7 +652,24 @@ def _datasheet(s: Settings, family: Family, prop: Property, chosen: Selection, n
         filters.append(("Kind of energy", s.energy_kind))
     else:
         filters.append(("Temperature", "room temperature" if s.temperature == "room" else s.temperature))
-    filters += [("Mobile ion", s.mobile_ion if s.mobile_ion not in (ANY, EACH) else "every ion"), ("Value range", f"{s.value_min if s.value_min is not None else '—'} to "
+    ion_text = "every ion" if s.mobile_ion in (ANY, EACH) else s.mobile_ion
+    if s.target == ELECTRONIC:
+        ion_text = "does not apply (carried by electrons)"
+    row_text = "one per material (median of its values)"
+    ion_table = ion_note = ""
+    if s.mobile_ion == ALL:
+        ion_text = "all, in one dataset (the `mobile_ion` column)"
+        row_text = "one per material and mobile ion (median of its values)"
+        lines = []
+        for ion in ions_of(chosen.kept):
+            its = Selection([row for row in chosen.kept if conducting_ion(row.get("mobile_ion", "")) == ion])
+            lines.append(f"| {ion} | {its.materials()} | {len(its.kept)} | {its.papers()} |")
+        ion_table = ("\n## Mobile ions\n\n| Ion | Materials | Values | Papers |\n| --- | --- | --- | --- |\n"
+                     + "\n".join(lines) + "\n")
+        ion_note = ("\n- **Several mobile ions are in this dataset.** Give `mobile_ion` to the model as a feature: Li+ "
+                    "and Na+ conductors do\n  not follow one trend. Report the error of each ion too: the most common "
+                    "one dominates the overall score.")
+    filters += [("Mobile ion", ion_text), ("Value range", f"{s.value_min if s.value_min is not None else '—'} to "
                                                              f"{s.value_max if s.value_max is not None else '—'}"),
                 ("Flagged values left out", "yes" if s.plausible_only else "no"),
                 ("Values marked worth a look left out", "yes" if s.no_needs_check else "no"),
@@ -623,7 +678,7 @@ def _datasheet(s: Settings, family: Family, prop: Property, chosen: Selection, n
                 ("Minimum values per material", str(s.min_values)),
                 ("A measurement repeated or quoted", "kept every time" if s.keep_duplicates
                  else "counted once (its original kept)"),
-                ("Rows of dataset.csv", "one per material (median of its values)" if s.per_material else "one per value")]
+                ("Rows of dataset.csv", row_text if s.per_material else "one per value")]
     table = "\n".join(f"| {k} | {v} |" for k, v in filters)
     said = [component_basis(row) for row in chosen.kept]
     component_note = ""
@@ -643,11 +698,12 @@ A dataset for machine learning made by MoukhlijMatExtract ({_about()['made_at'][
 
 | File | What it holds |
 | --- | --- |
-| `dataset.csv` | {"one row per material: `target` is the median of its values (`log10_target` for conductivities and diffusion coefficients), with their spread, number of values and papers, and a `group` column" if s.per_material else "one row per value"} |
+| `dataset.csv` | {"one row per material" + (" and mobile ion" if s.mobile_ion == ALL else "") + ": `target` is the median of its values (`log10_target` for conductivities and diffusion coefficients), with their spread, number of values and papers, and a `group` column" if s.per_material else "one row per value"} |
 | `values.csv` | every value kept, with its paper, page and sentence |
 | `excluded.csv` | every value left out, with why |
 | `settings.json` | the settings: `mme-ml-export --settings settings.json` makes the same dataset again |
 
+{ion_table}
 ## Selection
 
 | Setting | Value |
@@ -668,5 +724,5 @@ A dataset for machine learning made by MoukhlijMatExtract ({_about()['made_at'][
   sets inflate the score: use the `group` (or `material`) column for grouped cross-validation.
 - **Features are yours to add.** The formulas (`material_formula`) are there to compute composition descriptors
   (for example with matminer).
-- **Spread is information.** `std`, `min`, `max` and `n_papers` say how far papers disagree on a material.{component_note}
+- **Spread is information.** `std`, `min`, `max` and `n_papers` say how far papers disagree on a material.{ion_note}{component_note}
 """
