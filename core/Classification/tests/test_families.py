@@ -12,7 +12,7 @@ from unittest import mock
 from pymatgen.core import Composition
 
 from Classification import materials_project as mp
-from Classification.classify import FAMILY_USES, KNOWN_FAMILIES, NO_FAMILY, prototype, structure_labels
+from Classification.classify import FAMILY_USES, KNOWN_FAMILIES, NO_FAMILY, Material, classify_the_rest, prototype, structure_labels
 from Classification.tests.test_materials_project import ENTRIES, REFERENCES, STRUCTURES, FakeLookup, entry, rock_salt
 from LocalExtraction.chemistry import ChemistryEngine
 
@@ -66,6 +66,41 @@ class FamilyTests(unittest.TestCase):
         for formula in ("LiAlCl4", "Li2MgCl4", "Na3YCl6", "LiTaCl6", "Li3AlF6"):
             with self.subTest(formula=formula):
                 self.assertIsNone(prototype(amounts(formula)))
+
+    def test_a_perovskite_oxide_takes_its_family_from_its_composition_type(self):
+        for formula in ("Li0.34La0.55TiO3", "La0.56TiO3", "La0.55TiO2.94", "Na0.25La0.25NbO3", "Li0.25La0.25NbO3",
+                        "Na0.32La0.48ZrO2.9", "NaSrLaZr3O9", "Sr0.4375Li0.375Ta0.75Sn0.25O3", "Ba0.98Li0.02TiO2.99",
+                        "BaSc0.7Sn0.3O3", "K0.5Na0.5NbO3", "K0.25Sr0.75SnO2.875", "Sr0.25Ca0.45La0.2TiO3", "SrTiO3"):
+            with self.subTest(formula=formula):
+                self.assertEqual(prototype(amounts(formula)), "perovskite")
+        for series in ({"Li": "3x", "La": "0.6667-x", "Ti": 1.0, "O": 3.0},             # LLTO
+                       {"Li": "0.33+x", "La": 0.56, "Ti": "1-x", "Ga": "x", "O": 3.0},
+                       {"Sr": 0.4375, "Li": 0.375, "Nb": 0.75, "Sn": 0.25, "O": "3-δ"}):
+            with self.subTest(series=series):
+                self.assertEqual(prototype(series), "perovskite")
+        # A columbite, tungsten bronzes, layered titanates and niobates, a pyrochlore, LiNbO3 and Li2TiO3 of their own
+        # types, a fergusonite, a series read past its last member, a formula whose charges do not balance.
+        for formula in ("CaNb2O6", "Ba0.5Sr0.5Nb2O6", "Ba6Nb9InO30", "Li2La2Ti3O10", "Sr3Li4Nb6O20", "SrLiNb2O6F",
+                        "LiNbO3", "Li2TiO3", "LaNbO4", "Li1.5La0.1667TiO3", "Li0.66La0.56TiO3", "Sr0.1Ta0.1Ti0.9O3",
+                        "La2Ti2O7", "Li7La3Zr2O12", "Li0.6La3Zr2Ga2O12", "ZrO2", "Na2ZrO3"):
+            with self.subTest(formula=formula):
+                self.assertNotEqual(prototype(amounts(formula)), "perovskite")
+        self.assertIsNone(prototype({"Li": "open", "La": "open", "Ti": "open", "O": "open"}))
+
+    def test_what_the_papers_state_comes_before_the_perovskite_composition(self):
+        film = Material("BaSrTiO", amounts("Ba0.5Sr0.5TiO3"))
+        film.add("web_output", "p1", "Ba0.5Sr0.5TiO3", "amorphous")
+        film.classify()
+        self.assertEqual(film.structure_type, "amorphous")
+
+    def test_a_perovskite_by_its_composition_gives_its_family_to_no_other(self):
+        found = [Material(f, amounts(f)) for f in ("Li0.34La0.55TiO3", "La0.56TiO3", "Li2La2Ti3O10", "YTiNbO6")]
+        for m in found:
+            m.add("web_output", "p1", m.key, "NONE")
+            m.classify()
+        found[0].structure_type_basis = "inferred: the family of its composition type (AMX2 oxide)"
+        classify_the_rest(found)
+        self.assertEqual([m.structure_type for m in found], ["perovskite", "perovskite", NO_FAMILY, NO_FAMILY])
 
 
 class SeriesTests(unittest.TestCase):

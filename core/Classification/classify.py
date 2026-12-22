@@ -21,7 +21,7 @@ The structure type is taken, in this order, from what settles it best:
     4. a state instead of a structure ("glass", "amorphous", "glass-ceramic") — if most of its
        papers state it: a glassy sample in one paper does not make the material a glass
     5. the family its composition type belongs to: a lithium-rich orthooxide A3-4MX4 is LISICON,
-       its sulfide thio-LISICON
+       its sulfide thio-LISICON, a charge-balanced ABO3 of large A cations a perovskite
     6. a family or a state stated by fewer of its papers than above (the basis says how few)
     7. the family of the materials of the same composition type and family (an analogue)
     8. otherwise: no known crystal family — its composition type ("A3MX6 halide") is in a column
@@ -43,7 +43,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from functools import lru_cache
 
-from LocalExtraction.chemistry import ChemistryEngine, _nominal
+from LocalExtraction.chemistry import _VARIABLES, ChemistryEngine, _evaluate, _nominal
 from LocalExtraction.species import ion_position
 
 from .about import UNCLASSIFIED
@@ -141,6 +141,14 @@ _HALIDES = {"F", "Cl", "Br", "I"}
 _LI3MX6_METALS = {"La", "Ce", "Pr", "Nd", "Sm", "Eu", "Gd", "Tb", "Dy", "Ho", "Er", "Tm", "Yb", "Lu", "Sc", "Y", "In",
                   "Ga", "Al", "Zr", "Hf", "Ti", "Fe", "Sn", "Ta", "Nb", "Bi", "Cr", "V", "Mg", "Zn"}
 
+# The perovskites ABO3: the charge of each cation of the large A site, and of the octahedral B site.
+_PEROVSKITE_RARE_EARTHS = {"La": 3, "Pr": 3, "Nd": 3}
+_PEROVSKITE_ALKALINE_EARTHS = {"Ca": 2, "Sr": 2, "Ba": 2}
+_PEROVSKITE_A = {**_PEROVSKITE_RARE_EARTHS, **_PEROVSKITE_ALKALINE_EARTHS, "K": 1, "Na": 1, "Li": 1}
+_PEROVSKITE_MAIN_B = {"Ti": 4, "Zr": 4, "Hf": 4, "Sn": 4, "Nb": 5, "Ta": 5}
+_PEROVSKITE_ACCEPTORS = {"Sc": 3, "In": 3, "Y": 3, "Yb": 3, "Al": 3, "Ga": 3, "Fe": 3, "Co": 3, "Mn": 3, "Cr": 3,
+                         "Mg": 2, "Ni": 2, "Zn": 2}
+
 
 def has_open_shares(amounts: dict[str, float | str]) -> bool:
     """Whether the composition is a mixture whose shares the paper leaves open ("xLi2S-(100-x)SiS2"):
@@ -188,7 +196,7 @@ def composition_type(amounts: dict[str, float | str]) -> tuple[str, float, float
 def prototype(amounts: dict[str, float | str]) -> str | None:
     """The known family a material's composition type belongs to, where that settles it: a
     lithium-rich orthooxide A3-4MX4 (γ-Li3PO4, Li4SiO4) is LISICON, its sulfide (Li3PS4, Li4GeS4)
-    thio-LISICON; a lithium halide A2-4MX6 is Li3MX6-type. None elsewhere. (A sodium thiophosphate such as
+    thio-LISICON; a lithium halide A2-4MX6 is Li3MX6-type; an ABO3 of large A cations a perovskite (perovskite_composition). None elsewhere. (A sodium thiophosphate such as
     Na3PS4 is neither: chemistry.structure_family names it Na3PS4-type.)"""
     kind = composition_type(amounts)
     if not kind:
@@ -211,7 +219,52 @@ def prototype(amounts: dict[str, float | str]) -> str | None:
             and numbers.get("F", 0.0) <= 0.25 * sum(numbers[e] for e in anions) and metals and metals <= _LI3MX6_METALS \
             and 2.0 <= a <= 4.0 and 5.6 <= x <= 6.4:
         return "Li3MX6-type"
+    # A series is also read near its start: Li3xLa2/3-xTiO3 at x = 0.25 has more A cations than sites.
+    if perovskite_composition(numbers) or perovskite_composition(_amounts_at(amounts, 0.1)):
+        return "perovskite"
     return None
+
+
+def _amounts_at(amounts: dict[str, float | str], x: float) -> dict[str, float]:
+    """The composition of a series with its variables at `x`; {} when a subscript cannot be read."""
+    numbers: dict[str, float] = {}
+    for symbol, amount in amounts.items():
+        try:
+            value = _evaluate(amount, dict.fromkeys(_VARIABLES, x)) if isinstance(amount, str) else amount
+        except (ValueError, ZeroDivisionError):
+            return {}
+        if not isinstance(value, float) or value < 0:
+            return {}
+        numbers[symbol] = value
+    return numbers
+
+
+def perovskite_composition(numbers: dict[str, float]) -> bool:
+    """Whether an oxide is a perovskite ABO3 by its composition: B (Ti, Zr, Hf, Sn, Nb, Ta and their dopants) for three
+    O, the A site filled with large cations, and the charges balanced — Li0.33La0.56TiO3, Na0.25La0.25NbO3,
+    Ba0.98Li0.02TiO2.99. An A site partly empty is one of La, Pr or Nd only (La0.67TiO3, La0.33NbO3): CaNb2O6 is a
+    columbite, Ba6Nb9InO30 a tungsten bronze. Li alone does not hold the A site (LiNbO3 is none), and more O or more
+    A cations than sites make another structure (Li2La2Ti3O10 is layered)."""
+    if not numbers or min(numbers.values()) < 0 or not set(numbers) <= {"O", *_PEROVSKITE_A, *_PEROVSKITE_MAIN_B, *_PEROVSKITE_ACCEPTORS}:
+        return False
+    b_site = {s: n for s, n in numbers.items() if s in _PEROVSKITE_MAIN_B or s in _PEROVSKITE_ACCEPTORS}
+    unit, oxygen = sum(b_site.values()), numbers.get("O", 0.0)
+    if not unit or not 2.7 <= oxygen / unit <= 3.05:
+        return False
+    a_site = {s: numbers[s] for s in _PEROVSKITE_A if numbers.get(s)}
+    filled = sum(a_site.values()) / unit
+    rare = sum(a_site.get(s, 0.0) for s in _PEROVSKITE_RARE_EARTHS) / unit
+    earths = sum(a_site.get(s, 0.0) for s in _PEROVSKITE_ALKALINE_EARTHS) / unit
+    if not (0.32 if rare >= 0.2 and not earths else 0.7) <= filled <= 1.05 or a_site.get("Li", 0.0) / unit > 0.55 * filled:
+        return False
+    # Ba and Sr perovskites take acceptors in large amounts (BaSc0.7Sn0.3O3), written with their O3 as if full.
+    acceptor_rich = earths >= 0.85
+    main = sum(b_site.get(s, 0.0) for s in _PEROVSKITE_MAIN_B) / unit
+    if main < (0.3 if acceptor_rich else 0.55):
+        return False
+    charges = {**_PEROVSKITE_A, **_PEROVSKITE_MAIN_B, **_PEROVSKITE_ACCEPTORS}
+    excess = (sum(n * charges[s] for s, n in numbers.items() if s != "O") - 2 * oxygen) / unit
+    return (-0.75 if acceptor_rich else -0.35) <= excess <= 0.25
 
 
 @dataclass(frozen=True)
@@ -361,6 +414,7 @@ _MIXTURE = re.compile(r"[A-Za-z0-9)\]]\s*[-–·]\s*\(?\d*(?:\.\d+)?\s*[A-Z](?![
 # What classified a material well enough for it to stand as an analogue of another: its composition,
 # what most of its papers state, or a prototype — not a type few papers state, nor a state.
 # "observed structure": the family of its measured structure in Materials Project or COD (materials_project.py)
+_BY_COMPOSITION_TYPE = "inferred: the family of its composition type"
 _ESTABLISHED = ("known for this composition", "stated by ", "inferred: the family of its composition type",
                 "observed structure")
 
@@ -436,7 +490,10 @@ def classify_the_rest(materials: list["Material"]) -> None:
     analogues — when those agree on one — else no known crystal family."""
     established = [m for m in materials if m.structure_type not in (UNCLASSIFIED, *_STATE_CLASSES)
                    and m.structure_type_basis.startswith(_ESTABLISHED)
-                   and not m.structure_type_basis.startswith("stated by only")]
+                   and not m.structure_type_basis.startswith("stated by only")
+                   # A perovskite known by its composition alone speaks for itself only: the rule has already judged
+                   # its variants, and what it left out (the layered Li2La2Ti3O10) is none.
+                   and not (m.structure_type == "perovskite" and m.structure_type_basis.startswith(_BY_COMPOSITION_TYPE))]
     for m in materials:
         if m.structure_type != UNCLASSIFIED:
             continue
@@ -542,7 +599,7 @@ class Material:
         found = None if self.prototypes else prototype(self.amounts)
         if found:
             self.structure_type = found
-            self.structure_type_basis = f"inferred: the family of its composition type ({self.kind()})"
+            self.structure_type_basis = f"{_BY_COMPOSITION_TYPE} ({self.kind()})"
             return
         if self.stated_types or self.states:
             label, papers = max([*self.stated_types.items(), *self.states.items()], key=lambda item: (len(item[1]), item[0]))
