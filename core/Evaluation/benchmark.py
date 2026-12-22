@@ -28,6 +28,7 @@ from LocalExtraction.provenance import Run
 
 from . import baseline
 from .about import PROPERTIES
+from .properties import order
 from .score import (AnnotationError, Item, comparison_text, evaluate, extracted_from_databases, paired_difference,
                     predictions_from_csv, read_annotation)
 
@@ -59,11 +60,27 @@ def parse_tool(text: str) -> Tuple[str, Path]:
     return name.strip(), Path(path.strip()).expanduser()
 
 
+TRANSPORT_NOTE = ("Scored on the four ion-transport quantities (" + ", ".join(p.replace("_", " ") for p in PROPERTIES)
+                  + ") only, the ones every system compared looks for; the other properties of the workbook are in "
+                  "its own scores (mme-eval score).")
+
+
+def _transport_only(annotation):
+    """The annotation with the values of the four transport quantities only: the baseline and other tools look for
+    those alone, so a value of another property (an ionic radius) would count against them."""
+    from dataclasses import replace
+    keep = set(PROPERTIES)
+    extracted = [e for e in annotation.extracted if e.prop in keep]
+    rows = {e.row_id for e in extracted}
+    return replace(annotation, gold=[g for g in annotation.gold if g.prop in keep], extracted=extracted,
+                   verdicts={r: v for r, v in annotation.verdicts.items() if r in rows}, properties=list(PROPERTIES))
+
+
 def run(gold: Path, out: Path, sources: Optional[Sequence[Path]] = None, tools: Sequence[str] = (),
         with_baseline: bool = True, seed: int = 7) -> Dict[str, object]:
     """Scores every system and writes the benchmark. Returns {"systems": {name: metrics}, "differences": …,
     "paths": {…}, "notes": [...]}. Raises AnnotationError for a workbook that cannot be scored."""
-    annotation = read_annotation(Path(gold))
+    annotation = _transport_only(read_annotation(Path(gold)))
     if not annotation.done:
         raise AnnotationError(f"No paper of {annotation.path} is marked done yet (Papers sheet, column done = yes): "
                               "annotate some papers first.")
@@ -75,11 +92,11 @@ def run(gold: Path, out: Path, sources: Optional[Sequence[Path]] = None, tools: 
     ours: List[Item] = annotation.extracted
     label = "the values of the workbook (the run it was made from)"
     if sources:
-        ours = extracted_from_databases(annotation, [Path(s) for s in sources])
+        ours = [i for i in extracted_from_databases(annotation, [Path(s) for s in sources]) if i.prop in PROPERTIES]
         label = "the values now in " + ", ".join(str(s) for s in sources)
     systems: Dict[str, Dict] = {OURS: evaluate(annotation, ours, seed=seed)}
     differences: Dict[str, Dict] = {}
-    notes: List[str] = [f"{OURS}: {label}."]
+    notes: List[str] = [f"{OURS}: {label}.", TRANSPORT_NOTE]
     if with_baseline:
         found = baseline.predict(annotation, Path(gold))
         missing = baseline.missing_pdfs(annotation, Path(gold))
@@ -137,12 +154,14 @@ def report(systems: Dict[str, Dict], differences: Dict[str, Dict], annotation, n
              "**Systems.**", ""] + [f"- {note}" for note in notes] + ["",
              "**Levels.** *record*: the right value of the right material; *value*: the right value, any material.", ""]
     lines.append(comparison_text(systems, differences))
+    scored = order([*PROPERTIES, *(p for m in systems.values() for p in m["levels"]["record"] if p != "all")])
+    scored = [p for p in scored if any(m["levels"]["record"].get(p) for m in systems.values())] or list(PROPERTIES)
     lines += ["## By property (record level, F1 in % with 95 % interval)", "",
-              "| System | " + " | ".join(p.replace("_", " ") for p in PROPERTIES) + " |",
-              "|---|" + "---|" * len(PROPERTIES)]
+              "| System | " + " | ".join(p.replace("_", " ") for p in scored) + " |",
+              "|---|" + "---|" * len(scored)]
     for name, metrics in systems.items():
         cells = []
-        for prop in PROPERTIES:
+        for prop in scored:
             s = metrics["levels"]["record"].get(prop)
             if not s:
                 cells.append("–")

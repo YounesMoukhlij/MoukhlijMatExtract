@@ -34,8 +34,15 @@ it (renamed `<name>.<date>.xlsx`), and so does the Evaluate window; `--force` ke
 without asking. The old workbook is touched only once the new one is whole: if drawing fails, it stays as it was.
 
 Only papers whose PDF is **still on this computer** are drawn: a paper is checked against its PDF, so one deleted
-to free the disk is left out (the About sheet says how many). "open the PDF" in the Papers sheet opens that file
-itself, where the last extraction read it.
+to free the disk is left out (the About sheet says how many). "open the PDF" in the Papers sheet, and on every row of
+the Values sheet, opens that file itself, where the last extraction read it.
+
+Every property is evaluated, not only the four transport quantities: the Values sheet lists the values of every
+property chosen in the extraction settings (from `properties.csv` for the others: ionic radius, band gap, space
+group, …), and the **Properties** sheet lists each one with its unit — the four, those chosen in the settings
+(`run_manifest.json`) and those with values. The four keep their own units and tolerances; another property is
+compared in the unit the extraction normalizes it to (Å, eV, GPa, …) within 1 %, or as the same text for a word
+(a space group). The benchmark keeps to the four, the quantities every tool it compares looks for.
 
 Only papers with a recorded legal copy, and your own PDFs (part 1), are drawn, so the scores never rest on a copy
 of unknown origin (`legal.py`). `--all-papers` draws from every paper.
@@ -47,8 +54,10 @@ Open the workbook; its **Guide** sheet says how. In short, paper by paper:
 - **Values** sheet — every value extracted from the paper: `correct`, `partly` (a real value of the paper,
   with a field wrong: write the right one in the `true_` columns) or `wrong` (not a value of this property
   for a material of the paper), and for partly / wrong an `error_type`.
-- **Missed** sheet — every value the paper reports that the program did not find, with its unit as written
-  (eV, meV, kJ/mol; S/cm, mS/cm, S/m; cm²/s, m²/s).
+- **Missed** sheet — every value the paper reports that the program did not find: its property from the
+  drop-down list (the Properties sheet: every property of the extraction settings), its unit as written
+  (eV, meV, kJ/mol; S/cm, mS/cm, S/m; cm²/s, m²/s; Å, nm, GPa, … for the others; empty = the unit the
+  Properties sheet shows).
 - **Papers** sheet — `done = yes` when the paper is finished. Only papers marked done are scored; a paper
   marked done with a value left without verdict is left out, and the report says so.
 

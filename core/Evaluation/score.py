@@ -33,6 +33,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import pandas as pd
 
 from .about import PROPERTIES, VERDICTS
+from . import properties as props
 from .compare import max_matching, same_material, same_value, to_database_unit
 from .sheet import read_database
 
@@ -71,6 +72,11 @@ class Annotation:
     sources: Dict[str, str]             # paper_id -> results folder name
     titles: Dict[str, str]
     warnings: List[str] = field(default_factory=list)
+    properties: List[str] = field(default_factory=lambda: list(PROPERTIES))  # those the workbook offers
+
+    def props(self) -> List[str]:
+        """Every property scored: those the workbook offers and any of its values, the four first."""
+        return props.order([*self.properties, *(i.prop for i in (*self.gold, *self.extracted))])
 
 
 def _text(value) -> str:
@@ -78,6 +84,28 @@ def _text(value) -> str:
         return ""
     text = str(value).strip()
     return "" if text.upper() in ("NONE", "NAN") else text
+
+
+def _value(prop: str, value):
+    """A value of the workbook: a number — or, for a property that is a word (a space group), the word."""
+    if props.is_text(prop):
+        return _text(value) or None
+    return _float(value)
+
+
+def _offered(sheets: Dict[str, pd.DataFrame]) -> List[str]:
+    """The properties a workbook offers (its Properties sheet, down to the first empty row); the four for a workbook
+    made before it had one."""
+    table = sheets.get("Properties")
+    if table is None or "property" not in table.columns:
+        return list(PROPERTIES)
+    found = []
+    for value in table["property"]:
+        name = _text(value)
+        if not name:
+            break
+        found.append(name)
+    return props.order(list(PROPERTIES) + found)
 
 
 def _float(value) -> Optional[float]:
@@ -103,6 +131,8 @@ def read_annotation(path: Path) -> Annotation:
             raise AnnotationError(f"{path} has no {name} sheet — is it a workbook made by mme-eval sheet?")
     papers, values, missed = sheets["Papers"], sheets["Values"], sheets["Missed"]
     warnings: List[str] = []
+    offered = _offered(sheets)
+    known = set(offered)
 
     done = [_text(r["paper_id"]) for _, r in papers.iterrows() if _text(r.get("done", "")).lower() in ("yes", "y", "done")]
     done_set = set(done)
@@ -117,9 +147,10 @@ def read_annotation(path: Path) -> Annotation:
     for n, row in values.iterrows():
         paper = _text(row["paper_id"])
         prop = _text(row["property"])
-        if prop not in PROPERTIES:
-            raise AnnotationError(f"Values sheet, row {n + 2}: unknown property “{prop}”")
-        value = _float(row["value"])
+        if not prop:
+            raise AnnotationError(f"Values sheet, row {n + 2}: no property")
+        known.add(prop)  # a value the program extracted: its property is one of the workbook
+        value = _value(prop, row["value"])
         item = Item(paper, prop, _text(row["material"]), value, _text(row.get("component")), _text(row.get("origin")),
                     _float(row.get("confidence")), _text(row.get("row_id")), _text(row.get("title")),
                     _text(row.get("sentence")), _text(row.get("extracted_from")), _text(row.get("error_type")))
@@ -174,8 +205,9 @@ def read_annotation(path: Path) -> Annotation:
         where = f"Missed sheet, row {n + 2}"
         if not paper or not prop or not _text(row.get("value")):
             raise AnnotationError(f"{where}: paper_id, property and value are needed")
-        if prop not in PROPERTIES:
-            raise AnnotationError(f"{where}: unknown property “{prop}”")
+        if prop not in known:
+            raise AnnotationError(f"{where}: unknown property “{prop}” — pick one of the drop-down list (the "
+                                  f"Properties sheet): {', '.join(offered)}")
         if paper not in sources:
             raise AnnotationError(f"{where}: “{paper}” is not a paper of the Papers sheet")
         if paper not in done_set:
@@ -188,7 +220,8 @@ def read_annotation(path: Path) -> Annotation:
         gold.append(Item(paper, prop, _text(row.get("material")), number, _text(row.get("component")),
                          _text(row.get("origin")), title=titles.get(paper, ""), sentence=_text(row.get("sentence")),
                          kind="missed"))
-    return Annotation(path, done, gold, extracted, verdicts, error_types, sources, titles, warnings)
+    return Annotation(path, done, gold, extracted, verdicts, error_types, sources, titles, warnings,
+                      props.order(known))
 
 
 def extracted_from_databases(annotation: Annotation, folders: Sequence[Path]) -> List[Item]:
@@ -201,7 +234,7 @@ def extracted_from_databases(annotation: Annotation, folders: Sequence[Path]) ->
             paper = row["paper_id"]
             if paper not in wanted or annotation.sources.get(paper, database.folder.name) != database.folder.name:
                 continue
-            items.append(Item(paper, row["property"], _text(row["material"]), _float(row["value"]),
+            items.append(Item(paper, row["property"], _text(row["material"]), _value(row["property"], row["value"]),
                               _text(row["component"]), _text(row["origin"]), _float(row["confidence"]),
                               title=_text(row["title"]), sentence=_text(row["sentence"]),
                               extracted_from=_text(row["extracted_from"])))
@@ -214,8 +247,9 @@ PREDICTION_COLUMNS = ("paper_id", "property", "material", "value")  # needed; un
 def predictions_from_csv(path: Path, annotation: Annotation) -> List[Item]:
     """Another tool's values for the papers of the annotation, from a CSV file with the columns paper_id
     (the PDF file name, as in the workbook), property (activation_energy, ionic_conductivity,
-    electronic_conductivity, diffusion_coefficient), material, value and — optional — unit (as written:
-    meV, mS/cm, …; empty = the database unit), component, origin, confidence."""
+    electronic_conductivity, diffusion_coefficient, or another property the workbook offers: ionic_radius, …),
+    material, value and — optional — unit (as written: meV, mS/cm, …; empty = the database unit), component, origin,
+    confidence."""
     try:
         table = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
     except (OSError, ValueError) as error:
@@ -226,10 +260,10 @@ def predictions_from_csv(path: Path, annotation: Annotation) -> List[Item]:
     done = set(annotation.done)
     items: List[Item] = []
     for n, row in table.iterrows():
-        paper, prop = _text(row["paper_id"]), _text(row["property"]).lower().replace(" ", "_")
+        paper, prop = _text(row["paper_id"]), props.key(_text(row["property"]))
         if paper not in done:
             continue
-        if prop not in PROPERTIES:
+        if prop not in PROPERTIES and prop not in annotation.properties:
             raise AnnotationError(f"{path}, row {n + 2}: unknown property “{row['property']}”")
         number, why = to_database_unit(prop, row["value"], _text(row.get("unit", "")))
         if number is None:
@@ -244,9 +278,9 @@ def paired_difference(annotation: Annotation, first: List[Item], second: List[It
                       seed: int = 7, rounds: int = BOOTSTRAP) -> Dict[str, Optional[float]]:
     """F1(first) − F1(second) on the same papers, with its 95 % interval and the share of resamplings where
     the second is at least as good (a one-sided p-value): the papers are resampled together for both."""
-    props = list(PROPERTIES)
-    a = _counts(match(first, annotation.gold), annotation.done, props)
-    b = _counts(match(second, annotation.gold), annotation.done, props)
+    scored = props.order([*annotation.props(), *(i.prop for i in (*first, *second))])
+    a = _counts(match(first, annotation.gold), annotation.done, scored)
+    b = _counts(match(second, annotation.gold), annotation.done, scored)
     papers = sorted(a)
 
     def f1(rows, picks):
@@ -303,7 +337,10 @@ class Match:
 def _agreeing(e: Item, g: Item) -> float:
     """How well two values that match agree besides: the same row of the workbook, then the same
     component and origin, then the closer number."""
-    closeness = 1.0 / (1.0 + abs((e.value or 0) - (g.value or 0)) / max(abs(g.value or 0), 1e-300))
+    if isinstance(e.value, str) or isinstance(g.value, str):  # a word: the same or not
+        closeness = 1.0 if same_value(e.prop, e.value, g.value) else 0.0
+    else:
+        closeness = 1.0 / (1.0 + abs((e.value or 0) - (g.value or 0)) / max(abs(g.value or 0), 1e-300))
     return (4.0 * bool(e.row_id and e.row_id == g.row_id) + 2.0 * (e.component == g.component)
             + 1.0 * (e.origin == g.origin) + 0.5 * closeness)
 
@@ -402,7 +439,7 @@ def from_marks(annotation: Annotation, seed: int = 7, rounds: int = BOOTSTRAP) -
     the values of one paper are not independent)."""
     per: Dict[str, Dict[str, Counter]] = defaultdict(lambda: defaultdict(Counter))  # scope -> paper -> counts
     for paper in annotation.done:  # a paper checked counts, with or without values
-        per["all"][paper]
+        per["all"].setdefault(paper, Counter())
     for e in annotation.extracted:
         verdict = annotation.verdicts.get(e.row_id)
         if verdict is not None:
@@ -413,7 +450,7 @@ def from_marks(annotation: Annotation, seed: int = 7, rounds: int = BOOTSTRAP) -
             for scope in ("all", g.prop):
                 per[scope][g.paper]["missed"] += 1
     result: Dict[str, Dict] = {}
-    for scope in ["all"] + [p for p in PROPERTIES if p in per]:
+    for scope in ["all"] + [p for p in props.order(per) if p != "all"]:
         papers = per[scope]
         totals = sum(papers.values(), Counter())
         entry = {"papers": len(papers), "judged": totals["correct"] + totals["partly"] + totals["wrong"],
@@ -456,13 +493,13 @@ def evaluate(annotation: Annotation, extracted: Optional[List[Item]] = None, see
     judged = extracted is None or extracted is annotation.extracted
     extracted = annotation.extracted if extracted is None else extracted
     matches = match(extracted, annotation.gold)
-    props = [p for p in PROPERTIES if any(i.prop == p for i in (*extracted, *annotation.gold))]
+    scored = props.order(i.prop for i in (*extracted, *annotation.gold))
     result = {"papers": len(annotation.done), "gold": len(annotation.gold), "extracted": len(extracted),
               "gold_by_kind": dict(Counter(g.kind for g in annotation.gold)), "levels": {},
               "marks": from_marks(annotation, seed) if judged else None, "marks_means": MARKS_NOTE}
     for level in ("value", "record"):
         result["levels"][level] = {}
-        for scope, scope_props in [("all", props)] + [(p, [p]) for p in props]:
+        for scope, scope_props in [("all", scored)] + [(p, [p]) for p in scored]:
             per_paper = _counts(matches, annotation.done, scope_props)
             totals = [sum(v[level][k] for v in per_paper.values()) for k in range(3)]
             scores = _prf(*totals)
@@ -511,7 +548,7 @@ def agreement(first: Annotation, second: Annotation) -> Dict:
     gold_a = [g for g in first.gold if g.paper in keep]
     gold_b = [g for g in second.gold if g.paper in keep]
     matches = match(gold_a, gold_b)
-    per_paper = _counts(matches, shared, list(PROPERTIES))
+    per_paper = _counts(matches, shared, props.order([*first.props(), *second.props()]))
     result = {"papers": len(shared), "rows": len(rows), "kappa": cohen_kappa(a, b),
               "raw_agreement": (sum(x == y for x, y in zip(a, b)) / len(rows)) if rows else None,
               "confusion": dict(Counter(f"{x} / {y}" for x, y in zip(a, b)))}

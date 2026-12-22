@@ -18,11 +18,12 @@ import pandas as pd
 from LocalExtraction.fileurls import file_url, path_from_url
 
 from .about import COMPONENTS, ERROR_TYPES, ORIGINS, PROPERTIES, VERDICTS
+from . import properties as props
 
 MISSED_ROWS = 400  # blank rows of the Missed sheet, with their drop-down lists
 
 # The columns of the Values sheet: what the program extracted, then what the annotator fills in.
-SHOWN = ["row_id", "paper_no", "paper_id", "title", "property", "material", "value", "unit", "component",
+SHOWN = ["row_id", "paper_no", "paper_id", "title", "pdf", "property", "material", "value", "unit", "component",
          "origin", "mobile_ion", "plausibility", "temperature", "attribution", "extracted_from", "page", "confidence",
          "sentence"]
 TO_FILL = ["verdict", "true_material", "true_value", "true_unit", "true_component", "true_origin",
@@ -31,13 +32,15 @@ HIDDEN = ["source"]
 VALUES_COLUMNS = SHOWN + TO_FILL + HIDDEN
 PAPERS_COLUMNS = ["paper_no", "paper_id", "title", "doi", "year", "pdf", "values_extracted", "done", "annotator",
                   "note", "source"]
+PROPERTY_COLUMNS = ["property", "unit", "in_extraction_settings", "values_to_check"]
 MISSED_COLUMNS = ["paper_id", "property", "material", "value", "unit", "component", "origin", "page", "sentence",
                   "note"]
 
 GUIDE = """How to annotate — read this once
 Goal: a reference set to measure how accurately MoukhlijMatExtract extracts values. Work paper by paper.
 
-1. Papers sheet: open the paper (pdf column: the PDF on this computer). Read the whole paper, tables and figures' captions included.
+1. Papers sheet: open the paper (pdf column: the PDF on this computer; the Values sheet has the same link on every
+   row). Read the whole paper, tables and figures' captions included.
 2. Values sheet: for every row of that paper, set "verdict":
    • correct — a value the paper reports for that material, and every shown field (material, value, unit, component,
      origin) is right.
@@ -46,13 +49,16 @@ Goal: a reference set to measure how accurately MoukhlijMatExtract extracts valu
    • wrong — not a value of this property for a material of this paper (another property, another species, a cited
      value, a duplicate, …). Pick an error_type.
    For partly and wrong rows, error_type says what went wrong (it feeds the error analysis).
-3. Missed sheet: add one row for every value of the four properties the paper reports that is NOT in the Values
-   sheet (or is there only as a wrong row): paper_id (drop-down), property, material (formula as written), value,
-   unit (eV, meV, kJ/mol; S/cm, mS/cm, S/m; cm2/s, m2/s), component and origin when the paper says.
+3. Missed sheet: add one row for every value of a property of the drop-down list (every property chosen in the
+   extraction settings) the paper reports that is NOT in the Values sheet (or is there only as a wrong row):
+   paper_id (drop-down), property (drop-down), material (formula as written), value, unit (eV, meV, kJ/mol; S/cm,
+   mS/cm, S/m; cm2/s, m2/s; for another property the unit as printed: Å, nm, GPa, …; empty = the unit of the
+   About sheet's list), component and origin when the paper says. A property that is a word (a space group, a
+   functional) has that word as its value.
 4. Papers sheet: set done = yes when the paper is finished. Only papers marked done are scored.
 
-What counts as a value: an activation energy, ionic conductivity, electronic conductivity or diffusion coefficient
-reported for a specific material, measured or computed in this paper or quoted from another one (quoted values
+What counts as a value: a value of one of the properties of the list (an activation energy, an ionic conductivity,
+…) reported for a specific material, measured or computed in this paper or quoted from another one (quoted values
 count, but their attribution is "cited"). Values only in figures count only when the text or a table gives the number.
 A value given for several temperatures is one value per temperature.
 
@@ -66,7 +72,7 @@ terminal)."""
 class Database:
     folder: Path
     papers: pd.DataFrame
-    values: pd.DataFrame  # every extracted value of the four properties, one row each
+    values: pd.DataFrame  # every extracted value of every property, one row each
 
 
 def _read(path: Path) -> pd.DataFrame:
@@ -95,8 +101,42 @@ def read_database(folder: Path) -> Database:
             "confidence": table.get("confidence", ""), "sentence": table.get("sentence", ""),
             "source": folder.name,
         }))
+    other = _other_properties(folder)
+    if len(other):
+        frames.append(other)
     values = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=SHOWN + HIDDEN)
     return Database(folder, papers, values)
+
+
+def _other_properties(folder: Path) -> pd.DataFrame:
+    """The values of every property but the four (Ionic_Radius, Band_Gap, Space_Group, …), from properties.csv: the
+    number in the unit the extraction normalized it to — the text, for a property that is a word."""
+    table = _read(folder / "properties.csv")
+    if table.empty or "property_name" not in table:
+        return pd.DataFrame()
+    names = table["property_name"].map(props.key)
+    table = table.assign(_prop=names)[~names.isin(list(PROPERTIES)) & (names != "")]
+    rows = []
+    for row in table.to_dict("records"):
+        prop = row["_prop"]
+        normalized = str(row.get("normalized_value") or "").strip()
+        if props.is_text(prop):
+            value, unit = normalized or str(row.get("raw_value") or "").strip(), ""
+            if not value or value.upper() == "NONE":
+                continue
+        else:
+            value, unit = props.number_and_unit(normalized)
+            if value is None:
+                continue  # not a number the extraction could normalize: nothing to check
+            unit = unit.replace("angstrom", "Å").replace("**", "") or props.unit_of(prop)
+        rows.append({"paper_id": row.get("paper_id", ""), "title": row.get("title", ""), "property": prop,
+                     "material": row.get("material_formula", ""), "value": value, "unit": unit, "component": "",
+                     "origin": row.get("data_origin", ""), "mobile_ion": "", "plausibility": "",
+                     "temperature": row.get("temperature", ""), "attribution": row.get("attribution", ""),
+                     "extracted_from": row.get("extracted_from", ""), "page": row.get("page", ""),
+                     "confidence": row.get("confidence", ""), "sentence": row.get("sentence", ""),
+                     "source": folder.name})
+    return pd.DataFrame(rows)
 
 
 def _paper_key(row) -> str:
@@ -192,22 +232,29 @@ def build(databases: Sequence[Database], count: int, seed: int) -> Dict[str, pd.
             "done": "", "annotator": "", "note": "", "source": paper["source"],
         })
         if len(mine):
-            order = list(PROPERTIES)
+            order = props.order(mine["property"])
             mine = mine.assign(_order=mine["property"].map(order.index)).sort_values(
                 ["_order", "material"], kind="stable")
+            link = _pdf_link(paper)  # each value row opens its paper too
             for _, value in mine.iterrows():
                 value_rows.append({**{c: value.get(c, "") for c in SHOWN if c in value}, "paper_no": number,
-                                   "source": paper["source"]})
+                                   "pdf": link, "source": paper["source"]})
     values = pd.DataFrame(value_rows, columns=VALUES_COLUMNS)
     values["row_id"] = [f"V{n:05d}" for n in range(1, len(values) + 1)]
     values = values.astype(object).fillna("")
-    return {"papers": pd.DataFrame(paper_rows, columns=PAPERS_COLUMNS), "values": values}
+    # Every property the Missed sheet offers: the four, those chosen in the extraction settings, those with values.
+    chosen = {p for db in databases for p in props.wished(db.folder)}
+    counts = values["property"].value_counts().to_dict() if len(values) else {}
+    listed = pd.DataFrame([{"property": p, "unit": props.unit_of(p), "in_extraction_settings": "yes" if p in chosen else "",
+                            "values_to_check": int(counts.get(p, 0))} for p in props.listed(databases)],
+                          columns=PROPERTY_COLUMNS)
+    return {"papers": pd.DataFrame(paper_rows, columns=PAPERS_COLUMNS), "values": values, "properties": listed}
 
 
 def fingerprint(databases: Iterable[Database]) -> str:
     digest = hashlib.sha256()
     for database in databases:
-        for name in ["papers", *PROPERTIES]:
+        for name in ["papers", *PROPERTIES, "properties"]:
             path = database.folder / f"{name}.csv"
             if path.exists():
                 digest.update(path.name.encode())
@@ -280,6 +327,12 @@ def write(path: Path, sheets: Dict[str, pd.DataFrame], about: Dict[str, str]) ->
     choose(sheet, VALUES_COLUMNS, "true_component", COMPONENTS, last)
     choose(sheet, VALUES_COLUMNS, "true_origin", ORIGINS, last)
     choose(sheet, VALUES_COLUMNS, "error_type", ERROR_TYPES, last)
+    pdf_col = VALUES_COLUMNS.index("pdf") + 1  # each value opens its paper, as in the Papers sheet
+    for row in range(2, last + 1):
+        cell = sheet.cell(row=row, column=pdf_col)
+        if cell.value:
+            cell.hyperlink, cell.value, cell.font = cell.value, "open the PDF", Font(color="1F5F99", underline="single")
+    sheet.column_dimensions[get_column_letter(pdf_col)].width = 14
     sentence_col = get_column_letter(VALUES_COLUMNS.index("sentence") + 1)
     for row in range(2, last + 1):
         sheet[f"{sentence_col}{row}"].alignment = Alignment(wrap_text=False, vertical="top")
@@ -295,9 +348,25 @@ def write(path: Path, sheets: Dict[str, pd.DataFrame], about: Dict[str, str]) ->
                           allow_blank=True)
     sheet.add_data_validation(rule)
     rule.add(f"A2:A{last}")
-    choose(sheet, MISSED_COLUMNS, "property", list(PROPERTIES), last)
+    # The property drop-down reads the Properties sheet: every property chosen in the extraction settings (a literal
+    # list of thirty of them would pass the same limit).
+    listed = sheets.get("properties")
+    if listed is None or listed.empty:
+        listed = pd.DataFrame([{"property": p, "unit": props.unit_of(p), "in_extraction_settings": "",
+                                "values_to_check": ""} for p in PROPERTIES], columns=PROPERTY_COLUMNS)
+    rule = DataValidation(type="list", formula1=f"=Properties!$A$2:$A${len(listed) + 1}", allow_blank=True)
+    rule.error, rule.errorTitle = "Pick a property of the list (the Properties sheet).", "property"
+    sheet.add_data_validation(rule)
+    prop_col = get_column_letter(MISSED_COLUMNS.index("property") + 1)
+    rule.add(f"{prop_col}2:{prop_col}{last}")
     choose(sheet, MISSED_COLUMNS, "component", COMPONENTS, last)
     choose(sheet, MISSED_COLUMNS, "origin", ORIGINS, last)
+
+    sheet, _ = table("Properties", listed, PROPERTY_COLUMNS,
+                     {"property": 32, "unit": 14, "in_extraction_settings": 22, "values_to_check": 16}, [])
+    sheet.cell(row=len(listed) + 3, column=1,
+               value="The properties of the Missed sheet's drop-down list. A value written with no unit is read in the "
+                     "unit shown here.").font = Font(italic=True)
 
     info = book.create_sheet("About")
     for key, value in about.items():
