@@ -3,7 +3,7 @@
 alone, then every mobile ion, then every transport component, then every origin — one table per branch, never two
 quantities, nor two ions, mixed.
 
-    ① family      crystal (garnet, NASICON …) and chemical (oxide, sulfide …) — the class folders just written
+    ① family      crystal (garnet, NASICON …) and chemical (oxide, sulfide …) — read from its all_values/, just written
     ② property    activation energy · ionic conductivity · diffusion coefficient · electronic conductivity
     ③ mobile ion  Li+ · Na+ · K+ · Ag+ · … · H+ · O2- · F- (LocalExtraction.species.conducting_ion): a Li+ garnet and
                   a Na+ one are apart; a value no conducting ion carries (electrons, Co) is in no branch —
@@ -17,12 +17,12 @@ quantities, nor two ions, mixed.
                   dataset.csv (one row per material) and values.csv (every value, with its sentence and page)
 
 A branch no value reaches is not written. by_property/tree.csv lists every branch written, with its counts and its
-range of values; by_property/README.md shows the same as a tree."""
+range of values; by_property/README.md shows the same as a tree. Beside its properties, each family has all_values/:
+every value of it, unfiltered (database.py)."""
 
 from __future__ import annotations
 
 import csv
-import shutil
 import statistics
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,7 +32,9 @@ from MLDataset import export
 from LocalExtraction.species import ion_folder
 from MLDataset.export import ANY, PROPERTIES, Family, Settings
 
-FOLDER = "by_property"
+from .about import ALL_VALUES, RESULTS
+
+FOLDER = RESULTS
 ELECTRON = "electron"  # in the place of the ion, for the electronic conductivities
 AXES = (("crystal_structure", "crystal family"), ("structure_families", "chemical family"))
 PLURAL = {"crystal_structure": "Crystal families", "structure_families": "Chemical families"}
@@ -81,29 +83,27 @@ def settings_for(family: Family, target: str, ion: str, component: str, origin: 
                     temperature=ANY if target == "Ea" else "room", plausible_only=True)
 
 
-def families_in(out_dir: Path) -> List[Family]:
+def families_in(results: Path) -> List[Family]:
     found = []
     for axis, kind in AXES:
-        base = Path(out_dir) / axis
+        base = Path(results) / axis
         if base.is_dir():
             for child in sorted(base.iterdir(), key=lambda p: p.name.lower()):
-                if child.is_dir() and any((child / f"{p.table}.csv").is_file() for p in PROPERTIES.values()):
-                    found.append(Family(f"{axis}/{child.name}", child.name, kind, child))
+                tables = child / ALL_VALUES
+                if any((tables / f"{p.table}.csv").is_file() for p in PROPERTIES.values()):
+                    found.append(Family(f"{axis}/{child.name}", child.name, kind, tables))
     return found
 
 
-def write_all(out_dir: Path, home: Optional[Path] = None,
+def write_all(results: Path, home: Optional[Path] = None,
               progress: Optional[Callable[[int, int, str], None]] = None) -> List[Branch]:
-    """Writes Classification/by_property/ from the class folders in `out_dir`, whole or not at all (built aside,
-    then put in place). `home`: where Verification/ is (the main folder). `progress` gets (families done, families,
+    """Adds the branches to `results`, a by_property/ folder holding the families' all_values/ and no branch yet
+    (database.write gives it while it is still aside, then puts it in place whole). `home`: where Verification/ is (the main folder). `progress` gets (families done, families,
     the family just done). Returns the branches written."""
-    out_dir = Path(out_dir)
+    results = Path(results)
     home = Path(home) if home is not None else export.home()
-    staging = out_dir / f".{FOLDER}.writing"
-    shutil.rmtree(staging, ignore_errors=True)
-    staging.mkdir(parents=True)
     branches: List[Branch] = []
-    every = families_in(out_dir)
+    every = families_in(results)
     for done, family in enumerate(every, 1):
         if progress is not None:
             progress(done - 1, len(every), family.name)
@@ -123,7 +123,7 @@ def write_all(out_dir: Path, home: Optional[Path] = None,
                 if not chosen.kept:
                     continue  # ⑦ a branch no value reaches is not written
                 relative = Path(axis) / family.name / prop.table / ion_folder(ion) / component / origin
-                folder = staging / relative
+                folder = results / relative
                 folder.mkdir(parents=True)
                 values = [export._value_row(row, prop) for row in chosen.kept]
                 per_material = export._per_material(values, prop)
@@ -138,12 +138,8 @@ def write_all(out_dir: Path, home: Optional[Path] = None,
                                        str(Path(FOLDER) / relative)))
     if progress is not None and every:
         progress(len(every), len(every), every[-1].name)
-    export._write(staging / "tree.csv", TREE_COLUMNS, [b.row() for b in branches])
-    (staging / "README.md").write_text(overview(branches), encoding="utf-8")
-    target_folder = out_dir / FOLDER
-    if target_folder.exists():
-        shutil.rmtree(target_folder)
-    staging.replace(target_folder)
+    export._write(results / "tree.csv", TREE_COLUMNS, [b.row() for b in branches])
+    (results / "README.md").write_text(overview(branches), encoding="utf-8")
     return branches
 
 
@@ -163,7 +159,8 @@ def overview(branches: List[Branch]) -> str:
              "(`dataset.csv`: one row per material; `values.csv`: every value with its sentence and page).", "",
              "Quality: the papers' own results; values the extraction flagged left out; Arrhenius activation energies "
              "only; conductivities and diffusion coefficients at room temperature; the checks of the Verify tab "
-             "applied. Branches no value reaches are not written.", ""]
+             "applied. Branches no value reaches are not written.", "",
+             f"Every value of a family, unfiltered, with its materials and papers, is in its `{ALL_VALUES}/` folder.", ""]
     for axis, kind in AXES:
         mine = [b for b in branches if b.axis == axis]
         if not mine:

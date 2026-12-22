@@ -138,12 +138,17 @@ def families(root: Optional[Path] = None) -> List[Family]:
     """Every family a dataset can be made of: the classes of Classification/, then the databases."""
     root = Path(root or home())
     found: List[Family] = []
+    from Classification.about import ALL_VALUES, RESULTS
     for folder, kind in CLASS_KINDS:
-        base = root / "Classification" / folder
-        if base.is_dir():
-            for child in sorted(base.iterdir(), key=lambda p: p.name.lower()):
-                if child.is_dir() and any((child / f"{p.table}.csv").is_file() for p in PROPERTIES.values()):
-                    found.append(Family(f"{folder}/{child.name}", child.name, kind, child))
+        # by_property/<axis>/<class>/all_values/; before the first classification with it, <axis>/<class>/.
+        for base, inside in ((root / "Classification" / RESULTS / folder, ALL_VALUES),
+                             (root / "Classification" / folder, "")):
+            classes = [Family(f"{folder}/{child.name}", child.name, kind, child / inside)
+                       for child in (sorted(base.iterdir(), key=lambda p: p.name.lower()) if base.is_dir() else ())
+                       if any((child / inside / f"{p.table}.csv").is_file() for p in PROPERTIES.values())]
+            if classes:
+                found += classes
+                break
     for part in ("WebScraping", "LocalExtraction"):
         base = root / part
         if base.is_dir():

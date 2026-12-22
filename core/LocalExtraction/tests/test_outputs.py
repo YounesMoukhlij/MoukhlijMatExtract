@@ -44,7 +44,8 @@ class ProjectFolder(unittest.TestCase):
         touch(self.home / "SelectingTopMaterial/results/my notes.txt")  # not written by the ranking
         touch(self.home / "SelectingTopMaterial/results_ionic_conductivity/summary.csv")  # the ranking by conductivity
         touch(self.home / "Classification/all_materials.csv")
-        touch(self.home / "Classification/crystal_structure/garnet/materials.csv")
+        touch(self.home / "Classification/by_property/crystal_structure/garnet/all_values/materials.csv")
+        touch(self.home / "Classification/crystal_structure/garnet/materials.csv")  # of an earlier version
         touch(self.home / "configs/sse.yaml")
 
 
@@ -64,7 +65,7 @@ class OutputsTests(ProjectFolder):
         self.assertEqual(self.offered("rank"), {
             "results": ["SelectingTopMaterial/results/report.html"],
             "results_conductivity": ["SelectingTopMaterial/results_ionic_conductivity/summary.csv"]})
-        self.assertEqual(self.offered("classify"), {"classes": ["Classification/all_materials.csv",
+        self.assertEqual(self.offered("classify"), {"classes": ["Classification/all_materials.csv", "Classification/by_property",
                                                                 "Classification/crystal_structure"]})
 
     def test_deleting_keeps_the_inputs_and_the_folders(self):
@@ -77,6 +78,7 @@ class OutputsTests(ProjectFolder):
         self.assertTrue((self.home / "LocalExtraction/local_output").is_dir())  # emptied, not removed
         self.assertEqual(list((self.home / "LocalExtraction/local_output").iterdir()), [])
         self.assertFalse((self.home / "Classification/crystal_structure").exists())
+        self.assertFalse((self.home / "Classification/by_property").exists())
 
     def test_a_part_in_use_says_so(self):
         class Panel:

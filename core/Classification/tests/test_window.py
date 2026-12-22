@@ -89,62 +89,33 @@ class ComponentTests(unittest.TestCase):
     def test_the_classes_are_written_with_bulk_grain_boundary_and_total_apart(self):
         out = self.tmp / "classes"
         write(self.classified, out)
-        garnet = {row["crystal_structure"]: row for row in read_csv(out / "crystal_structure" / "summary.csv")}["garnet"]
+        garnet = {row["crystal_structure"]: row for row in read_csv(out / "by_property" / "crystal_structure" / "summary.csv")}["garnet"]
         self.assertEqual((garnet["n_Ea_bulk"], garnet["Ea_bulk_min_eV"], garnet["Ea_bulk_min_material"], garnet["Ea_bulk_median_eV"]),
                          ("2", "0.24", "Li7La3Zr2O12", "0.27"))
         self.assertEqual((garnet["n_Ea_grain_boundary"], garnet["Ea_grain_boundary_min_eV"]), ("1", "0.52"))
         self.assertEqual((garnet["n_Ea_total"], garnet["Ea_total_min_eV"]), ("1", "0.42"))
-        argyrodite = {row["crystal_structure"]: row for row in read_csv(out / "crystal_structure" / "summary.csv")}["argyrodite"]
+        argyrodite = {row["crystal_structure"]: row for row in read_csv(out / "by_property" / "crystal_structure" / "summary.csv")}["argyrodite"]
         self.assertEqual(argyrodite["Ea_total_min_eV"], "no total value reported")  # an answer, never an empty cell
-        by_component = read_csv(out / "structure_families" / "activation_energy_by_component.csv")
+        by_component = read_csv(out / "by_property" / "structure_families" / "activation_energy_by_component.csv")
         self.assertEqual([(r["structure_family"], r["component"], r["n_values"], r["n_component_stated"]) for r in by_component],
                          [("oxide", "bulk", "2", "1"), ("oxide", "grain_boundary", "1", "1"), ("oxide", "total", "1", "0"),
                           ("sulfide", "bulk", "1", "0"), ("sulfide", "grain_boundary", "0", "0"), ("sulfide", "total", "0", "0")])
-        materials = read_csv(out / "crystal_structure" / "garnet" / "materials.csv")
+        materials = read_csv(out / "by_property" / "crystal_structure" / "garnet" / "all_values" / "materials.csv")
         self.assertEqual((materials[0]["Ea_bulk_min_eV"], materials[0]["Ea_grain_boundary_min_eV"], materials[0]["n_Ea_total"]),
                          ("0.24", "0.52", "1"))
         for row in read_csv(out / "all_materials.csv"):
             self.assertFalse({"", "NONE"} & set(row.values()), row)
 
-    def test_each_class_is_also_one_database_per_component(self):
+    def test_each_class_says_its_activation_energies_per_ion_and_component(self):
         out = self.tmp / "classes"
         write(self.classified, out)
-        self.assertEqual(sorted(p.name for p in (out / "crystal_structure" / "garnet").iterdir() if p.is_dir()), ["Li"])
-        garnet = out / "crystal_structure" / "garnet" / "Li"  # the database of its Li+ values (the test values: all Li+)
-        self.assertEqual(sorted(p.name for p in garnet.iterdir() if p.is_dir()), ["bulk", "grain_boundary", "total"])
-        # Every class has the three sub-classes for each ion; one with no value of a component has it empty.
-        argyrodite = out / "crystal_structure" / "argyrodite" / "Li"
-        self.assertEqual(sorted(p.name for p in argyrodite.iterdir() if p.is_dir()), ["bulk", "grain_boundary", "total"])
-        self.assertEqual(read_csv(argyrodite / "total" / "materials.csv"), [])
-        with (argyrodite / "total" / "materials.csv").open(encoding="utf-8-sig") as handle:
-            self.assertIn("transport_component", handle.readline())  # the header, for a table with no row
-        bulk = garnet / "bulk"
-        self.assertEqual(sorted(p.name for p in bulk.iterdir()),
-                         ["activation_energy.csv", "diffusion_coefficient.csv", "electronic_conductivity.csv",
-                          "ionic_conductivity.csv", "materials.csv", "papers.csv"])
-        energies = read_csv(bulk / "activation_energy.csv")
-        self.assertEqual(sorted((e["activation_energy_eV"], e["transport_component"]) for e in energies),
-                         [("0.24", "bulk"), ("0.3", "bulk")])
-        (material,) = read_csv(bulk / "materials.csv")
-        self.assertEqual((material["material"], material["transport_component"], material["Ea_min_eV"], material["n_papers"]),
-                         ("Li7La3Zr2O12", "bulk", "0.24", "2"))
-        self.assertNotIn("Ea_total_min_eV", material)  # a folder of one component holds that component only
-        self.assertEqual({p["paper_id"] for p in read_csv(bulk / "papers.csv")}, {"A.pdf", "B.pdf"})
-        boundary = garnet / "grain_boundary"
-        self.assertEqual([e["activation_energy_eV"] for e in read_csv(boundary / "activation_energy.csv")], ["0.52"])
-        self.assertEqual([c["ionic_conductivity_S_cm"] for c in read_csv(boundary / "ionic_conductivity.csv")], ["1e-06"])
-        self.assertEqual(read_csv(boundary / "materials.csv")[0]["sigma_max_S_cm"], "1e-06")
-        self.assertEqual([c["ionic_conductivity_S_cm"] for c in read_csv(garnet / "total" / "ionic_conductivity.csv")], ["0.0001"])
-        subs = read_csv(out / "crystal_structure" / "activation_energy_by_component.csv")
+        subs = read_csv(out / "by_property" / "crystal_structure" / "activation_energy_by_component.csv")
         self.assertEqual([(r["crystal_structure"], r["mobile_ion"], r["component"], r["n_values"]) for r in subs],
                          [("argyrodite", "Li+", "bulk", "1"), ("argyrodite", "Li+", "grain_boundary", "0"),
                           ("argyrodite", "Li+", "total", "0"), ("garnet", "Li+", "bulk", "2"),
                           ("garnet", "Li+", "grain_boundary", "1"), ("garnet", "Li+", "total", "1")])
         empty = next(r for r in subs if (r["crystal_structure"], r["component"]) == ("argyrodite", "total"))
-        self.assertEqual((empty["min_eV"], empty["folder"]),
-                         ("no total activation energy reported", "crystal_structure/argyrodite/Li/total"))
-        self.assertEqual(next(r for r in subs if (r["crystal_structure"], r["component"]) == ("garnet", "grain_boundary"))["folder"],
-                         "crystal_structure/garnet/Li/grain_boundary")
+        self.assertEqual(empty["min_eV"], "no total activation energy reported")
 
     def test_the_filters_choose_which_activation_energies_count(self):
         energies = energies_of(self.classified)
@@ -284,7 +255,7 @@ class WindowTests(unittest.TestCase):
         self.assertIs(self.app.result.classified, before)
 
     def test_it_classifies_on_opening_and_writes_the_class_folders(self):
-        self.assertTrue((self.out / "crystal_structure" / "garnet" / "materials.csv").is_file())
+        self.assertTrue((self.out / "by_property" / "crystal_structure" / "garnet" / "all_values" / "materials.csv").is_file())
         classes = self.app.classes["crystal_structure"]
         self.assertEqual(set(classes.tree.get_children()), {"garnet", "argyrodite"})
         garnet = self.cells(classes, "garnet")

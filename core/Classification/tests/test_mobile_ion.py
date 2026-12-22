@@ -34,23 +34,15 @@ class MaterialTests(unittest.TestCase):
         write_classes(classified, tmp / "Classification")
         every = pd.read_csv(tmp / "Classification" / "all_materials.csv", dtype=str, keep_default_na=False)
         self.assertIn("mobile_ions", every.columns)
-        # Each class folder has one folder per mobile ion, the database of its values of that ion, components inside.
-        garnet = tmp / "Classification" / "crystal_structure" / "garnet"
-        self.assertEqual(sorted(p.name for p in garnet.iterdir() if p.is_dir()), ["Li", "Na"])
-        na = pd.read_csv(garnet / "Na" / "activation_energy.csv", dtype=str, keep_default_na=False)
-        self.assertEqual(list(na["activation_energy_eV"]), ["0.4"])
-        (material,) = pd.read_csv(garnet / "Na" / "materials.csv", dtype=str, keep_default_na=False).to_dict("records")
-        self.assertEqual((material["material"], material["Ea_min_eV"]), ("Li7La3Zr2O12", "0.4"))  # its Na+ value only
-        self.assertEqual(sorted(p.name for p in (garnet / "Na").iterdir() if p.is_dir()),
-                         ["bulk", "grain_boundary", "total"])
-        properties = pd.read_csv(garnet / "Na" / "properties.csv", dtype=str, keep_default_na=False)
-        self.assertEqual(list(properties["normalized_value"]), ["0.4 eV"])  # not the Li+ value
-        argyrodite = tmp / "Classification" / "crystal_structure" / "argyrodite"
-        self.assertEqual([p.name for p in argyrodite.iterdir() if p.is_dir()], [])  # electrons only: no ion folder
-        summary = pd.read_csv(tmp / "Classification" / "crystal_structure" / "summary.csv", dtype=str,
+        # A class's complete tables hold every value, of every ion, each saying its own.
+        results = tmp / "Classification" / "by_property"
+        garnet = pd.read_csv(results / "crystal_structure" / "garnet" / "all_values" / "activation_energy.csv", dtype=str,
+                             keep_default_na=False)
+        self.assertEqual(sorted(zip(garnet["mobile_ion"], garnet["activation_energy_eV"])), [("Li+", "0.3"), ("Na+", "0.4")])
+        summary = pd.read_csv(results / "crystal_structure" / "summary.csv", dtype=str,
                               keep_default_na=False).set_index("crystal_structure")
         self.assertEqual(summary.loc["garnet", "mobile_ions"], "Li+ 1 | Na+ 1")
-        subs = pd.read_csv(tmp / "Classification" / "crystal_structure" / "activation_energy_by_component.csv",
+        subs = pd.read_csv(results / "crystal_structure" / "activation_energy_by_component.csv",
                            dtype=str, keep_default_na=False)
         self.assertEqual(sorted(set(zip(subs["crystal_structure"], subs["mobile_ion"]))),
                          [("argyrodite", "no conducting ion"), ("garnet", "Li+"), ("garnet", "Na+")])
@@ -60,10 +52,10 @@ class BranchTests(unittest.TestCase):
     def test_a_branch_per_mobile_ion(self):
         home = Path(tempfile.mkdtemp())
         out = home / "Classification"
-        write(out / "crystal_structure" / "garnet" / "activation_energy.csv", EA, [
+        write(out / "by_property" / "crystal_structure" / "garnet" / "all_values" / "activation_energy.csv", EA, [
             ea("p1", "Li7La3Zr2O12", "0.30"), {**ea("p2", "Na3Zr2Si2PO12", "0.28"), "mobile_ion": "Na+"},
             {**ea("p3", "Li7La3Zr2O12", "0.10"), "mobile_ion": "electron"}])
-        written = branches.write_all(out, home)
+        written = branches.write_all(out / branches.FOLDER, home)
         self.assertEqual(sorted((b.ion, b.materials, b.best_material) for b in written),
                          [("Li+", 1, "Li7La3Zr2O12"), ("Na+", 1, "Na3Zr2Si2PO12")])
         self.assertTrue((out / branches.FOLDER / "crystal_structure/garnet/activation_energy/Na/bulk/experimental"
@@ -77,14 +69,14 @@ class BranchTests(unittest.TestCase):
         home = Path(tempfile.mkdtemp())
         out = home / "Classification"
         columns = [c if c != "activation_energy_eV" else "electronic_conductivity_S_cm" for c in EA]
-        write(out / "crystal_structure" / "garnet" / "electronic_conductivity.csv", columns, [
+        write(out / "by_property" / "crystal_structure" / "garnet" / "all_values" / "electronic_conductivity.csv", columns, [
             {**ea(paper, formula, ""), "electronic_conductivity_S_cm": value, "mobile_ion": species,
              "temperature": temperature} for paper, formula, value, species, temperature in (
                 ("p1", "Li7La3Zr2O12", "1e-9", "electron", "298 K"),
                 ("p2", "Li6.4La3Zr1.4Ta0.6O12", "1e-8", "", "room temperature"),  # the species not recorded
                 ("p3", "Li7La3Zr2O12", "1e-5", "electron", "573 K"))])  # not at room temperature: left out
-        write(out / "crystal_structure" / "garnet" / "activation_energy.csv", EA, [ea("p1", "Li7La3Zr2O12", "0.30")])
-        branch, = [b for b in branches.write_all(out, home) if b.target == "sigma_e"]
+        write(out / "by_property" / "crystal_structure" / "garnet" / "all_values" / "activation_energy.csv", EA, [ea("p1", "Li7La3Zr2O12", "0.30")])
+        branch, = [b for b in branches.write_all(out / branches.FOLDER, home) if b.target == "sigma_e"]
         self.assertEqual((branch.ion, branch.values, branch.best_material), ("electron", 2, "Li7La3Zr2O12"))  # the lowest
         self.assertEqual(Path(branch.folder).as_posix(), "by_property/crystal_structure/garnet/electronic_conductivity/"
                                                          "electron/bulk/experimental")

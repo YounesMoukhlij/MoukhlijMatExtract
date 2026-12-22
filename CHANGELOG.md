@@ -14,6 +14,19 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
   every download source) instead of overwriting them with older settings.
 - Development status: Beta.
 
+### Changed
+
+- **The classification writes one folder, `by_property/`.** `crystal_structure/` and `structure_families/`, which stood
+  beside it with the complete tables, are merged into it: each family has them in `all_values/`
+  (`by_property/crystal_structure/garnet/all_values/`), beside its clean tables by property. The two old folders are
+  removed by the next classification, once the new one is written whole.
+  - The folders per ion and component of the complete tables (`garnet/Li/bulk/`) are no longer written: they repeated
+    the same values. Filter `all_values/` on `mobile_ion` and `transport_component`; the clean values keep their
+    folders per ion, type and origin. `activation_energy_by_component.csv` has no `folder` column any more.
+  - ML datasets reads the new folder, and the old ones until the classification is run again; the names of the
+    families, and so the saved settings, do not change.
+  - To rank one class: `mme-rank --source Classification/by_property/crystal_structure/garnet/all_values`.
+
 ### Added
 
 - **Classification: perovskites that were left without a crystal family.** An oxide ABO3 of large A cations is now
@@ -21,7 +34,7 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
   x = 0.25, where it has more A cations than sites), the titanates and niobates of a partly empty A site (La0.56TiO3,
   Na0.25La0.25NbO3), and doped titanates, zirconates, hafnates and stannates of Ca, Sr, Ba, K and Na. The sites must be filled as in a
   perovskite and the charges balance, so columbites, tungsten bronzes and layered titanates stay out; what the papers
-  state still comes first.
+  state still comes first, then a structure measured in Materials Project or COD.
 - **ML datasets: all the transport ions in one dataset.** `mme-ml-export --ion all`, or “all ions in one dataset” under
   *Mobile ion* in the window, writes one dataset with every conducting ion (`…_all_ions`) instead of one per ion, which
   stays the default. It is the per-ion datasets put together: a material with values of two ions has a row for each, and

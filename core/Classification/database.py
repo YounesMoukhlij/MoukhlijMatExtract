@@ -1,16 +1,16 @@
 # Classification/database.py
 """Reading the databases of the two extraction parts, and writing one database per class.
 
-Each class folder is a database of the same shape as the ones it was read from — materials.csv,
+Each class, by_property/<axis>/<class>/, has its complete tables in all_values/: a database of the same shape as the
+ones it was read from — materials.csv,
 the tables of the transport quantities (activation_energy.csv, ionic_conductivity.csv,
 electronic_conductivity.csv, diffusion_coefficient.csv), properties.csv, papers.csv — holding only
 the materials of that class, so whatever reads a database of MoukhlijMatExtract reads it too:
 
-    python -m SelectingTopMaterial --source Classification/crystal_structure/NASICON
+    python -m SelectingTopMaterial --source Classification/by_property/crystal_structure/NASICON/all_values
 
-Inside each class folder, one folder per mobile ion — garnet/Li/, garnet/Na/ — is the database of the class's values
-of that ion alone, and inside it one folder per transport component: garnet/Li/bulk/, garnet/Li/total/. A Li+ garnet
-and a Na+ one are never in one sub-class.
+Beside all_values/, branches.py writes the clean tables of the class: one folder per property, then per mobile ion,
+transport component and origin.
 
 The databases themselves are only read."""
 
@@ -19,24 +19,24 @@ from __future__ import annotations
 import re
 import shutil
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
 
 from LocalExtraction.exporter import COLUMNS, article_title
-from LocalExtraction.species import conducting_ion, ion_folder, ion_position
+from LocalExtraction.species import conducting_ion, ion_position
 
-from .about import CRYSTAL_STRUCTURE, STRUCTURE_FAMILIES, UNCLASSIFIED
-from .classify import (COMPONENT_WORDS, COMPONENTS, NO_FAMILY, Material, classify_the_rest, composition, material_key,
-                       number)
+from .about import ALL_VALUES, CRYSTAL_STRUCTURE, RESULTS, STRUCTURE_FAMILIES, UNCLASSIFIED
+from .classify import (BY_COMPOSITION_TYPE, COMPONENT_WORDS, COMPONENTS, NO_FAMILY, Material, classify_the_rest,
+                       composition, material_key, number)
 
 MATERIALS, ENERGIES, PROPERTIES, PAPERS = "materials", "activation_energy", "properties", "papers"
 # The tables of values copied into each class folder: every value of its materials.
 VALUE_TABLES = (ENERGIES, "ionic_conductivity", "electronic_conductivity", "diffusion_coefficient", PROPERTIES)
 AXES = ((CRYSTAL_STRUCTURE, "structure_type", "crystal_structure"), (STRUCTURE_FAMILIES, "family", "structure_family"))
-# The tables whose values say which transport component they describe (bulk, grain_boundary, surface, total):
-# split by it, each class has one database per component inside its folder.
+# The tables whose values say which transport component they describe (bulk, grain_boundary, surface, total).
 TRANSPORT_TABLES = (ENERGIES, "ionic_conductivity", "electronic_conductivity", "diffusion_coefficient")
 _IONIC = "ionic_conductivity"
 # Written beside summary.csv: each class's activation energies by transport component.
@@ -123,7 +123,10 @@ def classify(sources: list[Source], identified: dict[str, tuple[str, str]] | Non
         if identified and material.key in identified:
             family, basis = identified[material.key]
             material.observed = basis  # a measured structure: a crystalline material (its nature)
-            if family and material.structure_type == UNCLASSIFIED:
+            # A measured structure is better evidence than the perovskite rule, which reads the formula alone.
+            by_formula = (material.structure_type == "perovskite"
+                          and material.structure_type_basis.startswith(BY_COMPOSITION_TYPE))
+            if family and (material.structure_type == UNCLASSIFIED or by_formula):
                 material.structure_type, material.structure_type_basis = family, basis
     classify_the_rest(list(materials.values()))
     return Classified(materials, link, sources)
@@ -184,13 +187,6 @@ def component_of(rows: pd.DataFrame) -> pd.Series:
     return component.where(~component.isin(["", "none", "nan"]), _NOT_GIVEN)
 
 
-def components_in(*tables: pd.DataFrame) -> list[str]:
-    """The transport components these tables hold values of: bulk, grain_boundary, total in that
-    order, then any other (surface)."""
-    found = {c for table in tables if len(table) for c in component_of(table)} - {_NOT_GIVEN}
-    return [c for c in COMPONENTS if c in found] + sorted(found - set(COMPONENTS))
-
-
 def component_stats(energies: pd.DataFrame, by: str, by_ion: bool = False) -> pd.DataFrame:
     """For each value of `by` (a class column, or material_key) and each transport component — and each mobile ion,
     `by_ion` — how many activation energies, of how many materials, the lowest and whose, the median and the
@@ -212,12 +208,11 @@ def component_stats(energies: pd.DataFrame, by: str, by_ion: bool = False) -> pd
     return pd.DataFrame(out, columns=columns)
 
 
-def sub_class_table(stats: pd.DataFrame, column: str, classes: list[str], ions: dict[str, list[str]],
-                    places: dict[tuple[str, str, str], str]) -> pd.DataFrame:
+def sub_class_table(stats: pd.DataFrame, column: str, classes: list[str], ions: dict[str, list[str]]) -> pd.DataFrame:
     """Every class with its sub-classes under it — NASICON: Li+ bulk, Li+ grain boundary, Li+ total, Na+ bulk, … — one
     line each, with the activation energies of that ion and component (an answer saying there is none, for a sub-class
-    with no activation energy) and its folder. `stats`: component_stats by ion; `ions`: each class's mobile ions; a
-    class with none (no transport value of a conducting ion) has its three lines without an ion and without a folder."""
+    with no activation energy). `stats`: component_stats by ion; `ions`: each class's mobile ions; a class with none (no
+    transport value of a conducting ion) has its three lines without an ion."""
     mine = {(row[column], row["ion"], row["component"]): row for row in stats.to_dict("records")} if len(stats) else {}
     lines = []
     for label in classes:
@@ -231,11 +226,10 @@ def sub_class_table(stats: pd.DataFrame, column: str, classes: list[str], ions: 
                               **({k: v for k, v in row.items() if k not in (column, "ion", "component")} if row else {
                                   "n_values": 0, "n_materials": 0, "min_eV": none, "min_material": none,
                                   "median_eV": none, "max_eV": none, "n_component_stated": 0,
-                                  "n_component_assumed": 0}),
-                              "folder": places.get((label, ion, component), "no folder (no value of this component)")})
+                                  "n_component_assumed": 0})})
     return pd.DataFrame(lines, columns=[column, "mobile_ion", "component", "n_values", "n_materials", "min_eV",
                                         "min_material", "median_eV", "max_eV", "n_component_stated",
-                                        "n_component_assumed", "folder"])
+                                        "n_component_assumed"])
 
 
 def component_columns(stats: pd.DataFrame, by: str, group: str) -> dict[str, object]:
@@ -334,13 +328,34 @@ def titled(frame: pd.DataFrame, titles: dict[str, str]) -> pd.DataFrame:
     return frame
 
 
-def write(classified: Classified, out_dir: Path) -> dict[str, pd.DataFrame]:
-    """Writes crystal_structure/<type>/ and structure_families/<family>/ — one database each — with
-    a summary.csv and a workbook per axis, and all_materials.csv beside them. Returns the summaries.
+def _put_in_place(staging: Path, target: Path) -> None:
+    """The folder just written, whole, in the place of the previous one."""
+    old = target.with_name(f".{target.name}.old")
+    shutil.rmtree(old, ignore_errors=True)
+    if target.exists():
+        target.rename(old)
+    staging.rename(target)
+    shutil.rmtree(old, ignore_errors=True)
 
-    An axis folder is written aside first and only then put in the place of the previous one, so
-    a class that no longer has a material does not linger and a failed run leaves the old one. The
-    returned dict also holds, under "<axis>/activation_energy_by_component", each class's sub-classes."""
+
+def _remove_earlier_layout(out_dir: Path) -> None:
+    """The class folders earlier versions wrote beside by_property/ (crystal_structure/, structure_families/), whose
+    tables are in by_property/<axis>/<class>/all_values/ now. Only a folder the classification wrote (its summary.csv
+    is there), or an empty one."""
+    for axis, _, _ in AXES:
+        folder = out_dir / axis
+        if folder.is_dir() and not folder.is_symlink() and ((folder / "summary.csv").is_file()
+                                                            or not any(folder.iterdir())):
+            shutil.rmtree(folder, ignore_errors=True)
+
+
+def write(classified: Classified, out_dir: Path, branches: Callable[[Path], object] | None = None) -> dict[str, pd.DataFrame]:
+    """Writes by_property/crystal_structure/<type>/all_values/ and by_property/structure_families/<family>/all_values/ —
+    one database each — with a summary.csv and a workbook per axis, and all_materials.csv beside by_property/.
+    `branches` (branches.write_all) then adds each class's tables by property. Returns the summaries.
+
+    by_property/ is written aside first and only then put in the place of the previous one, so a class that no
+    longer has a material does not linger and a failed run leaves the old one. The returned dict also holds, under "<axis>/activation_energy_by_component", each class's sub-classes."""
     out_dir.mkdir(parents=True, exist_ok=True)
     values = {name: _rows(classified, name) for name in VALUE_TABLES}
     papers = pd.concat([s.tables[PAPERS].assign(database=s.name) for s in classified.sources if not s.tables[PAPERS].empty],
@@ -358,21 +373,20 @@ def write(classified: Classified, out_dir: Path) -> dict[str, pd.DataFrame]:
         return titled(_lowest_first(pd.DataFrame([rows[key] for key in keys])), titles)
 
     summaries: dict[str, pd.DataFrame] = {}
+    results = out_dir / f".{RESULTS}.writing"
+    shutil.rmtree(results, ignore_errors=True)
     for axis, attribute, column in AXES:
         groups = class_groups(classified, attribute, axis)
         stats = component_stats(energies, column)
         ion_stats = component_stats(energies, column, by_ion=True)
-        staging = out_dir / f".{axis}.writing"
-        if staging.exists():
-            shutil.rmtree(staging)
-        staging.mkdir()
+        staging = results / axis
+        staging.mkdir(parents=True)
         summary, sheets = [], {}
-        places: dict[tuple[str, str, str], str] = {}  # (class, ion, component) → its folder
         class_ions: dict[str, list[str]] = {}  # each class's mobile ions
         for label in groups:
             keys = set(groups[label])
             place = folder_name(label)
-            folder = staging / place
+            folder = staging / place / ALL_VALUES
             folder.mkdir(parents=True)
             materials = ordered(groups[label])
             its = {name: (table[table["material_key"].isin(keys)] if not table.empty else table)
@@ -384,11 +398,8 @@ def write(classified: Classified, out_dir: Path) -> dict[str, pd.DataFrame]:
             for name, table in its.items():
                 _write_csv(table, folder / f"{name}.csv", titles)
             _write_csv(papers[papers["paper_id"].isin(its_papers)], folder / f"{PAPERS}.csv")
-            counts = _ion_folders(folder, keys, its, value_ions, papers, classified, titles)
-            class_ions[label] = list(counts)
-            for ion, components in counts.items():
-                for component in components:
-                    places[(label, ion, component)] = f"{axis}/{place}/{ion_folder(ion)}/{component}"
+            class_ions[label] = sorted({ion for name in TRANSPORT_TABLES if len(its[name])
+                                        for ion in value_ions[name].loc[its[name].index]} - {""}, key=ion_position)
             sheets[label] = materials
             best = materials.iloc[0] if len(materials) and number(materials.iloc[0]["Ea_min_eV"]) is not None else None
             summary.append({
@@ -402,18 +413,17 @@ def write(classified: Classified, out_dir: Path) -> dict[str, pd.DataFrame]:
                                or "no transport value of a conducting ion",
                 "materials": " | ".join(materials["material"].head(8)) + (" | …" if len(materials) > 8 else ""),
                 "kind": class_kind(axis, label),
-                "folder": f"{axis}/{place}",
+                "folder": f"{RESULTS}/{axis}/{place}",
             })
         summaries[axis] = pd.DataFrame(summary)
         _write_csv(summaries[axis], staging / "summary.csv")
-        by_component = sub_class_table(ion_stats, column, list(summaries[axis][column]), class_ions, places)
+        by_component = sub_class_table(ion_stats, column, list(summaries[axis][column]), class_ions)
         summaries[f"{axis}/{BY_COMPONENT}"] = by_component
         _write_csv(by_component, staging / f"{BY_COMPONENT}.csv")
         _workbook(staging / f"{axis}.xlsx", summaries[axis], sheets, by_component)
-        target = out_dir / axis
-        if target.exists():
-            shutil.rmtree(target)
-        staging.rename(target)
+    if branches is not None:
+        branches(results)
+    _put_in_place(results, out_dir / RESULTS)
 
     every = titled(pd.DataFrame(list(rows.values())), titles)
     every = every.sort_values(["crystal_structure", "structure_family", "material"],
@@ -421,6 +431,7 @@ def write(classified: Classified, out_dir: Path) -> dict[str, pd.DataFrame]:
     _write_csv(every, out_dir / "all_materials.csv")
     from .link import write_links  # each value's classes, for 4 · Ranking and 5 · ML datasets
     write_links(classified, out_dir)
+    _remove_earlier_layout(out_dir)
     return summaries
 
 
@@ -432,124 +443,10 @@ def _lowest_first(frame: pd.DataFrame) -> pd.DataFrame:
     return frame.assign(_ea=lowest).sort_values(["_ea", "material"], na_position="last").drop(columns="_ea")
 
 
-def sub_classes(*tables: pd.DataFrame) -> list[str]:
-    """The sub-classes of every class: bulk, grain_boundary and total — always, a class with no value
-    of one has it empty — then any other component its values describe (surface)."""
-    return [*COMPONENTS, *(c for c in components_in(*tables) if c not in COMPONENTS)]
-
-
-# The property of each table of values, as properties.csv names it.
-_PROPERTY_OF = {ENERGIES: "Activation_Energy", _IONIC: "Ionic_Conductivity",
-                "electronic_conductivity": "Electronic_Conductivity", "diffusion_coefficient": "Diffusion_Coefficient"}
-
-
-def _of_ion(its: dict[str, pd.DataFrame], value_ions: dict[str, pd.Series], ion: str) -> dict[str, pd.DataFrame]:
-    """A class's tables of values, those of one mobile ion only. properties.csv, which does not record the ion, keeps
-    the other properties of the materials (ionic radii) and the transport values found in that ion's tables (by
-    paper, material and sentence)."""
-    tables = {name: its[name][value_ions[name].loc[its[name].index] == ion] if len(its[name]) else its[name]
-              for name in TRANSPORT_TABLES}
-    keys = {key for table in tables.values() for key in table.get("material_key", [])}
-    properties = its[PROPERTIES]
-    if len(properties):
-        # By paper, material and sentence; by paper and material alone in a database whose properties.csv has no sentence.
-        by = ["paper_id", "material_id", *(["sentence"] if "sentence" in properties else [])]
-
-        def column(frame: pd.DataFrame, name: str) -> pd.Series:
-            return frame[name] if name in frame else pd.Series("", index=frame.index)
-        found = {(_PROPERTY_OF[name], *row) for name, table in tables.items()
-                 for row in zip(*(column(table, c) for c in by))}
-        transport = column(properties, "property_name").isin(_PROPERTY_OF.values())
-        said = [row in found for row in zip(column(properties, "property_name"), *(column(properties, c) for c in by))]
-        properties = properties[properties["material_key"].isin(keys) & (~transport | pd.Series(said, index=properties.index))]
-    return {**tables, PROPERTIES: properties}
-
-
 def _count_materials(its: dict[str, pd.DataFrame], value_ions: dict[str, pd.Series], ion: str) -> int:
     """How many materials of a class have a transport value of this ion."""
     return len({key for name in TRANSPORT_TABLES if len(its[name])
                 for key in its[name].loc[value_ions[name].loc[its[name].index] == ion, "material_key"]})
-
-
-def _ion_folders(folder: Path, keys: set[str], its: dict[str, pd.DataFrame], value_ions: dict[str, pd.Series],
-                 papers: pd.DataFrame, classified: Classified, titles: dict[str, str]) -> dict[str, list[str]]:
-    """Inside a class folder, one folder per mobile ion — garnet/Li/, garnet/Na/ — each the database of the class's
-    values of that ion (its materials with their values of that ion, the tables of values, properties and papers),
-    with its sub-classes by transport component inside: garnet/Li/bulk/, garnet/Li/total/. Returns the ions, in their
-    order (Li+, Na+, …), each with its components."""
-    found = {ion for name in TRANSPORT_TABLES if len(its[name])
-             for ion in value_ions[name].loc[its[name].index]} - {""}
-    written: dict[str, list[str]] = {}
-    for ion in sorted(found, key=ion_position):
-        mine = _of_ion(its, value_ions, ion)
-        ion_keys = {key for name in TRANSPORT_TABLES for key in mine[name].get("material_key", [])}
-        place = folder / ion_folder(ion)
-        place.mkdir()
-        energies, sigma = defaultdict(list), defaultdict(list)
-        by_component: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
-        table = mine[ENERGIES]
-        for key, value, component in zip(table.get("material_key", []), table.get("activation_energy_eV", []),
-                                         component_of(table) if len(table) else []):
-            if number(value) is not None:
-                energies[key].append(number(value))
-                by_component[key][component].append(number(value))
-        for key, value in zip(mine[_IONIC].get("material_key", []), mine[_IONIC].get("ionic_conductivity_S_cm", [])):
-            if number(value) is not None:
-                sigma[key].append(number(value))
-        rows = [classified.materials[key].row(energies[key], sigma[key], by_component.get(key)) for key in ion_keys]
-        _write_csv(_lowest_first(pd.DataFrame(rows)), place / f"{MATERIALS}.csv", titles)
-        for name, frame in mine.items():
-            _write_csv(frame, place / f"{name}.csv", titles)
-        cited = {paper for frame in mine.values() for paper in frame.get("paper_id", [])}
-        _write_csv(papers[papers["paper_id"].isin(cited)], place / f"{PAPERS}.csv")
-        written[ion] = _component_folders(place, ion_keys, mine, papers, classified, titles)
-    return written
-
-
-def _component_folders(folder: Path, keys: set[str], its: dict[str, pd.DataFrame], papers: pd.DataFrame,
-                       classified: Classified, titles: dict[str, str] | None = None) -> list[str]:
-    """Inside the folder of a class's mobile ion, its sub-classes: one database per transport component —
-    NASICON/Na/bulk/, NASICON/Na/grain_boundary/, NASICON/Na/total/ — each holding the values of that component only (the
-    activation energies, ionic and electronic conductivities and diffusion coefficients that
-    describe it), the materials they are of, and their papers. Every class has the three; one with no
-    value of a component has its folder with the tables' headers and no row. Returns the components."""
-    present = sub_classes(*(its[name] for name in TRANSPORT_TABLES))
-    header = _component_row(classified.materials[next(iter(keys))].row([], []), "")
-    for component in present:
-        tables = {name: its[name][component_of(its[name]) == component] if len(its[name]) else its[name]
-                  for name in TRANSPORT_TABLES}
-        keys_of_component = sorted({key for table in tables.values() for key in table.get("material_key", [])})
-        energies, sigma, papers_of = defaultdict(list), defaultdict(list), defaultdict(set)
-        for key, value in zip(tables[ENERGIES].get("material_key", []), tables[ENERGIES].get("activation_energy_eV", [])):
-            if number(value) is not None:
-                energies[key].append(number(value))
-        for key, value in zip(tables[_IONIC].get("material_key", []), tables[_IONIC].get("ionic_conductivity_S_cm", [])):
-            if number(value) is not None:
-                sigma[key].append(number(value))
-        for table in tables.values():
-            for key, paper in zip(table.get("material_key", []), table.get("paper_id", [])):
-                papers_of[key].add(paper)
-        rows = []
-        for key in keys_of_component:
-            row = classified.materials[key].row(energies[key], sigma[key])
-            row.update(n_papers=len(papers_of[key]), papers=" | ".join(sorted(papers_of[key])))
-            rows.append(_component_row(row, component))
-        place = folder / component
-        place.mkdir()
-        _write_csv(_lowest_first(pd.DataFrame(rows, columns=list(header))), place / f"{MATERIALS}.csv", titles or {})
-        for name, table in tables.items():
-            _write_csv(table, place / f"{name}.csv", titles or {})
-        cited = {paper for found in papers_of.values() for paper in found}
-        _write_csv(papers[papers["paper_id"].isin(cited)], place / f"{PAPERS}.csv")
-    return present
-
-
-def _component_row(row: dict[str, object], component: str) -> dict[str, object]:
-    """A material's line in the folder of one component: its values of that component are its values,
-    so the columns of the other components go."""
-    row = {name: value for name, value in row.items()
-           if not any(name in (f"n_Ea_{c}", f"Ea_{c}_min_eV") for c in COMPONENTS)}
-    return {"material": row.pop("material"), "transport_component": component, **row}
 
 
 def _workbook(path: Path, summary: pd.DataFrame, sheets: dict[str, pd.DataFrame],

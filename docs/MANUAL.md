@@ -159,7 +159,7 @@ A job's DOIs go to its own list (`search.doi_list` in the job file): `mme-dois -
 │   ├── web_output/              database of the downloaded papers; web_output_cathode/, web_output_anode/
 │   └── Fetch_DOIs/              DOI lists (dois.csv, dois_cathode.csv, dois_anode.csv)
 ├── SelectingTopMaterial/results/   the ranking;  results_cathode/, results_anode/
-├── Classification/              crystal_structure/, structure_families/
+├── Classification/              by_property/ (every family), all_materials.csv
 ├── Ready for ML/                the datasets for machine learning (part 5)
 └── Evaluation/                  annotation workbooks, scores, curated-database comparison
 ```
@@ -400,11 +400,15 @@ window:
 ### 6.4 · Classification — `mme-classify`
 
 ```bash
-mme-classify                            # every database -> Classification/crystal_structure/, structure_families/
+mme-classify                            # every database -> Classification/by_property/
 mme-classify --source WebScraping/web_output_cathode --out Classification_cathode
 ```
 
-It writes one database per class, which `mme-rank --source` can rank on its own.
+It writes everything into one folder, `Classification/by_property/`, by crystal family (`crystal_structure/garnet/`) and
+by chemical family (`structure_families/oxide/`). In each family:
+- `all_values/`: every value, with the materials and papers — a database that `mme-rank --source` can rank on its own;
+- one folder per property, then per mobile ion, type and origin: the clean, comparable values only (the papers' own
+  results, flagged values left out, Arrhenius energies, conductivities at room temperature).
 
 ### 6.4b · Datasets for machine learning — `mme-ml-export`
 

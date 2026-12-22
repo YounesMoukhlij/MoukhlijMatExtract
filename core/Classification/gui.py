@@ -96,12 +96,11 @@ def run(folders: Sequence[Path], out_dir: Path | None, progress=None, check_dir:
     result = Result(sources, classified, energies_of(classified), conductivities_of(classified))
     if out_dir is not None:
         say(0.35, f"Step 3 of {steps} · writing one database per class …", "write")
-        write(classified, out_dir)
         from .branches import write_all  # every family ▸ property ▸ mobile ion ▸ type ▸ origin, one table each
-        write_all(out_dir, progress=lambda done, total, name: say(
+        write(classified, out_dir, lambda results: write_all(results, progress=lambda done, total, name: say(
             0.50 + 0.50 * done / max(total, 1),
             f"Step 4 of {steps} · classification by property — family {min(done + 1, total)} of {total}: {name}",
-            "by_property", done, total))
+            "by_property", done, total)))
         from .materials_project import merge  # the Materials Project check of an earlier run, kept beside
         merge(out_dir)
         record_classes(out_dir, sources, record, classified)

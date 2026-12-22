@@ -16,7 +16,8 @@ class BranchTests(unittest.TestCase):
     def setUp(self):
         self.home = Path(tempfile.mkdtemp())
         self.out = self.home / "Classification"
-        garnet = self.out / "crystal_structure" / "garnet"
+        self.results = self.out / branches.FOLDER
+        garnet = self.results / "crystal_structure" / "garnet" / "all_values"
         write(garnet / "activation_energy.csv", EA, [
             ea("p1", "Li7La3Zr2O12", "0.30"), ea("p2", "Li7La3Zr2O12", "0.34"),
             ea("p3", "Li6.4La3Zr1.4Ta0.6O12", "0.40", component="total"),
@@ -30,11 +31,11 @@ class BranchTests(unittest.TestCase):
                  temperature="298 K"),
             dict(ea("q3", "Li7La3Zr2O12", "0", component="total"), ionic_conductivity_S_cm="2e-2",
                  temperature="573 K")])  # not at room temperature: left out
-        oxide = self.out / "structure_families" / "oxide"
+        oxide = self.results / "structure_families" / "oxide" / "all_values"
         write(oxide / "activation_energy.csv", EA, [ea("p1", "Li7La3Zr2O12", "0.30")])
 
     def test_one_table_per_family_property_type_and_origin_and_none_empty(self):
-        written = branches.write_all(self.out, self.home)
+        written = branches.write_all(self.results, self.home)
         paths = sorted(Path(b.folder).relative_to(branches.FOLDER).as_posix() for b in written)
         self.assertEqual(paths, [
             "crystal_structure/garnet/activation_energy/Li/bulk/experimental",
@@ -48,7 +49,7 @@ class BranchTests(unittest.TestCase):
         self.assertFalse((self.out / branches.FOLDER / "crystal_structure/garnet/activation_energy/Li/grain_boundary").exists())
 
     def test_the_quality_defaults_and_the_best_end_of_each_property(self):
-        written = {(b.target, b.component, b.origin): b for b in branches.write_all(self.out, self.home)
+        written = {(b.target, b.component, b.origin): b for b in branches.write_all(self.results, self.home)
                    if b.family == "garnet"}
         bulk = written[("Ea", "bulk", "experimental")]
         self.assertEqual((bulk.materials, bulk.values), (1, 2))  # p1, p2; not the barrier, not the flagged one
@@ -58,15 +59,14 @@ class BranchTests(unittest.TestCase):
         self.assertEqual(sigma.best_material, "Li6.4La3Zr1.4Ta0.6O12")  # the highest conductivity is the best
 
     def test_the_tree_and_its_overview(self):
-        branches.write_all(self.out, self.home)
+        branches.write_all(self.results, self.home)
         tree = branches.read_tree(self.out)
         self.assertEqual(len(tree), 5)
         self.assertEqual(tree[0]["property"], "Activation energy")
         readme = (self.out / branches.FOLDER / "README.md").read_text(encoding="utf-8")
         for words in ("## Crystal families", "## Chemical families", "**garnet**", "Ionic conductivity (S/cm)"):
             self.assertIn(words, readme)
-        branches.write_all(self.out, self.home)  # again: replaced whole, nothing left aside
-        self.assertFalse((self.out / f".{branches.FOLDER}.writing").exists())
+        self.assertIn("`all_values/`", readme)
 
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")
@@ -79,7 +79,7 @@ class ViewTests(BranchTests):
         view = BranchesView(root, lambda: self.out)
         view.pack()
         self.assertIn("Classify everything", view.headline.get())  # nothing yet
-        branches.write_all(self.out, self.home)
+        branches.write_all(self.results, self.home)
         view.show()
         self.assertIn("5 branches", view.headline.get())
         leaf = next(k for k, r in view.leaves.items() if r["property"] == "Activation energy"
@@ -108,7 +108,7 @@ class FlowWindowTests(BranchTests):
                       "grain boundary", "total", "experimental (measured)", "simulation (computed)", "One table per branch"):
             self.assertIn(words, empty.diagram.texts)
         empty.destroy()
-        branches.write_all(self.out, self.home)
+        branches.write_all(self.results, self.home)
         window = open_flow(root, self.out)
         root.update()
         self.assertTrue(any("5 branches" in t for t in window.diagram.texts))

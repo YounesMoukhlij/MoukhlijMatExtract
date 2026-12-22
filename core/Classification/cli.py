@@ -1,6 +1,6 @@
 # Classification/cli.py
 """The command line of the classification. Works inside ~/MoukhlijMatExtract (made with
-Classification/crystal_structure and Classification/structure_families if missing), from wherever it is started.
+Classification/ if missing), from wherever it is started.
 
     python -m Classification                   both databases → this folder
     python -m Classification --source WebScraping/web_output
@@ -9,9 +9,11 @@ Classification/crystal_structure and Classification/structure_families if missin
 
 It reads LocalExtraction/local_output and WebScraping/web_output (whichever exist) and writes:
 
-    crystal_structure/<type>/       NASICON, LISICON, garnet, argyrodite, ... one database each
-    structure_families/<family>/    oxide, sulfide, halide, oxyhalide, ...   one database each
-    all_materials.csv               every material with its two classes"""
+    by_property/crystal_structure/<type>/       NASICON, LISICON, garnet, argyrodite, ...
+    by_property/structure_families/<family>/    oxide, sulfide, halide, oxyhalide, ...
+        all_values/                             every value of the class: a database of its own
+        <property>/<ion>/<type>/<origin>/       its clean, comparable values, one table each
+    all_materials.csv                           every material with its two classes"""
 
 from __future__ import annotations
 
@@ -24,7 +26,7 @@ from LocalExtraction.about import command_name, enter_project_home, version_text
 from LocalExtraction.done import already_done, fingerprint, mark_done
 from LocalExtraction.provenance import Run
 
-from .about import CRYSTAL_STRUCTURE, DEFAULT_OUT, DEFAULT_SOURCES, NAME, PACKAGE_DIR, PROJECT_ROOT, STRUCTURE_FAMILIES
+from .about import ALL_VALUES, CRYSTAL_STRUCTURE, DEFAULT_OUT, DEFAULT_SOURCES, NAME, PACKAGE_DIR, PROJECT_ROOT, RESULTS, STRUCTURE_FAMILIES
 from .classify import COMPONENT_WORDS, NO_FAMILY
 from .database import AXES, BY_COMPONENT, classify, partly_rebuilt, read, write
 
@@ -51,7 +53,7 @@ def record_classes(out_dir: Path, sources, run: Run, classified) -> None:
     other databases would be taken for those of the stamp."""
     out_dir = Path(out_dir)
     mark_done(out_dir, "classify", classify_stamp(sources, out_dir),
-              [out_dir / "all_materials.csv", *(out_dir / axis for axis, _, _ in AXES)])
+              [out_dir / "all_materials.csv", *(out_dir / RESULTS / axis for axis, _, _ in AXES)])
     try:
         run.finish({"materials": len(classified.materials)})
     except OSError as error:
@@ -144,17 +146,17 @@ def _main(argv: Sequence[str] | None = None) -> int:
     run = classify_run(sources, out_dir)
     from .materials_project import identified  # the families the Materials Project check found, for what has none
     classified = classify(sources, identified(out_dir))
-    summaries = write(classified, out_dir)
-    from .branches import FOLDER, write_all  # every family ▸ property ▸ mobile ion ▸ type ▸ origin, one table each
-    branches = write_all(out_dir)
+    from .branches import write_all  # every family ▸ property ▸ mobile ion ▸ type ▸ origin, one table each
+    branches: list = []
+    summaries = write(classified, out_dir, lambda results: branches.extend(write_all(results)))
     from .materials_project import merge  # the Materials Project check of an earlier run, kept beside
     merge(out_dir)
     record_classes(out_dir, sources, run, classified)
     print(f"\n  {len(classified.materials)} materials classified into {_shown(out_dir)}/")
-    print(f"  {len(branches)} branches by property (family ▸ property ▸ mobile ion ▸ type ▸ origin) in {_shown(out_dir)}/{FOLDER}/\n")
+    print(f"  {len(branches)} branches by property (family ▸ property ▸ mobile ion ▸ type ▸ origin) in {_shown(out_dir)}/{RESULTS}/\n")
     for axis, _, column in AXES:
         title = {CRYSTAL_STRUCTURE: "Crystal structure", STRUCTURE_FAMILIES: "Structure families"}[axis]
-        print(f"  {title} ({axis}/)")
+        print(f"  {title} ({RESULTS}/{axis}/<class>/, every value in {ALL_VALUES}/)")
         rows = summaries[axis].to_dict("records")
         subs = summaries[f"{axis}/{BY_COMPONENT}"]
         for row in rows:

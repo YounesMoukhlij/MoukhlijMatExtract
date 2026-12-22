@@ -75,7 +75,7 @@ PART_FOLDERS = {
     "web": ("WebScraping/papers", "WebScraping/web_output"),
     "dois": ("WebScraping/Fetch_DOIs",),
     "rank": ("SelectingTopMaterial/results",),
-    "classify": ("Classification/crystal_structure", "Classification/structure_families"),
+    "classify": ("Classification",),
     "eval": ("Evaluation",),
 }
 
