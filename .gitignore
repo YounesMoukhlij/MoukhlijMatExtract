@@ -5,8 +5,9 @@ venv/
 # API keys and your email live here, never in git
 .env
 
-# The docs folder is kept out of git
-docs/
+# Of docs/, only the Markdown files at its top are kept in git: the package ships them (setup.py)
+docs/*
+!docs/*.md
 
 # Articles: someone else's copyright, not for a repository (and this one is public).
 # Every PDF anywhere in the project, and the folders papers are put or downloaded into.
