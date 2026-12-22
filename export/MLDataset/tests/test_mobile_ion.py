@@ -61,7 +61,7 @@ class PerIonTests(unittest.TestCase):
         self.assertEqual(len(folders), 2)
 
     def add(self, *rows):
-        path = self.home / "Classification" / "by_property" / "crystal_structure" / "NASICON" / "all_values" / "activation_energy.csv"
+        path = self.home / "Classification" / "crystal_structure" / "NASICON" / "activation_energy.csv"
         with open(path, encoding="utf-8-sig", newline="") as f:
             write(path, EA, [*csv.DictReader(f), *rows])
 
@@ -96,7 +96,7 @@ class PerIonTests(unittest.TestCase):
     def electronic(self):
         """Electronic conductivities: one repeated in its paper, one whose species the database does not say."""
         columns = [c if c != "activation_energy_eV" else "electronic_conductivity_S_cm" for c in EA]
-        write(self.home / "Classification" / "by_property" / "crystal_structure" / "NASICON" / "all_values" / "electronic_conductivity.csv", columns,
+        write(self.home / "Classification" / "crystal_structure" / "NASICON" / "electronic_conductivity.csv", columns,
               [{**ion(ea(paper, formula, ""), species), "electronic_conductivity_S_cm": value}
                for paper, formula, value, species in (
                    ("p1", "LiZr2(PO4)3", "1e-9", "electron"), ("p1", "LiZr2(PO4)3", "1e-9", "electron"),

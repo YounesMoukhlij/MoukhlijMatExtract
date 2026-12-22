@@ -69,14 +69,14 @@ class BranchTests(unittest.TestCase):
         home = Path(tempfile.mkdtemp())
         out = home / "Classification"
         columns = [c if c != "activation_energy_eV" else "electronic_conductivity_S_cm" for c in EA]
-        write(out / "by_property" / "crystal_structure" / "garnet" / "all_values" / "electronic_conductivity.csv", columns, [
+        write(out / "crystal_structure" / "garnet" / "electronic_conductivity.csv", columns, [
             {**ea(paper, formula, ""), "electronic_conductivity_S_cm": value, "mobile_ion": species,
              "temperature": temperature} for paper, formula, value, species, temperature in (
                 ("p1", "Li7La3Zr2O12", "1e-9", "electron", "298 K"),
                 ("p2", "Li6.4La3Zr1.4Ta0.6O12", "1e-8", "", "room temperature"),  # the species not recorded
                 ("p3", "Li7La3Zr2O12", "1e-5", "electron", "573 K"))])  # not at room temperature: left out
-        write(out / "by_property" / "crystal_structure" / "garnet" / "all_values" / "activation_energy.csv", EA, [ea("p1", "Li7La3Zr2O12", "0.30")])
-        branch, = [b for b in branches.write_all(out / branches.FOLDER, home) if b.target == "sigma_e"]
+        write(out / "crystal_structure" / "garnet" / "activation_energy.csv", EA, [ea("p1", "Li7La3Zr2O12", "0.30")])
+        branch, = [b for b in branches.write_all(out, home) if b.target == "sigma_e"]
         self.assertEqual((branch.ion, branch.values, branch.best_material), ("electron", 2, "Li7La3Zr2O12"))  # the lowest
         self.assertEqual(Path(branch.folder).as_posix(), "by_property/crystal_structure/garnet/electronic_conductivity/"
                                                          "electron/bulk/experimental")

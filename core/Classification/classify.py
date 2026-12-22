@@ -414,7 +414,7 @@ _MIXTURE = re.compile(r"[A-Za-z0-9)\]]\s*[-–·]\s*\(?\d*(?:\.\d+)?\s*[A-Z](?![
 # What classified a material well enough for it to stand as an analogue of another: its composition,
 # what most of its papers state, or a prototype — not a type few papers state, nor a state.
 # "observed structure": the family of its measured structure in Materials Project or COD (materials_project.py)
-BY_COMPOSITION_TYPE = "inferred: the family of its composition type"
+_BY_COMPOSITION_TYPE = "inferred: the family of its composition type"
 _ESTABLISHED = ("known for this composition", "stated by ", "inferred: the family of its composition type",
                 "observed structure")
 
@@ -493,7 +493,7 @@ def classify_the_rest(materials: list["Material"]) -> None:
                    and not m.structure_type_basis.startswith("stated by only")
                    # A perovskite known by its composition alone speaks for itself only: the rule has already judged
                    # its variants, and what it left out (the layered Li2La2Ti3O10) is none.
-                   and not (m.structure_type == "perovskite" and m.structure_type_basis.startswith(BY_COMPOSITION_TYPE))]
+                   and not (m.structure_type == "perovskite" and m.structure_type_basis.startswith(_BY_COMPOSITION_TYPE))]
     for m in materials:
         if m.structure_type != UNCLASSIFIED:
             continue
@@ -599,7 +599,7 @@ class Material:
         found = None if self.prototypes else prototype(self.amounts)
         if found:
             self.structure_type = found
-            self.structure_type_basis = f"{BY_COMPOSITION_TYPE} ({self.kind()})"
+            self.structure_type_basis = f"{_BY_COMPOSITION_TYPE} ({self.kind()})"
             return
         if self.stated_types or self.states:
             label, papers = max([*self.stated_types.items(), *self.states.items()], key=lambda item: (len(item[1]), item[0]))

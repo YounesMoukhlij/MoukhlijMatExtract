@@ -32,9 +32,7 @@ from MLDataset import export
 from LocalExtraction.species import ion_folder
 from MLDataset.export import ANY, PROPERTIES, Family, Settings
 
-from .about import ALL_VALUES, RESULTS
-
-FOLDER = RESULTS
+FOLDER = "by_property"
 ELECTRON = "electron"  # in the place of the ion, for the electronic conductivities
 AXES = (("crystal_structure", "crystal family"), ("structure_families", "chemical family"))
 PLURAL = {"crystal_structure": "Crystal families", "structure_families": "Chemical families"}
