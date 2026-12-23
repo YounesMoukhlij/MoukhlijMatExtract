@@ -29,6 +29,14 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **Verify tab: conductivities and diffusion coefficients**, checked like the activation energies, each property in a file
+  of its own. The ranking and the ML datasets still read the checks of the activation energies only.
+  - The temperature and the mobile ion can be corrected (`450 °C` is written as the database does, `723.1 K`).
+  - Which values to check: every one, the clean set, or the materials with both an activation energy and an ionic
+    conductivity in one paper; of every crystal family or of one.
+  - A check follows its value when a new extraction reads it with another temperature, label or material.
+  - The article opens by its DOI when its PDF is no longer in the folder.
+  - Fixed: a component corrected to a grain boundary is written `grain_boundary`, as in the database.
 - **Classification: perovskites that were left without a crystal family.** An oxide ABO3 of large A cations is now
   recognised by its composition when no paper states its structure: the series Li3xLa2/3-xTiO3 (LLTO, read only at
   x = 0.25, where it has more A cations than sites), the titanates and niobates of a partly empty A site (La0.56TiO3,

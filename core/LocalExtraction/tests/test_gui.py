@@ -549,6 +549,60 @@ class VerifyTabTests(unittest.TestCase):
         view.undo()
         self.assertIsNone(Verifications.of(self.db, self.tmp / "home").get(first))
 
+    def test_conductivities_the_clean_set_and_a_family(self):
+        import csv
+        from LocalExtraction.gui import verify
+        from LocalExtraction.verification import CORRECT, IONIC, Verifications
+        base = {"paper_id": "A.pdf", "page": "3", "sentence": "It reaches 2.5 × 10−3 S/cm.", "raw_value": "2.5 × 10−3 S/cm",
+                "material_formula": "Li6PS5Cl", "ionic_conductivity_S_cm": "0.0025", "temperature": "room temperature",
+                "basis": "temperature: assumed (none)", "transport_component": "bulk", "data_origin": "experimental",
+                "attribution": "this work", "needs_check": "no", "mobile_ion": "Li+", "structure": "argyrodite"}
+        rows = [base, dict(base, ionic_conductivity_S_cm="0.0007", structure="garnet", material_formula="Li7La3Zr2O12"),
+                dict(base, ionic_conductivity_S_cm="0.09", needs_check="yes: out of range")]
+        with open(self.db / "ionic_conductivity.csv", "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=list(base))
+            writer.writeheader()
+            writer.writerows(rows)
+        view = self.view
+        view.property_var.set("Ionic conductivity")
+        view.show()
+        self.assertEqual(view.rows[view.current()]["ionic_conductivity_S_cm"], "0.09")  # the flagged one first
+        self.assertNotIn("kind", view.table.tree.cget("displaycolumns"))  # of activation energies only
+        view.set_var.set(verify.CLEAN)
+        view.fill()
+        self.assertIn("0 of 2 values checked", view.progress.get())
+        self.assertEqual(view.boxes["family"].cget("values")[0], verify.EVERY_FAMILY)
+        view.family_var.set("argyrodite")
+        view.fill()
+        key = view.current()
+        self.assertIn("0 of 1 values checked", view.progress.get())
+        self.assertIn("room temperature (assumed, not stated)", view.details.get("1.0", "end"))
+        self.assertEqual(view.details.get(*view.details.tag_ranges("number")), "2.5 × 10−3 S/cm")
+        view.mark(CORRECT)
+        self.assertIn("1 of 1 values checked", view.progress.get())
+        self.assertEqual(len(view.table), 0)
+        self.assertEqual(Verifications.of(self.db, self.tmp / "home", IONIC).get(key).verdict, CORRECT)
+        self.assertEqual(len(Verifications.of(self.db, self.tmp / "home")), 0)
+
+    def test_the_article_opens_online_when_its_pdf_is_gone(self):
+        from unittest import mock
+        self.assertEqual(self.view.buttons[-1].cget("text"), "Open the PDF")
+        (self.tmp / "pdfs" / "A.pdf").unlink()
+        self.view.show()
+        self.assertEqual(self.view.buttons[-1].cget("text"), "Open the article (DOI)")
+        with mock.patch("webbrowser.open") as opened:
+            self.view.open_pdf()
+        opened.assert_called_once_with("https://doi.org/10.1/a")
+
+    def test_the_correction_window_offers_what_the_property_has(self):
+        from LocalExtraction.gui.verify import CorrectionDialog
+        from LocalExtraction.verification import ELECTRONIC, ENERGY
+        for prop, kind, ion in ((ENERGY, True, True), (ELECTRONIC, False, False)):
+            dialog = CorrectionDialog(self.root, {"transport_component": "grain_boundary"}, prop, lambda fields, note: True)
+            self.assertEqual(set(dialog.vars), set(prop.fields))
+            self.assertEqual(("energy_kind" in dialog.vars, "mobile_ion" in dialog.vars), (kind, ion))
+            dialog.destroy()
+
     def test_in_a_small_window_the_list_and_the_buttons_keep_their_room(self):
         """The counts line is long: it wraps across the tab, not into a column one letter wide that pushes the list
         and the buttons out of the window."""
@@ -559,6 +613,11 @@ class VerifyTabTests(unittest.TestCase):
             self.root.update()
         self.assertGreater(self.view.table.tree.winfo_height(), 100)
         from LocalExtraction.tests.test_layout import seen
+        for widget in (*self.view.boxes.values(), self.view.search, self.view.refresh):  # the choices, on one line
+            self.assertGreater(widget.winfo_width(), 50)
+            self.assertLessEqual(widget.winfo_rootx() + widget.winfo_width(),
+                                 self.view.winfo_rootx() + self.view.winfo_width())
+            self.assertTrue(seen(widget), widget)
         for button in self.view.buttons:
             self.assertTrue(button.winfo_ismapped() and button.winfo_height() > 10, button.cget("text"))
             bottom = button.winfo_rooty() + button.winfo_height()
