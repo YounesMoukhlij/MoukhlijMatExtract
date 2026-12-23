@@ -348,6 +348,9 @@ mme-rank --open                                       # and open the HTML report
 - **Components:** bulk, grain boundary and total are ranked apart, never mixed.
 - **Its value:** by default the confidence-weighted median of its values.
 - **Its class:** read from the criteria file.
+- **A composition not fully stated:** a doped sample without its amount (`Ga-doped Li7La3Zr2O12`) and a series without
+  its x (`Li1+xAlxTi2-x(PO4)3`) are entries of their own, marked in `checks`. `--stated-composition-only` (*Only
+  definite compositions* in the window) leaves them out.
 - **The report:** shows every value behind each material, with its sentence and page.
 
 **How sure each rank is** (columns `rank_95`, `p_top10`, `evidence` of every table, and the report):
@@ -370,7 +373,9 @@ removes one.
 - **Check:** the activation energies, ionic conductivities, electronic conductivities or diffusion coefficients.
 - **Values:**
   - *every value*: the most worth checking first — those the Arrhenius cross-check disputes, those the extraction
-    flagged, then the best ones (those that would lead a ranking);
+    flagged, then the best ones (those that would lead a ranking). Those far from the other papers come right after the
+    disputed ones, in purple;
+  - *far from other papers*: only those, the furthest first;
   - *the clean set*: the paper's own values, measured, not flagged by the extraction; Arrhenius activation energies,
     and the other properties near room temperature (288–308 K). Paper by paper;
   - *Ea and σ of one material*: the clean values of the materials with both an activation energy and an ionic
@@ -381,6 +386,16 @@ removes one.
   energy. *Correct* means that everything shown is right, the temperature too. **↺ Undo** (u) takes a verdict back.
 - **Where it is kept:** `~/MoukhlijMatExtract/Verification/<database>.csv`, outside the database. Rebuilding or
   deleting a database never loses it. The other properties have a file each (`<database>.ionic_conductivity.csv`).
+- **Compare papers…:** one material's values side by side, from every paper that gives one: on a scale (filled dots are
+  a paper's own results, hollow ones are cited; the shaded part is where most papers lie) and in a table. **Check it**
+  goes to the value in the list, beside its page.
+  - *Compared with what:* the same composition, mobile ion, component, origin and kind of energy, and the same phase
+    when both papers state it. Conductivities and diffusion coefficients: near room temperature only (288–308 K).
+  - *Far:* at least three other papers measured it, and the value is more than 0.15 eV (a factor of 10 for the other
+    properties) from their median, and more than three times their own spread. A paper counts once, whatever its number
+    of rows; cited values are judged but are no evidence.
+  - Far does not mean wrong: a denser or purer sample may well be far. When most of the others were misread, it is the
+    right value that looks far. Look at the page.
 - **Digitize a plot…:** reads an activation energy that a paper gives only as an Arrhenius plot.
   1. Choose a plot on the left (papers with such a figure and no activation energy), or stay on the paper selected.
   2. Say what the axes show, click two ticks on each, far apart, and type the numbers printed at them. Zoom in first.

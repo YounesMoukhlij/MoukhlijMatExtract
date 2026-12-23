@@ -87,6 +87,17 @@ class Measurement:
     crystal_family: str = ""
     chemical_family: str = ""
 
+    @property
+    def not_stated(self) -> str:
+        """What of its composition the paper does not say, in words; "" when it is definite. A doped sample named after
+        its parent has no dopant amount, a series (Li1+xAlxTi2-x(PO4)3) no x. An oxygen content written with δ is that
+        of one sample: definite enough."""
+        composition, _, dopant = self.material_key.partition(" + ")
+        if dopant and "%" not in dopant:
+            return "dopant amount not stated"
+        shares = re.findall(r"\[([^\]]*)\]", composition)
+        return "composition not stated (a series)" if any(re.search(r"[^\W\dδ_]", share) for share in shares) else ""
+
 
 @dataclass(frozen=True, slots=True)
 class Filters:
@@ -112,6 +123,8 @@ class Filters:
     mobile_ion: str = ""
     # One crystal family of 3 · Classification only ("garnet", "NASICON", "no known crystal family").
     crystal_family: str = ""
+    # Only materials of a definite composition: no doped sample whose amount is not stated, no series.
+    stated_composition: bool = False
 
     def keeps(self, value: Measurement) -> bool:
         return ((self.include_flagged or not value.plausibility.startswith("check"))
@@ -122,6 +135,7 @@ class Filters:
                 and (not self.kind or value.energy_kind.casefold() == self.kind.casefold())
                 and (not self.verified_only or bool(value.verification))
                 and (not self.stated_temperature or not value.temperature_assumed)
+                and (not self.stated_composition or not value.not_stated)
                 and (not self.mobile_ion or conducting_ion(value.mobile_ion) == self.mobile_ion)
                 and (not self.crystal_family or value.crystal_family == self.crystal_family)
                 and all(element in value.elements for element in self.elements))
@@ -151,6 +165,8 @@ class Filters:
             parts.append("verified values only")
         if self.stated_temperature:
             parts.append("temperature stated by the paper")
+        if self.stated_composition:
+            parts.append("composition stated by the paper")
         return " · ".join(parts) or "all values in range"
 
 

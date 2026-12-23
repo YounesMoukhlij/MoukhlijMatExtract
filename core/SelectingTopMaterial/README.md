@@ -149,6 +149,15 @@ A value on a limit reaches it: 1×10⁻³ S/cm is Superionic.
 they appear. With `--by-phase`, the phases the database names are ranked apart:
 `Li7La3Zr2O12 (cubic)` and `Li7La3Zr2O12 (tetragonal)`, `Li3PS4 (β-phase)` and `Li3PS4 (γ-phase)`.
 
+**A composition the paper does not fully state.** Such a material is an entry of its own, marked in `checks`:
+
+- `dopant amount not stated`: a doped sample named after its parent (`Ga-doped Li7La3Zr2O12`). It is never counted
+  with the undoped compound. When the amount is written before the dopant (`12.5% Zr-doped LiTaSiO5`), it is part of
+  the name, and there is no mark.
+- `composition not stated (a series)`: `Li1+xAlxTi2-x(PO4)3` without its x. The entry covers several compositions.
+
+`--stated-composition-only` (*Only definite compositions* in the window) leaves both out.
+
 **One material, one Ea.** A material often has several activation energies. Which one stands for
 it is the *policy*:
 

@@ -43,6 +43,13 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Changed
 
+- **A doped sample is no longer ranked as its undoped parent.** "Ga-doped Li7La3Zr2O12", whose amount the paper does not
+  give, carries the parent's composition, and its values counted as the parent's. It is now an entry of its own, marked
+  "dopant amount not stated", and `--element Ga` finds it. A series without its x is marked "composition not stated (a
+  series)". `--stated-composition-only` (a box in the window) leaves both out. Rankings change: make them again.
+- **The amount written before a dopant is read** ("12.5% Zr-doped LiTaSiO5", "20 mol% Y-doped BaZrO3"): samples of
+  2 % and of 4 % are two materials. A share by weight is no amount of the dopant. Papers already extracted keep their
+  names until they are extracted again.
 - **The classification writes one folder, `by_property/`.** `crystal_structure/` and `structure_families/`, which stood
   beside it with the complete tables, are merged into it: each family has them in `all_values/`
   (`by_property/crystal_structure/garnet/all_values/`), beside its clean tables by property. The two old folders are
@@ -56,6 +63,13 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **One material compared across the papers, in the Verify tab.** Each value is set against what the other papers report
+  for the same thing: the same composition (and dopant), ion, component, origin, kind of energy, and phase when both
+  state it; conductivities near room temperature, on a log scale. A value far from at least three other papers is shown
+  in purple and comes early in the list, its details say by how much, and "Values: far from other papers" lists them
+  all, the furthest first. "Compare papers…" shows one material's values side by side, on a scale and in a table; "Check
+  it" goes to the value and its page. A paper counts once and a cited value is no evidence; far does not mean wrong, and
+  nothing is changed or left out because of it.
 - **Activation energies read from Arrhenius plots: "Digitize a plot…" in the Verify tab.** Many papers give their
   activation energy only as the slope of a plot, which the extraction does not read. The window lists the figures whose
   caption tells of such a plot in the papers without an activation energy, and shows the page: click two ticks of each

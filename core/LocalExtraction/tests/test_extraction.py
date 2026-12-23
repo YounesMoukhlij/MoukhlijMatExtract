@@ -399,6 +399,22 @@ class FormulaTests(unittest.TestCase):
         self.assertEqual(materials("c-LLZO and LLZO-based films"), ["Li7La3Zr2O12", "Li7La3Zr2O12"])
         self.assertEqual(materials("LLZO@PEO and PEO@LLZO membranes"), [])  # one thing on or in another
 
+    def test_the_amount_written_before_a_dopant_is_kept(self):
+        for text, formula in (("from the undoped to 12.5% Zr-doped LiTaSiO5 samples", "12.5% Zr-doped LiTaSiO5"),
+                              ("the energy of 2 % F-doped LLZO", "2% F-doped Li7La3Zr2O12"),
+                              ("20 mol% Y-doped BaZrO3", "20 mol% Y-doped BaZrO3"),
+                              ("with 2.54 at.% Ca-doped Na3PS4", "2.54 at% Ca-doped Na3PS4"),
+                              # how much of the sample there is, a range, a density, two dopants: no amount of the dopant
+                              ("5 wt% Al-doped LLZO", "Al-doped Li7La3Zr2O12"),
+                              ("PEO with 5% Al-doped LLZO", "Al-doped Li7La3Zr2O12"),
+                              ("5-10% Al-doped LLZO", "Al-doped Li7La3Zr2O12"),
+                              ("a density of 95% Al-doped LLZO", "Al-doped Li7La3Zr2O12"),
+                              ("5% Al,Ga-doped LLZO", "Al-Ga-doped Li7La3Zr2O12"),
+                              ("5% Al-LLZO", "Al-doped Li7La3Zr2O12")):
+            with self.subTest(text):
+                self.assertEqual(materials(text), [formula])
+        self.assertEqual(materials("12.5% Zr-doped LiTaSiO5"), ["12.5% Zr-doped LiTaSiO5"])  # its own name, read again
+
     def test_the_family_a_composition_belongs_to(self):
         for formula, family in (("Li7La3Zr2O12", "garnet"), ("Li6.4La3Zr1.4Ta0.6O12", "garnet"), ("Li6PS5Cl", "argyrodite"),
                                 ("Li5.5PS4.5Cl1.5", "argyrodite"), ("Li10GeP2S12", "LGPS-type"), ("Na3Zr2Si2PO12", "NASICON"),

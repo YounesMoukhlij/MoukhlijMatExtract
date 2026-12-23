@@ -120,7 +120,7 @@ class App:
         self.live.watch(*(getattr(self, name) for name in (
             "rank_by_var", "policy_var", "origin_var", "attribution_var", "component_var", "elements_var",
             "confidence_var", "by_phase_var", "top_var", "rejected_var", "domain_var", "kind_var", "flagged_var",
-            "verified_var", "stated_var", "family_var", "write_var", "out_var", "mp_var", "mp_key_var")))
+            "verified_var", "stated_var", "definite_var", "family_var", "write_var", "out_var", "mp_var", "mp_key_var")))
         self.rank(write=False)  # what the folders hold, at once; the files are written on “Rank”
 
     # ------------------------------------------------------------------
@@ -262,6 +262,9 @@ class App:
             row=10, column=1, sticky="w", padx=4, pady=(6, 0))
         ttk.Label(options, text="(the families of 3 · Classification)", foreground="#8c8c8c").grid(
             row=10, column=2, columnspan=3, sticky="w", pady=(6, 0))
+        self.definite_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(options, text="Only definite compositions (no doped sample without its amount, no series without its x)",
+                        variable=self.definite_var).grid(row=11, column=0, columnspan=5, sticky="w", pady=(2, 0))
 
         # Where the ranking is written, and the buttons
         actions = ttk.Frame(top, padding=(12, 6, 12, 4))
@@ -556,7 +559,8 @@ class App:
                        kind="" if kind == _ANY else kind, include_flagged=self.flagged_var.get(),
                        verified_only=self.verified_var.get() and energy,
                        stated_temperature=self.stated_var.get() and not energy,
-                       crystal_family="" if self.family_var.get() == _ANY else self.family_var.get())
+                       crystal_family="" if self.family_var.get() == _ANY else self.family_var.get(),
+                       stated_composition=self.definite_var.get())
 
     def criteria(self) -> Criteria:
         """The classes of what is ranked — by activation energy, those of the domain chosen (as mme-rank --domain) —

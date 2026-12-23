@@ -252,6 +252,8 @@ def _name(group: Sequence[Measurement], phase: str) -> str:
 def _checks(energy: float, votes: Sequence[tuple[str, int]], confidence: float,
             criteria: Criteria, group: Sequence[Measurement] = ()) -> tuple[str, ...]:
     checks = []
+    if group and group[0].not_stated:  # the same for all of them: it is in what makes them one material
+        checks.append(group[0].not_stated)
     disagree = sum(1 for v in group if v.arrhenius == "inconsistent")
     if disagree:
         checks.append(f"Arrhenius fit disagrees ({disagree} value{'s' if disagree != 1 else ''})")
