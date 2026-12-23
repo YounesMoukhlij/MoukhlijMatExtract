@@ -271,6 +271,12 @@ class Table(ttk.Frame):
             striped = "stripe" in self.tree.item(identifier, "tags")
             self.tree.item(identifier, values=list(values), tags=[*tags, "stripe"] if striped else list(tags))
 
+    def remove_row(self, identifier: str) -> None:
+        """Takes one row out, without redrawing the others."""
+        self._rows = [row for row in self._rows if row[0] != identifier]
+        if self.tree.exists(identifier):
+            self.tree.delete(identifier)
+
     def sort_by(self, column: str) -> None:
         reverse = self._sorted is not None and self._sorted[0] == column and not self._sorted[1]
         self._sorted = (column, reverse)

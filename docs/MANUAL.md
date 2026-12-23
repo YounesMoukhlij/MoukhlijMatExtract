@@ -365,15 +365,28 @@ the material, and `arrhenius_check` beside each value. Cited values and room tem
 removes one.
 
 **Checking the values by hand — the Verify tab** (windows 1 and 2):
-- **What it shows:** every activation energy with its sentence, beside the page of the PDF it was read from
-  (the sentence marked on it).
-- **The order:** the values most worth checking first — those the Arrhenius cross-check disputes, those the
-  extraction flagged, then the lowest energies (those that would lead a ranking).
+- **What it shows:** every value with its sentence, beside the page of the PDF it was read from (the sentence marked
+  on it). When the PDF is no longer in its folder, **Open the article (DOI)** opens it on its publisher's site.
+- **Check:** the activation energies, ionic conductivities, electronic conductivities or diffusion coefficients.
+- **Values:**
+  - *every value*: the most worth checking first — those the Arrhenius cross-check disputes, those the extraction
+    flagged, then the best ones (those that would lead a ranking);
+  - *the clean set*: the paper's own values, measured, not flagged by the extraction; Arrhenius activation energies,
+    and the other properties near room temperature (288–308 K). Paper by paper;
+  - *Ea and σ of one material*: the clean values of the materials with both an activation energy and an ionic
+    conductivity, of the same component, in one paper. Check them under both properties.
+- **Family:** one crystal family, as 3 · Classification gave it (as the extraction read it before a classification).
 - **Your verdict:** **✓ Correct** (c), **✗ Wrong** (w), or **✎ Correct it…** (e) to put right the material,
-  number, kind, component, origin or attribution. **↺ Undo** (u) takes a verdict back.
+  number, temperature (`450 °C`, `298 K`, `room temperature`), component, mobile ion, origin, attribution or kind of
+  energy. *Correct* means that everything shown is right, the temperature too. **↺ Undo** (u) takes a verdict back.
 - **Where it is kept:** `~/MoukhlijMatExtract/Verification/<database>.csv`, outside the database. Rebuilding or
-  deleting a database never loses it. A value is known by its paper, page, sentence, number and material.
-- **In the ranking:** a value marked wrong takes no part; a corrected one takes part as corrected; "Verified
+  deleting a database never loses it. The other properties have a file each (`<database>.ionic_conductivity.csv`).
+- **After a new extraction:** a value is known by its paper, page, sentence, number and material. One you found correct
+  that is now read with another temperature, label or material keeps what you said, as a correction. When it is not
+  sure which value a check was of, or it was marked wrong as another material, the value is to check again and the tab
+  tells what you said before.
+- **In the ranking and the ML datasets** (activation energies; the checks of the other properties are kept, but not
+  read by them yet): a value marked wrong takes no part; a corrected one takes part as corrected; "Verified
   values only" (`--verified-only`) ranks the checked values alone. Each table says how many of a material's
   values were checked (`verified`).
 

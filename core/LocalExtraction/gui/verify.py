@@ -1,6 +1,6 @@
 # LocalExtraction/gui/verify.py
-"""The Verify tab: a person checks the extracted activation energies, one by one, against the page of the PDF they
-were read from.
+"""The Verify tab: a person checks the extracted values — activation energies, conductivities, diffusion coefficients —
+one by one, against the page of the PDF they were read from.
 
     ┌ values to check ───────────────────┐ ┌ the value ────────────────────────────────┐
     │ ! Li3PS4      0.05 eV  page 4  …   │ │ Li3PS4 — 0.05 eV, page 4 of "…"            │
@@ -9,35 +9,46 @@ were read from.
     └────────────────────────────────────┘ │ ┌ the page, the sentence marked ─────────┐ │
                                            │ └───────────────────────────────────────┘ │
 
-The values most worth checking come first: those the Arrhenius cross-check disputes, those the extraction flagged
-(needs_check), then the lowest energies — the ones that would lead a ranking. Keys: c correct, w wrong, e correct it,
-u undo, arrows to move. The checks are kept in ~/MoukhlijMatExtract/Verification/ (LocalExtraction.verification);
-the ranking reads them: a value marked wrong takes no part, a corrected one takes part as corrected, and
-"Verified values only" ranks the checked ones alone."""
+Which values: every one, the clean set (the paper's own, measured, unflagged, …), or the materials with both a clean
+activation energy and a clean conductivity in one paper; of every crystal family or of one (3 · Classification).
+Among every value, the most worth checking come first: those the Arrhenius cross-check disputes, those the extraction
+flagged (needs_check), then the best ones — those that would lead a ranking. The two other sets go paper by paper.
+Keys: c correct, w wrong, e correct it, u undo, arrows to move. The checks are kept in
+~/MoukhlijMatExtract/Verification/ (LocalExtraction.verification); the ranking and the ML datasets read those of the
+activation energies: a value marked wrong takes no part, a corrected one takes part as corrected."""
 
 from __future__ import annotations
 
 import base64
+import re
 import tkinter as tk
+import webbrowser
+from collections import Counter
 from pathlib import Path
 from tkinter import messagebox, ttk
 from typing import Callable, Dict, Optional, Sequence
+from urllib.parse import quote
 
 from .. import database
 from ..arrhenius import INCONSISTENT, NOT_CHECKABLE, cross_check
-from ..verification import CORRECT, CORRECTED, WRONG, Verifications, row_id
+from ..verification import (CORRECT, CORRECTED, ELECTRONIC, ENERGY, IONIC, PROPERTIES, WRONG, Property, Verifications,
+                            is_clean, pair, pairs, row_id)
 from . import theme
 from .widgets import Table, WrapLabel, open_path
 
-SHOW = ("To check — the most worth it first", "Not checked", "Checked", "Marked wrong", "All")
-_COLUMNS = (("mark", "", 26), ("material", "material", 170), ("ea", "Ea (eV)", 64), ("kind", "kind", 110),
+EVERY, CLEAN, PAIRS = "every value", "the clean set", "Ea and σ of one material"
+EVERY_FAMILY = "every family"
+SHOW = ("To check", "Not checked", "Checked", "Marked wrong", "All")
+_COLUMNS = (("mark", "", 26), ("material", "material", 170), ("value", "value", 74), ("temperature", "temperature", 126), ("kind", "kind", 100),
             ("component", "component", 92), ("origin", "origin", 92), ("attribution", "result of", 76),
             ("page", "page", 44), ("check", "checked", 80), ("arrhenius", "Arrhenius", 96), ("title", "article", 240))
 _MARK = {CORRECT: "✓", CORRECTED: "✎", WRONG: "✗"}
 KINDS = ("", "arrhenius", "migration_barrier", "bvse", "local_hop", "vtf", "unspecified")
-COMPONENTS = ("", "bulk", "grain boundary", "total", "surface")
+COMPONENTS = ("", "bulk", "grain_boundary", "total", "surface")
 ORIGINS = ("", "experimental", "simulation")
 ATTRIBUTIONS = ("", "this work", "cited")
+IONS = ("", "Li+", "Na+", "K+", "Ag+", "Mg2+", "Ca2+", "Zn2+", "Al3+", "H+", "O2-", "F-")
+_NUMBER = re.compile(r"[\d.,]*\d(?:\s*[×x·∙*]\s*10\s*[−–-]?\s*\d+)?")  # as printed: "5.12 × 10−3", "0.31"
 
 
 def _number(text: str) -> float:
@@ -54,28 +65,48 @@ class VerifyView(ttk.Frame):
                  verifications: Optional[Path] = None):
         super().__init__(parent, padding=(0, 6, 0, 0))
         self._output_dir, self._pdf_folders, self._home = output_dir, pdf_folders, verifications
+        self.prop: Property = ENERGY
         self.rows: Dict[str, Dict[str, str]] = {}
+        self._scope: list = []             # the values of the set, the family and the words chosen
+        self._alike: Counter = Counter()   # paper, page, sentence and number → how many values
+        self._pairs: set = set()
+        self._followed = 0
         self.store: Optional[Verifications] = None
         self.checks = {}
         self._page_image = None
         colours = theme.palette(self)
 
-        bar = ttk.Frame(self)
-        bar.pack(fill="x", pady=(0, 4))
-        ttk.Label(bar, text="Show").pack(side="left")
+        # Every choice on one line: a second one took its height from the list in the smallest window. In a narrow one
+        # the boxes give way, and nothing is pushed out.
+        which = ttk.Frame(self)
+        which.pack(fill="x", pady=(0, 4))
+        self.property_var = tk.StringVar(value=ENERGY.label)
         self.show_var = tk.StringVar(value=SHOW[0])
-        shown = ttk.Combobox(bar, values=SHOW, textvariable=self.show_var, state="readonly", width=32)
-        shown.pack(side="left", padx=4)
-        shown.bind("<<ComboboxSelected>>", lambda event: self.fill())
-        ttk.Label(bar, text="containing").pack(side="left", padx=(8, 0))
+        self.set_var, self.family_var = tk.StringVar(value=EVERY), tk.StringVar(value=EVERY_FAMILY)
+        self.boxes: Dict[str, ttk.Combobox] = {}
+        for column, (name, label, var, values, width, action) in enumerate((
+                ("property", "Check", self.property_var, [p.label for p in PROPERTIES], 19, self.show),
+                ("set", "Values", self.set_var, (EVERY, CLEAN, PAIRS), 20, self.fill),
+                ("family", "Family", self.family_var, (EVERY_FAMILY,), 12, self.fill),
+                ("show", "Show", self.show_var, SHOW, 11, self.fill))):
+            ttk.Label(which, text=label).grid(row=0, column=2 * column, padx=(0 if column == 0 else 8, 4))
+            box = self.boxes[name] = ttk.Combobox(which, values=values, textvariable=var, state="readonly", width=width)
+            box.grid(row=0, column=2 * column + 1, sticky="ew")
+            which.columnconfigure(2 * column + 1, weight=width, minsize=70)
+            box.bind("<<ComboboxSelected>>", lambda event, a=action: a())
+
+        ttk.Label(which, text="Find").grid(row=0, column=8, padx=(8, 4))
         self.search_var = tk.StringVar()
-        search = ttk.Entry(bar, textvariable=self.search_var, width=18)
-        search.pack(side="left", padx=4)
+        search = ttk.Entry(which, textvariable=self.search_var, width=8)
+        search.grid(row=0, column=9, sticky="ew")
+        which.columnconfigure(9, weight=12, minsize=60)
+        self.refresh = ttk.Button(which, text="Refresh", command=self.show)
+        self.refresh.grid(row=0, column=10, padx=(8, 0))
+        self.search = search
         search.bind("<KeyRelease>", lambda event: self.fill())
-        ttk.Button(bar, text="Refresh", command=self.show).pack(side="right")
         self.progress = tk.StringVar(value="")
         # On its own line, across the tab: beside the filters it wrapped into a column that pushed the list out.
-        WrapLabel(self, textvariable=self.progress, foreground=colours["muted"]).pack(fill="x", pady=(0, 4))
+        WrapLabel(self, textvariable=self.progress, foreground=colours["muted"]).pack(fill="x", pady=(0, 2))
 
         panes = ttk.PanedWindow(self, orient="horizontal")
         panes.pack(fill="both", expand=True)
@@ -164,59 +195,118 @@ class VerifyView(ttk.Frame):
         return Path(self._output_dir() or ".")
 
     def show(self) -> None:
-        """Reads the database and its checks again."""
+        """Reads the database and its checks again, for the property chosen."""
         folder = self.folder()
-        energies = database.table(str(folder), "activation_energy")
+        self.prop = next(p for p in PROPERTIES if p.label == self.property_var.get())
+        tables = {p: database.table(str(folder), p.table).fillna("").astype(str).to_dict("records")
+                  for p in {self.prop, ENERGY, IONIC}}
+        self._pairs = pairs(tables[ENERGY], tables[IONIC]) if self.prop in (ENERGY, IONIC) else set()
+        self.boxes["set"].configure(values=(EVERY, CLEAN, PAIRS) if self.prop in (ENERGY, IONIC) else (EVERY, CLEAN))
+        if self.prop not in (ENERGY, IONIC) and self.set_var.get() == PAIRS:
+            self.set_var.set(CLEAN)
+        family_of = self._families(folder)
         papers = database.table(str(folder), "papers")
         about = {}
         if "paper_id" in papers:
             for paper in papers.fillna("").to_dict("records"):
                 about[str(paper.get("paper_id", ""))] = paper
         self.rows = {}
-        for row in energies.fillna("").astype(str).to_dict("records") if len(energies) else []:
+        for row in tables[self.prop]:
             paper = about.get(row.get("paper_id", ""), {})
             row["title"] = str(paper.get("title", "") or row.get("title", ""))
             row["doi"] = str(paper.get("doi", ""))
             row["filename"] = str(paper.get("filename", "") or row.get("paper_id", ""))
-            self.rows[row_id(row)] = row
-        self.store = Verifications.of(folder, self._home)
-        self.checks = cross_check(folder)
+            row["family"] = family_of(row)
+            self.rows[row_id(row, self.prop)] = row
+        self._alike = Counter(self._place(row) for row in self.rows.values())
+        families = Counter(row["family"] for row in self.rows.values() if row["family"])
+        self.boxes["family"].configure(values=(EVERY_FAMILY, *(name for name, _ in families.most_common())))
+        if self.family_var.get() not in families:
+            self.family_var.set(EVERY_FAMILY)
+        self.store = Verifications.of(folder, self._home, self.prop)
+        self._followed = self.store.follow(self.rows.values())
+        self.checks = cross_check(folder) if self.prop is ENERGY else {}
+        self.table.tree.configure(displaycolumns=[c for c in self.table.columns
+                                                  if self.prop is ENERGY or c not in ("kind", "arrhenius")])
+        self.table.tree.heading("value", text=f"{self.prop.short} ({self.prop.unit})")
         self.fill()
+
+    def _families(self, folder: Path) -> Callable[[Dict[str, str]], str]:
+        """The crystal family of a value's material: the classification's, else the one the extraction knows."""
+        try:
+            from Classification.link import Link
+            link = Link(Path(self._home) / "Classification" if self._home is not None else None)
+        except ImportError:
+            link = None
+        name = folder.resolve().name
+
+        def family(row: Dict[str, str]) -> str:
+            classes = link.of(name, row.get("paper_id", ""), row.get("material_id", "")) if link is not None else None
+            known = classes.crystal_structure if classes is not None else row.get("structure", "")
+            return "" if known.strip().upper() == "NONE" else known.strip()
+        return family
+
+    def _place(self, row: Dict[str, str]) -> tuple:
+        return (row.get("paper_id", ""), row.get("page", ""), " ".join(row.get("sentence", "").split()),
+                row.get(self.prop.column, ""))
 
     def _state(self, key: str) -> str:
         verdict = self.store.get(key) if self.store is not None else None
         return verdict.verdict if verdict else ""
 
+    def _in_scope(self, row: Dict[str, str]) -> bool:
+        """Of the set, the family and the words chosen, checked or not."""
+        which, family, text = self.set_var.get(), self.family_var.get(), self.search_var.get().strip().lower()
+        if which != EVERY and not is_clean(row, self.prop) or which == PAIRS and pair(row) not in self._pairs:
+            return False
+        if family != EVERY_FAMILY and row.get("family") != family:
+            return False
+        return not text or text in f"{row.get('material_formula')} {row.get('title')} {row.get('sentence')}".lower()
+
+    def _shown(self, key: str) -> bool:
+        wanted, state = self.show_var.get(), self._state(key)
+        return {SHOW[0]: not state, SHOW[1]: not state, SHOW[2]: bool(state), SHOW[3]: state == WRONG}.get(wanted, True)
+
     def fill(self) -> None:
-        wanted, text = self.show_var.get(), self.search_var.get().strip().lower()
-        chosen = []
-        for key, row in self.rows.items():
-            state = self._state(key)
-            if wanted == SHOW[0] and state or wanted == SHOW[1] and state or wanted == SHOW[2] and not state \
-                    or wanted == SHOW[3] and state != WRONG:
-                continue
-            if text and text not in f"{row.get('material_formula')} {row.get('title')} {row.get('sentence')}".lower():
-                continue
-            chosen.append(key)
-        if wanted == SHOW[0]:  # the most worth checking first
+        self._scope = [key for key, row in self.rows.items() if self._in_scope(row)]
+        chosen = [key for key in self._scope if self._shown(key)]
+        if self.set_var.get() != EVERY:  # paper by paper: each PDF is opened once
+            chosen.sort(key=lambda key: (self.rows[key].get("paper_id", ""), _number(self.rows[key].get("page")),
+                                         self.rows[key].get("material_formula", "")))
+        elif self.show_var.get() == SHOW[0]:  # the most worth checking first
+            best_first = 1 if self.prop in (ENERGY, ELECTRONIC) else -1  # the lowest leads, or the highest
+
             def priority(key: str):
                 row, check = self.rows[key], self.checks.get(key)
                 return (0 if check is not None and check.status == INCONSISTENT else 1,
                         0 if str(row.get("needs_check", "")).lower().startswith("yes") else 1,
-                        _number(row.get("activation_energy_eV")), row.get("paper_id", ""), row.get("page", ""))
+                        best_first * _number(row.get(self.prop.column)), row.get("paper_id", ""), row.get("page", ""))
             chosen.sort(key=priority)
         self.table.fill([self._row(key) for key in chosen])
-        counts = self.store.counts() if self.store is not None else {}
-        done = sum(counts.values()) if counts else 0
-        total = len(self.rows)
-        share = f" ({100 * done / total:.1f} %)" if total else ""
-        self.progress.set(f"{done:,} of {total:,} values checked{share} · {counts.get(CORRECT, 0)} correct, "
-                          f"{counts.get(CORRECTED, 0)} corrected, {counts.get(WRONG, 0)} wrong · {len(chosen):,} shown"
-                          if total else f"No activation energy in {self.folder()} yet.")
+        self._tell()
         if chosen and not self.table.selected():
             self.table.tree.selection_set(chosen[0])
             self.table.tree.focus(chosen[0])
         self._selected()
+
+    def _tell(self) -> None:
+        """How far the checking is, among the values chosen."""
+        if not self.rows:
+            self.progress.set(f"No {self.prop.label.lower()} in {self.folder()} yet.")
+            return
+        counts = Counter(self._state(key) for key in self._scope)
+        total = len(self._scope)
+        done = total - counts[""]
+        papers = len({self.rows[key].get("paper_id") for key in self._scope})
+        share = f" ({100 * done / total:.1f} %)" if total else ""
+        said = (f"{done:,} of {total:,} values checked{share} · {counts[CORRECT]} correct, {counts[CORRECTED]} corrected, "
+                f"{counts[WRONG]} wrong · {len(self.table):,} shown · {papers:,} paper{'s' if papers != 1 else ''}")
+        if self._followed:
+            said += (f" · {self._followed} earlier check{'s' if self._followed != 1 else ''} brought up to date with the "
+                     "new extraction")
+        if self.prop is not ENERGY:
+            said += " · kept, but not yet read by the ranking and the ML datasets (activation energies only)"
+        self.progress.set(said)
 
     def _row(self, key: str):
         row, check, state = self.rows[key], self.checks.get(key), self._state(key)
@@ -224,8 +314,8 @@ class VerifyView(ttk.Frame):
             ("disputed",) if check is not None and check.status == INCONSISTENT else ()
         arrhenius = "" if check is None or check.status == NOT_CHECKABLE else check.status
         flag = "!" if str(row.get("needs_check", "")).lower().startswith("yes") else ""
-        return (key, [_MARK.get(state, flag), row.get("material_formula", ""), row.get("activation_energy_eV", ""),
-                      row.get("energy_kind", ""), row.get("transport_component", ""), row.get("data_origin", ""),
+        return (key, [_MARK.get(state, flag), row.get("material_formula", ""), row.get(self.prop.column, ""),
+                      row.get("temperature", ""), row.get("energy_kind", ""), row.get("transport_component", ""), row.get("data_origin", ""),
                       row.get("attribution", ""), row.get("page", ""), state or "–", arrhenius, row.get("title", "")],
                 tags)
 
@@ -240,6 +330,8 @@ class VerifyView(ttk.Frame):
     def _selected(self) -> None:
         key = self.current()
         self._buttons(key is not None)
+        online = key is not None and self.pdf(key) is None and self._doi(key)
+        self.buttons[-1].configure(text="Open the article (DOI)" if online else "Open the PDF")
         self.details.configure(state="normal")
         self.details.delete("1.0", "end")
         if key is None:
@@ -248,12 +340,18 @@ class VerifyView(ttk.Frame):
             return
         row, check = self.rows[key], self.checks.get(key)
         verdict = self.store.get(key) if self.store is not None else None
-        self.details.insert("end", f"{row.get('material_formula')} — {row.get('activation_energy_eV')} eV\n", "head")
+        self.details.insert("end", f"{row.get('material_formula')} — {row.get(self.prop.column)} {self.prop.unit}\n", "head")
         self.details.insert("end", f"page {row.get('page')} of “{row.get('title') or row.get('paper_id')}”"
                                    + (f" · doi {row['doi']}" if row.get("doi") else "") + "\n", "muted")
-        self.details.insert("end", f"{row.get('energy_kind') or 'kind not given'} · {row.get('transport_component')} · "
-                                   f"{row.get('data_origin')} · {row.get('attribution')} · confidence "
-                                   f"{row.get('confidence')}\n", "muted")
+        assumed = " (assumed, not stated)" if "temperature: assumed" in row.get("basis", "") else ""
+        said = [row.get("energy_kind") or "kind not given"] if self.prop is ENERGY else []
+        said += [f"{row.get('temperature') or 'no temperature'}{assumed}", row.get("transport_component", "")]
+        said += [row["mobile_ion"]] if self.prop is not ELECTRONIC and row.get("mobile_ion") else []
+        said += [row.get("data_origin", ""), row.get("attribution", ""), row.get("family", ""),
+                 f"confidence {row.get('confidence')}"]
+        self.details.insert("end", " · ".join(filter(None, said)) + "\n", "muted")
+        if row.get("raw_value"):
+            self.details.insert("end", f"printed as {row['raw_value']}\n", "muted")
         if str(row.get("needs_check", "")).lower().startswith("yes"):
             self.details.insert("end", f"The extraction asks for a look: {row['needs_check'][5:]}\n", "warn")
         if check is not None and check.status != NOT_CHECKABLE:
@@ -262,18 +360,19 @@ class VerifyView(ttk.Frame):
             fixed = ", ".join(f"{f} → {v}" for f, v in verdict.corrections.items())
             self.details.insert("end", f"Checked: {verdict.verdict}{' (' + fixed + ')' if fixed else ''}"
                                        f"{' — ' + verdict.note if verdict.note else ''}\n", "muted")
+        else:
+            for earlier in self.store.earlier(row) if self.store is not None else ():
+                self.details.insert("end", f"The value printed here was checked before: {earlier}\n", "warn")
         sentence = row.get("sentence", "")
-        number = row.get("activation_energy_eV", "")
         self.details.insert("end", "“")
         start = self.details.index("end-1c")
         self.details.insert("end", sentence)
         self.details.insert("end", "”\n")
-        for form in {number, number.rstrip("0").rstrip(".") if "." in number else number}:
-            if form:
-                at = self.details.search(form, start, "end")
-                if at:
-                    self.details.tag_add("number", at, f"{at}+{len(form)}c")
-                    break
+        for form in self._printed(row):
+            at = self.details.search(form, start, "end")
+            if at:
+                self.details.tag_add("number", at, f"{at}+{len(form)}c")
+                break
         self.details.configure(state="disabled")
         self._draw_page(key)
 
@@ -296,8 +395,12 @@ class VerifyView(ttk.Frame):
         path = self.pdf(key)
         row = self.rows[key]
         if path is None:
-            self.canvas.create_text(12, 12, anchor="nw", text="The PDF of this paper is not in its folder: the page "
-                                                              "cannot be shown.", fill="#555555")
+            text = (f"The PDF of this paper is not in its folder: its page {row.get('page')} cannot be shown.\n\n"
+                    + ("“Open the article (DOI)” opens it on its publisher's site. " if self._doi(key) else "")
+                    + f"To see the page here, put the PDF back in its folder, named {row.get('paper_id')}.")
+            self.canvas.create_text(12, 12, anchor="nw", text=text, fill="#555555",
+                                    width=max(self.canvas.winfo_width() - 24, 300))
+            self.canvas.configure(scrollregion=(0, 0, 1, 1))
             return
         try:
             import pymupdf as fitz
@@ -321,8 +424,14 @@ class VerifyView(ttk.Frame):
             top = max(0.0, (marks[0].y0 * zoom - 80) / max(self._page_image.height(), 1))
             self.canvas.yview_moveto(top)
 
-    @staticmethod
-    def _marks(page, row: Dict[str, str]) -> list:
+    def _printed(self, row: Dict[str, str]) -> list:
+        """The number as the paper may print it, the surest first: with its unit, alone, in the database's unit."""
+        raw, number = row.get("raw_value", ""), row.get(self.prop.column, "")
+        alone = _NUMBER.search(raw)
+        forms = (raw, alone.group(0) if alone else "", number, number.rstrip("0").rstrip(".") if "." in number else "")
+        return [form for form in dict.fromkeys(forms) if form]
+
+    def _marks(self, page, row: Dict[str, str]) -> list:
         """Where the value's sentence is on the page: its first words, else the number."""
         words = row.get("sentence", "").split()
         for length in (8, 5):
@@ -330,15 +439,22 @@ class VerifyView(ttk.Frame):
                 found = page.search_for(" ".join(words[:length]))
                 if found:
                     return found
-        number = row.get("activation_energy_eV", "")
-        return page.search_for(number) if number else []
+        for form in self._printed(row):
+            found = page.search_for(form)
+            if found:
+                return found
+        return []
 
     # ------------------------------------------------------------------
     def _after_change(self, key: str) -> None:
-        """The table again, the next value to check selected."""
+        """The value's line again — the others stand as they are: a database holds thousands — and the next selected."""
         order = list(self.table.tree.get_children())
         following = order[order.index(key) + 1] if key in order and order.index(key) + 1 < len(order) else None
-        self.fill()
+        if self._shown(key):
+            self.table.update_row(self._row(key))
+        else:
+            self.table.remove_row(key)
+        self._tell()
         if following and self.table.tree.exists(following):
             self.table.tree.selection_set(following)
             self.table.tree.focus(following)
@@ -352,7 +468,7 @@ class VerifyView(ttk.Frame):
         key = self.current()
         if key is None or self.store is None:
             return
-        self.store.set(self.rows[key], verdict)
+        self.store.set(self.rows[key], verdict, alike=self._alike[self._place(self.rows[key])])
         self._after_change(key)
 
     def undo(self) -> None:
@@ -366,21 +482,28 @@ class VerifyView(ttk.Frame):
         key = self.current()
         if key is None or self.store is None:
             return
-        CorrectionDialog(self, self.rows[key], lambda fields, note: self._corrected(key, fields, note))
+        CorrectionDialog(self, self.rows[key], self.prop, lambda fields, note: self._corrected(key, fields, note))
 
     def _corrected(self, key: str, fields: Dict[str, str], note: str) -> bool:
         try:
-            self.store.set(self.rows[key], CORRECTED, fields, note)
-        except ValueError:
-            messagebox.showerror("Verify", "The activation energy must be a number in eV (for example 0.31).",
-                                 parent=self)
+            self.store.set(self.rows[key], CORRECTED, fields, note, alike=self._alike[self._place(self.rows[key])])
+        except ValueError as error:
+            messagebox.showerror("Verify", str(error), parent=self)
             return False
         self._after_change(key)
         return True
 
+    def _doi(self, key: str) -> str:
+        doi = self.rows[key].get("doi", "").strip()
+        return doi if doi.startswith("10.") else ""
+
     def open_pdf(self) -> None:
+        """The paper: its PDF, or its page on the publisher's site when the PDF is no longer here."""
         key = self.current()
         path = self.pdf(key) if key else None
+        if path is None and key and self._doi(key):
+            webbrowser.open("https://doi.org/" + quote(self._doi(key), safe="/:;().-_"))
+            return
         if path is None:
             messagebox.showinfo("Verify", "The PDF of this paper is not in its folder.", parent=self)
             return
@@ -388,9 +511,9 @@ class VerifyView(ttk.Frame):
 
 
 class CorrectionDialog(tk.Toplevel):
-    """What the value really is: its material, number, kind, component, origin and attribution, and a note."""
+    """What the value really is: its material, number, temperature, component, ion, origin, …, and a note."""
 
-    def __init__(self, parent: tk.Misc, row: Dict[str, str], on_save: Callable[[Dict[str, str], str], bool]):
+    def __init__(self, parent: tk.Misc, row: Dict[str, str], prop: Property, on_save: Callable[[Dict[str, str], str], bool]):
         super().__init__(parent)
         self.title("Correct the value")
         self.transient(parent.winfo_toplevel())
@@ -403,9 +526,11 @@ class CorrectionDialog(tk.Toplevel):
         ttk.Label(body, text="Put right what the extraction read wrong; leave the rest as it is.",
                   foreground="#8c8c8c").grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
         self.vars: Dict[str, tk.StringVar] = {}
-        fields = (("material_formula", "Material (formula)", None), ("activation_energy_eV", "Activation energy (eV)", None),
-                  ("energy_kind", "Kind of energy", KINDS), ("transport_component", "Component", COMPONENTS),
-                  ("data_origin", "Origin", ORIGINS), ("attribution", "Result of", ATTRIBUTIONS))
+        known = {"material_formula": ("Material (formula)", None), prop.column: (f"{prop.label} ({prop.unit})", None),
+                 "temperature": ("Temperature (298 K, 450 °C, …)", None), "energy_kind": ("Kind of energy", KINDS),
+                 "transport_component": ("Component", COMPONENTS), "mobile_ion": ("Mobile ion", IONS),
+                 "data_origin": ("Origin", ORIGINS), "attribution": ("Result of", ATTRIBUTIONS)}
+        fields = [(name, *shown) for name, shown in known.items() if name in prop.fields]
         for line, (name, label, choices) in enumerate(fields, start=1):
             ttk.Label(body, text=label).grid(row=line, column=0, sticky="w", pady=2, padx=(0, 10))
             var = tk.StringVar(value=row.get(name, ""))
