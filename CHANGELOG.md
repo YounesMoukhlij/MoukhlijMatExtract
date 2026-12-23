@@ -56,6 +56,11 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **The extraction window shows what its results folder already holds when it opens.** A card counts the articles,
+  the activation energies, those to look at and those checked by hand, with the same buttons as after a run:
+  "Check the values (Verify)" opens the Verify tab with the values of the PDFs already extracted, with no run first.
+  The button reads the values again when the tab is already open. After a run, the card of that run takes its place;
+  an emptied folder shows none.
 - **`configs/garnet_nasicon.yaml`: machine learning, AI and prediction.** 127 more queries (659 in all) and 13 more
   full-text searches (17), in the words the articles use (neural network, interatomic potential, Bayesian optimization,
   high-throughput screening …). The full-text ones also find the general papers whose title names neither family. A job

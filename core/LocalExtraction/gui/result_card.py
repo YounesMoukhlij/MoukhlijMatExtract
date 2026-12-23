@@ -51,6 +51,7 @@ class Outcome:
     highlights: List[str] = field(default_factory=list)
     actions: List[Tuple[str, Callable[[], None]]] = field(default_factory=list)
     started: Optional[float] = None  # time.time() when the step began: the card says how long it took
+    when: str = ""  # said in the corner in place of "finished HH:MM" (a card that no run made)
 
 
 def number(n: int) -> str:
@@ -97,8 +98,8 @@ class ResultCard(ttk.Frame):
         if outcome.detail:
             WrapLabel(titles, text=outcome.detail, foreground=GREY, justify="left").pack(fill="x", anchor="w")
         ttk.Button(head, text="✕", width=2, command=self.hide).pack(side="right", anchor="n")
-        when = datetime.now().strftime("finished %H:%M")
-        if outcome.started is not None:
+        when = outcome.when or datetime.now().strftime("finished %H:%M")
+        if outcome.started is not None and not outcome.when:
             when += f" · took {took(time.time() - outcome.started)}"
         ttk.Label(head, text=when, foreground=GREY).pack(side="right", anchor="n", padx=8)
 
