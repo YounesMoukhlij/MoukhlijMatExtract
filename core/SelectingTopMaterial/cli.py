@@ -156,6 +156,10 @@ def build_parser() -> argparse.ArgumentParser:
                              "(at room temperature). By default those quoted without a temperature take part too, taken "
                              "to be at room temperature and marked \"room temperature assumed\" (a value of a "
                              "high-temperature phase can be among them)")
+    values.add_argument("--stated-composition-only", action="store_true",
+                        help="Only the materials of a definite composition: leaves out the doped samples whose amount the "
+                             "paper does not state (Ga-doped Li7La3Zr2O12) and the series without their x "
+                             "(Li1+xAlxTi2-x(PO4)3). By default they are ranked as entries of their own, and marked")
     values.add_argument("--include-flagged", action="store_true",
                         help="Also rank the values the extraction flagged (plausibility \"check: …\"): outside "
                              "0.05–1.5 eV, or the transport of electrons or of another element than a conducting "
@@ -233,7 +237,8 @@ def _main(argv: Sequence[str] | None = None) -> int:
                       attribution=(args.attribution or "").replace("-", " "), component=args.component or "",
                       kind=args.kind or "", elements=tuple(dict.fromkeys(args.element or ())), include_flagged=args.include_flagged,
                       verified_only=args.verified_only, stated_temperature=args.stated_temperature_only,
-                      mobile_ion=args.ion or "", crystal_family=_family(args.family))
+                      mobile_ion=args.ion or "", crystal_family=_family(args.family),
+                      stated_composition=args.stated_composition_only)
     # The families of 3 · Classification: said when there are none, or when a database changed after them.
     from Classification.link import OK, Link
     classes = Link()

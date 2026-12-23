@@ -53,6 +53,7 @@ RANK_OPTS   = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call opt,CRIT
               $(call opt,ATTRIBUTION,--attribution) $(call opt,COMPONENT,--component) $(call opt,ION,--ion) \
               $(call list,ELEMENT,--element) $(call opt,MIN_CONFIDENCE,--min-confidence) $(call opt,TOP,--top) \
               $(call switch,INCLUDE_FLAGGED,--include-flagged) $(call switch,VERIFIED_ONLY,--verified-only) \
+              $(call switch,STATED_COMPOSITION_ONLY,--stated-composition-only) \
               $(call switch,MATERIALS_PROJECT,--materials-project) $(call opt,FAMILY,--family) \
               $(call opt,BOOTSTRAP,--bootstrap) $(call list,FORMAT,--format) $(call switch,NO_FILES,--no-files) $(call switch,OPEN,--open) \
               $(call switch,QUIET,--quiet) $(call switch,NO_COLOR,--no-color) $(call switch,FORCE,--force)

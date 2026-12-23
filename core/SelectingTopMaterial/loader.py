@@ -45,6 +45,9 @@ _CRYSTAL_SYSTEMS = ("cubic", "tetragonal", "orthorhombic", "monoclinic", "hexago
                     "rhombohedral", "triclinic")
 _DISORDERED = ("amorphous", "glass-ceramic", "glass", "glassy")
 _GREEK = {"α": "α", "alpha": "α", "β": "β", "ꞵ": "β", "beta": "β", "γ": "γ", "gamma": "γ", "δ": "δ", "delta": "δ"}
+# How the extraction names a doped sample whose composition the paper does not write (LocalExtraction/chemistry.py).
+_DOPED = re.compile(r"\s*(?:(\d+(?:\.\d+)?\s?(?:(?:at|mol)\s?)?%)\s+)?([A-Z][a-z]?(?:\s?[-,/]\s?[A-Z][a-z]?)*)[-\s]"
+                    r"(?:co-?)?(?:doped|substituted|stabili[sz]ed)\s")
 _GREEK_PHASE = re.compile(rf"({'|'.join(_GREEK)})(?:[\s\-−‐–]*(?:phase|form|type|polymorph))?", re.IGNORECASE)
 
 
@@ -87,10 +90,22 @@ def polymorph(structure: str) -> str:
     return ""
 
 
+def doping(formula: str) -> tuple[tuple[str, ...], str]:
+    """The dopants a sample is named with, and their amount when the paper writes it: "Ta-Al-doped Li7La3Zr2O12" →
+    (("Al", "Ta"), ""), "12.5% Zr-doped LiTaSiO5" → (("Zr",), "12.5%"). Nothing for a plain formula."""
+    named = _DOPED.match(formula)
+    if not named:
+        return (), ""
+    return tuple(sorted(set(re.findall(r"[A-Z][a-z]?", named.group(2))))), "".join((named.group(1) or "").split())
+
+
 def material_key(formula: str, composition: str = "") -> tuple[str, tuple[str, ...]]:
     """What makes two rows the same material, and the elements it is made of: the composition
     when the database gives it — Li1.3Al0.3Ti1.7(PO4)3 and Li1.3Ti1.7Al0.3(PO4)3 are one
-    material — otherwise the formula as it is spelled."""
+    material — otherwise the formula as it is spelled.
+
+    The composition of a sample named after its parent ("Ga-doped Li7La3Zr2O12") is the parent's: the dopant is added
+    to it ("La3 Li7 O12 Zr2 + Ga"), so that it is never taken for the undoped compound."""
     try:
         amounts = json.loads(composition) if composition else None
     except ValueError:
@@ -102,7 +117,9 @@ def material_key(formula: str, composition: str = "") -> tuple[str, tuple[str, .
                 parts.append(f"{element}{round(float(amount), 4):g}")
             else:  # a variable composition: Na1-xLa1-xZrxCl4 has "1-x" of Na
                 parts.append(f"{element}[{''.join(str(amount).split())}]")
-        return " ".join(parts), tuple(sorted(amounts))
+        dopants, share = doping(formula)
+        added = f" + {f'{share} ' if share else ''}{'-'.join(dopants)}" if dopants else ""
+        return " ".join(parts) + added, tuple(sorted({*amounts, *dopants}))
     spelled = "".join(formula.translate(_SUBSCRIPTS).split())
     elements = sorted({symbol for symbol in re.findall(r"[A-Z][a-z]?", spelled) if symbol in _ELEMENTS})
     return f"formula:{spelled}", tuple(elements)

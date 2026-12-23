@@ -18,7 +18,6 @@ changed or left out because of it."""
 from __future__ import annotations
 
 import math
-import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from statistics import median
@@ -30,7 +29,6 @@ MIN_PAPERS = 3
 SPREADS = 3.0
 FLOOR_EV, FLOOR_DECADES = 0.15, 1.0
 _MAD = 1.4826  # the median absolute deviation of a normal distribution → its standard deviation
-_DOPED = re.compile(r"^\s*(.+?)[-\s](?:doped|substituted|co-doped)\b", re.IGNORECASE)
 
 Key = Tuple[str, ...]
 
@@ -177,14 +175,11 @@ class Comparison:
                                           polymorph(row.get("structure", "")), "cited" not in row.get("attribution", "").lower())
 
     def _material(self, formula: str, composition: str) -> str:
-        """The composition; a doped sample whose share is not stated has its parent's, and is not its parent."""
+        """What makes two values of one material, as in the ranking: a doped sample is not its parent."""
         known = self._keys.get((formula, composition))
         if known is None:
             from SelectingTopMaterial.loader import material_key
-            doped = _DOPED.match(formula)
             known = material_key(formula, "" if composition.upper() == "NONE" else composition)[0]
-            if doped:
-                known += f" + {doped.group(1).strip()}"
             self._keys[(formula, composition)] = known
         return known
 

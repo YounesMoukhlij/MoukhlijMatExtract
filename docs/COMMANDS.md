@@ -325,6 +325,7 @@ usage: mme-rank [-h] [--source DIR [DIR ...]] [--rank-by {activation-energy,ioni
                 [--kind {arrhenius,migration_barrier,bvse,local_hop,vtf,unspecified}]
                 [--family NAME] [--element SYMBOL [SYMBOL ...]] [--min-confidence 0-1]
                 [--materials-project] [--verified-only] [--stated-temperature-only]
+                [--stated-composition-only]
                 [--include-flagged] [--bootstrap N] [--top N] [--format FORMAT [FORMAT ...]]
                 [--no-files] [--open] [--quiet] [--no-color] [--force] [--version]
 
@@ -403,6 +404,11 @@ which values take part:
                         temperature take part too, taken to be at room temperature and marked
                         "room temperature assumed" (a value of a high-temperature phase can be
                         among them)
+  --stated-composition-only
+                        Only the materials of a definite composition: leaves out the doped samples
+                        whose amount the paper does not state (Ga-doped Li7La3Zr2O12) and the
+                        series without their x (Li1+xAlxTi2-x(PO4)3). By default they are ranked
+                        as entries of their own, and marked
   --include-flagged     Also rank the values the extraction flagged (plausibility "check: …"):
                         outside 0.05–1.5 eV, or the transport of electrons or of another element
                         than a conducting ion. By default they are left out

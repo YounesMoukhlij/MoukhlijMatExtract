@@ -143,6 +143,11 @@ _POLYMORPH_PREFIX = re.compile(rf'(?:^|[^A-Za-z0-9-]){_SAME_COMPOUND_TAG}[-–]$
 _DOPANT_PREFIX = re.compile(r'(?<![A-Za-z0-9])((?:[A-Z][a-z]?)(?:(?:\s?[,/─–-]\s?|,?\sand\s)[A-Z][a-z]?)*)'
                             r'(?:\s?[-‐─–]\s?(?:(?:co-?)?(?:doped|substituted|stabili[sz]ed)[\s-]+)?'
                             r'|\s(?:co-?)?(?:doped|substituted|stabili[sz]ed)[\s-]+)$')
+# The amount a paper writes right before a dopant: "12.5% Zr-doped LiTaSiO5", "20 mol% Y-doped BaZrO3". Never a share
+# by weight or volume ("5 wt% Al-doped LLZO" is how much of the sample a composite holds), nor part of a range.
+_DOPANT_AMOUNT = re.compile(r'(?<![\w.–—−-])(\d+(?:\.\d+)?)\s?(?:(at|mol)\.?\s?)?%\s?[-–]?\s?$')
+# "PEO with 5% Al-doped LLZO": the share of a filler, unless the unit says otherwise.
+_HOLDS = re.compile(r'(?i)\b(?:with|containing|contains?|adding|added)\s+$')
 _DOPANT_WORD = re.compile(r'(?:co-?)?(?:doped|substituted|stabili[sz]ed)[\s-]+$')
 _ELEMENT_SYMBOLS = frozenset(
     "H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr "
@@ -166,9 +171,18 @@ def _dopants_before(before: str) -> List[str]:
     return parts
 
 
+def _amount_before(before: str) -> Tuple[str, int]:
+    """The amount written right before a dopant, and where it starts: ("12.5%", …), ("20 mol%", …); ("", …) without."""
+    m = _DOPANT_AMOUNT.search(before)
+    if not m or not 0 < float(m.group(1)) <= 50 or (not m.group(2) and _HOLDS.search(before[:m.start()])):
+        return "", len(before)
+    return f"{float(m.group(1)):g}{f' {m.group(2)}' if m.group(2) else ''}%", m.start()
+
+
 def _with_dopants(text: str, results: List[Dict[str, Any]]) -> None:
     """Each material named with dopants before it becomes that doped sample: "Ta-LLZO" → "Ta-doped Li7La3Zr2O12",
-    with the parent's composition (the dopant's share is not stated) and `dopants`. A prefix whose elements are all
+    with the parent's composition and `dopants`. The amount of a single dopant is kept when it is written before it
+    ("12.5% Zr-doped LiTaSiO5"): samples of 2 % and of 4 % are two materials. A prefix whose elements are all
     in the compound already ("Ta-LLZTO") names the compound itself."""
     for r in results:
         elements = r.get("elements")
@@ -180,7 +194,10 @@ def _with_dopants(text: str, results: List[Dict[str, Any]]) -> None:
         if not missing:
             continue
         start = _DOPANT_PREFIX.search(before).start(1)
-        r.update(formula=f"{'-'.join(missing)}-doped {r['formula']}", dopants=missing, parent=r["formula"],
+        amount = ""
+        if len(named) == 1 and _DOPANT_WORD.search(before):
+            amount, start = _amount_before(text[:start])
+        r.update(formula=f"{amount + ' ' if amount else ''}{'-'.join(missing)}-doped {r['formula']}", dopants=missing, parent=r["formula"],
                  raw=text[start:r["end"]], start=start)
 
 # Valid-looking element-symbol strings that are actually acronyms/units/methods, not materials.
