@@ -29,6 +29,10 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **`configs/garnet_nasicon.yaml`: machine learning, AI and prediction.** 127 more queries (659 in all) and 13 more
+  full-text searches (17), in the words the articles use (neural network, interatomic potential, Bayesian optimization,
+  high-throughput screening …). The full-text ones also find the general papers whose title names neither family. A job
+  file already in the main folder is not changed.
 - **A small “Working …” window with a turning wheel** whenever a click keeps the program busy for more than 0.4 s, in
   every window: it names the button pressed and, after 3 s, says for how long. It is drawn by a small process of its own
   (`gui/busy_window.py`), so it turns even while the window is frozen; it takes no focus and has no icon in the Dock. It
