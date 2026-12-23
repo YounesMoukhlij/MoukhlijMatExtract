@@ -435,45 +435,54 @@ class NaLiXPipeline:
             futures = {executor.submit(runcontrol.task(stop_event, livesettings.wrap(throttle, self.process_document),
                                                        w.filename, w.path)): w
                        for w in new_pdfs}
-            for future in concurrent.futures.as_completed(futures):
-                # Taken out of the dict: a finished future holds its paper, and the dict lasts the whole run (it held
-                # every paper of the run in memory). as_completed works on a copy; the rest are those still to cancel.
-                item = futures.pop(future)
-                filename = item.filename
-                try:
-                    r = future.result()
-                except runcontrol.StepStopped:  # stopped in the middle of this PDF: read again next run
-                    for pending_future in futures:
-                        pending_future.cancel()
-                    logging.info(f"Stop requested — the PDFs being read were left off (read again next run); "
-                                 f"{added + len(pending)}/{len(new_pdfs)} finished.")
-                    stopped = True
-                    break
-                if r:
-                    r.paper_id = self._identity(item, r) if item.namesakes else item.paper_id
-                    if item.namesakes and r.paper_id != item.paper_id:
-                        logging.info(f"{filename} is a new copy of a paper already in the database: its rows replace the earlier ones.")
-                    elif item.namesakes:
-                        logging.info(f"{filename}: the database already has another paper of that name; this one is {r.paper_id}.")
-                    pending.append(r)
-                    status.extracted(filename, item.path, r)
-                else:
-                    result = status.failed(filename, item.path, self.errors.pop(filename, None))
-                    logging.warning(f"No data extracted from {filename} ({'the file is damaged' if result == filestatus.DAMAGED else 'parse/extraction failed'}).")
-                if progress_callback is not None:
+            try:
+                for future in concurrent.futures.as_completed(futures):
+                    # Taken out of the dict: a finished future holds its paper, and the dict lasts the whole run (it
+                    # held every paper of the run in memory). as_completed works on a copy; the rest are those still to
+                    # cancel.
+                    item = futures.pop(future)
+                    filename = item.filename
                     try:
-                        progress_callback(filename, r)
-                    except Exception as e:
-                        logging.warning(f"progress_callback raised for {filename}: {e}")
-                if len(pending) >= batch_size:
-                    save()
-                if stop_event is not None and stop_event.is_set():
-                    for pending_future in futures:
-                        pending_future.cancel()
-                    logging.info(f"Stop requested — cancelled remaining queued PDFs "
-                                 f"({added + len(pending)}/{len(new_pdfs)} finished).")
-                    stopped = True
-                    break
+                        r = future.result()
+                    except runcontrol.StepStopped:  # stopped in the middle of this PDF: read again next run
+                        for pending_future in futures:
+                            pending_future.cancel()
+                        logging.info(f"Stop requested — the PDFs being read were left off (read again next run); "
+                                     f"{added + len(pending)}/{len(new_pdfs)} finished.")
+                        stopped = True
+                        break
+                    if r:
+                        r.paper_id = self._identity(item, r) if item.namesakes else item.paper_id
+                        if item.namesakes and r.paper_id != item.paper_id:
+                            logging.info(f"{filename} is a new copy of a paper already in the database: its rows replace the earlier ones.")
+                        elif item.namesakes:
+                            logging.info(f"{filename}: the database already has another paper of that name; this one is {r.paper_id}.")
+                        pending.append(r)
+                        status.extracted(filename, item.path, r)
+                    else:
+                        result = status.failed(filename, item.path, self.errors.pop(filename, None))
+                        logging.warning(f"No data extracted from {filename} ({'the file is damaged' if result == filestatus.DAMAGED else 'parse/extraction failed'}).")
+                    if progress_callback is not None:
+                        try:
+                            progress_callback(filename, r)
+                        except Exception as e:
+                            logging.warning(f"progress_callback raised for {filename}: {e}")
+                    if len(pending) >= batch_size:
+                        save()
+                    if stop_event is not None and stop_event.is_set():
+                        for pending_future in futures:
+                            pending_future.cancel()
+                        logging.info(f"Stop requested — cancelled remaining queued PDFs "
+                                     f"({added + len(pending)}/{len(new_pdfs)} finished).")
+                        stopped = True
+                        break
+            except BaseException:
+                # A save that failed (a full disk, a table that cannot be read) or any other error: the PDFs still
+                # queued are dropped at once. Left queued, the pool read every one of them — hours on a large
+                # folder — before the error was said, and none of their work was saved.
+                for queued in futures:
+                    queued.cancel()
+                raise
 
         # 4. Export what is left (appended to the database), the papers of a rebuild whose PDF is gone,
         # then the workbook

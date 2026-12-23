@@ -144,3 +144,103 @@ class WindowSignalTests(unittest.TestCase):
             root.after(300, lambda: os.kill(os.getpid(), signal.SIGINT))
             crashlog.run(root)
         self.assertEqual(said, [])
+
+
+class WindowCloseTests(unittest.TestCase):
+    """Closing the main window or quitting (⌘Q) while a step ran ended the program with its last save half done:
+    the papers of the last batch were lost. Now the step is stopped and its save waited for, as for Ctrl-C."""
+
+    def setUp(self):
+        from LocalExtraction.tests.test_gui import has_screen
+        if not has_screen():
+            self.skipTest("the window needs a screen")
+        before = {s: signal.getsignal(s) for s in runcontrol.stop_signals()}
+        self.addCleanup(lambda: [signal.signal(s, h) for s, h in before.items()])
+
+    def _close_with(self, how, running=True, quit_now=False):
+        from LocalExtraction.tests.test_gui import tk
+        from LocalExtraction import crashlog
+        root = tk.Tk()
+        root.attributes("-alpha", 0.0)
+        step = {"running": running, "stopped": 0}
+
+        def stop():
+            step["stopped"] += 1
+            root.after(400, lambda: step.update(running=False))  # the step saves, then ends
+        forget = runcontrol.register_step(lambda: step["running"], stop)
+        self.addCleanup(forget)
+        said, asked = [], []
+        from tkinter import messagebox
+        with mock.patch.object(runcontrol, "say_box", side_effect=lambda kind, *a, **k: said.append(kind)), \
+                mock.patch.object(messagebox, "askyesno", side_effect=lambda *a, **k: asked.append(a) or quit_now), \
+                mock.patch("os._exit") as exit_now:
+            crashlog.watch(root)
+            root.after(300, lambda: how(root))
+            root.after(350, lambda: how(root))  # pressed again while it stops: asked whether to quit at once
+            root.after(8000, root.quit)  # never closed: the test fails instead of hanging
+            start = time.monotonic()
+            crashlog.run(root)
+        self.assertLess(time.monotonic() - start, 10)
+        step.update(asked=len(asked), exited=exit_now.called)
+        return step, said
+
+    def test_the_close_button_stops_the_step_and_waits_for_its_save(self):
+        # What the close button runs: the command the window's WM_DELETE_WINDOW names.
+        step, said = self._close_with(
+            lambda root: root.tk.eval(root.tk.call("wm", "protocol", root._w, "WM_DELETE_WINDOW")))
+        self.assertEqual(step["stopped"], 1)
+        self.assertFalse(step["running"])
+        self.assertEqual(said, ["wait", "done"])
+
+    def test_quit_stops_the_step_and_waits_for_its_save(self):
+        step, said = self._close_with(lambda root: root.tk.call("::tk::mac::Quit"))
+        self.assertEqual(step["stopped"], 1)
+        self.assertFalse(step["running"])
+        self.assertEqual(said, ["wait", "done"])
+
+    def test_with_nothing_running_it_closes_at_once(self):
+        step, said = self._close_with(lambda root: root._mme_close_window(), running=False)
+        self.assertEqual((step["stopped"], said, step["asked"]), (0, [], 0))
+
+    def test_closed_again_while_it_saves_it_asks_and_no_lets_the_save_finish(self):
+        step, said = self._close_with(lambda root: root._mme_close_window())
+        self.assertEqual((step["asked"], step["exited"], step["running"]), (1, False, False))
+        self.assertEqual(said, ["wait", "done"])
+
+    def test_closed_again_while_it_saves_yes_quits_at_once(self):
+        step, said = self._close_with(lambda root: root._mme_close_window(), quit_now=True)
+        self.assertEqual((step["asked"], step["exited"]), (1, True))
+        self.assertEqual(said, ["wait", "quit"])
+
+
+class PartWindowCloseTests(unittest.TestCase):
+    """A part window (the extraction, the web steps) closed while its step runs stays until the step has saved."""
+
+    def test_it_stops_the_step_and_closes_once_the_step_has_ended(self):
+        from LocalExtraction.tests.test_gui import has_screen, tk
+        if not has_screen():
+            self.skipTest("the window needs a screen")
+        from LocalExtraction.gui.window import Window
+        root = tk.Tk()
+        root.attributes("-alpha", 0.0)
+        self.addCleanup(lambda: root.winfo_exists() and root.destroy())
+        state = {"running": True, "stopped": 0}
+        window = Window.__new__(Window)
+        window.root, window._closing, window._close_when_stopped = root, False, False
+        window.panel = mock.Mock(running=lambda: state["running"],
+                                 stop=lambda: state.update(stopped=state["stopped"] + 1))
+        window._close_now = mock.Mock()
+        window.close()
+        window.close()  # pressed again: still one stop
+        end = time.monotonic() + 0.6
+        while time.monotonic() < end:
+            root.update()
+            time.sleep(0.01)
+        self.assertEqual(state["stopped"], 1)
+        window._close_now.assert_not_called()  # still saving: the window stays
+        state["running"] = False
+        end = time.monotonic() + 1
+        while time.monotonic() < end and not window._close_now.called:
+            root.update()
+            time.sleep(0.01)
+        window._close_now.assert_called_once()

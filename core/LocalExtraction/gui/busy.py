@@ -139,8 +139,8 @@ class Watcher:
         self.over: Tuple[int, int, int, int] = (0, 0, 0, 0)
         self.pressed = ""      # the text of the button pressed last
         self.in_front = True   # one of the program's windows has the keyboard
-        self.waits: List[tuple] = []             # (widget, still, text, since)
-        self.waiting: Optional[tuple] = None     # (text, since) of the oldest one, for the thread
+        self.waits: List[tuple] = []             # (widget, still, text, since, behind)
+        self.waiting: Optional[tuple] = None     # (text, since, behind) of the oldest one, for the thread
         self.shown = ""        # the text shown; "" none is
         self.dark = False
         self._ended = threading.Event()
@@ -187,7 +187,7 @@ class Watcher:
         except (tk.TclError, KeyError, AttributeError):  # a list of a combobox, which tkinter does not know
             pass
         self.waits = [wait for wait in self.waits if self._still(wait)]
-        self.waiting = self.waits[0][2:] if self.waits else None
+        self.waiting = (*self.waits[0][2:4], any(wait[4] for wait in self.waits)) if self.waits else None
         self.beat = time.monotonic()
         try:
             self.root.after(_BEAT_MS, self._beat)
@@ -202,15 +202,24 @@ class Watcher:
         except Exception:  # its window is gone
             return False
 
-    def during(self, widget: tk.Misc, still: Callable[[], bool], text: str) -> None:
-        self.waits.append((widget, still, text, time.monotonic()))
+    def during(self, widget: tk.Misc, still: Callable[[], bool], text: str, behind: bool = False) -> None:
+        try:  # shown over the window the work is for, also when another window had the keyboard last
+            self._measure(widget.winfo_toplevel())
+        except (tk.TclError, AttributeError):
+            pass
+        self.waits.append((widget, still, text, time.monotonic(), behind))
+        self.waiting = (*self.waits[0][2:4], any(wait[4] for wait in self.waits))
 
     # ------------------------------------------------------------------------------------------- on its own thread
     def wanted(self, now: float) -> Optional[str]:
         """What to show now: the text of the action the program is busy with, or None."""
-        if _dialogs or not self.in_front:
+        if _dialogs:
             return None
         waiting = self.waiting
+        if waiting and waiting[2] and now - waiting[1] > DELAY_S:
+            return waiting[0] or "Please wait"  # asked from outside the program (Ctrl-C in the terminal)
+        if not self.in_front:
+            return None
         if waiting and now - waiting[1] > DELAY_S:
             return waiting[0] or "Please wait"
         quiet = now - self.beat
@@ -261,8 +270,17 @@ def stop() -> None:
         watcher.stop()
 
 
-def during(widget: tk.Misc, still: Callable[[], bool], text: str = "") -> None:
+def during(widget: tk.Misc, still: Callable[[], bool], text: str = "", behind: bool = False) -> None:
     """Work on another thread that the person asked for, with no bar of its own: the wheel is shown until still() is
-    false or `widget` is closed. Called on the window's thread; still() is asked there too."""
+    false or `widget` is closed. Called on the window's thread; still() is asked there too. `behind`: shown also
+    while none of the program's windows has the keyboard (asked from the terminal, which has it)."""
     if _watcher is not None:
-        _watcher.during(widget, still, text)
+        _watcher.during(widget, still, text, behind)
+
+
+STOPPING = "Stopping — saving the work"  # the wheel's line holds 34 characters
+
+
+def stopping(widget: tk.Misc, still: Callable[[], bool], behind: bool = False) -> None:
+    """A step that was told to stop and is saving what it finished: the wheel is shown until it has ended."""
+    during(widget, still, STOPPING, behind)

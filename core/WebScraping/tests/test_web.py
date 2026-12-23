@@ -1905,6 +1905,26 @@ class HarvestTests(unittest.TestCase):
         self.assertTrue(all(n <= 2 for n in later), later)
         self.assertTrue(any("left for the next “3 · Download”" in text for text in notices), notices)
 
+    def test_a_paper_that_cannot_be_filed_stops_the_download_at_once(self):
+        """Filing a paper failed (the ledger could not be written): the papers not started are dropped. They were all
+        downloaded, one after the other, before the error was said."""
+        import time
+        from WebScraping.averageScrap import harvest as module
+        for n in range(40):
+            self.harvest.ledger.add(Candidate(key=f"10.1000/q{n}", doi=f"10.1000/q{n}", status=APPROVED, decision="yes"))
+        asked = []
+
+        def fetch(downloader, candidate):
+            time.sleep(0.05)  # a download takes a moment
+            asked.append(candidate.key)
+            return Outcome(candidate.key, DOWNLOADED, service="test")
+        self.harvest.job.fetch.workers = 1
+        with mock.patch.object(module.Downloader, "fetch", autospec=True, side_effect=fetch), \
+                mock.patch.object(self.harvest, "_record", side_effect=OSError("No space left on device")), \
+                mock.patch.object(module.Resolver, "prefetch"), self.assertRaises(OSError):
+            self.harvest._fetch_batch(self.harvest.ledger.all(), None, None)
+        self.assertLess(len(asked), 10)
+
     def test_a_paper_whose_sites_were_all_blocked_keeps_its_tries(self):
         self.harvest.ledger.add(Candidate(key="10.3390/b.1", doi="10.3390/b.1", status=APPROVED, decision="yes"))
         skipped = Outcome("10.3390/b.1", FAILED, error=f"openalex: www.mdpi.com {SITE_BLOCKED_MARK} (HTTP 403), skipped this run",

@@ -47,6 +47,7 @@ class EnergiesView(ttk.Frame):
         super().__init__(parent, padding=(0, 6, 0, 0))
         self.app, self._output_dir = app, output_dir
         self._rows: Optional[pd.DataFrame] = None
+        self.summary: dict = {}  # what the last show counted: articles, energies, to look at, checked
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=(0, 4))
         self.count = tk.StringVar(value="Nothing extracted yet.")
@@ -90,6 +91,8 @@ class EnergiesView(ttk.Frame):
                           ("flag",) if str(row.get("needs_check", "")).lower().startswith("yes") else ())
                          for index, row in rows.iterrows()])
         articles = len(database.table(folder, "papers"))
+        self.summary = {"articles": articles, "energies": len(rows), "flagged": flagged, "verified": verified,
+                        "giving": rows["paper_id"].nunique() if len(rows) and "paper_id" in rows else 0}
         if folder and StrictExporter.is_outdated(folder):
             self.count.set(f"{folder} holds a database of an earlier version: it is rebuilt (its files kept aside) "
                            "when an extraction starts.")

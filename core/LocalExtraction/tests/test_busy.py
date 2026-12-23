@@ -157,6 +157,32 @@ class WatcherTests(unittest.TestCase):
         self.turn(0.7)
         self.assertEqual(self.told(), ["show", "hide"])
 
+    def test_a_step_told_to_stop_shows_it_until_it_has_saved_and_ended(self):
+        running = [True]
+        with mock.patch.object(busy, "_watcher", self.watcher):
+            busy.stopping(self.root, lambda: running[0])
+        self.turn(0.8)
+        self.assertEqual(self.told(), ["show"])
+        self.assertEqual(self.orders.sent[0]["text"], busy.STOPPING)
+        running[0] = False
+        self.turn(0.4)
+        self.assertEqual(self.told(), ["show", "hide"])
+
+    def test_a_stop_asked_from_the_terminal_shows_it_though_the_terminal_has_the_keyboard(self):
+        behind = mock.patch.object(busy.Watcher, "in_front", property(lambda s: False, lambda s, value: None))
+        behind.start()
+        self.addCleanup(behind.stop)
+        running = [True]
+        self.watcher.during(self.root, lambda: running[0], "Reading")  # asked in the window: not shown behind
+        self.turn(0.8)
+        self.assertEqual(self.told(), [])
+        self.watcher.during(self.root, lambda: running[0], busy.STOPPING, behind=True)
+        self.turn(0.8)
+        self.assertEqual(self.told(), ["show"])
+        running[0] = False
+        self.turn(0.4)
+        self.assertEqual(self.told(), ["show", "hide"])
+
     def test_an_action_that_fails_leaves_nothing_behind(self):
         self.root.report_callback_exception = lambda *error: None
 

@@ -200,6 +200,34 @@ class WindowTests(WindowTest):
         self.assertIn("Check the values (Verify)", [label for label, _ in panel.card.outcome.actions])
         self.assertIn("Verify", [panel.book.tab(tab, "text") for tab in panel.book.tabs()])
 
+    def test_the_window_opens_with_the_way_to_check_the_values_already_there(self):
+        """No run needed: a folder that holds papers shows its card at once, its Verify button opening the tab
+        with the values of the PDFs already extracted (read again when the tab is the one shown)."""
+        panel = self.app.panel
+        self.assertEqual(panel.card.winfo_manager(), "pack")
+        outcome = panel.card.outcome
+        self.assertEqual((outcome.title, outcome.when), ("Results in this folder", "already extracted"))
+        self.assertEqual([stat.value for stat in outcome.stats[:2]], ["1", "2"])  # 1 article, 2 energies
+        verify = dict(outcome.actions)["Check the values (Verify)"]
+        verify()
+        self.pump(0.3)
+        self.assertEqual(panel.book.select(), str(panel.verify))
+        self.assertEqual(len(panel.verify.rows), 2)
+        with mock.patch.object(panel.verify, "show") as shown:  # the tab shown already: read again
+            verify()
+        shown.assert_called_once()
+
+    def test_the_card_of_a_run_is_kept_and_an_emptied_folder_has_none(self):
+        panel = self.app.panel
+        panel.show_outcome()
+        title = panel.card.outcome.title
+        self.app.database_changed()  # a refresh does not put the folder's card over the run's
+        self.assertEqual(panel.card.outcome.title, title)
+        for name in os.listdir(self.output):
+            os.remove(os.path.join(self.output, name))
+        panel._outputs_deleted(True)
+        self.assertFalse(panel.card.winfo_manager())
+
     def test_clear_the_log_empties_the_activity_and_the_log_strip(self):
         panel = self.app.panel
         panel.activity.write("a line of the step")

@@ -16,6 +16,17 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Fixed
 
+- **Closing a window or quitting during a run no longer loses the last batch.** A part window closed (or “‹ Back”)
+  while its step ran disappeared at once while the step went on saving with no window; quitting the main window (its
+  close button or ⌘Q) then ended the program with the save half done, and the papers of the last batch were lost
+  (the database itself stayed whole). Now the step is stopped, its “Stopping — saving the work” banner shown, and the
+  window closes once the save is done; the main window's close button and ⌘Q stop every running step and wait for
+  them, as a first Ctrl-C does. Closed again while it saves, it asks whether to quit at once (the app has no
+  terminal for a second Ctrl-C).
+- **A save or a record that fails stops the run at once.** When saving a batch failed in the middle of an extraction
+  (a full disk, a table that cannot be read), or filing a downloaded paper failed, every PDF still queued was read or
+  downloaded, one after the other, before the error was said: hours on a large folder, and none of it saved. The
+  queued PDFs are now dropped at once and the error said.
 - **A long extraction no longer fills the computer's memory and freezes the window.** With a large database (28,000
   papers, a `database.json` of 1 GB) the program took 10 GB and more on a computer of 8 GB: the window froze for
   minutes at a time, the computer slowed down, and the run took hours longer. Three causes:
@@ -45,6 +56,11 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **The extraction window shows what its results folder already holds when it opens.** A card counts the articles,
+  the activation energies, those to look at and those checked by hand, with the same buttons as after a run:
+  "Check the values (Verify)" opens the Verify tab with the values of the PDFs already extracted, with no run first.
+  The button reads the values again when the tab is already open. After a run, the card of that run takes its place;
+  an emptied folder shows none.
 - **`configs/garnet_nasicon.yaml`: machine learning, AI and prediction.** 127 more queries (659 in all) and 13 more
   full-text searches (17), in the words the articles use (neural network, interatomic potential, Bayesian optimization,
   high-throughput screening …). The full-text ones also find the general papers whose title names neither family. A job
@@ -53,6 +69,9 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
   every window: it names the button pressed and, after 3 s, says for how long. It is drawn by a small process of its own
   (`gui/busy_window.py`), so it turns even while the window is frozen; it takes no focus and has no icon in the Dock. It
   is not shown for a question or a dialog that waits for an answer, nor while another program is in front.
+- **The “Working …” window also shows after Stop**, saying “Stopping — saving the work”, until the step has saved
+  what it finished and ended: in the extraction and the web steps, from the Progress window, and after Ctrl-C in the
+  terminal (shown then over the program's window though the terminal is in front).
 - **Verify tab: conductivities and diffusion coefficients**, checked like the activation energies, each property in a file
   of its own. The ranking and the ML datasets still read the checks of the activation energies only.
   - The temperature and the mobile ion can be corrected (`450 °C` is written as the database does, `723.1 K`).

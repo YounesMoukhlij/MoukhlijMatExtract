@@ -639,6 +639,7 @@ Every option of each: [COMMANDS.md](COMMANDS.md).
 | Scanned PDFs give nothing | install Tesseract (§ 2) |
 | A window does not open | install Tk (§ 2); every part also runs in the terminal |
 | A small window says “Working …” | the program is busy with the button you pressed; it goes away by itself when that is done |
+| A small window says “Stopping — saving the work” | you pressed Stop (or Ctrl-C): what was finished is being saved; wait until it goes away, a large database can take a minute |
 | The web search finds few papers | `mme-web run --check`; add API keys where you have them (see `core/WebScraping/averageScrap/README.md`) |
 | "The database … was written by an earlier version" | answer the question it asks: bring it up to date, or `--rebuild` |
 | A value looks wrong | its `sentence` and `page` show where it was read; `basis` shows what was assumed |
