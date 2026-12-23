@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import base64
 import re
+import threading
+import time
 import tkinter as tk
 import webbrowser
 from collections import Counter
@@ -33,7 +35,7 @@ from .. import database
 from ..arrhenius import INCONSISTENT, NOT_CHECKABLE, cross_check
 from ..verification import (CORRECT, CORRECTED, ELECTRONIC, ENERGY, IONIC, PROPERTIES, WRONG, Property, Verifications,
                             is_clean, pair, pairs, row_id)
-from . import theme
+from . import busy, theme
 from .widgets import Table, WrapLabel, open_path
 
 EVERY, CLEAN, PAIRS = "every value", "the clean set", "Ea and σ of one material"
@@ -43,6 +45,8 @@ _COLUMNS = (("mark", "", 26), ("material", "material", 170), ("value", "value", 
             ("component", "component", 92), ("origin", "origin", 92), ("attribution", "result of", 76),
             ("page", "page", 44), ("check", "checked", 80), ("arrhenius", "Arrhenius", 96), ("title", "article", 240))
 _MARK = {CORRECT: "✓", CORRECTED: "✎", WRONG: "✗"}
+_WRONG, _CHECKED, _DISPUTED = "#b3261e", "#1a7f37", "#d97706"  # the colours of the list's rows
+_LEGEND_FROM = 300  # the tab's height (px) from which the legend of the colours is shown
 KINDS = ("", "arrhenius", "migration_barrier", "bvse", "local_hop", "vtf", "unspecified")
 COMPONENTS = ("", "bulk", "grain_boundary", "total", "surface")
 ORIGINS = ("", "experimental", "simulation")
@@ -74,6 +78,8 @@ class VerifyView(ttk.Frame):
         self.store: Optional[Verifications] = None
         self.checks = {}
         self._page_image = None
+        self._reading: object = None  # the reading under way: an older one, ended, is not shown
+        self._loaded = threading.Event()
         colours = theme.palette(self)
 
         # Every choice on one line: a second one took its height from the list in the smallest window. In a narrow one
@@ -107,9 +113,26 @@ class VerifyView(ttk.Frame):
         self.progress = tk.StringVar(value="")
         # On its own line, across the tab: beside the filters it wrapped into a column that pushed the list out.
         WrapLabel(self, textvariable=self.progress, foreground=colours["muted"]).pack(fill="x", pady=(0, 2))
+        # What the colours of the list say: one line across the tab, not lines under the list (which needs the room).
+        legend = self._legend_line = ttk.Frame(self)
+        legend.pack(fill="x", pady=(0, 4))
+        self._legend(legend, colours["ink"], "■ not checked yet")
+        self.legend_disputed = self._legend(legend, _DISPUTED, self._disputed_text(ENERGY))
+        self._legend(legend, _CHECKED, "■ correct")
+        self._legend(legend, _WRONG, "■ wrong")
+        self._legend(legend, colours["muted"], "! flagged by the extraction · shaded rows only guide the eye")
 
         panes = ttk.PanedWindow(self, orient="horizontal")
         panes.pack(fill="both", expand=True)
+
+        def room(event) -> None:  # a tab too short: the list keeps the room, the legend goes (and comes back)
+            if event.widget is not self:
+                return
+            if event.height < _LEGEND_FROM and legend.winfo_manager():
+                legend.pack_forget()
+            elif event.height >= _LEGEND_FROM and not legend.winfo_manager():
+                legend.pack(fill="x", pady=(0, 4), before=panes)
+        self.bind("<Configure>", room, add="+")
 
         def share(event) -> None:  # the list asks for all its columns: the page and the buttons get their part
             if event.width > 1:
@@ -120,9 +143,9 @@ class VerifyView(ttk.Frame):
         panes.add(left, weight=3)
         self.table = Table(left, _COLUMNS, stretch="title", height=14)
         self.table.pack(fill="both", expand=True)
-        self.table.tag("wrong", foreground="#b3261e")
-        self.table.tag("checked", foreground="#1a7f37")
-        self.table.tag("disputed", foreground="#d97706")
+        self.table.tag("wrong", foreground=_WRONG)
+        self.table.tag("checked", foreground=_CHECKED)
+        self.table.tag("disputed", foreground=_DISPUTED)
         self.table.tree.bind("<<TreeviewSelect>>", lambda event: self._selected())
         for key, action in (("c", lambda: self.mark(CORRECT)), ("w", lambda: self.mark(WRONG)),
                             ("e", self.correct_it), ("u", self.undo)):
@@ -190,45 +213,111 @@ class VerifyView(ttk.Frame):
         down.pack(side="right", fill="y")
         self._buttons(False)
 
+    @staticmethod
+    def _legend(parent: ttk.Frame, colour: str, text: str) -> ttk.Label:
+        label = ttk.Label(parent, text=text, foreground=colour)
+        label.pack(side="left", padx=(0, 12))
+        return label
+
+    @staticmethod
+    def _disputed_text(prop: Property) -> str:
+        """Only the activation energies have the Arrhenius check: for the other properties, nothing is orange."""
+        return "■ disputed by the Arrhenius check" if prop is ENERGY else ""
+
     # ------------------------------------------------------------------
     def folder(self) -> Path:
         return Path(self._output_dir() or ".")
 
     def show(self) -> None:
-        """Reads the database and its checks again, for the property chosen."""
+        """Reads the database and its checks again, for the property chosen: on a thread of its own, so the window
+        answers while a large database is read; the list follows once it is read. Asked again meanwhile, the
+        newer reading is the one shown."""
         folder = self.folder()
-        self.prop = next(p for p in PROPERTIES if p.label == self.property_var.get())
+        prop = next(p for p in PROPERTIES if p.label == self.property_var.get())
+        token = self._reading = object()
+        self._loaded.clear()
+        self._buttons(False)  # no verdict on a value of the list that is being replaced
+        self.refresh.configure(state="disabled")
+        self.progress.set(f"Reading the {prop.label.lower()} of {folder} …")
+        read: list = []
+
+        def run() -> None:
+            try:
+                read.append(self._read(folder, prop))
+            except Exception as error:  # pylint: disable=broad-except  # said in the tab, not lost on a thread
+                read.append(error)
+
+        def when_read() -> None:
+            if token is not self._reading:
+                return
+            try:
+                if not self.winfo_exists():
+                    return
+            except tk.TclError:
+                return
+            if not read:
+                self.after(50, when_read)
+                return
+            self.refresh.configure(state="normal")
+            if isinstance(read[0], Exception):
+                self.progress.set(f"The values could not be read: {read[0]}")
+            else:
+                self._apply(prop, read[0])
+            self._loaded.set()
+
+        thread = threading.Thread(target=run, name="verify-reader", daemon=True)
+        thread.start()
+        busy.during(self, thread.is_alive, f"Reading the {prop.label.lower()}")
+        self.after(50, when_read)
+
+    def wait_loaded(self, timeout: float = 30.0) -> bool:
+        """Turns the window's loop until the values are read and shown (for the tests)."""
+        end = time.monotonic() + timeout
+        while not self._loaded.is_set() and time.monotonic() < end:
+            self.update()
+            time.sleep(0.01)
+        return self._loaded.is_set()
+
+    def _read(self, folder: Path, prop: Property) -> dict:
+        """Everything the list needs, read from the files: no window is touched here (another thread)."""
         tables = {p: database.table(str(folder), p.table).fillna("").astype(str).to_dict("records")
-                  for p in {self.prop, ENERGY, IONIC}}
-        self._pairs = pairs(tables[ENERGY], tables[IONIC]) if self.prop in (ENERGY, IONIC) else set()
-        self.boxes["set"].configure(values=(EVERY, CLEAN, PAIRS) if self.prop in (ENERGY, IONIC) else (EVERY, CLEAN))
-        if self.prop not in (ENERGY, IONIC) and self.set_var.get() == PAIRS:
-            self.set_var.set(CLEAN)
+                  for p in {prop, ENERGY, IONIC}}
+        paired = pairs(tables[ENERGY], tables[IONIC]) if prop in (ENERGY, IONIC) else set()
         family_of = self._families(folder)
         papers = database.table(str(folder), "papers")
         about = {}
         if "paper_id" in papers:
             for paper in papers.fillna("").to_dict("records"):
                 about[str(paper.get("paper_id", ""))] = paper
-        self.rows = {}
-        for row in tables[self.prop]:
+        del papers
+        rows = {}
+        for row in tables[prop]:
             paper = about.get(row.get("paper_id", ""), {})
             row["title"] = str(paper.get("title", "") or row.get("title", ""))
             row["doi"] = str(paper.get("doi", ""))
             row["filename"] = str(paper.get("filename", "") or row.get("paper_id", ""))
             row["family"] = family_of(row)
-            self.rows[row_id(row, self.prop)] = row
+            rows[row_id(row, prop)] = row
+        store = Verifications.of(folder, self._home, prop)
+        return {"rows": rows, "pairs": paired, "store": store, "followed": store.follow(rows.values()),
+                "checks": cross_check(folder) if prop is ENERGY else {}}
+
+    def _apply(self, prop: Property, read: dict) -> None:
+        """The values read, into the list and its boxes (the main thread)."""
+        self.prop, self.rows, self._pairs = prop, read["rows"], read["pairs"]
+        self.store, self._followed, self.checks = read["store"], read["followed"], read["checks"]
+        self.boxes["set"].configure(values=(EVERY, CLEAN, PAIRS) if prop in (ENERGY, IONIC) else (EVERY, CLEAN))
+        if prop not in (ENERGY, IONIC) and self.set_var.get() == PAIRS:
+            self.set_var.set(CLEAN)
         self._alike = Counter(self._place(row) for row in self.rows.values())
         families = Counter(row["family"] for row in self.rows.values() if row["family"])
         self.boxes["family"].configure(values=(EVERY_FAMILY, *(name for name, _ in families.most_common())))
         if self.family_var.get() not in families:
             self.family_var.set(EVERY_FAMILY)
-        self.store = Verifications.of(folder, self._home, self.prop)
-        self._followed = self.store.follow(self.rows.values())
-        self.checks = cross_check(folder) if self.prop is ENERGY else {}
         self.table.tree.configure(displaycolumns=[c for c in self.table.columns
-                                                  if self.prop is ENERGY or c not in ("kind", "arrhenius")])
-        self.table.tree.heading("value", text=f"{self.prop.short} ({self.prop.unit})")
+                                                  if prop is ENERGY or c not in ("kind", "arrhenius")])
+        self.table.tree.heading("value", text=f"{prop.short} ({prop.unit})")
+        self.legend_disputed.configure(text=self._disputed_text(prop))
         self.fill()
 
     def _families(self, folder: Path) -> Callable[[Dict[str, str]], str]:
@@ -466,22 +555,22 @@ class VerifyView(ttk.Frame):
 
     def mark(self, verdict: str) -> None:
         key = self.current()
-        if key is None or self.store is None:
-            return
+        if key is None or self.store is None or not self._loaded.is_set():
+            return  # nothing to check, or the list is being read again (its checks with it)
         self.store.set(self.rows[key], verdict, alike=self._alike[self._place(self.rows[key])])
         self._after_change(key)
 
     def undo(self) -> None:
         key = self.current()
-        if key is None or self.store is None:
-            return
+        if key is None or self.store is None or not self._loaded.is_set():
+            return  # nothing to check, or the list is being read again (its checks with it)
         self.store.clear(key)
         self._after_change(key)
 
     def correct_it(self) -> None:
         key = self.current()
-        if key is None or self.store is None:
-            return
+        if key is None or self.store is None or not self._loaded.is_set():
+            return  # nothing to check, or the list is being read again (its checks with it)
         CorrectionDialog(self, self.rows[key], self.prop, lambda fields, note: self._corrected(key, fields, note))
 
     def _corrected(self, key: str, fields: Dict[str, str], note: str) -> bool:

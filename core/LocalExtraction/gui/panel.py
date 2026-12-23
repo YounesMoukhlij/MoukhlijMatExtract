@@ -108,9 +108,10 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         return self._working
 
     def show_results(self) -> None:
-        self.energies.show()
-        if not self.running() and not self._run_shown:
-            self.show_holdings()
+        def holdings() -> None:  # once the folder is read: its card, unless a run's card or a run is there
+            if not self.running() and not self._run_shown:
+                self.show_holdings()
+        self.energies.show(then=holdings)
 
     def show_holdings(self) -> None:
         """The card of what the results folder already holds, with the same ways on as after a run (checking
