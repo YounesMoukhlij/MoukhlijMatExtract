@@ -61,6 +61,15 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
   "Check the values (Verify)" opens the Verify tab with the values of the PDFs already extracted, with no run first.
   The button reads the values again when the tab is already open. After a run, the card of that run takes its place;
   an emptied folder shows none.
+- **The extraction windows open without freezing.** The Activation energies tab (local and web windows) reads its
+  table in the background, and the card of what the folder holds follows once it is read. On a database of 30,000
+  articles the window answered at once, its longest pause 0.8 s (the list being filled), where it froze for about 8 s.
+- **The Verify tab reads its values without holding the window.** The reading runs in the background, under the
+  "Working …" wheel. On a database of 30,000 articles the window paused at most 0.3 s, where it froze for about 8 s
+  before. A verdict key pressed while the list is being read again does nothing; Refresh waits for the reading.
+- **The Verify tab says what its colours mean.** A legend above the list: not checked yet, disputed by the Arrhenius
+  check (orange, activation energies only), correct (green), wrong (red), "!" flagged by the extraction, shaded rows
+  only guiding the eye. In a very short window it gives way, so the list keeps its room.
 - **`configs/garnet_nasicon.yaml`: machine learning, AI and prediction.** 127 more queries (659 in all) and 13 more
   full-text searches (17), in the words the articles use (neural network, interatomic potential, Bayesian optimization,
   high-throughput screening …). The full-text ones also find the general papers whose title names neither family. A job

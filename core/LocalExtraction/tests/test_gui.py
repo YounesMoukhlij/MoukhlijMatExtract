@@ -143,6 +143,14 @@ class WindowTest(unittest.TestCase):
         self.app = self.make_app(self.root)
         self.addCleanup(self._close)
         self.pump(0.2)
+        self.loaded()
+
+    def loaded(self) -> None:
+        """Waits for the window's activation energies, read on a thread of their own."""
+        energies = getattr(getattr(self.app, "panel", None), "energies", None)
+        if energies is not None:
+            self.assertTrue(energies.wait_loaded())
+            self.pump(0.05)
 
     def prepare(self) -> None:
         """The folders the window is opened on."""
@@ -210,7 +218,7 @@ class WindowTests(WindowTest):
         self.assertEqual([stat.value for stat in outcome.stats[:2]], ["1", "2"])  # 1 article, 2 energies
         verify = dict(outcome.actions)["Check the values (Verify)"]
         verify()
-        self.pump(0.3)
+        self.assertTrue(panel.verify.wait_loaded())
         self.assertEqual(panel.book.select(), str(panel.verify))
         self.assertEqual(len(panel.verify.rows), 2)
         with mock.patch.object(panel.verify, "show") as shown:  # the tab shown already: read again
@@ -222,11 +230,34 @@ class WindowTests(WindowTest):
         panel.show_outcome()
         title = panel.card.outcome.title
         self.app.database_changed()  # a refresh does not put the folder's card over the run's
+        self.loaded()
         self.assertEqual(panel.card.outcome.title, title)
         for name in os.listdir(self.output):
             os.remove(os.path.join(self.output, name))
         panel._outputs_deleted(True)
+        self.loaded()
         self.assertFalse(panel.card.winfo_manager())
+
+    def test_the_activation_energies_are_read_while_the_window_answers(self):
+        """Read on a thread of their own: show() returns at once, "Reading …" meanwhile, the newer reading shown."""
+        from LocalExtraction.gui import results
+        energies, slow = self.app.panel.energies, results._read_energies
+
+        def read(folder):
+            time.sleep(0.5)
+            return slow(folder)
+        after = []
+        with mock.patch.object(results, "_read_energies", read):
+            began = time.monotonic()
+            energies.show(then=lambda: after.append("old"))
+            self.assertLess(time.monotonic() - began, 0.3)  # the window was not held
+            self.assertIn("Reading", energies.count.get())
+            energies.show(then=lambda: after.append("new"))  # asked again meanwhile: this one is shown
+            self.loaded()
+            self.pump(0.7)  # the older reading ends too, and is dropped
+        self.assertEqual(after, ["new"])
+        self.assertEqual(len(energies.table), 2)
+        self.assertIn("1 article read, 2 activation energies", energies.count.get())
 
     def test_clear_the_log_empties_the_activity_and_the_log_strip(self):
         panel = self.app.panel
@@ -253,6 +284,7 @@ class WindowTests(WindowTest):
         papers = os.path.join(output, "papers.csv")
         pd.read_csv(papers).drop(columns="metadata_basis").to_csv(papers, index=False)  # what an earlier version wrote
         self.app.database_changed()
+        self.loaded()
         self.assertIn("earlier version", self.app.panel.energies.count.get())
         self.choice = None  # Cancel
         self.assertFalse(self.app.ready_to_extract(output))
@@ -264,6 +296,7 @@ class WindowTests(WindowTest):
         kept = [name for name in os.listdir(output) if name.startswith("previous_")]
         self.assertEqual(len(kept), 1)
         self.assertIn("papers.csv", os.listdir(os.path.join(output, kept[0])))  # moved, not deleted
+        self.loaded()
         self.assertIn("Nothing extracted into", self.app.panel.energies.count.get())
 
     def test_an_older_database_can_take_the_new_articles(self):
@@ -549,6 +582,7 @@ class VerifyTabTests(unittest.TestCase):
         self.view.pack(fill="both", expand=True)
         self.root.update()
         self.view.show()
+        self.assertTrue(self.view.wait_loaded())
         self.root.update()
 
     def test_the_lowest_value_first_beside_its_page_and_each_check_kept(self):
@@ -594,6 +628,7 @@ class VerifyTabTests(unittest.TestCase):
         view = self.view
         view.property_var.set("Ionic conductivity")
         view.show()
+        self.assertTrue(view.wait_loaded())
         self.assertEqual(view.rows[view.current()]["ionic_conductivity_S_cm"], "0.09")  # the flagged one first
         self.assertNotIn("kind", view.table.tree.cget("displaycolumns"))  # of activation energies only
         view.set_var.set(verify.CLEAN)
@@ -612,11 +647,56 @@ class VerifyTabTests(unittest.TestCase):
         self.assertEqual(Verifications.of(self.db, self.tmp / "home", IONIC).get(key).verdict, CORRECT)
         self.assertEqual(len(Verifications.of(self.db, self.tmp / "home")), 0)
 
+    def test_a_large_database_is_read_while_the_window_answers(self):
+        """The reading runs on its own thread: show() returns at once, the list follows; a newer reading wins over an
+        older one, and no verdict is given while the list is being read again."""
+        from LocalExtraction.gui import verify
+        from LocalExtraction.gui.verify import VerifyView
+        view, slow = self.view, VerifyView._read
+        self.view.show()
+        self.assertTrue(view.wait_loaded())
+        shown = len(view.rows)
+
+        def read(self_, folder, prop):
+            time.sleep(0.5)
+            return slow(self_, folder, prop)
+        with mock.patch.object(VerifyView, "_read", read):
+            began = time.monotonic()
+            view.show()
+            self.assertLess(time.monotonic() - began, 0.3)  # the window was not held
+            self.assertIn("Reading the", view.progress.get())
+            with mock.patch.object(view.store, "set") as given:
+                view.mark(verify.CORRECT)
+            given.assert_not_called()
+            view.property_var.set("Ionic conductivity")
+            view.show()  # asked again meanwhile: this one is shown
+            self.assertTrue(view.wait_loaded(10))
+        self.assertEqual(view.prop.label, "Ionic conductivity")
+        self.assertNotEqual(view.legend_disputed.cget("text"), "■ disputed by the Arrhenius check")
+        view.property_var.set(verify.ENERGY.label)
+        view.show()
+        self.assertTrue(view.wait_loaded())
+        self.assertEqual(len(view.rows), shown)
+        self.assertEqual(view.legend_disputed.cget("text"), "■ disputed by the Arrhenius check")
+
+    def test_the_legend_gives_way_to_the_list_in_a_short_tab(self):
+        view = self.view
+        if not view.winfo_manager():
+            view.pack(fill="both", expand=True)
+        for size, shown in (("1200x800", True), ("1200x240", False), ("1200x800", True)):
+            self.root.geometry(size)
+            end = time.time() + 5
+            while bool(view._legend_line.winfo_manager()) != shown and time.time() < end:
+                self.root.update()
+                time.sleep(0.02)
+            self.assertEqual(bool(view._legend_line.winfo_manager()), shown, size)
+
     def test_the_article_opens_online_when_its_pdf_is_gone(self):
         from unittest import mock
         self.assertEqual(self.view.buttons[-1].cget("text"), "Open the PDF")
         (self.tmp / "pdfs" / "A.pdf").unlink()
         self.view.show()
+        self.assertTrue(self.view.wait_loaded())
         self.assertEqual(self.view.buttons[-1].cget("text"), "Open the article (DOI)")
         with mock.patch("webbrowser.open") as opened:
             self.view.open_pdf()
