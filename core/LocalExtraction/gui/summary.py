@@ -1,7 +1,7 @@
 # LocalExtraction/gui/summary.py
 """What the window says about a paper once it has been read: a few readable lines, not a table."""
 
-from typing import List
+from typing import Iterable, List, Union
 
 from ..models import ExtractedField, PaperData
 
@@ -62,22 +62,40 @@ def summarize_paper(paper: PaperData) -> str:
     return "\n".join(lines)
 
 
-def final_summary(papers: List[PaperData]) -> str:
-    if not papers:
-        return "No papers were successfully processed."
+class Tally:
+    """What `final_summary` says about the papers of a run, counted as each one is read. The papers themselves are
+    not kept: a window that kept every paper of a long run held all of them in memory until the run ended (several
+    gigabytes for some thousands of PDFs). Used where a list of the papers was: `append` one, `len` and truth."""
 
-    total_materials = sum(len(p.materials) for p in papers)
-    total_relations = sum(len(p.relations) for p in papers)
-    with_activation_energy = sum(1 for p in papers if p.electrochemical.get("Activation_Energy"))
-    values = sum(len(p.electrochemical.get("Activation_Energy") or []) for p in papers)
+    def __init__(self, papers: Iterable[PaperData] = ()) -> None:
+        self.papers = self.materials = self.relations = self.with_activation_energy = self.energy_values = 0
+        for paper in papers:
+            self.append(paper)
+
+    def append(self, paper: PaperData) -> None:
+        energies = paper.electrochemical.get("Activation_Energy")
+        self.papers += 1
+        self.materials += len(paper.materials)
+        self.relations += len(paper.relations)
+        self.with_activation_energy += 1 if energies else 0
+        self.energy_values += len(energies or [])
+
+    def __len__(self) -> int:
+        return self.papers
+
+
+def final_summary(papers: Union[Tally, Iterable[PaperData]]) -> str:
+    tally = papers if isinstance(papers, Tally) else Tally(papers)
+    if not tally:
+        return "No papers were successfully processed."
 
     lines = [
         "",
         "==================== Summary ====================",
-        f"Papers processed:              {len(papers)}",
-        f"Materials found (total):       {total_materials}",
-        f"Property relations found:      {total_relations}",
-        f"Papers with Activation Energy: {with_activation_energy} ({values} values)",
+        f"Papers processed:              {tally.papers}",
+        f"Materials found (total):       {tally.materials}",
+        f"Property relations found:      {tally.relations}",
+        f"Papers with Activation Energy: {tally.with_activation_energy} ({tally.energy_values} values)",
         "===================================================",
     ]
     return "\n".join(lines)

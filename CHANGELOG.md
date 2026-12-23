@@ -14,6 +14,22 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
   every download source) instead of overwriting them with older settings.
 - Development status: Beta.
 
+### Fixed
+
+- **A long extraction no longer fills the computer's memory and freezes the window.** With a large database (28,000
+  papers, a `database.json` of 1 GB) the program took 10 GB and more on a computer of 8 GB: the window froze for
+  minutes at a time, the computer slowed down, and the run took hours longer. Three causes:
+  - *Each save read the whole database.* Every 50 PDFs, `database.json` and every table were read into memory, merged
+    with the new papers and written again: about 120 kB for each paper of the database, so 3.5 GB at 28,000 papers.
+    A save now goes through each file a paper or a row at a time, writes the new file beside the old one, and replaces
+    the old files once every one is written. It holds 150 to 180 MB however large the database (measured from 1,000 to
+    10,000 papers of the garnet/NASICON database; before: 550 MB at 3,000). The files are the same, byte for byte; a
+    table or a `database.json` in another order or layout (edited by hand) is merged as before.
+  - *Every paper of a run stayed in memory until the run ended* (0.1 MB each: 1 GB for 9,400 PDFs), kept by the
+    extraction and by the window for its last summary. A paper is let go once it is saved; the summary counts them.
+  - *The workbook was built whole in memory* at the end of a run. It is written a sheet and a row at a time: the same
+    cells, 200 MB instead of 470 MB for 3,000 papers.
+
 ### Changed
 
 - **The classification writes one folder, `by_property/`.** `crystal_structure/` and `structure_families/`, which stood

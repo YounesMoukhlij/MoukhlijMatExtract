@@ -22,7 +22,7 @@ from LocalExtraction.gui.delete_pdfs import BUTTON_TEXT as DELETE_TEXT, offer_de
 from LocalExtraction.gui.outcomes import extraction_outcome, snapshot
 from LocalExtraction.gui.result_card import BAD, FAILED as CARD_FAILED, GOOD, GREY, NOTHING, WARNING, Outcome as Card, ResultCard, Stat, number
 from LocalExtraction.gui.results import EnergiesView, pending_pdfs
-from LocalExtraction.gui.summary import final_summary, summarize_paper
+from LocalExtraction.gui.summary import Tally, final_summary, summarize_paper
 from LocalExtraction.gui import busy, theme
 from LocalExtraction.gui.progress import (Tracker, details_button, show_fraction, show_stop_note, stop_note,
                                          style_running)
@@ -167,7 +167,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         # before it (its card, its table) is shown, so that "not running" means its results are on the screen.
         self._working = False
         self._candidates: Dict[str, Candidate] = {}
-        self._papers: List[PaperData] = []
+        self._papers = Tally()  # the papers of the run, counted for its summary (not kept: they are in the database)
         self._done = self._total = 0
         self._pace = Pace()  # the time left of the step under way (made again as each step starts)
 
@@ -760,7 +760,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
 
     def _outputs_deleted(self, deleted: bool) -> None:
         if deleted:
-            self._papers = []
+            self._papers = Tally()
             self.activity.write("--- Outputs deleted.")
         self.load_job()  # the ledger again (a new one if it was deleted), and what it holds
         self.app.database_changed()
@@ -1474,7 +1474,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.app.post(self._extraction_finished, total, output, before)
 
     def _extraction_started(self, total: int, folder: str, output: str) -> None:
-        self._total, self._done, self._papers, self._failed = total, 0, [], 0
+        self._total, self._done, self._papers, self._failed = total, 0, Tally(), 0
         if self.tracker is not None and "extract" in self.tracker.phases:
             self.tracker.update("extract", 0, total)
             show_fraction(self.progress, self.tracker)
