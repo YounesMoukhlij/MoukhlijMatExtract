@@ -63,6 +63,10 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **The top candidates first, in the Verify tab.** “Values: behind the top candidates” lists the activation energies the
+  best-ranked materials rest on, in the order of the ranking: the first 10, 20, 50 or 100 of one ion and transport
+  component, or of all. “Rank again” ranks with the checks made since. Nothing is written: the ranking is made in the
+  tab, by the settings of the last one saved of the database, else by the defaults.
 - **Open-access papers are read from their publisher's XML.** “3 · Download” saves it beside the PDF, from Europe PMC, and
   the extraction reads the text from it: powers of ten, citations and tables are stated there, not guessed from the
   page. The PDF still gives the page of each value; the XML alone is enough when the PDF is gone. A paper read from its
