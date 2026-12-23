@@ -31,7 +31,7 @@ from tkinter import messagebox, ttk
 from typing import Callable, Dict, Optional, Sequence
 from urllib.parse import quote
 
-from .. import database
+from .. import database, digitize
 from ..arrhenius import INCONSISTENT, NOT_CHECKABLE, cross_check
 from ..verification import (CORRECT, CORRECTED, ELECTRONIC, ENERGY, IONIC, PROPERTIES, WRONG, Property, Verifications,
                             is_clean, pair, pairs, row_id)
@@ -80,6 +80,7 @@ class VerifyView(ttk.Frame):
         self._page_image = None
         self._reading: object = None  # the reading under way: an older one, ended, is not shown
         self._loaded = threading.Event()
+        self._digitizer = None  # the plot digitizer, when it is open
         colours = theme.palette(self)
 
         # Every choice on one line: a second one took its height from the list in the smallest window. In a narrow one
@@ -187,6 +188,9 @@ class VerifyView(ttk.Frame):
                          ttk.Button(more, text="Open the PDF", command=self.open_pdf)]
         self.buttons[-2].pack(side="left")
         self.buttons[-1].pack(side="left", padx=(4, 0))
+        # Of the paper selected, or of any other: the window lists the plots of the papers that have no value yet.
+        self.digitize_button = ttk.Button(more, text="Digitize a plot…", command=self.digitize)
+        self.digitize_button.pack(side="left", padx=(4, 0))
         ttk.Label(more, text="keys: c, w, e, u · arrows to move", foreground=colours["muted"]).pack(side="left", padx=10)
         page = ttk.Frame(lower)
         page.grid(row=2, column=0, sticky="nsew")
@@ -282,6 +286,8 @@ class VerifyView(ttk.Frame):
         """Everything the list needs, read from the files: no window is touched here (another thread)."""
         tables = {p: database.table(str(folder), p.table).fillna("").astype(str).to_dict("records")
                   for p in {prop, ENERGY, IONIC}}
+        if prop is ENERGY:
+            tables[ENERGY] += digitize.values(folder, self._home)  # read by hand from the plots
         paired = pairs(tables[ENERGY], tables[IONIC]) if prop in (ENERGY, IONIC) else set()
         family_of = self._families(folder)
         papers = database.table(str(folder), "papers")
@@ -437,7 +443,7 @@ class VerifyView(ttk.Frame):
         said += [f"{row.get('temperature') or 'no temperature'}{assumed}", row.get("transport_component", "")]
         said += [row["mobile_ion"]] if self.prop is not ELECTRONIC and row.get("mobile_ion") else []
         said += [row.get("data_origin", ""), row.get("attribution", ""), row.get("family", ""),
-                 f"confidence {row.get('confidence')}"]
+                 f"confidence {row['confidence']}" if row.get("confidence") else ""]
         self.details.insert("end", " · ".join(filter(None, said)) + "\n", "muted")
         if row.get("raw_value"):
             self.details.insert("end", f"printed as {row['raw_value']}\n", "muted")
@@ -572,6 +578,35 @@ class VerifyView(ttk.Frame):
         if key is None or self.store is None or not self._loaded.is_set():
             return  # nothing to check, or the list is being read again (its checks with it)
         CorrectionDialog(self, self.rows[key], self.prop, lambda fields, note: self._corrected(key, fields, note))
+
+    def digitize(self) -> None:
+        """The window that reads an activation energy from a plot, on the paper selected."""
+        from .digitize import DigitizeWindow
+        key = self.current()
+        row = self.rows.get(key, {}) if key else {}
+        if self._digitizer is None or not self._digitizer.winfo_exists() or self._digitizer.database != self.folder():
+            if self._digitizer is not None and self._digitizer.winfo_exists():
+                self._digitizer.close()
+                if self._digitizer.winfo_exists():  # its points are kept
+                    return
+            self._digitizer = DigitizeWindow(self, self.folder(), self._pdf_folders, self._digitized, self._home)
+        window = self._digitizer
+        window.lift()
+        if row and self.pdf(key) is not None and window.paper != row["paper_id"]:
+            window.open(row["paper_id"], row.get("page", ""), row.get("title", ""),
+                        material=row.get("material_formula", ""), ion=row.get("mobile_ion", ""))
+
+    def _digitized(self) -> None:
+        """A value was digitized, or deleted: the list follows, without reading the whole database again."""
+        if self.prop is not ENERGY or not self._loaded.is_set():
+            return  # read with the rest, the next time
+        folder = self.folder()
+        self.store = Verifications.of(folder, self._home, ENERGY)
+        self.rows = {key: row for key, row in self.rows.items() if row.get("extracted_from") != digitize.SOURCE}
+        for row in digitize.values(folder, self._home):
+            self.rows[row["value_id"]] = {**row, "filename": row["paper_id"], "doi": "", "family": ""}
+        self._alike = Counter(self._place(row) for row in self.rows.values())
+        self.fill()
 
     def _corrected(self, key: str, fields: Dict[str, str], note: str) -> bool:
         try:

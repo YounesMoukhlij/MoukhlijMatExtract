@@ -381,6 +381,17 @@ removes one.
   energy. *Correct* means that everything shown is right, the temperature too. **↺ Undo** (u) takes a verdict back.
 - **Where it is kept:** `~/MoukhlijMatExtract/Verification/<database>.csv`, outside the database. Rebuilding or
   deleting a database never loses it. The other properties have a file each (`<database>.ionic_conductivity.csv`).
+- **Digitize a plot…:** reads an activation energy that a paper gives only as an Arrhenius plot.
+  1. Choose a plot on the left (papers with such a figure and no activation energy), or stay on the paper selected.
+  2. Say what the axes show, click two ticks on each, far apart, and type the numbers printed at them. Zoom in first.
+  3. Click the points of **one** sample. The energy, its error and R² follow each click; Backspace takes one back.
+     The error is the scatter of the points around the line, not the accuracy of the clicks.
+  4. Say the material and the mobile ion, and the component when the paper gives it, then **Save the value**. The axes
+     stay for the next sample.
+
+  The σT or σ of the axis is kept as the paper plots it: the two give energies a few hundredths of an eV apart. The
+  values are in `Verification/<database>.digitized.csv` and count as checked (*Correct*). The ranking reads them only
+  where the paper prints no value for that material; the ML datasets and the Activation energies tab do not show them.
 - **After a new extraction:** a value is known by its paper, page, sentence, number and material. One you found correct
   that is now read with another temperature, label or material keeps what you said, as a correction. When it is not
   sure which value a check was of, or it was marked wrong as another material, the value is to check again and the tab

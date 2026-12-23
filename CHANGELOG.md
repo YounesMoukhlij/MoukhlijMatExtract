@@ -56,6 +56,14 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **Activation energies read from Arrhenius plots: "Digitize a plot…" in the Verify tab.** Many papers give their
+  activation energy only as the slope of a plot, which the extraction does not read. The window lists the figures whose
+  caption tells of such a plot in the papers without an activation energy, and shows the page: click two ticks of each
+  axis, then the points of one sample; the line is fitted as you click (Ea, its error, R²). Axes in 1000/T, 10000/T,
+  1/T, K or °C, against the log10, the ln or powers of ten of σT or σ. The values are kept in
+  `Verification/<database>.digitized.csv`, with their points, outside the database: a rebuild never loses them. They
+  count as checked by hand, and the ranking reads them where the paper prints no value for that material. The ML
+  datasets do not read them yet.
 - **The extraction window shows what its results folder already holds when it opens.** A card counts the articles,
   the activation energies, those to look at and those checked by hand, with the same buttons as after a run:
   "Check the values (Verify)" opens the Verify tab with the values of the PDFs already extracted, with no run first.
