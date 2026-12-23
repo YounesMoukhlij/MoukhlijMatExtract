@@ -39,13 +39,15 @@ def open_webscraping_settings(parent: tk.Misc, path: str, on_saved: Callable[[st
         messagebox.showerror(TITLE, f"{path} cannot be read:\n\n{error}", parent=parent)
         return None
     return WebscrapingSettings(parent, path, job.screen.relevance_score, job.screen.min_score, on_saved,
-                               approve_rejected=job.screen.approve_rejected)
+                               approve_rejected=job.screen.approve_rejected, xml=job.fetch.xml,
+                               xml_database=job.fetch.xml_database)
 
 
 class WebscrapingSettings(Dialog):
     def __init__(self, parent: tk.Misc, path: str, relevance_score: bool, min_score: float,
-                 on_saved: Callable[[str], None], approve_rejected: bool = False):
-        super().__init__(parent, f"{TITLE} — {os.path.basename(path)}", "640x580")
+                 on_saved: Callable[[str], None], approve_rejected: bool = False,
+                 xml: bool = True, xml_database: bool = False):
+        super().__init__(parent, f"{TITLE} — {os.path.basename(path)}", "640x720")
         self.path, self._on_saved = path, on_saved
         WrapLabel(self.body, justify="left",
                   text=f"Saved in {os.path.abspath(path)}. A step under way follows them from its next checkpoint; the next search and re-screen use them too.").pack(fill="x")
@@ -81,10 +83,28 @@ class WebscrapingSettings(Dialog):
                        "takes long."
                   ).pack(fill="x", padx=(22, 0), pady=(2, 0))
 
+        ttk.Label(self.body, text="Publisher's XML", font=("TkDefaultFont", 12, "bold")).pack(anchor="w", pady=(14, 2))
+        self.xml = tk.BooleanVar(value=xml)
+        self.xml_database = tk.BooleanVar(value=xml_database)
+        ttk.Checkbutton(self.body, variable=self.xml, command=self._xml_changed,
+                        text="Get the XML of the open-access papers (Europe PMC)").pack(anchor="w")
+        self._database_tick = ttk.Checkbutton(self.body, variable=self.xml_database,
+                                              text="Also for the papers of the database whose PDF was deleted")
+        self._database_tick.pack(anchor="w", padx=(22, 0))
+        WrapLabel(self.body, justify="left", foreground=_GREY,
+                  text="At the end of “3 · Download”. The next extraction reads these papers from the XML, those read from "
+                       "their PDF before included: tables and powers of ten come out right more often. A paper with "
+                       "values you checked by hand is not read again."
+                  ).pack(fill="x", padx=(22, 0), pady=(2, 0))
+        self._xml_changed()
+
         buttons = ttk.Frame(self.body)
         buttons.pack(fill="x", side="bottom", pady=(12, 0))
         ttk.Button(buttons, text="Save", command=self._save).pack(side="right")
         ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right", padx=6)
+
+    def _xml_changed(self) -> None:
+        self._database_tick.state(["!disabled" if self.xml.get() else "disabled"])
 
     def _explain(self) -> None:
         if self.relevance_score.get():
@@ -107,7 +127,9 @@ class WebscrapingSettings(Dialog):
             return
         job = dataclasses.replace(job, screen=dataclasses.replace(job.screen,
                                                                   relevance_score=self.relevance_score.get(),
-                                                                  approve_rejected=self.approve_rejected.get()))
+                                                                  approve_rejected=self.approve_rejected.get()),
+                                  fetch=dataclasses.replace(job.fetch, xml=self.xml.get(),
+                                                            xml_database=self.xml_database.get()))
         headings, notes = read_comments(self.path)
         if not write_job(self, self.path, dump_job(job, headings, notes), TITLE):
             return

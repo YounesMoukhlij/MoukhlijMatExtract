@@ -240,6 +240,8 @@ otherwise quietly keep its default).
 | `screen.review` | `false` (as in `sse.yaml`): fetch the proposals straight away — one command does everything. `true` (the default of a job file that does not say): stop after screening so you can review |
 | `screen.propose_closed` | `false` (default): a paper no open copy is known for is not proposed. `true`: it is, and the fetch stage asks every source for a copy; the ones nobody has end as `closed` — your list of papers to get by hand |
 | `fetch.folder`, `sources`, `workers`, `max_pdf_mb` | Where PDFs go (`WebScraping/papers`), the sources and the order they are tried in (default: all of the table below), parallel downloads (3), size cap (60 MB) |
+| `fetch.xml` | `true` (default): at the end of “3 · Download”, the publisher's XML of the open-access papers in the folder is saved beside their PDF, from Europe PMC (free, no key). `false`: not asked. In the window: “Webscraping settings…” |
+| `fetch.xml_database` | `true`: also for the papers of the database whose PDF was deleted. `false` (default) |
 | `extract.properties` | The wished data: only these properties are exported (empty = every property); names as in `properties.csv`, e.g. `Activation_Energy` — which covers migration barriers and every other name of it (a job file that still lists `Migration_Barrier` keeps working) |
 | `extract.require_material` | Drop a numeric value that cannot be tied to a material (otherwise it goes to `unassigned_values.csv`) |
 
@@ -336,6 +338,14 @@ Candidates tab, or run `mme-web run --rescreen`. Use it after ticking “Also ke
 (`screen.propose_closed`), or after changing the words or the minimum score. A paper whose decision changes becomes a
 new proposal, fetched by the next “3 · Download”. A yes or no set by hand is decided again too; papers downloaded,
 failed or closed, and duplicates, are left as they are.
+
+**The publisher's XML.** For open-access papers, Europe PMC gives the text as the publisher wrote it. It is saved beside
+the PDF (`10.1021_x.xml` next to `10.1021_x.pdf`), and the next extraction reads the text from it: powers of ten,
+citations and tables are stated there, not guessed. The PDF still gives the page of each value; without the PDF, the
+page is `NONE`. A paper read from its PDF before is read again, once, and its rows are replaced — not when some of its
+values were checked by hand. `papers.csv` says so in `extracted_with` (“text from the publisher's XML …”), and
+`xml_status.csv`, in the papers folder, what was answered for each DOI; a paper without XML is asked again after 60 days.
+Elsevier's own XML is another format and is not read.
 
 **Downloading the papers the screening rejected.** Tick “Download the papers the screening rejected” in
 “Webscraping settings…” (`screen.approve_rejected: true`). At the end of every search, and when “3 · Download”

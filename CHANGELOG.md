@@ -63,6 +63,12 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **Open-access papers are read from their publisher's XML.** “3 · Download” saves it beside the PDF, from Europe PMC, and
+  the extraction reads the text from it: powers of ten, citations and tables are stated there, not guessed from the
+  page. The PDF still gives the page of each value; the XML alone is enough when the PDF is gone. A paper read from its
+  PDF before is read again once, unless values of it were checked by hand. `extracted_with` in `papers.csv` says which
+  papers were read this way. Two settings in “Webscraping settings…”: `fetch.xml` (on) and `fetch.xml_database` (off:
+  also the papers of the database whose PDF was deleted).
 - **One material compared across the papers, in the Verify tab.** Each value is set against what the other papers report
   for the same thing: the same composition (and dopant), ion, component, origin, kind of energy, and phase when both
   state it; conductivities near room temperature, on a log scale. A value far from at least three other papers is shown

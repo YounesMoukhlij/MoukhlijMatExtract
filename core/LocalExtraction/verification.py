@@ -175,6 +175,10 @@ class Verifications:
         corrections = {f: row[f"corrected_{f}"] for f in self.prop.fields if row.get(f"corrected_{f}", "").strip()}
         return Verdict(row["verdict"], corrections, row.get("note", ""), row.get("verified_at", ""))
 
+    def papers(self) -> set:
+        """The ids of the papers with a value checked."""
+        return {row["paper_id"] for row in self._rows.values()}
+
     def counts(self) -> Dict[str, int]:
         return {verdict: sum(r["verdict"] == verdict for r in self._rows.values()) for verdict in VERDICTS}
 
