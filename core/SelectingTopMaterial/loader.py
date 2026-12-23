@@ -113,7 +113,8 @@ def load(databases: Sequence[Path], root: Path | None = None, verifications: Pat
          room_temperature=None, classes=None) -> tuple[list[Measurement], list[DatabaseReport]]:
     """Every activation energy of the folders — or every ionic conductivity at room temperature (`quantity`;
     `room_temperature`: whether a temperature in K is one, Criteria.at_room_temperature) — each paper counted once.
-    An activation energy is taken as a person checked it: a value marked wrong
+    The activation energies a person read from the Arrhenius plots of a database (LocalExtraction.digitize) take part
+    too, where the paper prints none for that material. An activation energy is taken as a person checked it: a value marked wrong
     takes no part, a corrected one takes part as corrected (LocalExtraction.verification; `verifications`: the folder
     holding the checks, ~/MoukhlijMatExtract by default). Each value also carries its Arrhenius cross-check.
 
@@ -162,13 +163,16 @@ def _load_database(path: Path, root: Path | None, claimed: dict[str, str], verif
     covered = {about["key"] for about in papers.values()}
     kept: dict[tuple, Measurement] = {}
     already_read = repeated = unreadable = marked_wrong = other_temperature = 0
+    from LocalExtraction import digitize
     from LocalExtraction.arrhenius import NOT_CHECKABLE, cross_check, kelvin
     from LocalExtraction.verification import Verifications, apply, row_id
     energy = quantity is ACTIVATION_ENERGY
+    # Read by hand from an Arrhenius plot (the Verify tab): after the printed values, which come first.
+    digitized = digitize.values(folder, verifications) if energy else []
     # The checks by hand (the Verify tab) and the Arrhenius cross-check are of activation energies.
     checked = Verifications.of(folder, verifications) if energy else None
     arrhenius = cross_check(folder) if energy else {}
-    for row in rows:
+    for row in [*rows, *digitized]:
         identity = row_id(row) if energy else ""
         verdict = checked.get(identity) if checked is not None else None
         row = apply(row, verdict)
@@ -199,6 +203,9 @@ def _load_database(path: Path, root: Path | None, claimed: dict[str, str], verif
         if value.paper_key in claimed:
             already_read += 1
             continue
+        if value.extracted_from == digitize.SOURCE and any(_printed_instead(v, value) for v in kept.values()):
+            repeated += 1  # the paper prints its own number for it: the slope of its plot is the same result
+            continue
         # A paper states its result in the abstract, then again in the text: one value, not two.
         same = (value.paper_key, value.material_key, value.polymorph, quantity.settled(value.energy_eV),
                 value.data_origin, value.transport_component)
@@ -210,11 +217,20 @@ def _load_database(path: Path, root: Path | None, claimed: dict[str, str], verif
 
     found = list(kept.values())
     return found, replace(
-        report, rows=len(rows), values=len(found), papers=len({v.paper_key for v in found}),
+        report, rows=len(rows) + len(digitized), values=len(found), papers=len({v.paper_key for v in found}),
         already_read=already_read, repeated=repeated, unreadable=unreadable, marked_wrong=marked_wrong,
         verified=sum(1 for v in found if v.verification),
         inconsistent=sum(1 for v in found if v.arrhenius == "inconsistent"), other_temperature=other_temperature,
         unassigned=_unassigned(folder, papers, claimed, quantity), partial=(folder / PENDING).exists()), covered
+
+
+def _printed_instead(printed: Measurement, plotted: Measurement) -> bool:
+    """Whether a value the paper prints is the one its plot gives: the same material, origin and component (a
+    component one of the two does not state may be the same)."""
+    components = {v.transport_component for v in (printed, plotted)} - {NOT_REPORTED}
+    return (printed.extracted_from != plotted.extracted_from and printed.paper_key == plotted.paper_key
+            and printed.material_key == plotted.material_key and printed.data_origin == plotted.data_origin
+            and len(components) < 2)
 
 
 def _measurement(row: dict[str, str], papers: dict[str, dict[str, str]], database: str,
