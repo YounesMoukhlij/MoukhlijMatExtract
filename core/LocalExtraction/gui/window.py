@@ -87,6 +87,7 @@ class Window:
 
         root.protocol("WM_DELETE_WINDOW", self.close)
         self._closing = False
+        self._close_when_stopped = False  # closed while its step ran: closes once the step has saved and ended
         self._tick = root.after(_TICK_MS, self._drain)
         self.database_changed()
 
@@ -313,11 +314,35 @@ class Window:
             changed(online)
 
     def close(self) -> None:
+        """The close button, or “‹ Back”. A step that runs is stopped first and the window kept, its “Stopping”
+        banner shown, until the step has saved what it finished: closed at once, the step went on saving with no
+        window, and quitting the program then cut the save off. The step stays known to stop signals and to the main
+        window's Quit until then."""
+        if self._closing:
+            return
+        if self._step_running():
+            if not self._close_when_stopped:
+                self._close_when_stopped = True
+                self.panel.stop()
+                self.root.after(200, self._close_once_stopped)
+            return
+        self._close_now()
+
+    def _close_once_stopped(self) -> None:
+        try:
+            if self._step_running():
+                self.root.after(200, self._close_once_stopped)
+                return
+        except tk.TclError:  # the window is gone already
+            return
+        self._close_now()
+
+    def _close_now(self) -> None:
+        self._closing = True
         self._forget_step()
         runcontrol.off_connection(self._connection)
         self.panel.stop()
         self.panel.close()
         logging.getLogger().removeHandler(self._handler)
-        self._closing = True
         self.root.after_cancel(self._tick)
         self.root.after(150, self.root.destroy)

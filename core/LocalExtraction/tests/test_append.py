@@ -193,3 +193,30 @@ class LongCellTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FailedSaveTests(unittest.TestCase):
+    """A save that fails in the middle of a run (a full disk, a table that cannot be read) stops the run at once. The
+    PDFs still queued were read one after the other before the error was said: hours on a large folder, for nothing."""
+
+    def test_the_pdfs_still_queued_are_not_read_after_a_save_failed(self):
+        from unittest import mock
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        pdfs, out = os.path.join(root, "papers"), os.path.join(root, "out")
+        os.makedirs(pdfs)
+        for i in range(40):
+            open(os.path.join(pdfs, f"p{i:02d}.pdf"), "wb").write(b"%PDF-1.4 " + str(i).encode())
+        pipeline = NaLiXPipeline(pdfs, out)
+        read = []
+        import time
+
+        def reading(name, path=None):  # a PDF takes a moment to read
+            time.sleep(0.05)
+            read.append(name)
+            return paper(name)
+        pipeline.process_document = reading
+        with mock.patch.object(StrictExporter, "export", side_effect=OSError("No space left on device")), \
+                redirect_stdout(io.StringIO()), self.assertRaises(OSError):
+            pipeline.execute(max_workers=1, batch_size=2)
+        self.assertLess(len(read), 10)  # stopped near the failed save, not after all 40

@@ -22,7 +22,7 @@ from .delete_pdfs import BUTTON_TEXT as DELETE_TEXT, offer_deletion
 from .result_card import ResultCard
 from .results import EnergiesView, pending_pdfs
 from .summary import Tally, final_summary, summarize_paper
-from . import theme
+from . import busy, theme
 from .widgets import LogPane, Pausable, Stopped, WrapLabel, open_path
 
 
@@ -249,3 +249,6 @@ class LocalPanel(Pausable, ttk.LabelFrame):
             self.status.set("Stopping — the PDFs being read are finished first …")
             self.stop_button.configure(state="disabled")
             self._pause.configure(text="Pause", state="disabled", style="TButton")
+            # The last save can take a while on a large database. Tied to this run: the next one is not "stopping".
+            thread = self._thread
+            busy.stopping(self, lambda: self.running() and self._thread is thread)

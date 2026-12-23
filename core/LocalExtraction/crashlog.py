@@ -104,10 +104,11 @@ def watch(root) -> None:
 
 
 def _close_on_signals(root) -> None:
-    """Ctrl-C in the terminal, closing the terminal (SIGHUP) or a request to stop (SIGTERM): the window closes
-    cleanly. Tk's own handler (macOS) shut Tcl down from whatever thread the signal reached, calling Python from
-    there: Python then stopped with a fatal error ("Python quit unexpectedly"). Python runs its signal handlers on the
-    main thread, where closing the window is safe."""
+    """Ctrl-C in the terminal, closing the terminal (SIGHUP), a request to stop (SIGTERM), or the window closed or
+    the program quit (⌘Q): the window closes cleanly, once a step that runs has stopped and saved its work. Tk's own
+    handler (macOS) shut Tcl down from whatever thread the signal reached, calling Python from there: Python then
+    stopped with a fatal error ("Python quit unexpectedly"). Python runs its signal handlers on the main thread, where
+    closing the window is safe."""
     import signal
     from . import runcontrol
     state = {"stopping": False}
@@ -131,6 +132,12 @@ def _close_on_signals(root) -> None:
         end_loop()
 
     def stop_steps() -> None:
+        from .gui import busy
+        # Asked from the terminal, which has the keyboard: the wheel is shown over the window all the same.
+        try:
+            busy.stopping(root, lambda: bool(runcontrol.busy_steps()), behind=True)
+        except Exception:  # a comfort only
+            pass
         for _, stop in runcontrol.busy_steps():
             try:
                 stop()  # as the Stop button: what is under way is left off, what was finished is saved
@@ -156,7 +163,43 @@ def _close_on_signals(root) -> None:
         except Exception:
             end_loop()
 
+    def close_window() -> None:
+        # The main window's close button, or Quit (⌘Q): a step that runs — in this window or in a part opened from
+        # it — is stopped and its last save waited for, as for a first Ctrl-C. Quitting at once ended the program
+        # with the save half done: the papers of the last batch were lost.
+        if state["stopping"]:  # already stopping: asked whether to quit at once (the app has no terminal for Ctrl-C)
+            if state.get("asking"):
+                return
+            state["asking"] = True
+            try:
+                from tkinter import messagebox
+                now = messagebox.askyesno(
+                    "Quit at once?", "MoukhlijMatExtract is saving what it finished and closes by itself when it is "
+                    "done.\n\nQuit at once instead? The save under way is lost (what was saved before is kept).",
+                    icon="warning", default="no", parent=root)
+            except Exception:
+                now = False
+            finally:
+                state["asking"] = False
+            if now and runcontrol.busy_steps():
+                runcontrol.say_box("quit")
+                root._mme_force_exit = True
+                end_loop()
+            return
+        if not runcontrol.busy_steps():
+            end_loop()
+            return
+        state["stopping"] = True
+        runcontrol.say_box("wait", "the window was closed")
+        stop_steps()
+
     close._mme_closes = True
+    root._mme_close_window = close_window
+    try:
+        root.protocol("WM_DELETE_WINDOW", close_window)  # a window built on `root` may put its own in place
+        root.createcommand("::tk::mac::Quit", close_window)  # macOS: ⌘Q and “Quit” in the menu and the Dock
+    except Exception:
+        pass
     for name in ("SIGINT", "SIGTERM", "SIGHUP"):
         number = getattr(signal, name, None)
         if number is not None:

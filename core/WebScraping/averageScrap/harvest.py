@@ -1156,6 +1156,16 @@ class Harvest:
                 cancelled, and those under way are still waited for (moments: they stop at their next check), so
                 that a PDF that came in meanwhile is filed as downloaded. A paper set aside for a site that asked for
                 time is filed as waiting — on the watcher's list, asked first by the next download — not lost."""
+                try:
+                    return filed(futures)
+                except BaseException:
+                    # Filing a paper failed (the ledger could not be written) or another error: the papers not started
+                    # are dropped at once. Left queued, every one of them was downloaded before the error was said.
+                    for queued in futures:
+                        queued.cancel()
+                    raise
+
+            def filed(futures: Dict) -> bool:
                 nonlocal done
                 stop_said = False
                 for future in as_completed(futures):

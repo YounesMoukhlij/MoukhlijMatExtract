@@ -885,6 +885,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self.status.set("Stopping — what was found is scored and saved, then the buttons come back (a few seconds) …")
             self.stop_button.configure(state="disabled")
             self._pause.configure(text="Pause", state="disabled", style="TButton")
+            thread = self._thread  # tied to this step: a step started next is not "stopping"
+            busy.stopping(self, lambda: self.running() and self._thread is thread)
 
     # 2 · Search -----------------------------------------------------------
     def search(self) -> None:
