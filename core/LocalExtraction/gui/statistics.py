@@ -17,7 +17,7 @@ from typing import Callable, List, Optional, Tuple
 
 from .. import charts as drawing
 from ..stats import Chart
-from . import design, layout, theme
+from . import busy, design, layout, theme
 from .widgets import Scrolled, WrapLabel, open_path
 
 BUTTON_TEXT = "📊 Statistics…"
@@ -97,7 +97,9 @@ class StatisticsWindow(tk.Toplevel):
                 self._result = (kind, function())
             except Exception as error:  # a file that cannot be read: said, the window stays
                 self._result = ("error", error)
-        threading.Thread(target=run, daemon=True, name=f"statistics-{kind}").start()
+        thread = threading.Thread(target=run, daemon=True, name=f"statistics-{kind}")
+        thread.start()
+        busy.during(self, thread.is_alive, said.rstrip(" …"))
         self.after(_POLL_MS, self._poll)
 
     def _poll(self) -> None:

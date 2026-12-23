@@ -356,6 +356,8 @@ class EvaluationDialog(Dialog):
 
         thread = threading.Thread(target=run, name="mme-evaluation", daemon=True)
         thread.start()
+        from LocalExtraction.gui import busy
+        busy.during(self, thread.is_alive, what)
         root = self.master  # waits on the main window: this one may be closed before the step ends
 
         def wait() -> None:

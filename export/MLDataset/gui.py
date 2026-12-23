@@ -380,5 +380,6 @@ def main(argv=None) -> int:
     from LocalExtraction.crashlog import watch
     watch(root)  # a window's own errors: written to a crash file, and said
     MLWindow(root)
-    root.mainloop()
+    from LocalExtraction.crashlog import run
+    run(root)  # the loop, then the window closed cleanly
     return 0

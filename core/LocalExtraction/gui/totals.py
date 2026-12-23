@@ -22,7 +22,7 @@ from tkinter import font as tkfont, ttk
 from typing import Callable, List, Optional, Tuple
 
 from ..totals import Item, Section, Summary, as_text, percent
-from . import design, layout, theme
+from . import busy, design, layout, theme
 from .tracking import TONES
 from .widgets import Scrolled, WrapLabel
 
@@ -75,7 +75,7 @@ class TotalsWindow(tk.Toplevel):
         # The buttons first, at the bottom: a short window shrinks the sections' area, never cuts them off.
         buttons = ttk.Frame(self, padding=(16, 6, 16, 10))
         buttons.pack(side="bottom", fill="x")
-        ttk.Button(buttons, text="⟳ Refresh", command=self.refresh).pack(side="left")
+        ttk.Button(buttons, text="⟳ Refresh", command=lambda: self.refresh(asked=True)).pack(side="left")
         self.copy_button = ttk.Button(buttons, text="Copy the summary", command=self.copy)
         self.copy_button.pack(side="left", padx=(6, 0))
         ttk.Button(buttons, text="Close", command=self.destroy).pack(side="right")
@@ -84,7 +84,7 @@ class TotalsWindow(tk.Toplevel):
         self.area = Scrolled(self)
         self.area.pack(side="top", fill="both", expand=True, padx=(16, 4), pady=(10, 0))
         self.live = live
-        self.refresh()
+        self.refresh(asked=True)
         if live:
             self.after(LIVE_MS, self._tick)
 
@@ -95,8 +95,9 @@ class TotalsWindow(tk.Toplevel):
         self.refresh()
         self.after(LIVE_MS, self._tick)
 
-    def refresh(self) -> None:
-        """The counts read again from the part's records, on a working thread."""
+    def refresh(self, asked: bool = False) -> None:
+        """The counts read again from the part's records, on a working thread. `asked`: by the person, not by the
+        window itself, which then says that it works."""
         if self._busy or self._closed:
             return
         try:
@@ -111,7 +112,10 @@ class TotalsWindow(tk.Toplevel):
                 self._result = ("ok", count())
             except Exception as error:  # a record that cannot be read: said, the window stays
                 self._result = ("error", error)
-        threading.Thread(target=run, daemon=True, name="totals-read").start()
+        thread = threading.Thread(target=run, daemon=True, name="totals-read")
+        thread.start()
+        if asked:
+            busy.during(self, thread.is_alive, "Counting")
         self.after(_POLL_MS, self._poll)
 
     def _poll(self) -> None:

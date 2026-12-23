@@ -16,6 +16,7 @@ from tkinter import messagebox
 from typing import Callable, List, Optional
 
 from .. import filestatus
+from . import busy
 
 BUTTON_TEXT = "Delete the extracted PDFs…"
 TITLE = "MoukhlijMatExtract"
@@ -39,7 +40,9 @@ def _in_background(widget: tk.Misc, work: Callable[[], object], then: Callable[[
             box.append(work())
         except Exception as error:  # said in the window, never lost on the thread
             box.append(error)
-    threading.Thread(target=run, daemon=True, name="delete-extracted-pdfs").start()
+    thread = threading.Thread(target=run, daemon=True, name="delete-extracted-pdfs")
+    thread.start()
+    busy.during(widget, thread.is_alive, "Delete the extracted PDFs")
 
     def poll() -> None:
         try:

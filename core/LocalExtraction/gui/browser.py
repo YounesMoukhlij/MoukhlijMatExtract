@@ -23,6 +23,7 @@ import pandas as pd
 
 from ..about import PROJECT_HOME
 from ..exporter import UnreadableTable, read_table
+from . import busy
 from .widgets import Table, WrapLabel, open_path
 
 _SHOWN_AT_MOST = 5000  # rows put in a table at once (more would freeze the window); the search finds the others
@@ -222,7 +223,9 @@ class ResultsBrowser(tk.Toplevel):
             self._show_tables(done[:-1])
             self._loaded.set()
 
-        threading.Thread(target=read_all, name="results-reader", daemon=True).start()
+        thread = threading.Thread(target=read_all, name="results-reader", daemon=True)
+        thread.start()
+        busy.during(self, thread.is_alive, "Reading the tables")
         self.after(50, show_when_read)
 
     def wait_loaded(self, timeout: float = 30.0) -> bool:

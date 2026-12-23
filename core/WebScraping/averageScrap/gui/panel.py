@@ -23,7 +23,7 @@ from LocalExtraction.gui.outcomes import extraction_outcome, snapshot
 from LocalExtraction.gui.result_card import BAD, FAILED as CARD_FAILED, GOOD, GREY, NOTHING, WARNING, Outcome as Card, ResultCard, Stat, number
 from LocalExtraction.gui.results import EnergiesView, pending_pdfs
 from LocalExtraction.gui.summary import final_summary, summarize_paper
-from LocalExtraction.gui import theme
+from LocalExtraction.gui import busy, theme
 from LocalExtraction.gui.progress import (Tracker, details_button, show_fraction, show_stop_note, stop_note,
                                          style_running)
 from LocalExtraction.gui.progress_text import Pace
@@ -433,7 +433,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
             except Exception:  # the table is read again by the window then
                 papers = None
             post(self._papers_at_open, harvest, papers)
-        threading.Thread(target=read, daemon=True).start()
+        thread = threading.Thread(target=read, daemon=True)
+        thread.start()
+        busy.during(self, thread.is_alive, "Reading the list of papers")
 
     def _papers_at_open(self, harvest: Harvest, papers: Optional[List[Candidate]]) -> None:
         if harvest is not self.harvest or self.running():

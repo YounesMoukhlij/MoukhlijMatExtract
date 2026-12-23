@@ -87,6 +87,9 @@ def install(where: str = "") -> None:
 
 def watch(root) -> None:
     """A window's own errors (a button whose action fails) written to a crash file, and said in a message box."""
+    from .gui import busy
+    busy.install()  # the actions of the windows built from here on are seen by the “Working …” window
+
     def failed(exc_type, exc, tb):
         path = report(exc_type, exc, tb)
         traceback.print_exception(exc_type, exc, tb)
@@ -165,8 +168,14 @@ def _close_on_signals(root) -> None:
 
 def run(root) -> None:
     """The window's loop, then the window closed — outside any of Tk's work — when the loop ended without it (a stop
-    signal, see _close_on_signals). Every window of the program runs through it."""
-    root.mainloop()
+    signal, see _close_on_signals). Every window of the program runs through it. While it turns, the small “Working …”
+    window is shown whenever an action keeps the program busy (gui/busy.py)."""
+    from .gui import busy
+    busy.start(root)
+    try:
+        root.mainloop()
+    finally:
+        busy.stop()
     try:
         if root.winfo_exists():
             root.destroy()
