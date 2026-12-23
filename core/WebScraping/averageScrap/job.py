@@ -257,6 +257,10 @@ class FetchConfig:
     sources_known: List[str] = field(default_factory=lambda: list(RESOLVERS))
     workers: int = 3
     max_pdf_mb: int = 60
+    # The publisher's XML of the open-access papers (fulltext_xml.py), saved beside the PDFs: the extraction reads the
+    # text from it. `xml_database`: also for the papers of the database whose PDF was deleted.
+    xml: bool = True
+    xml_database: bool = False
 
 
 @dataclass
@@ -562,6 +566,9 @@ def load_job(path: str) -> Job:
         raise ValueError("screen.approve_rejected: must be true or false")
 
     f = job.fetch
+    for name in ("xml", "xml_database"):
+        if not isinstance(getattr(f, name), bool):
+            raise ValueError(f"fetch.{name}: must be true or false")
     f.sources = _words(f.sources, "fetch.sources")
     bad = [name for name in f.sources if name not in RESOLVERS]
     if bad:

@@ -328,6 +328,12 @@ review does:
 - **Repeats:** a seed is not asked again for 30 days, unless `--refresh`.
 - **Rounds:** run the search again to snowball from the papers the last round kept.
 
+**The publisher's XML.** At the end of a download, the XML of the open-access papers is saved beside their PDF (Europe
+PMC, no key needed), and the next extraction reads the text from it. Papers read from their PDF before are read again
+once, except those with values you checked by hand. It is turned off, or extended to the papers of the database whose PDF
+was deleted, in “Webscraping settings…” (`fetch.xml`, `fetch.xml_database`). An XML in this format (JATS) that you put
+beside a PDF yourself, under the same name, is read too.
+
 ### 6.3 · Ranking — `mme-rank`
 
 ```bash

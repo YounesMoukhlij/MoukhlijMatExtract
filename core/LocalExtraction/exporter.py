@@ -782,7 +782,7 @@ class StrictExporter:
                 **{key: provenance.get(key, "NONE") for key in (
                     "source_service", "source_url", "license", "retrieved_at", "file_sha256", "openalex_id")},
                 # The version and language model that read it: a database grows over many runs.
-                "extracted_with": extracted_with(),
+                "extracted_with": extracted_with() + (f" · {provenance['read_from']}" if provenance.get("read_from") else ""),
             })
 
             for m in paper.materials:
