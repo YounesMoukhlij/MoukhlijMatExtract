@@ -436,7 +436,9 @@ class NaLiXPipeline:
                                                        w.filename, w.path)): w
                        for w in new_pdfs}
             for future in concurrent.futures.as_completed(futures):
-                item = futures[future]
+                # Taken out of the dict: a finished future holds its paper, and the dict lasts the whole run (it held
+                # every paper of the run in memory). as_completed works on a copy; the rest are those still to cancel.
+                item = futures.pop(future)
                 filename = item.filename
                 try:
                     r = future.result()

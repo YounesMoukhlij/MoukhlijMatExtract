@@ -1,5 +1,6 @@
 # LocalExtraction/exporter.py
 
+import codecs
 import csv
 import html
 import io
@@ -10,7 +11,7 @@ import re
 import shutil
 from dataclasses import asdict
 from datetime import datetime
-from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Set, Tuple
 
 import pandas as pd
 
@@ -217,6 +218,14 @@ def _delimiter(text: str) -> str:
     return max((",", ";", "\t"), key=header.count)
 
 
+def _unreadable(path: str, error: Exception) -> UnreadableTable:
+    """The error for a table pandas cannot read (raised `from error` by the caller)."""
+    return UnreadableTable(
+        f"{os.path.basename(path)} in {os.path.dirname(path) or '.'} cannot be read ({str(error).strip()}). Nothing "
+        "was written, so none of its rows are lost. If it was edited in a spreadsheet, save it again as CSV; or move "
+        "it out of the folder to start that table anew.")
+
+
 def read_table(path: str) -> pd.DataFrame:
     """A table of the database as it is on disk, every cell as the text written — also after it was
     opened and saved in a spreadsheet (';' between the columns, Windows-1252). Raises
@@ -230,16 +239,122 @@ def read_table(path: str) -> pd.DataFrame:
     try:
         return pd.read_csv(io.StringIO(text), sep=_delimiter(text), dtype=str, keep_default_na=False)
     except (pd.errors.ParserError, ValueError) as error:
-        raise UnreadableTable(
-            f"{os.path.basename(path)} in {os.path.dirname(path) or '.'} cannot be read ({str(error).strip()}). Nothing "
-            "was written, so none of its rows are lost. If it was edited in a spreadsheet, save it again as CSV; or move "
-            "it out of the folder to start that table anew.") from error
+        raise _unreadable(path, error) from error
 
 
 def _header(path: str) -> List[str]:
-    text = _decoded(path)
-    first = text.split("\n", 1)[0].strip("\r")
-    return next(csv.reader([first], delimiter=_delimiter(text)), []) if first else []
+    """The column names of a table, read from its first line: the file is not read in full."""
+    with open(path, "rb") as f:
+        raw = f.readline()
+    bom = codecs.BOM_UTF8
+    ascii_only = raw.isascii() or (raw.startswith(bom) and raw[len(bom):].isascii())
+    first = raw.decode("utf-8-sig" if ascii_only else _encoding_of(path)).split("\n", 1)[0].strip("\r")
+    return next(csv.reader([first], delimiter=_delimiter(first)), []) if first else []
+
+
+# How the merge of a save and the workbook go through the files of the database, one paper or one row at a time.
+# Each save adds a batch of papers to database.json and to every table. Reading the whole database for each save
+# needed several gigabytes once it held some 30,000 papers (the JSON file alone is 1 GB, and as Python objects it is
+# several times that); the garbage collector then walked all of it again and again while the window was frozen. The
+# streamed merge reads each file once, writes its new version beside the old one, and the old files are replaced only
+# when every one is written. It gives what the in-memory merge gives, byte for byte: the files are in paper-id order,
+# so merging two sorted sequences is the same as sorting them. A file not in that order, or not in the layout this
+# program writes, is merged in memory as before.
+
+class _NotStreamable(Exception):
+    """A file in an order or a layout this program does not write: it is merged in memory instead."""
+
+
+# Table rows read at a time when a save or the workbook goes through a table: a few megabytes.
+_CHUNK_ROWS = 20000
+
+
+def _encoding_of(path: str) -> str:
+    """The encoding `_decoded` picks for a file (UTF-8, a byte-order mark dropped; else Windows-1252; else Latin-1),
+    found by reading the file in pieces, so that its text is never held in memory."""
+    for encoding in ("utf-8", "cp1252"):
+        decoder = codecs.getincrementaldecoder(encoding)()
+        try:
+            with open(path, "rb") as f:
+                for piece in iter(lambda: f.read(1 << 20), b""):
+                    decoder.decode(piece)
+            decoder.decode(b"", final=True)
+        except UnicodeDecodeError:
+            continue
+        return "utf-8-sig" if encoding == "utf-8" else encoding
+    return "latin-1"
+
+
+def _first_line(path: str, encoding: str) -> str:
+    with open(path, encoding=encoding, newline="") as f:
+        return f.readline()
+
+
+def _table_chunks(path: str) -> Tuple[List[str], Callable[[], Iterator[pd.DataFrame]]]:
+    """A table as `read_table` reads it, in pieces of _CHUNK_ROWS rows: its column names, and a function giving the
+    pieces (a new reading on each call). Raises UnreadableTable, as read_table does."""
+    try:
+        encoding = _encoding_of(path)
+        first = _first_line(path, encoding)
+    except OSError as error:
+        raise UnreadableTable(f"{path} cannot be opened ({error}).") from error
+    if not first.strip():  # a blank first line: read whole, as read_table reads it
+        whole = read_table(path)
+        return list(whole.columns), lambda: iter([whole])
+    delimiter = _delimiter(first)
+
+    def pieces() -> Iterator[pd.DataFrame]:
+        try:
+            yield from pd.read_csv(path, encoding=encoding, sep=delimiter, dtype=str, keep_default_na=False,
+                                   chunksize=_CHUNK_ROWS)
+        except (pd.errors.ParserError, ValueError) as error:
+            raise _unreadable(path, error) from error
+
+    try:
+        columns = list(pd.read_csv(path, encoding=encoding, sep=delimiter, dtype=str, keep_default_na=False,
+                                   nrows=0).columns)
+    except (pd.errors.ParserError, ValueError) as error:
+        raise _unreadable(path, error) from error
+    return columns, pieces
+
+
+def _paper_key(paper: Dict[str, Any]) -> str:
+    """The order of the papers in database.json: the sort key of `_append`."""
+    return str(paper.get("paper_id") or paper.get("filename") or "")
+
+
+def _papers_of(path: str) -> Iterator[Dict[str, Any]]:
+    """The papers of a database.json this program wrote, one at a time, each as `_read_json` gives it. Any other
+    layout raises _NotStreamable (or ValueError), and the file is then read whole."""
+    with open(path, "r", encoding="utf-8") as f:
+        head, listed = f.readline(), f.readline()
+        if head != "{\n" or listed not in ('  "papers": [\n', '  "papers": []\n'):
+            raise _NotStreamable
+        if listed == '  "papers": []\n':
+            if f.read().strip() != "}":
+                raise _NotStreamable
+            return
+        block: Optional[List[str]] = None
+        closed = False
+        for line in f:
+            if block is None:
+                if line == "    {\n":  # a paper begins
+                    block = ["{\n"]
+                elif line == "  ]\n":  # the papers are over
+                    closed = True
+                    break
+                else:
+                    raise _NotStreamable
+            elif line.startswith("    }"):  # a paper ends: "    }" or "    },"
+                block.append("}\n")
+                yield _written_values(json.loads("".join(block)))
+                block = None
+            elif line.startswith("      "):  # a line of a paper, its four leading spaces taken off
+                block.append(line[4:])
+            else:
+                raise _NotStreamable
+        if block is not None or not closed or f.read().strip() != "}":
+            raise _NotStreamable
 
 
 def _write_atomically(path: str, write) -> None:
@@ -791,18 +906,20 @@ class StrictExporter:
     # ------------------------------------------------------------------
     # Export: CSV (one file per table), Excel (one sheet per table), JSON (nested per paper)
     # ------------------------------------------------------------------
-    def export(self, new_dataset: List[PaperData], excel: bool = True) -> None:
+    def export(self, new_dataset: List[PaperData], excel: bool = True, streaming: bool = True) -> None:
         """Adds `new_dataset` to the database files: its rows go after those already there, which
         are kept as they are. A paper written again (the same paper id) replaces its own earlier
         rows, so no paper is ever in a table twice. A long run calls this after every batch of
         papers with `excel=False` and builds the workbook once at the end (`export_excel`): merging
         each batch into the workbook would re-read all of it every time, and by 800 papers that
-        alone takes half a minute per batch."""
+        alone takes half a minute per batch. `streaming` (see `_append`) merges without holding
+        the database in memory; False merges it whole, as the program did before."""
         if not new_dataset:
             return
         frames = {name: self._strict_none(pd.DataFrame(rows, columns=COLUMNS[name]))
                   for name, rows in self._build_rows(new_dataset, self.domain).items()}
-        self._append(frames, [self._paper_to_nested_dict(p) for p in new_dataset], {p.pid for p in new_dataset})
+        self._append(frames, [self._paper_to_nested_dict(p) for p in new_dataset], {p.pid for p in new_dataset},
+                     streaming=streaming)
         if excel:
             self.export_excel()
 
@@ -824,27 +941,169 @@ class StrictExporter:
         self._append(frames, records, set())
         return len(brought)
 
-    def _append(self, frames: Dict[str, pd.DataFrame], records: List[Dict[str, Any]], replaced: Set[str]) -> None:
-        """Every table and the JSON are read before anything is written: a file that cannot be read
-        stops it all (UnreadableTable) and every file stays as it was. papers.csv is written last,
-        so a paper counts as done only once all of its rows are in."""
+    def _append(self, frames: Dict[str, pd.DataFrame], records: List[Dict[str, Any]], replaced: Set[str],
+                streaming: bool = True) -> None:
+        """Adds the papers `records` and their rows in `frames` to the database, taking out the papers `replaced`.
+
+        Each file is merged into a part file of its own first, and the old files are replaced only once every one of
+        them is written: a file that cannot be read stops it all (UnreadableTable), and every file stays as it was.
+        database.json goes first and papers.csv last, so a paper counts as done only once all of its rows are in.
+        `streaming` merges a paper or a row at a time, so that a save holds its batch and not the database; False
+        merges in memory. A file the streamed merge does not take is merged in memory too."""
         self.add_titles(self.output_dir)  # the rows already there get their title too
-        merged = {name: self._merge(os.path.join(self.output_dir, f"{name}.csv"), frame, replaced)
-                  for name, frame in frames.items()}
+        replaced = set(replaced)
         json_path = os.path.join(self.output_dir, "database.json")
-        papers = [p for p in self._read_json(json_path) if (p.get("paper_id") or p.get("filename")) not in replaced]
-        # In paper order, whatever order the workers finished the papers in: the same papers give the same files,
-        # byte for byte (the checksums of a release). A paper's own rows keep their order.
-        papers = sorted(papers + records, key=lambda p: str(p.get("paper_id") or p.get("filename") or ""))
-        _write_atomically(json_path, lambda part: self._dump_json(part, papers))
-        for name in sorted(merged, key=lambda name: name == "papers"):
-            frame = merged[name]
-            if "paper_id" in frame.columns:
-                frame = frame.sort_values("paper_id", kind="mergesort", key=lambda ids: ids.astype(str)).reset_index(drop=True)
-            _write_atomically(os.path.join(self.output_dir, f"{name}.csv"),
-                              lambda part, frame=frame: frame.to_csv(part, index=False, encoding="utf-8-sig"))
+        parts: List[Tuple[str, str]] = []  # (part file, the file it replaces)
+        try:
+            parts.append((json_path + ".part", json_path))
+            self._json_part(json_path, records, replaced, parts[-1][0], streaming)
+            for name in sorted(frames, key=lambda name: name == "papers"):  # papers.csv last
+                path = os.path.join(self.output_dir, f"{name}.csv")
+                parts.append((path + ".part", path))
+                self._table_part(path, frames[name], replaced, parts[-1][0], streaming)
+        except BaseException:
+            for part, _ in parts:
+                if os.path.exists(part):
+                    os.remove(part)
+            raise
+        for part, path in parts:
+            os.replace(part, path)
         from .schema import write_csv  # what every column holds, next to the tables (schema imports this module)
         write_csv(self.output_dir)
+
+    def _json_part(self, path: str, records: List[Dict[str, Any]], replaced: Set[str], part: str,
+                   streaming: bool) -> None:
+        """database.json with the papers added, written to `part`."""
+        if streaming:
+            try:
+                self._stream_json(path, records, replaced, part)
+                return
+            except (_NotStreamable, OSError, ValueError):
+                pass  # read whole below, as it always was
+        papers = [p for p in self._read_json(path) if (p.get("paper_id") or p.get("filename")) not in replaced]
+        # In paper order, whatever order the workers finished the papers in: the same papers give the same files,
+        # byte for byte (the checksums of a release). A paper's own rows keep their order.
+        self._dump_json(part, sorted(papers + records, key=_paper_key))
+
+    def _table_part(self, path: str, frame: pd.DataFrame, replaced: Set[str], part: str, streaming: bool) -> None:
+        """The table with the rows of `frame` added, written to `part`."""
+        if streaming:
+            try:
+                self._stream_table(path, frame, replaced, part)
+                return
+            except (_NotStreamable, OSError, ValueError):
+                pass  # read whole below, as it always was
+        merged = self._merge(path, frame, replaced)
+        if "paper_id" in merged.columns:
+            merged = merged.sort_values("paper_id", kind="mergesort", key=lambda ids: ids.astype(str))
+        merged.to_csv(part, index=False, encoding="utf-8-sig")
+
+    @staticmethod
+    def _stored_form(old: pd.DataFrame, path: str, replaced: Set[str]) -> pd.DataFrame:
+        """The rows of a table on disk as the database keeps them: the papers written again taken out, every raw
+        value as the paper writes it, and the equations of an earlier version as this one writes them."""
+        if replaced and "paper_id" in old.columns:
+            old = old[~old["paper_id"].isin(replaced)]
+        if "raw_value" in old.columns:  # rows of earlier versions: "('1.65', 'eV')" -> "1.65 eV"
+            old = old.assign(raw_value=old["raw_value"].map(as_written))
+        if os.path.basename(path) == "equations.csv" and "equation_basis" not in old.columns:
+            old = _equation_rows(old)
+        return old
+
+    @classmethod
+    def _stream_json(cls, path: str, records: List[Dict[str, Any]], replaced: Set[str], part: str) -> None:
+        """database.json as `_read_json`, the filter and `_dump_json` give it, written one paper at a time: the papers
+        of the file in turn, merged with the new ones (both sorted by paper id), in the same bytes as json.dump."""
+        new = sorted(records, key=_paper_key)
+        new_keys = [_paper_key(p) for p in new]
+        stored = _papers_of(path) if os.path.exists(path) and os.path.getsize(path) > 0 else iter(())
+        next_new, last, count = 0, None, 0
+        with open(part, "w", encoding="utf-8") as out:
+            out.write('{\n  "papers": [')
+
+            def put(paper: Dict[str, Any]) -> None:
+                nonlocal count
+                out.write(("\n    " if count == 0 else ",\n    ")
+                          + json.dumps(paper, indent=2, ensure_ascii=False).replace("\n", "\n    "))
+                count += 1
+
+            for paper in stored:
+                if (paper.get("paper_id") or paper.get("filename")) in replaced:
+                    continue
+                key = _paper_key(paper)
+                if last is not None and key < last:
+                    raise _NotStreamable  # not in paper order: read whole
+                last = key
+                while next_new < len(new) and new_keys[next_new] < key:  # new papers before this one
+                    put(new[next_new])
+                    next_new += 1
+                put(paper)
+            for paper in new[next_new:]:
+                put(paper)
+            out.write("\n  ]\n}" if count else "]\n}")
+
+    @classmethod
+    def _stream_table(cls, path: str, new_df: pd.DataFrame, replaced: Set[str], part: str) -> None:
+        """A table as `_merge` gives it, sorted by paper id as `_append` sorts it, written to `part` a row at a time.
+        A table this program wrote is sorted by paper id already; the new rows are sorted the same way, and the two are
+        merged: where a paper has rows on disk and new ones, the rows on disk come first, as in a stable sort."""
+        stored: List[str] = []
+        encoding = delimiter = None
+        if os.path.exists(path) and os.path.getsize(path) > 0:
+            encoding = _encoding_of(path)
+            first = _first_line(path, encoding)
+            if not first.strip():
+                raise _NotStreamable
+            delimiter = _delimiter(first)
+            names = list(pd.read_csv(path, encoding=encoding, sep=delimiter, dtype=str, keep_default_na=False,
+                                     nrows=0).columns)
+            if not names:
+                raise _NotStreamable
+            stored = list(cls._stored_form(pd.DataFrame(columns=names, dtype=object), path, replaced).columns)
+        only_old = [column for column in stored if column not in new_df.columns]
+        target = [*new_df.columns, *only_old]  # the columns of `_merge`: the new ones first, then those only the table has
+        new_rows = new_df.copy()
+        for column in only_old:
+            new_rows[column] = ADDED_BY_HAND
+        new_rows = cls._strict_none(new_rows[target])
+        has_key = "paper_id" in target
+        if has_key:
+            new_rows = new_rows.sort_values("paper_id", kind="mergesort", key=lambda ids: ids.astype(str))
+        new_values = new_rows.values.tolist()
+        new_keys = new_rows["paper_id"].astype(str).tolist() if has_key else []
+        with open(part, "w", encoding="utf-8-sig", newline="") as out:
+            writer = csv.writer(out, lineterminator=os.linesep)  # the line ends pandas writes
+            writer.writerow(target)
+            if encoding is None:  # no table yet: the new rows alone
+                writer.writerows(new_values)
+                return
+            # Closed however the merge ends: a table left open could not be replaced on Windows.
+            with pd.read_csv(path, encoding=encoding, sep=delimiter, dtype=str, keep_default_na=False,
+                             chunksize=_CHUNK_ROWS) as chunks:
+                cls._merge_rows(chunks, path, replaced, target, has_key, new_values, new_keys, writer)
+
+    @classmethod
+    def _merge_rows(cls, chunks: Iterable[pd.DataFrame], path: str, replaced: Set[str], target: List[str],
+                    has_key: bool, new_values: List[list], new_keys: List[str], writer: Any) -> None:
+        """The rows of the table on disk (`chunks`) and the new rows, written merged by paper id (see _stream_table)."""
+        next_new, last = 0, None
+        for chunk in chunks:
+            chunk = cls._stored_form(chunk, path, replaced).copy()
+            for column in target:
+                if column not in chunk.columns:
+                    chunk[column] = NOT_RECORDED
+            chunk = cls._strict_none(chunk[target])
+            keys = chunk["paper_id"].astype(str).tolist() if has_key else []
+            for index, row in enumerate(chunk.values.tolist()):
+                if has_key:
+                    if last is not None and keys[index] < last:
+                        raise _NotStreamable  # not in paper order: read whole
+                    last = keys[index]
+                    while next_new < len(new_values) and new_keys[next_new] < last:  # new rows before this one
+                        writer.writerow(new_values[next_new])
+                        next_new += 1
+                writer.writerow(row)
+        writer.writerows(new_values[next_new:])
 
     @staticmethod
     def _read_json(path: str) -> List[Dict[str, Any]]:
@@ -866,28 +1125,65 @@ class StrictExporter:
             json.dump({"papers": papers}, f, indent=2, ensure_ascii=False)
 
     def export_excel(self) -> None:
-        """Builds the workbook from the CSV files, which hold the merged database."""
+        """Builds the workbook from the CSV files, which hold the merged database. It is written a sheet at a time and
+        a row at a time: a workbook held in memory as a whole takes several gigabytes for 30,000 papers. Written beside
+        the old one and then taking its place, as the other files are."""
+        from openpyxl import Workbook
         path = os.path.join(self.output_dir, "database.xlsx")
-        with pd.ExcelWriter(path, engine="openpyxl") as writer:
+        part = path + ".part"
+        book = Workbook(write_only=True)
+        try:
             for name in TABLE_NAMES:
                 file = os.path.join(self.output_dir, f"{name}.csv")
                 if not os.path.exists(file):
                     continue
-                try:
-                    table = read_table(file)  # as written: pandas would read some texts ("NA", "null") as an empty cell
+                try:  # as written: pandas would read some texts ("NA", "null") as an empty cell
+                    columns, pieces = _table_chunks(file)
+                    for _ in pieces():  # read through once before the sheet is started: a table that cannot be read has none
+                        pass
                 except UnreadableTable as error:
                     logging.warning(f"The workbook has no {name} sheet: {error}")
                     continue
-                table = self._for_workbook(self._strict_none(table))
-                too_long = table.apply(lambda col: col.map(lambda v: isinstance(v, str) and len(v) > _EXCEL_CELL_LIMIT))
-                if too_long.values.any():
-                    logging.info(f"{int(too_long.values.sum())} cell(s) of the {name} sheet hold more text than a "
-                                 f"workbook cell can and are cut short there; {name}.csv has them in full.")
-                    table = table.apply(lambda col: col.map(
-                        lambda v: v[:_EXCEL_CELL_LIMIT - 1] + "…" if isinstance(v, str) and len(v) > _EXCEL_CELL_LIMIT else v))
-                table.to_excel(writer, sheet_name=name[:31], index=False)
+                self._write_sheet(book.create_sheet(name[:31]), name,
+                                  [_ILLEGAL_XML_CHARS.sub("", c) for c in columns],
+                                  lambda pieces=pieces: (self._for_workbook(self._strict_none(p)) for p in pieces()))
             from .schema import rows
-            self._for_workbook(pd.DataFrame(rows())).to_excel(writer, sheet_name="data_dictionary", index=False)
+            dictionary = self._for_workbook(pd.DataFrame(rows()))
+            self._write_sheet(book.create_sheet("data_dictionary"), "data_dictionary", list(dictionary.columns),
+                              lambda: iter([dictionary]))
+            book.save(part)
+        except BaseException:
+            if os.path.exists(part):
+                os.remove(part)
+            raise
+        os.replace(part, path)
+
+    @staticmethod
+    def _write_sheet(sheet, name: str, columns: List[str], pieces: Callable[[], Iterable[pd.DataFrame]]) -> None:
+        """One sheet: the column names in bold, then the rows of `pieces`, each cell cut short where a cell of a
+        workbook cannot hold it. `name` is the table's, for the log."""
+        from openpyxl.cell import WriteOnlyCell
+        from openpyxl.styles import Font
+        if columns:
+            heads = []
+            for title in columns:
+                cell = WriteOnlyCell(sheet, value=title)
+                cell.font = Font(bold=True)
+                heads.append(cell)
+            sheet.append(heads)
+        cut = 0
+        for frame in pieces():
+            for row in frame.values.tolist():
+                cells = []
+                for value in row:
+                    if isinstance(value, str) and len(value) > _EXCEL_CELL_LIMIT:
+                        value = value[:_EXCEL_CELL_LIMIT - 1] + "…"
+                        cut += 1
+                    cells.append(value)
+                sheet.append(cells)
+        if cut:
+            logging.info(f"{cut} cell(s) of the {name} sheet hold more text than a workbook cell can and are cut short "
+                         f"there; {name}.csv has them in full.")
 
     # ------------------------------------------------------------------
     # Helpers
@@ -903,13 +1199,7 @@ class StrictExporter:
         old = read_table(path)
         if not len(old.columns):
             return new_df
-        replaced = set(replaced)
-        if replaced and "paper_id" in old.columns:
-            old = old[~old["paper_id"].isin(replaced)]
-        if "raw_value" in old.columns:  # rows of earlier versions: "('1.65', 'eV')" -> "1.65 eV"
-            old = old.assign(raw_value=old["raw_value"].map(as_written))
-        if os.path.basename(path) == "equations.csv" and "equation_basis" not in old.columns:
-            old = _equation_rows(old)
+        old = cls._stored_form(old, path, set(replaced))
         new_df = new_df.copy()
         for column in new_df.columns:
             if column not in old.columns:

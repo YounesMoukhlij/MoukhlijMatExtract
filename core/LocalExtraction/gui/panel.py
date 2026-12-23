@@ -8,7 +8,7 @@ import threading
 import time
 import tkinter as tk
 from tkinter import messagebox, ttk
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, Optional
 
 from .progress import Tracker, details_button, show_fraction, show_stop_note, stop_note, style_running
 from .progress_text import Pace
@@ -21,7 +21,7 @@ from .outcomes import extraction_outcome, snapshot
 from .delete_pdfs import BUTTON_TEXT as DELETE_TEXT, offer_deletion
 from .result_card import ResultCard
 from .results import EnergiesView, pending_pdfs
-from .summary import final_summary, summarize_paper
+from .summary import Tally, final_summary, summarize_paper
 from . import theme
 from .widgets import LogPane, Pausable, Stopped, WrapLabel, open_path
 
@@ -48,7 +48,7 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         self.stop_event = RunControl()  # Stop, and Pause / Resume
         self._thread: Optional[threading.Thread] = None
         self._working = False  # the extraction is under way (set when it starts, cleared by it when it ends)
-        self._papers: List[PaperData] = []
+        self._papers = Tally()  # the papers of the run, counted for its summary (not kept: they are in the database)
         self._done = self._total = 0
         self._pace = Pace()  # the time left of the step under way (made again as each step starts)
 
@@ -122,7 +122,7 @@ class LocalPanel(Pausable, ttk.LabelFrame):
             return
         if not self.app.ready_to_extract(output, new_pdfs=pending_pdfs(folder, output)):
             return
-        self._total, self._done, self._papers = pending_pdfs(folder, output), 0, []
+        self._total, self._done, self._papers = pending_pdfs(folder, output), 0, Tally()
         self._failed, self._started, self._before = 0, time.time(), snapshot(output)
         self.card.hide()
         self.stop_event.clear()
@@ -200,7 +200,7 @@ class LocalPanel(Pausable, ttk.LabelFrame):
 
     def _outputs_deleted(self, deleted: bool) -> None:
         if deleted:
-            self._papers = []
+            self._papers = Tally()
             self.activity.write("--- Outputs deleted: the database is empty; the next extraction reads every PDF.")
             self.app.database_changed()
 
