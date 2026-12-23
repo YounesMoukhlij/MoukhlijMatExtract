@@ -11,7 +11,8 @@ one by one, against the page of the PDF they were read from.
 
 Which values: every one, the clean set (the paper's own, measured, unflagged, …), or the materials with both a clean
 activation energy and a clean conductivity in one paper, or those far from what the other papers report for the same
-material (LocalExtraction.compare; "Compare papers…" shows them side by side); of every crystal family or of one (3 · Classification).
+material (LocalExtraction.compare; "Compare papers…" shows them side by side), or those behind the best-ranked materials
+(LocalExtraction.candidates), in the order of the ranking; of every crystal family or of one (3 · Classification).
 Among every value, the most worth checking come first: those the Arrhenius cross-check disputes, those the extraction
 flagged (needs_check), then the best ones — those that would lead a ranking. The two other sets go paper by paper.
 Keys: c correct, w wrong, e correct it, u undo, arrows to move. The checks are kept in
@@ -32,7 +33,7 @@ from tkinter import messagebox, ttk
 from typing import Callable, Dict, Optional, Sequence
 from urllib.parse import quote
 
-from .. import database, digitize
+from .. import candidates, database, digitize
 from ..arrhenius import INCONSISTENT, NOT_CHECKABLE, cross_check
 from ..compare import Comparison, Place
 from ..verification import (CORRECT, CORRECTED, ELECTRONIC, ENERGY, IONIC, PROPERTIES, WRONG, Property, Verifications,
@@ -42,11 +43,14 @@ from .widgets import Table, WrapLabel, open_path
 
 EVERY, CLEAN, PAIRS = "every value", "the clean set", "Ea and σ of one material"
 FAR = "far from other papers"
+TOP = "behind the top candidates"
+EVERY_RANKING = "every ion and component"
 EVERY_FAMILY = "every family"
 SHOW = ("To check", "Not checked", "Checked", "Marked wrong", "All")
 _COLUMNS = (("mark", "", 26), ("material", "material", 170), ("value", "value", 74), ("temperature", "temperature", 126), ("kind", "kind", 100),
             ("component", "component", 92), ("origin", "origin", 92), ("attribution", "result of", 76),
-            ("page", "page", 44), ("check", "checked", 80), ("arrhenius", "Arrhenius", 96), ("title", "article", 240))
+            ("page", "page", 44), ("check", "checked", 80), ("arrhenius", "Arrhenius", 96), ("title", "article", 240),
+            ("rank", "rank", 44))  # shown first, for the top candidates only
 _MARK = {CORRECT: "✓", CORRECTED: "✎", WRONG: "✗"}
 _WRONG, _CHECKED, _DISPUTED, _FAR = "#b3261e", "#1a7f37", "#d97706", "#a05bd6"  # the colours of the list's rows
 _LEGEND_FROM = 300  # the tab's height (px) from which the legend of the colours is shown
@@ -84,6 +88,11 @@ class VerifyView(ttk.Frame):
         self._reading: object = None  # the reading under way: an older one, ended, is not shown
         self._loaded = threading.Event()
         self.comparison: Optional[Comparison] = None  # each value among the other papers' values
+        self.candidates: Optional[candidates.Candidates] = None  # the ranking, once the top candidates are asked for
+        self._behind: dict = {}     # the values behind the materials chosen → (their ranking, their material)
+        self._ranking: object = None  # the ranking under way: an older one, ended, is not shown
+        self._ranked_with = ""      # the checks it was made with
+        self._ranking_problem = ""
         self._comparer = None  # the comparison window, when it is open
         self._digitizer = None  # the plot digitizer, when it is open
         colours = theme.palette(self)
@@ -98,7 +107,7 @@ class VerifyView(ttk.Frame):
         self.boxes: Dict[str, ttk.Combobox] = {}
         for column, (name, label, var, values, width, action) in enumerate((
                 ("property", "Check", self.property_var, [p.label for p in PROPERTIES], 19, self.show),
-                ("set", "Values", self.set_var, (EVERY, FAR, CLEAN, PAIRS), 20, self.fill),
+                ("set", "Values", self.set_var, (EVERY, TOP, FAR, CLEAN, PAIRS), 20, self.fill),
                 ("family", "Family", self.family_var, (EVERY_FAMILY,), 12, self.fill),
                 ("show", "Show", self.show_var, SHOW, 11, self.fill))):
             ttk.Label(which, text=label).grid(row=0, column=2 * column, padx=(0 if column == 0 else 8, 4))
@@ -118,7 +127,23 @@ class VerifyView(ttk.Frame):
         search.bind("<KeyRelease>", lambda event: self.fill())
         self.progress = tk.StringVar(value="")
         # On its own line, across the tab: beside the filters it wrapped into a column that pushed the list out.
-        WrapLabel(self, textvariable=self.progress, foreground=colours["muted"]).pack(fill="x", pady=(0, 2))
+        self._progress_line = WrapLabel(self, textvariable=self.progress, foreground=colours["muted"])
+        self._progress_line.pack(fill="x", pady=(0, 2))
+        # Which ranking, and how many of its materials: only for the top candidates (_top_line).
+        self.top_line = ttk.Frame(self)
+        self.ranking_var, self.first_var = tk.StringVar(), tk.StringVar(value="20")
+        ttk.Label(self.top_line, text="Ranking").pack(side="left", padx=(0, 4))
+        self.ranking_box = ttk.Combobox(self.top_line, textvariable=self.ranking_var, state="readonly", width=30)
+        self.ranking_box.pack(side="left")
+        ttk.Label(self.top_line, text="First").pack(side="left", padx=(8, 4))
+        first = ttk.Combobox(self.top_line, textvariable=self.first_var, values=("10", "20", "50", "100"),
+                             state="readonly", width=4)
+        first.pack(side="left")
+        ttk.Label(self.top_line, text="materials").pack(side="left", padx=(4, 0))
+        for box in (self.ranking_box, first):
+            box.bind("<<ComboboxSelected>>", lambda event: self.fill())
+        self.rank_button = ttk.Button(self.top_line, text="Rank again", command=self.rank_again)
+        self.rank_button.pack(side="left", padx=(8, 0))
         # What the colours of the list say: one line across the tab, not lines under the list (which needs the room).
         legend = self._legend_line = ttk.Frame(self)
         legend.pack(fill="x", pady=(0, 4))
@@ -250,6 +275,7 @@ class VerifyView(ttk.Frame):
         prop = next(p for p in PROPERTIES if p.label == self.property_var.get())
         token = self._reading = object()
         self._loaded.clear()
+        self.candidates, self._ranking, self._behind = None, None, {}  # ranked again, once read, when it is asked for
         self._buttons(False)  # no verdict on a value of the list that is being replaced
         self.refresh.configure(state="disabled")
         self.progress.set(f"Reading the {prop.label.lower()} of {folder} …")
@@ -325,7 +351,11 @@ class VerifyView(ttk.Frame):
         self.prop, self.rows, self._pairs = prop, read["rows"], read["pairs"]
         self.store, self._followed, self.checks = read["store"], read["followed"], read["checks"]
         self.comparison = read["comparison"]
-        self.boxes["set"].configure(values=(EVERY, FAR, CLEAN, PAIRS) if prop in (ENERGY, IONIC) else (EVERY, FAR, CLEAN))
+        self.boxes["set"].configure(values=
+            (EVERY, TOP, FAR, CLEAN, PAIRS) if prop is ENERGY else (EVERY, FAR, CLEAN, PAIRS) if prop is IONIC
+            else (EVERY, FAR, CLEAN))
+        if prop is not ENERGY and self.set_var.get() == TOP:  # the ranking reads the checks of activation energies only
+            self.set_var.set(EVERY)
         if prop not in (ENERGY, IONIC) and self.set_var.get() == PAIRS:
             self.set_var.set(CLEAN)
         self._alike = Counter(self._place(row) for row in self.rows.values())
@@ -333,8 +363,6 @@ class VerifyView(ttk.Frame):
         self.boxes["family"].configure(values=(EVERY_FAMILY, *(name for name, _ in families.most_common())))
         if self.family_var.get() not in families:
             self.family_var.set(EVERY_FAMILY)
-        self.table.tree.configure(displaycolumns=[c for c in self.table.columns
-                                                  if prop is ENERGY or c not in ("kind", "arrhenius")])
         self.table.tree.heading("value", text=f"{prop.short} ({prop.unit})")
         self.legend_disputed.configure(text=self._disputed_text(prop))
         self.fill()
@@ -370,7 +398,10 @@ class VerifyView(ttk.Frame):
     def _in_scope(self, row: Dict[str, str]) -> bool:
         """Of the set, the family and the words chosen, checked or not."""
         which, family, text = self.set_var.get(), self.family_var.get(), self.search_var.get().strip().lower()
-        if which == FAR:
+        if which == TOP:
+            if row_id(row, self.prop) not in self._behind:
+                return False
+        elif which == FAR:
             if self.comparison is None or not self.comparison.far(row_id(row, self.prop)):
                 return False
         elif which != EVERY and not is_clean(row, self.prop) or which == PAIRS and pair(row) not in self._pairs:
@@ -383,10 +414,83 @@ class VerifyView(ttk.Frame):
         wanted, state = self.show_var.get(), self._state(key)
         return {SHOW[0]: not state, SHOW[1]: not state, SHOW[2]: bool(state), SHOW[3]: state == WRONG}.get(wanted, True)
 
+    def _top_line(self) -> None:
+        """The line and the column of the top candidates, there only while they are chosen; ranks the first time."""
+        top = self.set_var.get() == TOP
+        if top and not self.top_line.winfo_manager():
+            self.top_line.pack(fill="x", pady=(0, 4), after=self._progress_line)
+        elif not top and self.top_line.winfo_manager():
+            self.top_line.pack_forget()
+        shown = [c for c in self.table.columns if c != "rank" and (self.prop is ENERGY or c not in ("kind", "arrhenius"))]
+        if top:
+            shown.insert(1, "rank")
+        if tuple(self.table.tree.cget("displaycolumns")) != tuple(shown):
+            self.table.tree.configure(displaycolumns=shown)
+        if top and self.candidates is None and self._ranking is None and self.rows:
+            self.rank_again()
+        self._behind = self.candidates.behind(self.ranking_var.get(), int(self.first_var.get())) \
+            if top and self.candidates is not None else {}
+
+    def rank_again(self) -> None:
+        """Ranks the materials with the checks made so far, on a thread of its own; the list follows."""
+        if self.store is None or not self.rows:
+            return
+        folder, token, checks = self.folder(), object(), self.store.digest()
+        self._ranking, self._ranking_problem = token, ""
+        self.rank_button.configure(state="disabled")
+        ranked: list = []
+
+        def run() -> None:
+            try:
+                ranked.append(candidates.rank(folder, self._home))
+            except Exception as error:  # pylint: disable=broad-except  # said in the tab, not lost on a thread
+                ranked.append(error)
+
+        def when_ranked() -> None:
+            if token is not self._ranking:
+                return
+            try:
+                if not self.winfo_exists():
+                    return
+            except tk.TclError:
+                return
+            if not ranked:
+                self.after(50, when_ranked)
+                return
+            self.rank_button.configure(state="normal")
+            self._ranked_with = checks
+            if isinstance(ranked[0], Exception):
+                self._ranking_problem, self.candidates = str(ranked[0]), candidates.Candidates()
+            else:
+                self.candidates = ranked[0]
+            self._ranking = None
+            names = tuple(self.candidates.rankings)
+            self.ranking_box.configure(values=(*names, EVERY_RANKING))
+            if self.ranking_var.get() not in (*names, EVERY_RANKING):
+                self.ranking_var.set(self.candidates.main())
+            self.fill()
+        thread = threading.Thread(target=run, name="verify-ranking", daemon=True)
+        thread.start()
+        busy.during(self, thread.is_alive, "Ranking the materials")
+        self._tell()
+        self.after(50, when_ranked)
+
+    def wait_ranked(self, timeout: float = 30.0) -> bool:
+        """Turns the window's loop until the ranking is made and shown (for the tests)."""
+        end = time.monotonic() + timeout
+        while self._ranking is not None and time.monotonic() < end:
+            self.update()
+            time.sleep(0.01)
+        return self._ranking is None
+
     def fill(self) -> None:
+        self._top_line()
         self._scope = [key for key, row in self.rows.items() if self._in_scope(row)]
         chosen = [key for key in self._scope if self._shown(key)]
-        if self.set_var.get() == FAR:  # the furthest first
+        if self.set_var.get() == TOP:  # the best-ranked material first
+            order = {value: number for number, value in enumerate(self._behind)}
+            chosen.sort(key=order.__getitem__)
+        elif self.set_var.get() == FAR:  # the furthest first
             chosen.sort(key=lambda key: -abs(self.comparison.place(key).distance))
         elif self.set_var.get() != EVERY:  # paper by paper: each PDF is opened once
             chosen.sort(key=lambda key: (self.rows[key].get("paper_id", ""), _number(self.rows[key].get("page")),
@@ -413,6 +517,13 @@ class VerifyView(ttk.Frame):
         if not self.rows:
             self.progress.set(f"No {self.prop.label.lower()} in {self.folder()} yet.")
             return
+        top = self.set_var.get() == TOP
+        if top and self._ranking is not None and self.candidates is None:
+            self.progress.set("Ranking the materials, with your checks …")
+            return
+        if top and self._ranking_problem:
+            self.progress.set(f"The materials could not be ranked: {self._ranking_problem}")
+            return
         counts = Counter(self._state(key) for key in self._scope)
         total = len(self._scope)
         done = total - counts[""]
@@ -423,6 +534,12 @@ class VerifyView(ttk.Frame):
         if self._followed:
             said += (f" · {self._followed} earlier check{'s' if self._followed != 1 else ''} brought up to date with the "
                      "new extraction")
+        if top and self.candidates is not None:
+            said += f" · ranked with {self.candidates.settings}"
+            if self._ranking is not None:
+                said += " · ranking again …"
+            elif self.store.digest() != self._ranked_with:
+                said = "Your checks changed the ranking: “Rank again” brings it up to date. " + said
         if self.prop is not ENERGY:
             said += " · kept, but not yet read by the ranking and the ML datasets (activation energies only)"
         self.progress.set(said)
@@ -436,7 +553,8 @@ class VerifyView(ttk.Frame):
         flag = "!" if str(row.get("needs_check", "")).lower().startswith("yes") else ""
         return (key, [_MARK.get(state, flag), row.get("material_formula", ""), row.get(self.prop.column, ""),
                       row.get("temperature", ""), row.get("energy_kind", ""), row.get("transport_component", ""), row.get("data_origin", ""),
-                      row.get("attribution", ""), row.get("page", ""), state or "–", arrhenius, row.get("title", "")],
+                      row.get("attribution", ""), row.get("page", ""), state or "–", arrhenius, row.get("title", ""),
+                      self._behind[key][1].rank if key in self._behind else ""],
                 tags)
 
     def current(self) -> Optional[str]:
@@ -470,6 +588,11 @@ class VerifyView(ttk.Frame):
         said += [row.get("data_origin", ""), row.get("attribution", ""), row.get("family", ""),
                  f"confidence {row['confidence']}" if row.get("confidence") else ""]
         self.details.insert("end", " · ".join(filter(None, said)) + "\n", "muted")
+        if key in self._behind:
+            ranking, material = self._behind[key]
+            count = len(material.values)
+            self.details.insert("end", f"Rank {material.rank} of {ranking}: {material.energy_eV:.3g} eV, from {count} "
+                                       f"value{'s' if count != 1 else ''}\n", "muted")
         if row.get("raw_value"):
             self.details.insert("end", f"printed as {row['raw_value']}\n", "muted")
         if str(row.get("needs_check", "")).lower().startswith("yes"):

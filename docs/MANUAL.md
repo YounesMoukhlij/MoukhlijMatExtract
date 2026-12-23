@@ -381,6 +381,11 @@ removes one.
   - *every value*: the most worth checking first — those the Arrhenius cross-check disputes, those the extraction
     flagged, then the best ones (those that would lead a ranking). Those far from the other papers come right after the
     disputed ones, in purple;
+  - *behind the top candidates* (activation energies): the values the best-ranked materials rest on, in the order of
+    the ranking. Choose the **Ranking** (one for each ion and transport component) and how many of its **first**
+    materials. The database is ranked by the settings of your last saved ranking of it, else by the defaults. A value
+    marked wrong or corrected can change the ranking: **Rank again** brings the list up to date. Check, rank again,
+    and go on until nothing is left to check;
   - *far from other papers*: only those, the furthest first;
   - *the clean set*: the paper's own values, measured, not flagged by the extraction; Arrhenius activation energies,
     and the other properties near room temperature (288–308 K). Paper by paper;
