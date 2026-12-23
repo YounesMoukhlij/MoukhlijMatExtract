@@ -31,7 +31,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from .. import filestatus
 from ..tracking import DOWNLOAD, DOWNLOADS, EXTRACTION, EXTRACTIONS, RUNS, TIMELINE, Snapshot, Source, signature
-from . import design, layout, theme
+from . import busy, design, layout, theme
 from .widgets import Table, open_path
 
 BUTTON_TEXT = "🕘 Tracking…"
@@ -295,7 +295,10 @@ class TrackingWindow(tk.Toplevel):
                 self._result = ("ok", read())
             except Exception as error:  # a record that cannot be read: said, the window stays
                 self._result = ("error", error)
-        threading.Thread(target=run, daemon=True, name="tracking-read").start()
+        thread = threading.Thread(target=run, daemon=True, name="tracking-read")
+        thread.start()
+        if force:  # asked by the person, not by the window itself
+            busy.during(self, thread.is_alive, "Reading the records")
         self.after(_POLL_MS, self._poll)
 
     def _poll(self) -> None:

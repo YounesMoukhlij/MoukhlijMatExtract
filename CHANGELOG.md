@@ -29,6 +29,10 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **A small “Working …” window with a turning wheel** whenever a click keeps the program busy for more than 0.4 s, in
+  every window: it names the button pressed and, after 3 s, says for how long. It is drawn by a small process of its own
+  (`gui/busy_window.py`), so it turns even while the window is frozen; it takes no focus and has no icon in the Dock. It
+  is not shown for a question or a dialog that waits for an answer, nor while another program is in front.
 - **Verify tab: conductivities and diffusion coefficients**, checked like the activation energies, each property in a file
   of its own. The ranking and the ML datasets still read the checks of the activation energies only.
   - The temperature and the mobile ion can be corrected (`450 °C` is written as the database does, `723.1 K`).

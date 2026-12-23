@@ -22,6 +22,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
+from . import busy
 from .widgets import WrapLabel, open_path
 
 PAGE_SIZES = (100, 500, 1000, 5000)
@@ -365,7 +366,9 @@ class CsvBrowser(tk.Toplevel):
                     inbox.put((job, "loaded", data))
             except Exception as error:  # the window must survive a file it cannot read
                 inbox.put((job, "failed", f"{type(error).__name__}: {error}"))
-        threading.Thread(target=work, daemon=True).start()
+        thread = threading.Thread(target=work, daemon=True)
+        thread.start()
+        busy.during(self, thread.is_alive, f"Reading {path.name}")
 
     def _next_job(self) -> int:
         self._latest[0] += 1
@@ -497,7 +500,9 @@ class CsvBrowser(tk.Toplevel):
                 inbox.put((job, "rows", compute()))
             except Exception as error:
                 inbox.put((job, "failed", f"{type(error).__name__}: {error}"))
-        threading.Thread(target=work, daemon=True).start()
+        thread = threading.Thread(target=work, daemon=True)
+        thread.start()
+        busy.during(self, thread.is_alive, what.rstrip(" …"))
 
     def _search(self) -> None:
         if self._data is None:
