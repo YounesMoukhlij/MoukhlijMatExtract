@@ -541,12 +541,14 @@ class JobDialog(Dialog):
     def _save(self, path: str) -> None:
         try:
             job = self._read()
-            # The selection criterion is not on this form: it is set in “Webscraping settings…”, maybe while this
-            # form was open, so the file's value is kept.
+            # The selection criterion and the publisher's XML are not on this form: they are set in “Webscraping
+            # settings…”, maybe while this form was open, so the file's values are kept.
             if os.path.exists(path):
                 try:
-                    on_disk = load_job(path).screen.relevance_score
-                    job = dataclasses.replace(job, screen=dataclasses.replace(job.screen, relevance_score=on_disk))
+                    on_disk = load_job(path)
+                    job = dataclasses.replace(
+                        job, screen=dataclasses.replace(job.screen, relevance_score=on_disk.screen.relevance_score),
+                        fetch=dataclasses.replace(job.fetch, xml=on_disk.fetch.xml, xml_database=on_disk.fetch.xml_database))
                 except (OSError, ValueError):
                     pass
             text = dump_job(job, self._layouts(), self.notes)

@@ -33,13 +33,18 @@ _COLUMNS = (
 
 
 def pending_pdfs(folder: str, output_dir: str) -> int:
-    """How many PDFs of a folder the database does not have yet (what an extraction will read)."""
+    """How many papers of a folder an extraction will read: the PDFs the database does not have yet, and those whose
+    publisher's XML came since."""
     try:
         pdfs = {name for name in os.listdir(folder) if name.lower().endswith(".pdf")}
     except OSError:
         return 0
     papers = database.table(output_dir, "papers")
-    return len(pdfs - set(papers["filename"])) if "filename" in papers else len(pdfs)
+    new = pdfs - set(papers["filename"]) if "filename" in papers else pdfs
+    from ..fulltext import checked_by_hand, to_read  # the papers read again from their publisher's XML
+    wanted = [c for c in ("filename", "paper_id", "extracted_with") if c in papers]
+    return len(new | set(to_read(folder, papers[wanted].to_dict("records") if len(papers) else [],
+                             checked_by_hand(output_dir))))
 
 
 class EnergiesView(ttk.Frame):

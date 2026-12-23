@@ -13,7 +13,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Set
 
 import pandas as pd
 
-from . import filestatus, livesettings, metadata, runcontrol
+from . import filestatus, fulltext, livesettings, metadata, runcontrol
 from .exporter import CATEGORY_FIELDS, StrictExporter, read_table
 from .extractor import ExtractorEngine, warn_if_no_language_model
 from .models import ExtractedField, PaperData
@@ -61,6 +61,7 @@ class _Work:
     # (title, DOI). A different file under a known name is either one of them again (the same DOI or
     # title) or another paper.
     namesakes: List[Dict[str, str]] = field(default_factory=list)
+    xml: str = ""  # the publisher's XML to read the text from (fulltext.py); "" for the PDF alone
 
 
 class NaLiXPipeline:
@@ -135,9 +136,19 @@ class NaLiXPipeline:
         work: List[_Work] = []
         self.skipped = 0  # PDFs of the folder already extracted: each one is said and passed over
         pdfs = sorted(f for f in os.listdir(self.input_dir) if f.lower().endswith(".pdf"))
+        checked = fulltext.checked_by_hand(self.output_dir)
+        xmls = fulltext.to_read(self.input_dir, rows, checked, archived)
         for filename in pdfs:
             path = os.path.join(self.input_dir, filename)
             namesakes = by_name.get(filename, [])
+            xml = xmls.pop(filename, "")
+            if xml and namesakes:  # read from its PDF before: read again from its XML, under the same id
+                sha = file_sha256(path)
+                same = next((n for n in namesakes if n.get("file_sha256") == sha), None)
+                by_content.setdefault(sha, filename)
+                work.append(_Work(filename, path, (same or {}).get("paper_id") or f"{filename}#{sha[:8]}",
+                                  [] if same else namesakes, xml))
+                continue
             if namesakes and not any(re.fullmatch(r"[0-9a-f]{64}", n.get("file_sha256", "") or "") for n in namesakes):
                 self._already(filename)  # recorded before checksums were: taken to be this file
                 continue
@@ -151,7 +162,14 @@ class NaLiXPipeline:
             by_content[sha] = filename
             own = f"{filename}#{sha[:8]}"
             paper_id = own if namesakes else id_before.get(sha) or (own if sha_before.get(filename, sha) != sha else filename)
-            work.append(_Work(filename, path, paper_id, namesakes))
+            work.append(_Work(filename, path, paper_id, namesakes, xml or fulltext.usable(path, namesakes, checked)))
+        for filename, xml in xmls.items():  # an XML whose PDF is not there (deleted once extracted, or never had)
+            namesakes, mark = by_name.get(filename, []), fulltext.article_xml(xml)
+            # In a rebuild, a paper read from this very XML before keeps its id.
+            before = next((r.get("paper_id") for r in archived if r.get("filename") == filename
+                           and fulltext.was_read(mark, [r.get("extracted_with", "")])), "")
+            paper_id = f"{filename}#{mark}" if namesakes else before or filename
+            work.append(_Work(filename, os.path.join(self.input_dir, filename), paper_id, namesakes, xml))
         planned = {w.paper_id for w in work} | {w.filename for w in work}
         for row in archived:
             path = self._recorded_path(row)
@@ -164,7 +182,8 @@ class NaLiXPipeline:
                 continue  # being extracted already, or another file now sits where it was: carried over
             by_content[sha] = paper_id
             planned.add(paper_id)
-            work.append(_Work(row.get("filename") or os.path.basename(path), path, paper_id))
+            work.append(_Work(row.get("filename") or os.path.basename(path), path, paper_id,
+                              xml=fulltext.usable(path, [row], checked)))
         return work
 
     def _already(self, filename: str, why: str = "") -> None:
@@ -231,12 +250,17 @@ class NaLiXPipeline:
                 material.properties = [p for p in material.properties if p.property_name in self.properties]
             paper.materials = [m for m in paper.materials if m.properties]
 
-    def process_document(self, filename: str, path: Optional[str] = None) -> Optional[PaperData]:
+    def process_document(self, filename: str, path: Optional[str] = None, xml: str = "") -> Optional[PaperData]:
         filepath = path or os.path.join(self.input_dir, filename)
+        read_from = ""
 
         try:
-            doc_parser = DocumentParser(filepath)
-            raw_meta, blocks, references = doc_parser.parse()
+            if xml:
+                pdf = filepath if os.path.isfile(filepath) else None
+                (raw_meta, blocks, references), read_from = fulltext.read(pdf, xml)
+                filepath = pdf or xml
+            else:
+                raw_meta, blocks, references = DocumentParser(filepath).parse()
 
             extra = self.provenance(filename) if self.provenance else {}
             # What a source reported about the paper beats what can be guessed from its first page.
@@ -252,6 +276,8 @@ class NaLiXPipeline:
             # (the reading order can move a line of a title elsewhere on the page).
             first_page = " ".join(b["text"] for b in blocks if str(b.get("page")) == "1") + "\n" + raw_meta.get("title", "")
             extra = self._complete(filepath, raw_meta, dict(extra), first_page)
+            if read_from:
+                extra["read_from"] = read_from
 
             # Format Metadata into ExtractedFields
             metadata_fields = {
@@ -395,7 +421,7 @@ class NaLiXPipeline:
             self._save_status(status)
             if rebuilt_from:
                 self._bring_back(rebuilt_from)
-            elif not any(f.lower().endswith(".pdf") for f in os.listdir(self.input_dir)):
+            elif not any(f.lower().endswith((".pdf", ".xml")) for f in os.listdir(self.input_dir)):
                 logging.info(f"No PDFs found in {self.input_dir}. Add some and re-run.")
             else:
                 logging.info(f"All {self.skipped} PDF(s) in the folder are already extracted — nothing to do. "
@@ -433,7 +459,7 @@ class NaLiXPipeline:
         with concurrent.futures.ThreadPoolExecutor(max_workers=most) as executor:
             # Each PDF waits for its turn while the step is paused (Pause in the window)
             futures = {executor.submit(runcontrol.task(stop_event, livesettings.wrap(throttle, self.process_document),
-                                                       w.filename, w.path)): w
+                                                       w.filename, w.path, *([w.xml] if w.xml else []))): w
                        for w in new_pdfs}
             try:
                 for future in concurrent.futures.as_completed(futures):

@@ -19,7 +19,7 @@ import requests
 from LocalExtraction.exporter import read_table
 from LocalExtraction import livesettings, runcontrol
 from WebScraping.averageScrap import screening
-from WebScraping.averageScrap import abstracts, by_hand, download_log, learn, sources
+from WebScraping.averageScrap import abstracts, by_hand, download_log, fulltext_xml, learn, sources
 from WebScraping.averageScrap.elsevier import Elsevier
 from WebScraping.averageScrap.fetch import HAND_LIST, NOT_ENTITLED_MARK, Downloader, Outcome, SiteBlocks, _host
 from WebScraping.averageScrap.http import HttpError, PoliteClient
@@ -884,6 +884,7 @@ class Harvest:
         self.waiting_keys: set = set()  # the papers of this download still refused by a busy site at its end
         if not todo:
             logging.info("Nothing to fetch.")
+            self.fetch_xml(stop_event)
             self.write_hand_list()
             self.write_status()
             return {DOWNLOADED: 0, CLOSED: 0, FAILED: 0, "waiting": 0}
@@ -935,6 +936,7 @@ class Harvest:
             logging.info("Stopped — every paper that ended is saved in the ledger (what was downloaded is kept); the "
                          "papers set aside for a busy site, and those the watcher was waiting for, stay on its list "
                          "and the next “3 · Download” asks them first; the papers not started yet are next.")
+        self.fetch_xml(stop_event)
         t = self.watcher.tally
         self.waiting_keys = {row["item"] for row in self.watcher.pending(DOWNLOAD)} & tried
         results = {DOWNLOADED: len(t.downloaded & tried), CLOSED: len(t.no_copy & tried), FAILED: len(t.failed & tried),
@@ -976,6 +978,31 @@ class Harvest:
             self.notice(f"{len(gone)} of the papers to fetch were extracted already by {', '.join(where)}, but no PDF "
                         "of them is left there: downloaded again for this job's database.")
         return elsewhere
+
+    def fetch_xml(self, stop_event: Optional[threading.Event] = None) -> int:
+        """The publisher's XML of the open-access papers (fulltext_xml.py), when the job wants it: those whose PDF is in
+        the folder and, with fetch.xml_database, those of the database whose PDF was deleted. A paper with values
+        checked by hand is left out: it is not read again."""
+        def wanted() -> bool:
+            return self.job.fetch.xml
+        if not wanted() or (stop_event is not None and stop_event.is_set()):
+            return 0
+        from LocalExtraction.fulltext import checked_by_hand
+        try:
+            papers = {download_log.file_of(c): c.doi for c in self.ledger.all(DOWNLOADED, EXTRACTED) if c.doi}
+            path, checked = os.path.join(self.output_dir, "papers.csv"), set()
+            if self.output_dir and os.path.exists(path):
+                known, by_hand_checked = read_table(path), checked_by_hand(self.output_dir)
+                if {"filename", "doi", "paper_id"} <= set(known.columns):
+                    papers.update({f: d for f, d in zip(known["filename"], known["doi"]) if str(d).startswith("10.")})
+                    checked = set(known.loc[known["paper_id"].isin(by_hand_checked), "filename"])
+            there = set(os.listdir(self.folder))
+            papers = {f: d for f, d in papers.items()
+                      if f not in checked and (f in there or (self.job.fetch.xml_database and f.lower().endswith(".pdf")))}
+            return fulltext_xml.fetch(self.client, self.folder, papers, stop_event, wanted, self.notice)
+        except Exception as error:  # an extra: it never fails the download
+            logging.warning(f"The publisher's XML could not be fetched: {type(error).__name__}: {error}")
+            return 0
 
     def notice(self, text: str) -> None:
         """What the download says of the papers a busy service refused: in the log, and in a line of the window."""

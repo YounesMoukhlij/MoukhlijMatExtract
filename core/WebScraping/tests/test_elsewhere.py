@@ -122,6 +122,7 @@ class HarvestTests(Home):
         self.addCleanup(self.harvest.ledger.close)
 
     def test_the_download_copies_what_another_job_has_and_says_so(self):
+        self.harvest.job.fetch.xml = False  # asked of Europe PMC whatever the PDF's source
         self.harvest.ledger.add(candidate(status=APPROVED, decision="yes",
                                           oa_urls=["https://repo.example.org/p.pdf"]))
         with mock.patch.object(self.harvest.client, "pause"), self.assertLogs(level="INFO") as said:

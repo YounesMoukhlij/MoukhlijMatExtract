@@ -57,7 +57,8 @@ COLUMN: Dict[str, Tuple[str, str]] = {
     "file_sha256": ("hex", "SHA-256 of the PDF: the same file under two names is one paper."),
     "openalex_id": ("text", "The paper's OpenAlex id (W…), when found."),
     "extracted_with": ("text", "The software version and the spaCy language model that read the paper (and the "
-                               "git commit, from a source checkout)."),
+                               "git commit, from a source checkout); “text from the publisher's XML” and its "
+                               "checksum when the text was read from it instead of the PDF."),
     "material_id": ("text", "The material within its paper (MAT_1, MAT_2, …)."),
     "raw_formula": ("text", "The material as the paper writes it."),
     "normalized_formula": ("text", "One spelling per composition: elements from the least to the most "
