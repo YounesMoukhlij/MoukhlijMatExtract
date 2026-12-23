@@ -10,7 +10,8 @@ one by one, against the page of the PDF they were read from.
                                            │ └───────────────────────────────────────┘ │
 
 Which values: every one, the clean set (the paper's own, measured, unflagged, …), or the materials with both a clean
-activation energy and a clean conductivity in one paper; of every crystal family or of one (3 · Classification).
+activation energy and a clean conductivity in one paper, or those far from what the other papers report for the same
+material (LocalExtraction.compare; "Compare papers…" shows them side by side); of every crystal family or of one (3 · Classification).
 Among every value, the most worth checking come first: those the Arrhenius cross-check disputes, those the extraction
 flagged (needs_check), then the best ones — those that would lead a ranking. The two other sets go paper by paper.
 Keys: c correct, w wrong, e correct it, u undo, arrows to move. The checks are kept in
@@ -33,19 +34,21 @@ from urllib.parse import quote
 
 from .. import database, digitize
 from ..arrhenius import INCONSISTENT, NOT_CHECKABLE, cross_check
+from ..compare import Comparison, Place
 from ..verification import (CORRECT, CORRECTED, ELECTRONIC, ENERGY, IONIC, PROPERTIES, WRONG, Property, Verifications,
                             is_clean, pair, pairs, row_id)
 from . import busy, theme
 from .widgets import Table, WrapLabel, open_path
 
 EVERY, CLEAN, PAIRS = "every value", "the clean set", "Ea and σ of one material"
+FAR = "far from other papers"
 EVERY_FAMILY = "every family"
 SHOW = ("To check", "Not checked", "Checked", "Marked wrong", "All")
 _COLUMNS = (("mark", "", 26), ("material", "material", 170), ("value", "value", 74), ("temperature", "temperature", 126), ("kind", "kind", 100),
             ("component", "component", 92), ("origin", "origin", 92), ("attribution", "result of", 76),
             ("page", "page", 44), ("check", "checked", 80), ("arrhenius", "Arrhenius", 96), ("title", "article", 240))
 _MARK = {CORRECT: "✓", CORRECTED: "✎", WRONG: "✗"}
-_WRONG, _CHECKED, _DISPUTED = "#b3261e", "#1a7f37", "#d97706"  # the colours of the list's rows
+_WRONG, _CHECKED, _DISPUTED, _FAR = "#b3261e", "#1a7f37", "#d97706", "#a05bd6"  # the colours of the list's rows
 _LEGEND_FROM = 300  # the tab's height (px) from which the legend of the colours is shown
 KINDS = ("", "arrhenius", "migration_barrier", "bvse", "local_hop", "vtf", "unspecified")
 COMPONENTS = ("", "bulk", "grain_boundary", "total", "surface")
@@ -80,6 +83,8 @@ class VerifyView(ttk.Frame):
         self._page_image = None
         self._reading: object = None  # the reading under way: an older one, ended, is not shown
         self._loaded = threading.Event()
+        self.comparison: Optional[Comparison] = None  # each value among the other papers' values
+        self._comparer = None  # the comparison window, when it is open
         self._digitizer = None  # the plot digitizer, when it is open
         colours = theme.palette(self)
 
@@ -93,7 +98,7 @@ class VerifyView(ttk.Frame):
         self.boxes: Dict[str, ttk.Combobox] = {}
         for column, (name, label, var, values, width, action) in enumerate((
                 ("property", "Check", self.property_var, [p.label for p in PROPERTIES], 19, self.show),
-                ("set", "Values", self.set_var, (EVERY, CLEAN, PAIRS), 20, self.fill),
+                ("set", "Values", self.set_var, (EVERY, FAR, CLEAN, PAIRS), 20, self.fill),
                 ("family", "Family", self.family_var, (EVERY_FAMILY,), 12, self.fill),
                 ("show", "Show", self.show_var, SHOW, 11, self.fill))):
             ttk.Label(which, text=label).grid(row=0, column=2 * column, padx=(0 if column == 0 else 8, 4))
@@ -119,9 +124,10 @@ class VerifyView(ttk.Frame):
         legend.pack(fill="x", pady=(0, 4))
         self._legend(legend, colours["ink"], "■ not checked yet")
         self.legend_disputed = self._legend(legend, _DISPUTED, self._disputed_text(ENERGY))
+        self._legend(legend, _FAR, "■ far from other papers")
         self._legend(legend, _CHECKED, "■ correct")
         self._legend(legend, _WRONG, "■ wrong")
-        self._legend(legend, colours["muted"], "! flagged by the extraction · shaded rows only guide the eye")
+        self._legend(legend, colours["muted"], "! flagged by the extraction")
 
         panes = ttk.PanedWindow(self, orient="horizontal")
         panes.pack(fill="both", expand=True)
@@ -147,6 +153,7 @@ class VerifyView(ttk.Frame):
         self.table.tag("wrong", foreground=_WRONG)
         self.table.tag("checked", foreground=_CHECKED)
         self.table.tag("disputed", foreground=_DISPUTED)
+        self.table.tag("far", foreground=_FAR)
         self.table.tree.bind("<<TreeviewSelect>>", lambda event: self._selected())
         for key, action in (("c", lambda: self.mark(CORRECT)), ("w", lambda: self.mark(WRONG)),
                             ("e", self.correct_it), ("u", self.undo)):
@@ -172,6 +179,7 @@ class VerifyView(ttk.Frame):
         self.details.tag_configure("head", font=("TkDefaultFont", 13, "bold"), foreground=colours["accent"])
         self.details.tag_configure("muted", foreground=colours["muted"])
         self.details.tag_configure("warn", foreground="#d97706")
+        self.details.tag_configure("far", foreground=_FAR)
         self.details.tag_configure("number", background="#fff2a8", foreground="#1f2328")
         self.details.pack(side="left", fill="both", expand=True)
         buttons = ttk.Frame(lower)
@@ -191,6 +199,8 @@ class VerifyView(ttk.Frame):
         # Of the paper selected, or of any other: the window lists the plots of the papers that have no value yet.
         self.digitize_button = ttk.Button(more, text="Digitize a plot…", command=self.digitize)
         self.digitize_button.pack(side="left", padx=(4, 0))
+        self.compare_button = ttk.Button(more, text="Compare papers…", command=self.compare)
+        self.compare_button.pack(side="left", padx=(4, 0))
         ttk.Label(more, text="keys: c, w, e, u · arrows to move", foreground=colours["muted"]).pack(side="left", padx=10)
         page = ttk.Frame(lower)
         page.grid(row=2, column=0, sticky="nsew")
@@ -305,14 +315,17 @@ class VerifyView(ttk.Frame):
             row["family"] = family_of(row)
             rows[row_id(row, prop)] = row
         store = Verifications.of(folder, self._home, prop)
-        return {"rows": rows, "pairs": paired, "store": store, "followed": store.follow(rows.values()),
+        followed = store.follow(rows.values())
+        return {"rows": rows, "pairs": paired, "store": store, "followed": followed,
+                "comparison": Comparison(rows, store.get, prop),
                 "checks": cross_check(folder) if prop is ENERGY else {}}
 
     def _apply(self, prop: Property, read: dict) -> None:
         """The values read, into the list and its boxes (the main thread)."""
         self.prop, self.rows, self._pairs = prop, read["rows"], read["pairs"]
         self.store, self._followed, self.checks = read["store"], read["followed"], read["checks"]
-        self.boxes["set"].configure(values=(EVERY, CLEAN, PAIRS) if prop in (ENERGY, IONIC) else (EVERY, CLEAN))
+        self.comparison = read["comparison"]
+        self.boxes["set"].configure(values=(EVERY, FAR, CLEAN, PAIRS) if prop in (ENERGY, IONIC) else (EVERY, FAR, CLEAN))
         if prop not in (ENERGY, IONIC) and self.set_var.get() == PAIRS:
             self.set_var.set(CLEAN)
         self._alike = Counter(self._place(row) for row in self.rows.values())
@@ -325,6 +338,7 @@ class VerifyView(ttk.Frame):
         self.table.tree.heading("value", text=f"{prop.short} ({prop.unit})")
         self.legend_disputed.configure(text=self._disputed_text(prop))
         self.fill()
+        self._tell_comparer()
 
     def _families(self, folder: Path) -> Callable[[Dict[str, str]], str]:
         """The crystal family of a value's material: the classification's, else the one the extraction knows."""
@@ -349,10 +363,17 @@ class VerifyView(ttk.Frame):
         verdict = self.store.get(key) if self.store is not None else None
         return verdict.verdict if verdict else ""
 
+    def verdict_of(self, key: str) -> str:
+        """What a person said of a value ("" when nothing)."""
+        return self._state(key)
+
     def _in_scope(self, row: Dict[str, str]) -> bool:
         """Of the set, the family and the words chosen, checked or not."""
         which, family, text = self.set_var.get(), self.family_var.get(), self.search_var.get().strip().lower()
-        if which != EVERY and not is_clean(row, self.prop) or which == PAIRS and pair(row) not in self._pairs:
+        if which == FAR:
+            if self.comparison is None or not self.comparison.far(row_id(row, self.prop)):
+                return False
+        elif which != EVERY and not is_clean(row, self.prop) or which == PAIRS and pair(row) not in self._pairs:
             return False
         if family != EVERY_FAMILY and row.get("family") != family:
             return False
@@ -365,7 +386,9 @@ class VerifyView(ttk.Frame):
     def fill(self) -> None:
         self._scope = [key for key, row in self.rows.items() if self._in_scope(row)]
         chosen = [key for key in self._scope if self._shown(key)]
-        if self.set_var.get() != EVERY:  # paper by paper: each PDF is opened once
+        if self.set_var.get() == FAR:  # the furthest first
+            chosen.sort(key=lambda key: -abs(self.comparison.place(key).distance))
+        elif self.set_var.get() != EVERY:  # paper by paper: each PDF is opened once
             chosen.sort(key=lambda key: (self.rows[key].get("paper_id", ""), _number(self.rows[key].get("page")),
                                          self.rows[key].get("material_formula", "")))
         elif self.show_var.get() == SHOW[0]:  # the most worth checking first
@@ -374,6 +397,7 @@ class VerifyView(ttk.Frame):
             def priority(key: str):
                 row, check = self.rows[key], self.checks.get(key)
                 return (0 if check is not None and check.status == INCONSISTENT else 1,
+                        0 if self.comparison is not None and self.comparison.far(key) else 1,
                         0 if str(row.get("needs_check", "")).lower().startswith("yes") else 1,
                         best_first * _number(row.get(self.prop.column)), row.get("paper_id", ""), row.get("page", ""))
             chosen.sort(key=priority)
@@ -406,7 +430,8 @@ class VerifyView(ttk.Frame):
     def _row(self, key: str):
         row, check, state = self.rows[key], self.checks.get(key), self._state(key)
         tags = ("wrong",) if state == WRONG else ("checked",) if state else \
-            ("disputed",) if check is not None and check.status == INCONSISTENT else ()
+            ("disputed",) if check is not None and check.status == INCONSISTENT else \
+            ("far",) if self.comparison is not None and self.comparison.far(key) else ()
         arrhenius = "" if check is None or check.status == NOT_CHECKABLE else check.status
         flag = "!" if str(row.get("needs_check", "")).lower().startswith("yes") else ""
         return (key, [_MARK.get(state, flag), row.get("material_formula", ""), row.get(self.prop.column, ""),
@@ -451,6 +476,9 @@ class VerifyView(ttk.Frame):
             self.details.insert("end", f"The extraction asks for a look: {row['needs_check'][5:]}\n", "warn")
         if check is not None and check.status != NOT_CHECKABLE:
             self.details.insert("end", f"Arrhenius: {check.text}\n", "warn" if check.status == INCONSISTENT else "muted")
+        place = self.comparison.place(key) if self.comparison is not None else None
+        if place is not None:
+            self.details.insert("end", f"Other papers: {self.place_text(place)}\n", "far" if place.far else "muted")
         if verdict is not None:
             fixed = ", ".join(f"{f} → {v}" for f, v in verdict.corrections.items())
             self.details.insert("end", f"Checked: {verdict.verdict}{' (' + fixed + ')' if fixed else ''}"
@@ -470,6 +498,16 @@ class VerifyView(ttk.Frame):
                 break
         self.details.configure(state="disabled")
         self._draw_page(key)
+
+    def place_text(self, place: Place) -> str:
+        """A value among the others, in words."""
+        def shown(value: float) -> str:
+            return f"{value:.2f}" if self.prop is ENERGY else f"{value:.1e}"
+        way = "above" if place.distance > 0 else "below"
+        by = f"{abs(place.distance):.2f} eV {way}" if self.prop is ENERGY else \
+            f"{10 ** abs(place.distance):,.1f} times {way}"
+        return (f"{'far from them: ' if place.far else ''}this one is {by} their median, {shown(place.median)} {self.prop.unit} "
+                f"({place.papers} papers, most from {shown(place.low)} to {shown(place.high)})")
 
     # ------------------------------------------------------------------
     def pdf(self, key: str) -> Optional[Path]:
@@ -543,6 +581,8 @@ class VerifyView(ttk.Frame):
     # ------------------------------------------------------------------
     def _after_change(self, key: str) -> None:
         """The value's line again — the others stand as they are: a database holds thousands — and the next selected."""
+        if self.comparison is not None:
+            self.comparison.changed(key)
         order = list(self.table.tree.get_children())
         following = order[order.index(key) + 1] if key in order and order.index(key) + 1 < len(order) else None
         if self._shown(key):
@@ -558,6 +598,7 @@ class VerifyView(ttk.Frame):
             self.table.tree.selection_set(key)
             self.table.tree.focus(key)
         self._selected()
+        self._tell_comparer()
 
     def mark(self, verdict: str) -> None:
         key = self.current()
@@ -606,7 +647,42 @@ class VerifyView(ttk.Frame):
         for row in digitize.values(folder, self._home):
             self.rows[row["value_id"]] = {**row, "filename": row["paper_id"], "doi": "", "family": ""}
         self._alike = Counter(self._place(row) for row in self.rows.values())
+        self.comparison = Comparison(self.rows, self.store.get, ENERGY)
         self.fill()
+        self._tell_comparer()
+
+    def compare(self) -> None:
+        """The window that puts one material's values side by side, on the material selected."""
+        if self.comparison is None or not self._loaded.is_set():
+            return
+        from .compare import CompareWindow
+        if self._comparer is None or not self._comparer.winfo_exists():
+            self._comparer = CompareWindow(self)
+        self._comparer.lift()
+        key = self.current()
+        group = self.comparison.group_of(key) if key else None
+        if group is not None:
+            self._comparer.show_group(group.key, key)
+
+    def _tell_comparer(self) -> None:
+        if self._comparer is not None and self._comparer.winfo_exists():
+            self._comparer.refresh()
+
+    def go_to(self, key: str) -> bool:
+        """Selects a value in the list, whatever the list was showing (the comparison window sends here)."""
+        if key not in self.rows:
+            return False
+        if not self.table.tree.exists(key):
+            self.search_var.set("")
+            self.set_var.set(EVERY)
+            self.family_var.set(EVERY_FAMILY)
+            self.show_var.set("All")
+            self.fill()
+        self.table.tree.selection_set(key)
+        self.table.tree.focus(key)
+        self.table.tree.see(key)
+        self._selected()
+        return True
 
     def _corrected(self, key: str, fields: Dict[str, str], note: str) -> bool:
         try:
