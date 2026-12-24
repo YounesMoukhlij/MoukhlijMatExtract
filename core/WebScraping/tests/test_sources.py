@@ -573,6 +573,31 @@ class AddedSourceTests(KeyedTestCase):
         self.assertEqual(c.oa_urls, ["https://zenodo.org/api/records/15862968/files/d4ya00618f.pdf/content"])
         self.assertIn("publication_date:[2020-01-01 TO 2026-12-31]", session.calls[0][1]["q"])
 
+    def test_the_words_of_the_measurement_alone_are_not_the_subject(self):
+        from WebScraping.averageScrap.sources.common import mentions_most
+        keyword = "Li3LuCl6 activation energy"
+        self.assertFalse(mentions_most(keyword, "Activation energy, activation enthalpy, activation volume"))
+        self.assertTrue(mentions_most(keyword, "Activation energy of Li<sub>3</sub>LuCl<sub>6</sub>"))
+        self.assertTrue(mentions_most(keyword, "Activation energy in Li₃LuCl₆ powders"))
+        self.assertTrue(mentions_most("LLZO ionic conductivity", "Ionic conductivity of garnet electrolytes"))  # the field
+        self.assertFalse(mentions_most("LLZO ionic conductivity", "Garnet electrolytes"))
+        self.assertTrue(mentions_most("ionic conductivity", "The ionic conductivity of glasses"))  # nothing else asked
+
+    def test_zenodo_leaves_out_what_only_shares_a_word_and_stops_where_the_subject_ends(self):
+        from WebScraping.averageScrap.sources.zenodo import Zenodo
+
+        def page(title, first_id):
+            return {"hits": {"hits": [{"doi": f"10.5281/zenodo.{first_id + n}", "links": {}, "metadata": {
+                "title": title, "publication_date": "2024-01-01",
+                "resource_type": {"type": "publication", "subtype": "article"}}} for n in range(25)]}}
+        pages = [page("Lithium migration in a garnet electrolyte", 0),
+                 *[page("Women labour migration in Europe", 100 * n) for n in range(1, 10)]]
+        source = Zenodo(client_for(FakeSession([])))
+        source.client.get_json = lambda *args, **kwargs: pages.pop(0)
+        found = first(source, "garnet electrolyte lithium migration", limit=1000)
+        self.assertEqual((len(found), {c.title for c in found}), (25, {"Lithium migration in a garnet electrolyte"}))
+        self.assertEqual(len(pages), 7)  # two pages without one paper on the subject, then no more
+
     def test_datacite_files_the_repository_copy_and_leaves_arxiv_to_arxiv(self):
         from WebScraping.averageScrap.sources.datacite import DataCite
         record = {"id": "10.34734/fzj-2026-04397", "attributes": {

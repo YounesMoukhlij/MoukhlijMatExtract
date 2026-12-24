@@ -7,11 +7,10 @@
 # Kind: chemical family (two or more anions).
 #   Prototype: oxysulfides, sulfide-halides (Li7P2S8I), nitride-halides (Li6NBr3).
 #
-# 116 queries, 28 topic words. Written by scripts/families/make_family_jobs.py; edit this copy freely
-# (“Search settings…” in the Web scraping window), or the script to change every family at once.
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor).
 #
 # Run (each job keeps its own DOI list, PDF folder and database):
-#   mme-web run --job configs/mixed_anion.yaml          # extracts into WebScraping/web_output_mixed_anion
+#   mme-web run --job configs/electrolyte/mixed_anion.yaml          # extracts into WebScraping/web_output_mixed_anion
 #   mme-rank --domain electrolyte --source WebScraping/web_output_mixed_anion --kind arrhenius
 
 name: mixed_anion
@@ -149,6 +148,70 @@ search:
     - "mixed-anion solid electrolyte bottleneck size migration"
     - "mixed-anion solid electrolyte anion framework lithium diffusion"
 
+    # More compositions, each with its transport
+    - "Li3PS4-xOx ionic conductivity"
+    - "Li3PS4-xOx activation energy"
+    - "Li3PO4-Li2S-SiS2 ionic conductivity"
+    - "Li3PO4-Li2S-SiS2 activation energy"
+    - "Li2S-SiS2-Li4SiO4 ionic conductivity"
+    - "Li2S-SiS2-Li4SiO4 activation energy"
+    - "Li3OCl0.5Br0.5 ionic conductivity"
+    - "Li3OCl0.5Br0.5 activation energy"
+    - "Li2ZrF5Cl ionic conductivity"
+    - "Li2ZrF5Cl activation energy"
+    - "Li3YBr3Cl3 ionic conductivity"
+    - "Li3YBr3Cl3 activation energy"
+    - "Li1.2AlBr3.8S0.2 ionic conductivity"
+    - "Li1.2AlBr3.8S0.2 activation energy"
+    - "LiTaOCl4 ionic conductivity"
+    - "LiTaOCl4 activation energy"
+    - "Li2ZrOCl4 ionic conductivity"
+    - "Li2ZrOCl4 activation energy"
+    - "Li9N2Cl3 ionic conductivity"
+    - "Li9N2Cl3 activation energy"
+    - "Li8SeN2 ionic conductivity"
+    - "Li8SeN2 activation energy"
+    - "Li6NBr3 ionic conductivity"
+    - "Li6NBr3 activation energy"
+    - "Li7SiO5Cl ionic conductivity"
+    - "Li7SiO5Cl activation energy"
+    - "Li5.5PS4.5ClxBr1.5-x ionic conductivity"
+    - "Li5.5PS4.5ClxBr1.5-x activation energy"
+    - "Li2S-LiCl ionic conductivity"
+    - "Li2S-LiCl activation energy"
+    - "Na3PS3O ionic conductivity"
+    - "Na3PS3O activation energy"
+    - "Na3PS4-xOx ionic conductivity"
+    - "Na3PS4-xOx activation energy"
+    - "Li7Si2S7I ionic conductivity"
+    - "Li7Si2S7I activation energy"
+    - "Li6SiO4Cl2 ionic conductivity"
+    - "Li6SiO4Cl2 activation energy"
+    - "Li4(PS4)I ionic conductivity"
+    - "Li4(PS4)I activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "oxysulfide glass electrolyte lithium conductivity"
+    - "oxysulfide sodium glass electrolyte conductivity"
+    - "sulfide halide solid electrolyte lithium conductivity"
+    - "chalcohalide lithium superionic conductor"
+    - "mixed halide lithium conductor conductivity"
+    - "mixed-anion framework lithium migration barrier"
+    - "anion disorder lithium superionic conductor"
+    - "Li7Si2S7I hexagonal cubic anion packing conductivity"
+    - "multi-anion high-entropy solid electrolyte conductivity"
+    - "oxychloride amorphous electrolyte conductivity"
+    - "sulfochloride lithium aluminium conductivity"
+    - "nitride halide lithium conductor conductivity"
+    - "oxynitride lithium conductor conductivity"
+    - "selenide halide lithium conductor"
+    - "mixed polyanion solid electrolyte conductivity"
+    - "borohydride sulfide mixed anion conductor"
+    - "borohydride halide mixed anion conductor"
+    - "thiocyanate cyanide lithium conductor conductivity"
+    - "anion mixing activation energy ionic conductor"
+    - "lithium-rich sulfide chloride argyrodite spinel conductivity"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
@@ -190,6 +253,19 @@ screen:
     - "nitride-halide"
     - "nitride halide"
     - "anion mixing"
+    - "Li3OCl0.5Br0.5"
+    - "Li2ZrF5Cl"
+    - "Li3YBr3Cl3"
+    - "Li1.2AlBr3.8S0.2"
+    - "LiTaOCl4"
+    - "Li2ZrOCl4"
+    - "Li9N2Cl3"
+    - "Li8SeN2"
+    - "Li7SiO5Cl"
+    - "Na3PS3O"
+    - "Li7Si2S7I"
+    - "Li6SiO4Cl2"
+    - "Li4(PS4)I"
 
     # Mixed-anion formulas
     - "Li7P2S8I"

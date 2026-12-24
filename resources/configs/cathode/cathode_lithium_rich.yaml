@@ -1,0 +1,262 @@
+# Lithium-rich layered cathodes
+#
+# Li-rich manganese-based layered oxides (xLi2MnO3·(1-x)LiMO2, Li1.2Ni0.13Mn0.54Co0.13O2), Li2MnO3, Li2RuO3 and Li2IrO3.
+#
+# Structure: layered, C2/m and R-3m.
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). cathode.yaml searches
+# all cathode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/cathode/cathode_lithium_rich.yaml          # extracts into WebScraping/web_output_cathode_lithium_rich
+#   mme-rank --domain cathode --source WebScraping/web_output_cathode_lithium_rich --kind arrhenius
+
+name: cathode_lithium_rich
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "Li2MnO3 lithium vacancy migration"
+    - "Li2MnO3 oxygen vacancy migration barrier"
+    - "Li2RuO3 lithium diffusion"
+    - "Li2IrO3 lithium diffusion"
+    - "anionic redox cathode lithium diffusion kinetics"
+    - "lithium-rich cathode voltage hysteresis kinetics"
+    - "lithium-rich cathode oxygen release diffusion"
+    - "Li1.2Ni0.2Mn0.6O2 lithium diffusion"
+    - "lithium-rich cathode transition metal migration barrier"
+    - "O2-type lithium-rich cathode lithium diffusion"
+    - "lithium-rich manganese oxide surface coating lithium diffusion"
+    - "cobalt-free lithium-rich cathode kinetics"
+
+    # lithium-rich layered oxide cathode: transport and kinetics
+    - "lithium-rich layered oxide cathode lithium diffusion coefficient"
+    - "lithium-rich layered oxide cathode lithium diffusion activation energy"
+    - "lithium-rich layered oxide cathode lithium migration barrier"
+    - "lithium-rich layered oxide cathode GITT diffusion coefficient"
+    - "lithium-rich layered oxide cathode electrochemical impedance activation energy"
+    - "lithium-rich layered oxide cathode electronic conductivity"
+    - "lithium-rich layered oxide cathode ionic conductivity"
+    - "lithium-rich layered oxide cathode rate capability diffusion kinetics"
+    - "lithium-rich layered oxide cathode first principles lithium migration"
+    - "lithium-rich layered oxide cathode molecular dynamics lithium diffusion"
+    - "lithium-rich layered oxide cathode NMR lithium dynamics"
+    - "lithium-rich layered oxide cathode doping lithium diffusion"
+
+    # Li2MnO3: transport and kinetics
+    - "Li2MnO3 lithium diffusion coefficient"
+    - "Li2MnO3 lithium diffusion activation energy"
+    - "Li2MnO3 lithium migration barrier"
+    - "Li2MnO3 GITT diffusion coefficient"
+    - "Li2MnO3 electrochemical impedance activation energy"
+    - "Li2MnO3 electronic conductivity"
+    - "Li2MnO3 ionic conductivity"
+    - "Li2MnO3 rate capability diffusion kinetics"
+    - "Li2MnO3 first principles lithium migration"
+    - "Li2MnO3 molecular dynamics lithium diffusion"
+    - "Li2MnO3 NMR lithium dynamics"
+    - "Li2MnO3 doping lithium diffusion"
+
+    # Li1.2Ni0.13Mn0.54Co0.13O2: transport and kinetics
+    - "Li1.2Ni0.13Mn0.54Co0.13O2 lithium diffusion coefficient"
+    - "Li1.2Ni0.13Mn0.54Co0.13O2 lithium diffusion activation energy"
+    - "Li1.2Ni0.13Mn0.54Co0.13O2 lithium migration barrier"
+    - "Li1.2Ni0.13Mn0.54Co0.13O2 GITT diffusion coefficient"
+    - "Li1.2Ni0.13Mn0.54Co0.13O2 electrochemical impedance activation energy"
+    - "Li1.2Ni0.13Mn0.54Co0.13O2 electronic conductivity"
+    - "Li1.2Ni0.13Mn0.54Co0.13O2 ionic conductivity"
+    - "Li1.2Ni0.13Mn0.54Co0.13O2 rate capability diffusion kinetics"
+    - "Li1.2Ni0.13Mn0.54Co0.13O2 first principles lithium migration"
+    - "Li1.2Ni0.13Mn0.54Co0.13O2 molecular dynamics lithium diffusion"
+    - "Li1.2Ni0.13Mn0.54Co0.13O2 NMR lithium dynamics"
+    - "Li1.2Ni0.13Mn0.54Co0.13O2 doping lithium diffusion"
+
+    # More compositions, each with its transport
+    - "Li2MnO3 lithium diffusion"
+    - "Li2MnO3 activation energy"
+    - "Li2RuO3 activation energy"
+    - "Li2IrO3 activation energy"
+    - "Li2TiO3 lithium diffusion"
+    - "Li2TiO3 activation energy"
+    - "Li2SnO3 lithium diffusion"
+    - "Li2SnO3 activation energy"
+    - "Li1.2Mn0.54Ni0.13Co0.13O2 lithium diffusion"
+    - "Li1.2Mn0.54Ni0.13Co0.13O2 activation energy"
+    - "Li1.2Ni0.2Mn0.6O2 activation energy"
+    - "Li1.2Mn0.6Ni0.2O2 lithium diffusion"
+    - "Li1.2Mn0.6Ni0.2O2 activation energy"
+    - "O2-type lithium-rich layered oxide lithium diffusion"
+    - "O2-type lithium-rich layered oxide activation energy"
+    - "Li2MoO3 lithium diffusion"
+    - "Li2MoO3 activation energy"
+    - "Li2PtO3 lithium diffusion"
+    - "Li2PtO3 activation energy"
+    - "Li2Ru0.75Sn0.25O3 lithium diffusion"
+    - "Li2Ru0.75Sn0.25O3 activation energy"
+    - "Li2TiS3 lithium diffusion"
+    - "Li2TiS3 activation energy"
+    - "Li1.13Ti0.57Fe0.3S2 lithium diffusion"
+    - "Li1.13Ti0.57Fe0.3S2 activation energy"
+    - "Li2NiO2 lithium diffusion"
+    - "Li2NiO2 activation energy"
+    - "Li2CuO2 lithium diffusion"
+    - "Li2CuO2 activation energy"
+    - "Li5FeO4 lithium diffusion"
+    - "Li5FeO4 activation energy"
+    - "Li6CoO4 lithium diffusion"
+    - "Li6CoO4 activation energy"
+    - "Li2O-based cathode lithium diffusion"
+    - "Li2O-based cathode activation energy"
+    - "Li3IrO4 lithium diffusion"
+    - "Li3IrO4 activation energy"
+    - "LiMn2O3 lithium-rich lithium diffusion"
+    - "LiMn2O3 lithium-rich activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "lithium-rich layered oxide lithium diffusion coefficient GITT"
+    - "lithium-rich layered oxide voltage hysteresis kinetics"
+    - "lithium-rich cathode oxygen redox kinetics diffusion"
+    - "lithium-rich cathode oxygen vacancy lithium migration"
+    - "lithium-rich cathode sodium doping lithium diffusion"
+    - "lithium-rich cathode potassium doping diffusion"
+    - "lithium-rich cathode aluminium doping diffusion"
+    - "lithium-rich cathode fluorine doping diffusion"
+    - "lithium-rich cathode niobium doping kinetics"
+    - "lithium-rich cathode spinel coating lithium diffusion"
+    - "lithium-rich cathode fast ion conductor coating"
+    - "lithium-rich cathode Li3PO4 coating"
+    - "lithium-rich cathode single crystal kinetics"
+    - "lithium-rich cathode all-solid-state battery interface kinetics"
+    - "lithium-rich cathode molecular dynamics lithium"
+    - "lithium-rich cathode first principles lithium vacancy migration"
+    - "lithium-rich cathode low temperature impedance"
+    - "lithium-rich cathode electronic conductivity"
+    - "Li2MnO3 monoclinic lithium migration pathway"
+    - "sacrificial cathode additive lithium extraction kinetics"
+    - "lithium-rich sulfide cathode anionic redox diffusion"
+    - "honeycomb ordering lithium-rich diffusion"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"Li2MnO3\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"Li2MnO3\""
+    - "\"activation energy\" \"lithium-rich layered\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"lithium-rich layered\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_cathode_lithium_rich.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "lithium-rich layered"
+    - "Li-rich layered"
+    - "lithium-rich cathode"
+    - "Li-rich cathode"
+    - "lithium-rich oxide"
+    - "Li-rich oxide"
+    - "lithium-rich manganese"
+    - "Li-rich Mn-based"
+    - "lithium-excess layered"
+    - "anionic redox"
+    - "oxygen redox"
+    - "Li2MnO3"
+    - "Li2RuO3"
+    - "Li2IrO3"
+    - "Li1.2Ni0.13Mn0.54Co0.13O2"
+    - "Li1.2Mn0.54Ni0.13Co0.13O2"
+    - "Li1.2Ni0.2Mn0.6O2"
+    - "Li1.2Mn0.6Ni0.2O2"
+    - "Li2TiO3"
+    - "Li2SnO3"
+    - "Li2MoO3"
+    - "Li2PtO3"
+    - "Li2Ru0.75Sn0.25O3"
+    - "Li2TiS3"
+    - "Li1.13Ti0.57Fe0.3S2"
+    - "Li2NiO2"
+    - "Li2CuO2"
+    - "Li5FeO4"
+    - "Li6CoO4"
+    - "Li3IrO4"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "PITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "discharge capacity"
+    - "capacity retention"
+    - "rate performance"
+    - "voltage"
+    - "redox potential"
+
+  # Remove papers of other fields. "anode" is not excluded: a cathode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "oxygen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_cathode_lithium_rich
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity and voltage go to
+  # properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Voltage, Redox_Potential, Rate_Capability]
+  require_material: true
+  # Values of materials that are no cathode (solid electrolytes, interphase salts, alloys, lithiated carbon) are
+  # flagged, and the ranking leaves them out.
+  domain: cathode

@@ -1,0 +1,316 @@
+# Conversion cathodes (metal fluorides, chlorides, sulfides)
+#
+# Iron, copper, nickel, cobalt and bismuth fluorides, metal chlorides, and the iron and titanium sulfides used as cathodes.
+#
+# Structure: FeF3 (R-3c), rutile FeF2, pyrite FeS2.
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). cathode.yaml searches
+# all cathode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/cathode/cathode_conversion.yaml          # extracts into WebScraping/web_output_cathode_conversion
+#   mme-rank --domain cathode --source WebScraping/web_output_cathode_conversion --kind arrhenius
+
+name: cathode_conversion
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "FeF3 lithium migration barrier"
+    - "FeF2 lithium diffusion"
+    - "CuF2 cathode lithium diffusion"
+    - "NiF2 cathode conversion kinetics"
+    - "CoF2 cathode lithium diffusion"
+    - "BiF3 cathode lithium diffusion"
+    - "iron oxyfluoride cathode lithium diffusion"
+    - "FeF3 electronic conductivity carbon composite"
+    - "LiF iron nanocomposite cathode kinetics"
+    - "TiS2 lithium diffusion coefficient"
+    - "TiS2 lithium migration barrier"
+    - "VS2 cathode lithium diffusion"
+    - "CuS cathode lithium diffusion"
+    - "FeCl3 cathode lithium diffusion"
+    - "Li2FeCl4 cathode ionic conductivity"
+    - "metal fluoride cathode voltage hysteresis"
+    - "sodium iron fluoride cathode sodium diffusion"
+
+    # conversion cathode: transport and kinetics
+    - "conversion cathode lithium diffusion coefficient"
+    - "conversion cathode lithium diffusion activation energy"
+    - "conversion cathode lithium migration barrier"
+    - "conversion cathode GITT diffusion coefficient"
+    - "conversion cathode electrochemical impedance activation energy"
+    - "conversion cathode electronic conductivity"
+    - "conversion cathode ionic conductivity"
+    - "conversion cathode rate capability diffusion kinetics"
+    - "conversion cathode first principles lithium migration"
+    - "conversion cathode molecular dynamics lithium diffusion"
+    - "conversion cathode NMR lithium dynamics"
+    - "conversion cathode doping lithium diffusion"
+
+    # FeF3 cathode: transport and kinetics
+    - "FeF3 cathode lithium diffusion coefficient"
+    - "FeF3 cathode lithium diffusion activation energy"
+    - "FeF3 cathode lithium migration barrier"
+    - "FeF3 cathode GITT diffusion coefficient"
+    - "FeF3 cathode electrochemical impedance activation energy"
+    - "FeF3 cathode electronic conductivity"
+    - "FeF3 cathode ionic conductivity"
+    - "FeF3 cathode rate capability diffusion kinetics"
+    - "FeF3 cathode first principles lithium migration"
+    - "FeF3 cathode molecular dynamics lithium diffusion"
+    - "FeF3 cathode NMR lithium dynamics"
+    - "FeF3 cathode doping lithium diffusion"
+
+    # FeS2 cathode: transport and kinetics
+    - "FeS2 cathode lithium diffusion coefficient"
+    - "FeS2 cathode lithium diffusion activation energy"
+    - "FeS2 cathode lithium migration barrier"
+    - "FeS2 cathode GITT diffusion coefficient"
+    - "FeS2 cathode electrochemical impedance activation energy"
+    - "FeS2 cathode electronic conductivity"
+    - "FeS2 cathode ionic conductivity"
+    - "FeS2 cathode rate capability diffusion kinetics"
+    - "FeS2 cathode first principles lithium migration"
+    - "FeS2 cathode molecular dynamics lithium diffusion"
+    - "FeS2 cathode NMR lithium dynamics"
+    - "FeS2 cathode doping lithium diffusion"
+
+    # More compositions, each with its transport
+    - "FeF3 lithium diffusion"
+    - "FeF3 activation energy"
+    - "FeF2 activation energy"
+    - "CoF2 lithium diffusion"
+    - "CoF2 activation energy"
+    - "NiF2 lithium diffusion"
+    - "NiF2 activation energy"
+    - "CuF2 lithium diffusion"
+    - "CuF2 activation energy"
+    - "MnF2 lithium diffusion"
+    - "MnF2 activation energy"
+    - "CrF3 lithium diffusion"
+    - "CrF3 activation energy"
+    - "VF3 lithium diffusion"
+    - "VF3 activation energy"
+    - "TiF3 lithium diffusion"
+    - "TiF3 activation energy"
+    - "BiF3 lithium diffusion"
+    - "BiF3 activation energy"
+    - "AgF lithium diffusion"
+    - "AgF activation energy"
+    - "FeOF lithium diffusion"
+    - "FeOF activation energy"
+    - "FeF3·0.33H2O lithium diffusion"
+    - "FeF3·0.33H2O activation energy"
+    - "NaFeF3 lithium diffusion"
+    - "NaFeF3 activation energy"
+    - "LiFeF3 lithium diffusion"
+    - "LiFeF3 activation energy"
+    - "Li3FeF6 lithium diffusion"
+    - "Li3FeF6 activation energy"
+    - "FeCl3 cathode activation energy"
+    - "FeCl2 cathode lithium diffusion"
+    - "FeCl2 cathode activation energy"
+    - "VCl3 cathode lithium diffusion"
+    - "VCl3 cathode activation energy"
+    - "CuCl2 cathode lithium diffusion"
+    - "CuCl2 cathode activation energy"
+    - "NiCl2 cathode lithium diffusion"
+    - "NiCl2 cathode activation energy"
+    - "CuS cathode activation energy"
+    - "Cu2S cathode lithium diffusion"
+    - "Cu2S cathode activation energy"
+    - "FeS2 lithium diffusion"
+    - "FeS2 activation energy"
+    - "FeS cathode lithium diffusion"
+    - "FeS cathode activation energy"
+    - "NiS2 cathode lithium diffusion"
+    - "NiS2 cathode activation energy"
+    - "CoS2 cathode lithium diffusion"
+    - "CoS2 cathode activation energy"
+    - "MoS2 cathode lithium diffusion"
+    - "MoS2 cathode activation energy"
+    - "FeSe2 cathode lithium diffusion"
+    - "FeSe2 cathode activation energy"
+    - "MnO2 conversion lithium diffusion"
+    - "MnO2 conversion activation energy"
+    - "V2O5 lithium diffusion"
+    - "V2O5 activation energy"
+    - "V6O13 lithium diffusion"
+    - "V6O13 activation energy"
+    - "LiV3O8 lithium diffusion"
+    - "LiV3O8 activation energy"
+    - "MoO3 cathode lithium diffusion"
+    - "MoO3 cathode activation energy"
+    - "CuO cathode lithium diffusion"
+    - "CuO cathode activation energy"
+    - "Ag2V4O11 lithium diffusion"
+    - "Ag2V4O11 activation energy"
+    - "CFx cathode lithium diffusion"
+    - "CFx cathode activation energy"
+    - "KFeF3 lithium diffusion"
+    - "KFeF3 activation energy"
+    - "KMnF3 lithium diffusion"
+    - "KMnF3 activation energy"
+    - "Fe0.9Co0.1OF lithium diffusion"
+    - "Fe0.9Co0.1OF activation energy"
+    - "LiI cathode lithium diffusion"
+    - "LiI cathode activation energy"
+    - "Li2O cathode lithium diffusion"
+    - "Li2O cathode activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "iron fluoride cathode lithium diffusion coefficient"
+    - "iron fluoride intercalation conversion lithium migration"
+    - "metal fluoride cathode solid-state battery kinetics"
+    - "metal fluoride cathode voltage hysteresis diffusion"
+    - "metal fluoride cathode electronic conductivity carbon"
+    - "copper fluoride reversible conversion kinetics"
+    - "metal chloride cathode solid-state battery"
+    - "iron chloride cathode lithium diffusion solid-state"
+    - "pyrite cathode lithium diffusion solid-state battery"
+    - "fluorinated carbon cathode lithium diffusion"
+    - "vanadium oxide cathode lithium diffusion"
+    - "V2O5 xerogel bilayer lithium sodium diffusion"
+    - "molybdenum trioxide cathode lithium diffusion"
+    - "conversion cathode molecular dynamics lithium"
+    - "conversion cathode phase-field kinetics"
+    - "oxyfluoride cathode lithium diffusion"
+    - "high-entropy fluoride cathode"
+    - "potassium metal fluoride cathode diffusion"
+    - "fluoride-ion battery cathode fluoride diffusion"
+    - "lithium halogen iodine cathode kinetics"
+    - "perovskite fluoride cathode migration barrier"
+    - "organic cathode lithium diffusion coefficient"
+    - "organic carbonyl quinone cathode kinetics"
+    - "lithium-air battery Li2O2 conductivity"
+    - "Li2O2 lithium vacancy migration"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"FeF3\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"FeF3\""
+    - "\"activation energy\" \"conversion cathode\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"conversion cathode\""
+    - "\"activation energy\" \"TiS2\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"TiS2\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_cathode_conversion.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "conversion cathode"
+    - "conversion-type cathode"
+    - "conversion reaction cathode"
+    - "metal fluoride cathode"
+    - "iron fluoride"
+    - "copper fluoride cathode"
+    - "FeF3"
+    - "FeF2"
+    - "CuF2"
+    - "NiF2"
+    - "CoF2"
+    - "BiF3"
+    - "FeOF"
+    - "iron oxyfluoride"
+    - "Na3FeF6"
+    - "NaFeF3"
+    - "FeS2"
+    - "iron disulfide"
+    - "pyrite cathode"
+    - "TiS2"
+    - "titanium disulfide"
+    - "CuS cathode"
+    - "FeCl3 cathode"
+    - "Li2FeCl4"
+    - "metal chloride cathode"
+    - "LiFeF3"
+    - "Li3FeF6"
+    - "LiV3O8"
+    - "Ag2V4O11"
+    - "KFeF3"
+    - "KMnF3"
+    - "Fe0.9Co0.1OF"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "PITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "discharge capacity"
+    - "capacity retention"
+    - "rate performance"
+    - "voltage"
+    - "redox potential"
+
+  # Remove papers of other fields. "anode" is not excluded: a cathode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "oxygen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_cathode_conversion
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity and voltage go to
+  # properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Voltage, Redox_Potential, Rate_Capability]
+  require_material: true
+  # Values of materials that are no cathode (solid electrolytes, interphase salts, alloys, lithiated carbon) are
+  # flagged, and the ranking leaves them out.
+  domain: cathode

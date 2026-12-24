@@ -6,11 +6,10 @@
 # Kind: crystal-structure type.
 #   Prototype: beta-alumina P63/mmc, beta''-alumina R-3m.
 #
-# 119 queries, 23 topic words. Written by scripts/families/make_family_jobs.py; edit this copy freely
-# (“Search settings…” in the Web scraping window), or the script to change every family at once.
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor).
 #
 # Run (each job keeps its own DOI list, PDF folder and database):
-#   mme-web run --job configs/beta_alumina.yaml          # extracts into WebScraping/web_output_beta_alumina
+#   mme-web run --job configs/electrolyte/beta_alumina.yaml          # extracts into WebScraping/web_output_beta_alumina
 #   mme-rank --domain electrolyte --source WebScraping/web_output_beta_alumina --kind arrhenius
 
 name: beta_alumina
@@ -151,6 +150,51 @@ search:
     - "beta-alumina solid electrolyte bottleneck size migration"
     - "beta-alumina solid electrolyte anion framework lithium diffusion"
 
+    # More compositions, each with its transport
+    - "Na-beta-alumina ionic conductivity"
+    - "Na-beta-alumina activation energy"
+    - "Na-beta''-alumina ionic conductivity"
+    - "Na-beta''-alumina activation energy"
+    - "K-beta''-alumina ionic conductivity"
+    - "K-beta''-alumina activation energy"
+    - "Ag-beta-alumina ionic conductivity"
+    - "Ag-beta-alumina activation energy"
+    - "beta''-alumina YSZ composite ionic conductivity"
+    - "beta''-alumina YSZ composite activation energy"
+    - "beta''-alumina TiO2 doped ionic conductivity"
+    - "beta''-alumina TiO2 doped activation energy"
+    - "beta''-alumina NiO doped ionic conductivity"
+    - "beta''-alumina NiO doped activation energy"
+    - "Na2O-Al2O3 ionic conductivity"
+    - "Na2O-Al2O3 activation energy"
+    - "NaAl11O17 ionic conductivity"
+    - "NaAl11O17 activation energy"
+    - "NaAl5O8 ionic conductivity"
+    - "NaAl5O8 activation energy"
+    - "Na1.67Al10.67Li0.33O17 ionic conductivity"
+    - "Na1.67Al10.67Li0.33O17 activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "beta-alumina vapor phase conversion conductivity"
+    - "beta-alumina sintering spodumene lithium source"
+    - "beta-alumina grain orientation texture conductivity"
+    - "beta-alumina spark plasma sintering conductivity"
+    - "beta-alumina thin membrane planar cell"
+    - "beta-alumina tape casting conductivity"
+    - "beta-alumina room temperature sodium metal wetting"
+    - "beta-alumina sodium dendrite critical current density"
+    - "beta-alumina molecular dynamics sodium conduction plane"
+    - "beta-alumina conductivity 300 °C resistivity"
+    - "beta-alumina manganese transition metal doping conductivity"
+    - "beta-alumina moisture carbonate surface resistance"
+    - "beta-alumina ion exchange potassium silver conductivity"
+    - "sodium nickel chloride battery electrolyte resistance"
+    - "sodium sulfur battery beta-alumina electrolyte tube"
+    - "beta-alumina additive manufacturing 3D printing"
+    - "beta-alumina flash sintering"
+    - "beta-alumina ZrO2 toughened strength conductivity"
+    - "beta-alumina low temperature sintering glass additive"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
@@ -190,6 +234,8 @@ screen:
     - "Na-β''-alumina"
     - "Na-β-alumina"
     - "K-β''-alumina"
+    - "NaAl5O8"
+    - "Na1.67Al10.67Li0.33O17"
 
     # beta-Alumina formulas
     - "Na-β''-Al2O3"

@@ -22,7 +22,7 @@ def _window(parent):
 def open_web(parent=None, job_path=None, output_dir=None, workers=4):
     """The Web scraping window, after the "Before you start" question (closing that closes the window).
     `job_path`, `output_dir`, `workers`: the options of `python -m WebScraping gui` (default: the job
-    file configs/sse.yaml, made from the shipped one if missing, and the job's own results folder —
+    file configs/electrolyte/sse.yaml, made from the shipped one if missing, and the job's own results folder —
     WebScraping/web_output for it; about.output_for)."""
     from WebScraping.averageScrap.about import ensure_default_job, starter_job
     from WebScraping.averageScrap.gui.app import App

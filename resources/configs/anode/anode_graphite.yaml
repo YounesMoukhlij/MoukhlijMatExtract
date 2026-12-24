@@ -1,0 +1,259 @@
+# Graphite and graphitic carbon anodes
+#
+# Graphite, lithium-graphite stages (LiC6, LiC12), graphene and carbon nanotubes, for Li and K.
+#
+# Structure: graphite, P63/mmc; LiC6, P6/mmm.
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). anode.yaml searches
+# all anode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/anode/anode_graphite.yaml          # extracts into WebScraping/web_output_anode_graphite
+#   mme-rank --domain anode --source WebScraping/web_output_anode_graphite --kind arrhenius
+
+name: anode_graphite
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "graphite lithium intercalation kinetics"
+    - "graphite staging lithium diffusion"
+    - "LiC12 lithium diffusion"
+    - "graphite in-plane lithium diffusion"
+    - "graphite grain boundary lithium diffusion"
+    - "graphite charge transfer desolvation activation energy"
+    - "graphite fast charging lithium diffusion"
+    - "graphite edge plane lithium migration barrier"
+    - "bilayer graphene lithium diffusion"
+    - "defective graphene lithium diffusion barrier"
+    - "carbon nanotube lithium diffusion barrier"
+    - "graphite quasi-elastic neutron scattering lithium"
+    - "graphite potassium diffusion KC8"
+    - "expanded graphite sodium diffusion"
+    - "graphite solvent co-intercalation sodium diffusion"
+    - "graphite SEI lithium transport activation energy"
+
+    # graphite anode: transport and kinetics
+    - "graphite anode lithium diffusion coefficient"
+    - "graphite anode lithium diffusion activation energy"
+    - "graphite anode lithium migration barrier"
+    - "graphite anode GITT diffusion coefficient"
+    - "graphite anode electrochemical impedance activation energy"
+    - "graphite anode electronic conductivity"
+    - "graphite anode ionic conductivity"
+    - "graphite anode rate capability diffusion kinetics"
+    - "graphite anode first principles lithium migration"
+    - "graphite anode molecular dynamics lithium diffusion"
+    - "graphite anode NMR lithium dynamics"
+    - "graphite anode doping lithium diffusion"
+
+    # LiC6: transport and kinetics
+    - "LiC6 lithium diffusion coefficient"
+    - "LiC6 lithium diffusion activation energy"
+    - "LiC6 lithium migration barrier"
+    - "LiC6 GITT diffusion coefficient"
+    - "LiC6 electrochemical impedance activation energy"
+    - "LiC6 electronic conductivity"
+    - "LiC6 ionic conductivity"
+    - "LiC6 rate capability diffusion kinetics"
+    - "LiC6 first principles lithium migration"
+    - "LiC6 molecular dynamics lithium diffusion"
+    - "LiC6 NMR lithium dynamics"
+    - "LiC6 doping lithium diffusion"
+
+    # graphene anode: transport and kinetics
+    - "graphene anode lithium diffusion coefficient"
+    - "graphene anode lithium diffusion activation energy"
+    - "graphene anode lithium migration barrier"
+    - "graphene anode GITT diffusion coefficient"
+    - "graphene anode electrochemical impedance activation energy"
+    - "graphene anode electronic conductivity"
+    - "graphene anode ionic conductivity"
+    - "graphene anode rate capability diffusion kinetics"
+    - "graphene anode first principles lithium migration"
+    - "graphene anode molecular dynamics lithium diffusion"
+    - "graphene anode NMR lithium dynamics"
+    - "graphene anode doping lithium diffusion"
+
+    # More compositions, each with its transport
+    - "graphite lithium diffusion"
+    - "graphite activation energy"
+    - "LiC6 lithium diffusion"
+    - "LiC6 activation energy"
+    - "LiC12 activation energy"
+    - "LiC18 lithium diffusion"
+    - "LiC18 activation energy"
+    - "KC8 lithium diffusion"
+    - "KC8 activation energy"
+    - "natural graphite lithium diffusion"
+    - "natural graphite activation energy"
+    - "artificial graphite lithium diffusion"
+    - "artificial graphite activation energy"
+    - "expanded graphite lithium diffusion"
+    - "expanded graphite activation energy"
+    - "graphite fluoride lithium diffusion"
+    - "graphite fluoride activation energy"
+    - "HOPG lithium lithium diffusion"
+    - "HOPG lithium activation energy"
+    - "mesocarbon microbeads lithium diffusion"
+    - "mesocarbon microbeads activation energy"
+    - "graphene anode lithium diffusion"
+    - "graphene anode activation energy"
+    - "bilayer graphene activation energy"
+    - "graphdiyne lithium diffusion"
+    - "graphdiyne activation energy"
+    - "carbon nanotube anode lithium diffusion"
+    - "carbon nanotube anode activation energy"
+    - "carbon nanofiber anode lithium diffusion"
+    - "carbon nanofiber anode activation energy"
+    - "soft carbon lithium diffusion"
+    - "soft carbon activation energy"
+    - "N-doped graphene anode lithium diffusion"
+    - "N-doped graphene anode activation energy"
+    - "holey graphene anode lithium diffusion"
+    - "holey graphene anode activation energy"
+    - "fullerene C60 anode lithium diffusion"
+    - "fullerene C60 anode activation energy"
+    - "Na graphite ether co-intercalation lithium diffusion"
+    - "Na graphite ether co-intercalation activation energy"
+    - "K graphite lithium diffusion"
+    - "K graphite activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "graphite lithium plating kinetics"
+    - "graphite staging phase transition kinetics"
+    - "graphite edge plane basal plane lithium diffusion"
+    - "graphite desolvation activation energy"
+    - "graphite charge transfer activation energy"
+    - "graphite low temperature lithium diffusion"
+    - "graphite GITT PITT diffusion coefficient"
+    - "graphite NMR lithium jump rate"
+    - "graphite muon neutron lithium diffusion"
+    - "graphite solid-state battery sulfide electrolyte kinetics"
+    - "graphite silicon composite lithium diffusion"
+    - "graphite vertical alignment electrode tortuosity"
+    - "graphite amorphous carbon coating lithium diffusion"
+    - "graphite defect vacancy lithium migration"
+    - "graphite interlayer spacing lithium diffusion barrier"
+    - "graphite nudged elastic band lithium"
+    - "graphite machine learning potential lithium"
+    - "graphite electrolyte additive interphase lithium conduction"
+    - "graphite sodium co-intercalation diglyme diffusion"
+    - "graphite potassium intercalation migration barrier"
+    - "graphite dual-ion battery anion diffusion"
+    - "graphite recycled regenerated lithium diffusion"
+    - "graphite single particle lithium diffusion operando"
+    - "graphite aluminium ion AlCl4 diffusion"
+    - "turbostratic carbon lithium diffusion"
+    - "bilayer graphene lithium diffusion coefficient"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"graphite anode\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"graphite anode\""
+    - "\"activation energy\" \"lithium\" \"graphite\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"lithium\" \"graphite\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_anode_graphite.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "graphite"
+    - "graphitic carbon"
+    - "graphitized carbon"
+    - "graphite anode"
+    - "natural graphite"
+    - "artificial graphite"
+    - "expanded graphite"
+    - "graphite intercalation"
+    - "lithiated graphite"
+    - "LiC6"
+    - "LiC12"
+    - "KC8"
+    - "graphene anode"
+    - "graphene"
+    - "carbon nanotube anode"
+    - "mesocarbon microbeads"
+    - "MCMB"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "reversible capacity"
+    - "capacity retention"
+    - "Coulombic efficiency"
+    - "rate performance"
+    - "voltage"
+
+  # Remove papers of other fields. "cathode" is not excluded: an anode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "hydrogen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_anode_graphite
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity, efficiency and voltage
+  # go to properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Coulombic_Efficiency, Voltage, Rate_Capability]
+  require_material: true
+  # Values of materials that are no anode (solid electrolytes, interphase salts, molecules) are flagged, and the
+  # ranking leaves them out. Alloys, carbons, titanates and conversion oxides are anodes here.
+  domain: anode

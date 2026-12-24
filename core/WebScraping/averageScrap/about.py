@@ -13,7 +13,7 @@ DESCRIPTION = (
 
 # Relative to ~/MoukhlijMatExtract, where every command works. (The fetched PDFs go where the job
 # file says: WebScraping/papers unless it says otherwise.) The job file is in its configs/.
-DEFAULT_JOB = os.path.join("configs", "sse.yaml")
+DEFAULT_JOB = os.path.join("configs", "electrolyte", "sse.yaml")
 DEFAULT_OUTPUT = os.path.join("WebScraping", "web_output")
 _PAPERS, _OUTPUT = "papers", "web_output"
 
@@ -39,13 +39,19 @@ def output_of(job_path: str) -> str:
         return DEFAULT_OUTPUT
 
 
-# The job files ship with the package (the repository's configs/: sse, cathode, anode and one per family of solid
-# electrolytes) and are copied into ~/MoukhlijMatExtract/configs/ when missing (mme_home.populate, at the start of
-# every command): an installed copy searches out of the box. Edit the copies to change a search.
-SHIPPED_JOB = "sse.yaml"
+# The job files ship with the package (the repository's resources/configs/, in three folders: electrolyte/, cathode/
+# and anode/) and are copied into ~/MoukhlijMatExtract/configs/ when missing (mme_home.populate, at the start of every
+# command): an installed copy searches out of the box. Edit the copies to change a search.
+SHIPPED_JOB = "electrolyte/sse.yaml"
 FAMILY_JOBS = ("garnet_nasicon", "garnet", "nasicon", "lisicon", "lgps", "argyrodite", "sulfide_glass", "perovskite",
                "antiperovskite", "halide", "complex_hydride", "beta_alumina", "lipon", "nitride", "fluoride",
                "mixed_anion", "oxide_chemistry", "oxide_structure", "polymer", "hybrid", "multivalent")
+CATHODE_JOBS = ("cathode_lco", "cathode_nmc_nca", "cathode_lithium_rich", "cathode_spinel", "cathode_olivine",
+                "cathode_polyanion", "cathode_disordered_rocksalt", "cathode_sulfur", "cathode_conversion",
+                "cathode_sodium_layered", "cathode_prussian_blue", "cathode_multivalent")
+ANODE_JOBS = ("anode_graphite", "anode_hard_carbon", "anode_silicon", "anode_alloy", "anode_titanate",
+              "anode_niobium_oxide", "anode_conversion", "anode_mxene_2d", "anode_lithium_metal",
+              "anode_sodium_potassium_metal", "anode_zinc_magnesium_metal")
 
 
 def _shipped_jobs() -> tuple:
@@ -53,28 +59,44 @@ def _shipped_jobs() -> tuple:
     return tuple(shipped(CONFIGS))
 
 
-SHIPPED_JOBS = _shipped_jobs()
+SHIPPED_JOBS = _shipped_jobs()  # with their folder: "electrolyte/garnet.yaml"
+_FOLDER_OF = {name.rsplit("/", 1)[-1]: name for name in SHIPPED_JOBS}
+
+
+def _shipped_place(path: Path) -> "tuple[Path, str] | None":
+    """(the configs/ folder, the shipped name) of a path naming a shipped job in a configs/ folder, whether it names the
+    job's folder (configs/electrolyte/garnet.yaml) or not (configs/garnet.yaml); None for any other path."""
+    from mme_home import CONFIGS, JOB_FOLDERS
+    name = _FOLDER_OF.get(path.name)
+    root = path.parent.parent if path.parent.name in JOB_FOLDERS else path.parent
+    return (root, name) if name and root.name == CONFIGS else None
 
 
 def ensure_default_job(path: str = DEFAULT_JOB) -> str:
-    """Return the working job file. When it is one of the shipped jobs (sse.yaml, a family's), its folder gets every
-    shipped job that is missing, and the file itself is made from the one shipped; another missing name is made from
-    sse.yaml. Returns `path` either way; never raises."""
+    """Return the working job file. When it is one of the shipped jobs (sse.yaml, a family's), its configs/ folder gets
+    every shipped job that is missing, each in its folder; another missing name is made from sse.yaml. Returns where
+    the job is: `path`, or its place in the three folders when `path` names it without; never raises."""
+    from mme_home import sort_job_files
     target = Path(path)
-    if target.name in SHIPPED_JOBS:
-        for name in SHIPPED_JOBS:
-            _copy_starter(target.with_name(name), name)
-    if not target.exists():
-        _copy_starter(target, target.name if target.name in SHIPPED_JOBS else SHIPPED_JOB)
-    return path
+    place = _shipped_place(target)
+    if place is None:
+        if not target.exists():
+            _copy_starter(target, SHIPPED_JOB)
+        return path
+    configs, job = place
+    sort_job_files(configs)
+    for name in SHIPPED_JOBS:
+        _copy_starter(configs / name, name)
+    return path if configs / job == target else str(configs / job)
 
 
 def starter_job(path: str) -> str:
-    """A job file named before it exists — a fresh install's configs/halide.yaml, say — made from the one the package
-    ships (with the others, ensure_default_job). A path that is not a shipped job is left as it is: the step then
-    says the file is missing. Returns `path`."""
-    if path and (path == DEFAULT_JOB or (not os.path.exists(path) and os.path.basename(path) in SHIPPED_JOBS)):
-        ensure_default_job(path)
+    """A job file named before it exists — a fresh install's configs/electrolyte/halide.yaml, say — made from the one
+    the package ships (with the others, ensure_default_job). Named without its folder (configs/halide.yaml, as before
+    the three folders), it is found in it. A path that is not a shipped job is left as it is: the step then says the
+    file is missing. Returns the path to use."""
+    if path and (path == DEFAULT_JOB or (not os.path.exists(path) and _shipped_place(Path(path)))):
+        return ensure_default_job(path)
     return path
 
 

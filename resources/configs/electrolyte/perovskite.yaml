@@ -6,11 +6,10 @@
 # Kind: crystal-structure type.
 #   Prototype: ABO3 perovskite, A-site deficient; Li3xLa2/3-xTiO3 (P4/mmm, Cmmm).
 #
-# 130 queries, 23 topic words. Written by scripts/families/make_family_jobs.py; edit this copy freely
-# (“Search settings…” in the Web scraping window), or the script to change every family at once.
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor).
 #
 # Run (each job keeps its own DOI list, PDF folder and database):
-#   mme-web run --job configs/perovskite.yaml          # extracts into WebScraping/web_output_perovskite
+#   mme-web run --job configs/electrolyte/perovskite.yaml          # extracts into WebScraping/web_output_perovskite
 #   mme-rank --domain electrolyte --source WebScraping/web_output_perovskite --kind arrhenius
 
 name: perovskite
@@ -168,6 +167,58 @@ search:
     - "LLTO bottleneck size migration"
     - "LLTO anion framework lithium diffusion"
 
+    # More compositions, each with its transport
+    - "Li0.33La0.557TiO3 ionic conductivity"
+    - "Li0.33La0.557TiO3 activation energy"
+    - "Li0.34La0.56TiO3 ionic conductivity"
+    - "Li0.34La0.56TiO3 activation energy"
+    - "Li0.5La0.5TiO3 ionic conductivity"
+    - "Li0.5La0.5TiO3 activation energy"
+    - "Li0.35La0.55TiO3 ionic conductivity"
+    - "Li0.35La0.55TiO3 activation energy"
+    - "Li0.375Sr0.4375Hf0.25Ta0.75O3 ionic conductivity"
+    - "Li0.375Sr0.4375Hf0.25Ta0.75O3 activation energy"
+    - "Li0.38Sr0.44Ta0.7Hf0.3O2.95F0.05 ionic conductivity"
+    - "Li0.38Sr0.44Ta0.7Hf0.3O2.95F0.05 activation energy"
+    - "La1/3-xLi3xNbO3 ionic conductivity"
+    - "La1/3-xLi3xNbO3 activation energy"
+    - "La1/3-xLi3xTaO3 ionic conductivity"
+    - "La1/3-xLi3xTaO3 activation energy"
+    - "Li0.5Nd0.5TiO3 ionic conductivity"
+    - "Li0.5Nd0.5TiO3 activation energy"
+    - "Li2La2Ti3O10 ionic conductivity"
+    - "Li2La2Ti3O10 activation energy"
+    - "LiLaTa2O7 ionic conductivity"
+    - "LiLaTa2O7 activation energy"
+    - "LiCa2Nb3O10 ionic conductivity"
+    - "LiCa2Nb3O10 activation energy"
+    - "LiBaF3 ionic conductivity"
+    - "LiBaF3 activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "LLTO grain boundary atomic structure lithium"
+    - "LLTO grain boundary resistance reduction"
+    - "LLTO domain boundary lithium conduction"
+    - "LLTO A-site ordering lithium conductivity"
+    - "LLTO thin film ionic conductivity"
+    - "LLTO nanofiber electrospun conductivity"
+    - "LLTO aluminium doping conductivity"
+    - "LLTO spark plasma sintering"
+    - "LLTO epitaxial film lithium conduction"
+    - "LLTO lithium content quenching conductivity"
+    - "LLTO silica grain boundary conductivity"
+    - "LLTO sol-gel synthesis conductivity"
+    - "LLTO molecular dynamics lithium percolation"
+    - "LLTO neutron diffraction lithium site"
+    - "LLTO reduction Ti3+ electronic conductivity"
+    - "LLTO freestanding membrane conductivity"
+    - "high-entropy perovskite lithium ion conductivity"
+    - "layered perovskite lithium ion conductivity Ruddlesden-Popper"
+    - "Dion-Jacobson perovskite lithium conduction"
+    - "LSTZ perovskite lithium conductivity"
+    - "LLTO nudged elastic band migration barrier"
+    - "sodium ion conducting perovskite conductivity"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
@@ -203,6 +254,15 @@ screen:
     - "perovskite solid electrolyte"
     - "perovskite-type solid electrolyte"
     - "LSTZ"
+    - "Li0.33La0.557TiO3"
+    - "Li0.34La0.56TiO3"
+    - "Li0.375Sr0.4375Hf0.25Ta0.75O3"
+    - "Li0.38Sr0.44Ta0.7Hf0.3O2.95F0.05"
+    - "Li0.5Nd0.5TiO3"
+    - "Li2La2Ti3O10"
+    - "LiLaTa2O7"
+    - "LiCa2Nb3O10"
+    - "LiBaF3"
 
     # Perovskite formulas
     - "Li3xLa2/3-xTiO3"

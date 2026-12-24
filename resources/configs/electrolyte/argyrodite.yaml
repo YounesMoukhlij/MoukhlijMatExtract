@@ -6,11 +6,10 @@
 # Kind: crystal-structure type.
 #   Prototype: Ag8GeS6 argyrodite; Li6PS5X, cubic F-43m.
 #
-# 147 queries, 26 topic words. Written by scripts/families/make_family_jobs.py; edit this copy freely
-# (“Search settings…” in the Web scraping window), or the script to change every family at once.
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor).
 #
 # Run (each job keeps its own DOI list, PDF folder and database):
-#   mme-web run --job configs/argyrodite.yaml          # extracts into WebScraping/web_output_argyrodite
+#   mme-web run --job configs/electrolyte/argyrodite.yaml          # extracts into WebScraping/web_output_argyrodite
 #   mme-rank --domain electrolyte --source WebScraping/web_output_argyrodite --kind arrhenius
 
 name: argyrodite
@@ -185,6 +184,76 @@ search:
     - "argyrodite solid electrolyte bottleneck size migration"
     - "argyrodite solid electrolyte anion framework lithium diffusion"
 
+    # More compositions, each with its transport
+    - "Li5.4PS4.4Cl1.6 ionic conductivity"
+    - "Li5.4PS4.4Cl1.6 activation energy"
+    - "Li5.3PS4.3Cl1.7 ionic conductivity"
+    - "Li5.3PS4.3Cl1.7 activation energy"
+    - "Li5.3PS4.3ClBr0.7 ionic conductivity"
+    - "Li5.3PS4.3ClBr0.7 activation energy"
+    - "Li6PS5Cl0.5Br0.5 ionic conductivity"
+    - "Li6PS5Cl0.5Br0.5 activation energy"
+    - "Li6PO5Cl ionic conductivity"
+    - "Li6PO5Cl activation energy"
+    - "Li6PO5Br ionic conductivity"
+    - "Li6PO5Br activation energy"
+    - "Li6PSe5Cl ionic conductivity"
+    - "Li6PSe5Cl activation energy"
+    - "Li6AsS5I ionic conductivity"
+    - "Li6AsS5I activation energy"
+    - "Li6.6P0.4Ge0.6S5I ionic conductivity"
+    - "Li6.6P0.4Ge0.6S5I activation energy"
+    - "Li6.6Ge0.6Sb0.4S5I ionic conductivity"
+    - "Li6.6Ge0.6Sb0.4S5I activation energy"
+    - "Li6.6Si0.6Sb0.4S5I ionic conductivity"
+    - "Li6.6Si0.6Sb0.4S5I activation energy"
+    - "Li6.7Si0.7Sb0.3S5I ionic conductivity"
+    - "Li6.7Si0.7Sb0.3S5I activation energy"
+    - "Li6+xP1-xSixS5Br ionic conductivity"
+    - "Li6+xP1-xSixS5Br activation energy"
+    - "Li7PS6 ionic conductivity"
+    - "Li7PS6 activation energy"
+    - "Li7PSe6 ionic conductivity"
+    - "Li7PSe6 activation energy"
+    - "Li5.5PS4.5Br1.5 ionic conductivity"
+    - "Li5.5PS4.5Br1.5 activation energy"
+    - "Li6.25PS5.25Cl0.75 ionic conductivity"
+    - "Li6.25PS5.25Cl0.75 activation energy"
+    - "Li5.4Al0.1PS4.7Cl1.3 ionic conductivity"
+    - "Li5.4Al0.1PS4.7Cl1.3 activation energy"
+    - "Ag8GeS6 ionic conductivity"
+    - "Ag8GeS6 activation energy"
+    - "Ag6PS5Cl ionic conductivity"
+    - "Ag6PS5Cl activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "high-entropy argyrodite lithium conductivity"
+    - "halogen-rich argyrodite ionic conductivity"
+    - "argyrodite site disorder S2-/X- lithium diffusion"
+    - "argyrodite cyanide borohydride pseudohalide conductivity"
+    - "argyrodite wet synthesis ionic conductivity"
+    - "argyrodite ethanol solution processing conductivity"
+    - "argyrodite particle size ionic conductivity"
+    - "argyrodite microstructure tortuosity composite cathode"
+    - "argyrodite sheet dry film conductivity"
+    - "argyrodite oxygen doping air stability"
+    - "argyrodite fluorine doping lithium metal"
+    - "argyrodite zinc oxide doping conductivity"
+    - "argyrodite indium gallium doping conductivity"
+    - "argyrodite niobium tantalum doping conductivity"
+    - "argyrodite tungsten molybdenum doping conductivity"
+    - "argyrodite moisture H2S conductivity loss"
+    - "argyrodite pressure dependence ionic conductivity"
+    - "argyrodite low temperature ionic conductivity"
+    - "argyrodite machine learning interatomic potential"
+    - "argyrodite inter-cage jump activation energy"
+    - "argyrodite lithium metal interphase growth"
+    - "argyrodite cathode interface decomposition impedance"
+    - "argyrodite cold sintering hot pressing conductivity"
+    - "argyrodite spark plasma sintering conductivity"
+    - "argyrodite thermal conductivity ionic conductivity"
+    - "lithium argyrodite selenium substitution conductivity"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
@@ -216,6 +285,18 @@ screen:
     - "lithium argyrodite"
     - "sodium argyrodite"
     - "halide argyrodite"
+    - "Li5.3PS4.3Cl1.7"
+    - "Li5.3PS4.3ClBr0.7"
+    - "Li6PO5Br"
+    - "Li6PSe5Cl"
+    - "Li6AsS5I"
+    - "Li6.6Ge0.6Sb0.4S5I"
+    - "Li6.7Si0.7Sb0.3S5I"
+    - "Li5.5PS4.5Br1.5"
+    - "Li6.25PS5.25Cl0.75"
+    - "Li5.4Al0.1PS4.7Cl1.3"
+    - "Ag8GeS6"
+    - "Ag6PS5Cl"
 
     # Argyrodite formulas
     - "Li6PS5Cl"

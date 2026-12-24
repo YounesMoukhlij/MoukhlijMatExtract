@@ -1,0 +1,318 @@
+# Nickel-based layered cathodes (NMC, NCA, LiNiO2)
+#
+# LiNi1-x-yMnxCoyO2 (NMC/NCM 111, 532, 622, 811), LiNi1-x-yCoxAlyO2 (NCA), LiNiO2 and other nickel-rich layered oxides.
+#
+# Structure: layered, R-3m (O3).
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). cathode.yaml searches
+# all cathode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/cathode/cathode_nmc_nca.yaml          # extracts into WebScraping/web_output_cathode_nmc_nca
+#   mme-rank --domain cathode --source WebScraping/web_output_cathode_nmc_nca --kind arrhenius
+
+name: cathode_nmc_nca
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "NMC111 lithium diffusion coefficient"
+    - "NMC532 lithium diffusion coefficient"
+    - "NMC622 lithium diffusion coefficient"
+    - "LiNi0.8Co0.15Al0.05O2 lithium diffusion"
+    - "LiNi1/3Mn1/3Co1/3O2 lithium diffusion"
+    - "cation mixing nickel-rich cathode lithium diffusion"
+    - "Li/Ni disorder lithium migration barrier"
+    - "single-crystal NCM lithium diffusion"
+    - "H2-H3 phase transition nickel-rich lithium diffusion"
+    - "cobalt-free nickel-rich cathode lithium diffusion"
+    - "NMC solid electrolyte interface resistance"
+    - "NMC lithium diffusion state of charge"
+    - "nickel-rich cathode surface reconstruction ion transport"
+    - "NMC composite cathode solid-state battery ion transport"
+
+    # NMC cathode: transport and kinetics
+    - "NMC cathode lithium diffusion coefficient"
+    - "NMC cathode lithium diffusion activation energy"
+    - "NMC cathode lithium migration barrier"
+    - "NMC cathode GITT diffusion coefficient"
+    - "NMC cathode electrochemical impedance activation energy"
+    - "NMC cathode electronic conductivity"
+    - "NMC cathode ionic conductivity"
+    - "NMC cathode rate capability diffusion kinetics"
+    - "NMC cathode first principles lithium migration"
+    - "NMC cathode molecular dynamics lithium diffusion"
+    - "NMC cathode NMR lithium dynamics"
+    - "NMC cathode doping lithium diffusion"
+
+    # NCM811: transport and kinetics
+    - "NCM811 lithium diffusion coefficient"
+    - "NCM811 lithium diffusion activation energy"
+    - "NCM811 lithium migration barrier"
+    - "NCM811 GITT diffusion coefficient"
+    - "NCM811 electrochemical impedance activation energy"
+    - "NCM811 electronic conductivity"
+    - "NCM811 ionic conductivity"
+    - "NCM811 rate capability diffusion kinetics"
+    - "NCM811 first principles lithium migration"
+    - "NCM811 molecular dynamics lithium diffusion"
+    - "NCM811 NMR lithium dynamics"
+    - "NCM811 doping lithium diffusion"
+
+    # NCA cathode: transport and kinetics
+    - "NCA cathode lithium diffusion coefficient"
+    - "NCA cathode lithium diffusion activation energy"
+    - "NCA cathode lithium migration barrier"
+    - "NCA cathode GITT diffusion coefficient"
+    - "NCA cathode electrochemical impedance activation energy"
+    - "NCA cathode electronic conductivity"
+    - "NCA cathode ionic conductivity"
+    - "NCA cathode rate capability diffusion kinetics"
+    - "NCA cathode first principles lithium migration"
+    - "NCA cathode molecular dynamics lithium diffusion"
+    - "NCA cathode NMR lithium dynamics"
+    - "NCA cathode doping lithium diffusion"
+
+    # LiNiO2: transport and kinetics
+    - "LiNiO2 lithium diffusion coefficient"
+    - "LiNiO2 lithium diffusion activation energy"
+    - "LiNiO2 lithium migration barrier"
+    - "LiNiO2 GITT diffusion coefficient"
+    - "LiNiO2 electrochemical impedance activation energy"
+    - "LiNiO2 electronic conductivity"
+    - "LiNiO2 ionic conductivity"
+    - "LiNiO2 rate capability diffusion kinetics"
+    - "LiNiO2 first principles lithium migration"
+    - "LiNiO2 molecular dynamics lithium diffusion"
+    - "LiNiO2 NMR lithium dynamics"
+    - "LiNiO2 doping lithium diffusion"
+
+    # nickel-rich layered oxide cathode: transport and kinetics
+    - "nickel-rich layered oxide cathode lithium diffusion coefficient"
+    - "nickel-rich layered oxide cathode lithium diffusion activation energy"
+    - "nickel-rich layered oxide cathode lithium migration barrier"
+    - "nickel-rich layered oxide cathode GITT diffusion coefficient"
+    - "nickel-rich layered oxide cathode electrochemical impedance activation energy"
+    - "nickel-rich layered oxide cathode electronic conductivity"
+    - "nickel-rich layered oxide cathode ionic conductivity"
+    - "nickel-rich layered oxide cathode rate capability diffusion kinetics"
+    - "nickel-rich layered oxide cathode first principles lithium migration"
+    - "nickel-rich layered oxide cathode molecular dynamics lithium diffusion"
+    - "nickel-rich layered oxide cathode NMR lithium dynamics"
+    - "nickel-rich layered oxide cathode doping lithium diffusion"
+
+    # More compositions, each with its transport
+    - "LiNi1/3Mn1/3Co1/3O2 activation energy"
+    - "LiNi0.5Mn0.3Co0.2O2 lithium diffusion"
+    - "LiNi0.5Mn0.3Co0.2O2 activation energy"
+    - "LiNi0.6Mn0.2Co0.2O2 lithium diffusion"
+    - "LiNi0.6Mn0.2Co0.2O2 activation energy"
+    - "LiNi0.8Mn0.1Co0.1O2 lithium diffusion"
+    - "LiNi0.8Mn0.1Co0.1O2 activation energy"
+    - "LiNi0.83Co0.11Mn0.06O2 lithium diffusion"
+    - "LiNi0.83Co0.11Mn0.06O2 activation energy"
+    - "LiNi0.9Co0.05Mn0.05O2 lithium diffusion"
+    - "LiNi0.9Co0.05Mn0.05O2 activation energy"
+    - "LiNi0.8Co0.15Al0.05O2 activation energy"
+    - "LiNi0.88Co0.09Al0.03O2 lithium diffusion"
+    - "LiNi0.88Co0.09Al0.03O2 activation energy"
+    - "LiNi0.9Mn0.1O2 lithium diffusion"
+    - "LiNi0.9Mn0.1O2 activation energy"
+    - "LiNi0.5Mn0.5O2 lithium diffusion"
+    - "LiNi0.5Mn0.5O2 activation energy"
+    - "LiNiO2 lithium diffusion"
+    - "LiNiO2 activation energy"
+    - "Li1-xNiO2 lithium diffusion"
+    - "Li1-xNiO2 activation energy"
+    - "LiMnO2 lithium diffusion"
+    - "LiMnO2 activation energy"
+    - "LiNi0.96Mn0.04O2 lithium diffusion"
+    - "LiNi0.96Mn0.04O2 activation energy"
+    - "LiNi0.6Mn0.4O2 lithium diffusion"
+    - "LiNi0.6Mn0.4O2 activation energy"
+    - "LiNi0.8Co0.2O2 lithium diffusion"
+    - "LiNi0.8Co0.2O2 activation energy"
+    - "NMC111 lithium diffusion"
+    - "NMC111 activation energy"
+    - "NMC532 lithium diffusion"
+    - "NMC532 activation energy"
+    - "NMC622 lithium diffusion"
+    - "NMC622 activation energy"
+    - "NMC811 lithium diffusion"
+    - "NMC811 activation energy"
+    - "NCM90 lithium diffusion"
+    - "NCM90 activation energy"
+    - "NCMA cathode lithium diffusion"
+    - "NCMA cathode activation energy"
+    - "NCA cathode lithium diffusion"
+    - "NCA cathode activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "single-crystal nickel-rich cathode lithium diffusion"
+    - "polycrystalline secondary particle NMC lithium diffusion"
+    - "high-entropy doped nickel-rich cathode"
+    - "mid-nickel cathode lithium diffusion high voltage"
+    - "nickel-rich cathode Li/Ni mixing lithium migration"
+    - "nickel-rich cathode H2-H3 phase transition kinetics"
+    - "nickel-rich cathode tetrahedral site hop divacancy"
+    - "nickel-rich cathode state of charge diffusion coefficient"
+    - "nickel-rich cathode tungsten doping lithium diffusion"
+    - "nickel-rich cathode zirconium doping lithium diffusion"
+    - "nickel-rich cathode niobium doping lithium diffusion"
+    - "nickel-rich cathode boron doping texture lithium diffusion"
+    - "nickel-rich cathode magnesium aluminium doping diffusion"
+    - "nickel-rich cathode titanium doping lithium diffusion"
+    - "nickel-rich cathode coating LiNbO3 interfacial resistance"
+    - "nickel-rich cathode Li3PO4 coating lithium diffusion"
+    - "nickel-rich cathode Li2ZrO3 coating diffusion"
+    - "nickel-rich cathode concentration gradient lithium diffusion"
+    - "nickel-rich cathode argyrodite interface kinetics"
+    - "nickel-rich cathode halide electrolyte kinetics"
+    - "NMC thin film lithium diffusion"
+    - "NMC grain boundary lithium diffusion"
+    - "NMC charge transfer resistance activation energy"
+    - "NMC low temperature lithium diffusion"
+    - "NMC electronic ionic conductivity blocking electrode"
+    - "NMC first cycle capacity loss lithium diffusion"
+    - "NMC molecular dynamics lithium diffusion"
+    - "NMC muon spin NMR lithium mobility"
+    - "NMC rock-salt surface layer lithium transport"
+    - "LiNiO2 nudged elastic band lithium"
+    - "LiNiO2 lithium diffusion coefficient first principles"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"LiNiO2\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"LiNiO2\""
+    - "\"activation energy\" \"LiNi0.8Co0.1Mn0.1O2\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"LiNi0.8Co0.1Mn0.1O2\""
+    - "\"activation energy\" \"nickel-rich\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"nickel-rich\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_cathode_nmc_nca.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "NMC"
+    - "NCM"
+    - "NCA"
+    - "NMC111"
+    - "NMC532"
+    - "NMC622"
+    - "NMC811"
+    - "NCM111"
+    - "NCM523"
+    - "NCM622"
+    - "NCM811"
+    - "LiNiO2"
+    - "LixNiO2"
+    - "LiNi0.8Mn0.1Co0.1O2"
+    - "LiNi0.8Co0.1Mn0.1O2"
+    - "LiNi0.6Mn0.2Co0.2O2"
+    - "LiNi0.6Co0.2Mn0.2O2"
+    - "LiNi0.5Mn0.3Co0.2O2"
+    - "LiNi0.5Co0.2Mn0.3O2"
+    - "LiNi1/3Mn1/3Co1/3O2"
+    - "LiNi1/3Co1/3Mn1/3O2"
+    - "LiNi0.8Co0.15Al0.05O2"
+    - "LiNi0.5Mn0.5O2"
+    - "nickel-rich"
+    - "Ni-rich"
+    - "high-nickel"
+    - "lithium nickel oxide"
+    - "lithium nickelate"
+    - "nickel manganese cobalt oxide"
+    - "nickel cobalt manganese oxide"
+    - "nickel cobalt aluminum oxide"
+    - "LiNi0.83Co0.11Mn0.06O2"
+    - "LiNi0.9Co0.05Mn0.05O2"
+    - "LiNi0.88Co0.09Al0.03O2"
+    - "LiNi0.9Mn0.1O2"
+    - "LiMnO2"
+    - "LiNi0.96Mn0.04O2"
+    - "LiNi0.6Mn0.4O2"
+    - "LiNi0.8Co0.2O2"
+    - "NCM90"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "PITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "discharge capacity"
+    - "capacity retention"
+    - "rate performance"
+    - "voltage"
+    - "redox potential"
+
+  # Remove papers of other fields. "anode" is not excluded: a cathode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "oxygen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_cathode_nmc_nca
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity and voltage go to
+  # properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Voltage, Redox_Potential, Rate_Capability]
+  require_material: true
+  # Values of materials that are no cathode (solid electrolytes, interphase salts, alloys, lithiated carbon) are
+  # flagged, and the ranking leaves them out.
+  domain: cathode

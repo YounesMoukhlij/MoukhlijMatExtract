@@ -110,7 +110,7 @@ Every command runs in three equivalent ways. Use the one that suits you:
 | Installed command | One command for all | From the source folder |
 |---|---|---|
 | `mme-local --input pdfs` | `mme local --input pdfs` | `make local INPUT=pdfs` |
-| `mme-web --job configs/cathode.yaml` | `mme web run --job configs/cathode.yaml` | `make web JOB=configs/cathode.yaml` |
+| `mme-web --job configs/cathode/cathode.yaml` | `mme web run --job configs/cathode/cathode.yaml` | `make web JOB=configs/cathode/cathode.yaml` |
 | `mme-rank --domain anode --kind arrhenius` | `mme rank --domain anode --kind arrhenius` | `make rank DOMAIN=anode KIND=arrhenius` |
 
 **With `make`:**
@@ -142,15 +142,15 @@ Every command works in one folder, `~/MoukhlijMatExtract/`. Relative folders giv
 there. A job file or a DOI list named on the command line that is not there, but is in the folder the command was
 started from (`--job configs/my_job.yaml` in a copy of the source code), is read from that folder instead.
 
-A job's DOIs go to its own list (`search.doi_list` in the job file): `mme-dois --job configs/cathode.yaml` fills
+A job's DOIs go to its own list (`search.doi_list` in the job file): `mme-dois --job configs/cathode/cathode.yaml` fills
 `dois_cathode.csv`, never another job's list. `--out` chooses another file.
 
 ```
 ~/MoukhlijMatExtract/
 ├── configs/
-│   ├── sse.yaml                 electrolyte search (job file)
-│   ├── cathode.yaml             cathode search
-│   └── anode.yaml               anode search          (made on the first run when missing)
+│   ├── electrolyte/             job files: sse.yaml (all of them), garnet.yaml, halide.yaml, …
+│   ├── cathode/                 cathode.yaml (all of them), cathode_olivine.yaml, cathode_lco.yaml, …
+│   └── anode/                   anode.yaml (all of them), anode_silicon.yaml, …   (made when missing)
 ├── LocalExtraction/
 │   ├── papers/                  your own PDFs (electrolytes); papers_cathode/, papers_anode/ for electrodes
 │   └── local_output/            database of your PDFs;  output_cathode/, output_anode/
@@ -194,22 +194,22 @@ Li7La3Zr2O12), as is an energy that is not of ion migration (see `energy_kind` i
 
 ```bash
 # Electrolytes
-mme-web run --job configs/sse.yaml
+mme-web run --job configs/electrolyte/sse.yaml
 mme-rank --domain electrolyte --kind arrhenius --origin experimental --attribution this-work
 
 # Cathodes
-mme-web run --job configs/cathode.yaml --output WebScraping/web_output_cathode
+mme-web run --job configs/cathode/cathode.yaml --output WebScraping/web_output_cathode
 mme-rank --domain cathode --source WebScraping/web_output_cathode --kind arrhenius
 
 # Anodes
-mme-web run --job configs/anode.yaml --output WebScraping/web_output_anode
+mme-web run --job configs/anode/anode.yaml --output WebScraping/web_output_anode
 mme-rank --domain anode --source WebScraping/web_output_anode --kind arrhenius
 ```
 
 With make: `make web-cathode`, `make rank-cathode`, `make web-anode`, `make rank-anode`,
 `make local-cathode`, `make local-anode`.
 
-**One job per family of solid electrolytes.** `~/MoukhlijMatExtract/configs/` holds one job file per family, made
+**One job per family of solid electrolytes.** `~/MoukhlijMatExtract/configs/electrolyte/` holds one job file per family, made
 there when missing:
 - **structure types:** `garnet`, `nasicon`, `lisicon`, `lgps`, `argyrodite`, `perovskite`, `antiperovskite`,
   `beta_alumina`, `oxide_structure` (spinel, pyrochlore, scheelite, brownmillerite, …);
@@ -220,15 +220,24 @@ there when missing:
 - **by mobile ion:** `multivalent` (Mg²⁺, Ca²⁺, Zn²⁺, Al³⁺, Sc³⁺);
 - `garnet_nasicon.yaml`, the two families of the screening article together.
 
-[FAMILIES.md](FAMILIES.md) gives each family's kind, prototype and space groups, mobile ions and examples.
+**One job per class of electrode materials**, in `configs/cathode/` and `configs/anode/`:
+- **cathodes:** `cathode_lco`, `cathode_nmc_nca`, `cathode_lithium_rich`, `cathode_spinel`, `cathode_olivine`,
+  `cathode_polyanion`, `cathode_disordered_rocksalt`, `cathode_sulfur`, `cathode_conversion`,
+  `cathode_sodium_layered`, `cathode_prussian_blue`, `cathode_multivalent`;
+- **anodes:** `anode_graphite`, `anode_hard_carbon`, `anode_silicon`, `anode_alloy`, `anode_titanate`,
+  `anode_niobium_oxide`, `anode_conversion`, `anode_mxene_2d`, `anode_lithium_metal`,
+  `anode_sodium_potassium_metal`, `anode_zinc_magnesium_metal`.
 
-Each has the family's queries, topic words and exclusions, and its own DOI list, PDF folder and database. Choose
-one as the job file of the Web scraping window, or run `mme-web run --job configs/halide.yaml`.
+[FAMILIES.md](FAMILIES.md) lists them all, with their structures and examples. A job file of your own goes in any of the
+three folders, or in `configs/` itself.
+
+Each has its materials' queries, topic words and exclusions, and its own DOI list, PDF folder and database. Choose
+one as the job file of the Web scraping window, or run `mme-web run --job configs/electrolyte/halide.yaml`.
 
 **Each job its own database.** Without `--output`, `mme-web` (and the Web scraping window) extracts a job's papers
 into the folder beside its PDF folder: `WebScraping/web_output` for `WebScraping/papers`,
 `WebScraping/web_output_NAME` for `WebScraping/papers_NAME`. So `--output` above only says what is done anyway, and
-`configs/garnet_nasicon.yaml` goes into `WebScraping/web_output_garnet_nasicon`. In the window, the results folder
+`configs/electrolyte/garnet_nasicon.yaml` goes into `WebScraping/web_output_garnet_nasicon`. In the window, the results folder
 follows the job chosen, unless you chose a folder by hand. The ranking and classification windows offer these
 databases without ticking them. The ranking window has the same filters as `mme-rank`, among them “Kind of Ea”
 (`--kind`) and “Classes of” (`--domain`).
@@ -261,7 +270,7 @@ Paywalled papers your institution gives you access to are read this way. They co
 
 ### 6.2 · Papers from the web — `mme-dois` and `mme-web`
 
-The job file (`configs/*.yaml`) holds:
+The job file (`configs/*/*.yaml`) holds:
 - the search queries and years;
 - the sources searched;
 - the words that decide which papers are on topic: `topic_words`, `property_words`, `exclude_words` and

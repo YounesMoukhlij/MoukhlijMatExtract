@@ -1,0 +1,317 @@
+# Zinc, magnesium, calcium and aluminium metal anodes
+#
+# Zinc metal in aqueous cells, magnesium, calcium and aluminium metal, their surface diffusion, interphases and coatings.
+#
+# Structure: hexagonal Zn and Mg (P63/mmc); cubic Ca and Al (Fm-3m).
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). anode.yaml searches
+# all anode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/anode/anode_zinc_magnesium_metal.yaml          # extracts into WebScraping/web_output_anode_zinc_magnesium_metal
+#   mme-rank --domain anode --source WebScraping/web_output_anode_zinc_magnesium_metal --kind arrhenius
+
+name: anode_zinc_magnesium_metal
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "zinc self-diffusion activation energy"
+    - "zinc adatom Zn(002) diffusion barrier"
+    - "zinc anode desolvation activation energy hydrated zinc"
+    - "zinc anode coating zinc-ion conductivity"
+    - "zinc anode transference number"
+    - "zinc anode hydrogen evolution kinetics activation energy"
+    - "zinc fluoride interphase zinc diffusion"
+    - "zinc alloy anode zinc diffusion"
+    - "magnesium surface diffusion barrier dendrite"
+    - "MgF2 MgO interphase magnesium migration barrier"
+    - "magnesium electrolyte interphase ionic conductivity"
+    - "magnesium self-diffusion activation energy"
+    - "calcium plating stripping interphase calcium transport"
+    - "CaF2 CaH2 interphase calcium diffusion"
+    - "aluminium metal anode deposition kinetics"
+    - "aluminium surface diffusion barrier battery"
+
+    # zinc metal anode: transport and kinetics
+    - "zinc metal anode self-diffusion activation energy"
+    - "zinc metal anode surface diffusion barrier"
+    - "zinc metal anode adatom diffusion first principles"
+    - "zinc metal anode interphase ion transport"
+    - "zinc metal anode artificial interphase ionic conductivity"
+    - "zinc metal anode charge transfer activation energy"
+    - "zinc metal anode desolvation activation energy"
+    - "zinc metal anode electrochemical impedance temperature dependence"
+    - "zinc metal anode exchange current density"
+    - "zinc metal anode dendrite growth ion diffusion"
+    - "zinc metal anode molecular dynamics ion diffusion"
+    - "zinc metal anode solid electrolyte interface resistance"
+
+    # magnesium metal anode: transport and kinetics
+    - "magnesium metal anode self-diffusion activation energy"
+    - "magnesium metal anode surface diffusion barrier"
+    - "magnesium metal anode adatom diffusion first principles"
+    - "magnesium metal anode interphase ion transport"
+    - "magnesium metal anode artificial interphase ionic conductivity"
+    - "magnesium metal anode charge transfer activation energy"
+    - "magnesium metal anode desolvation activation energy"
+    - "magnesium metal anode electrochemical impedance temperature dependence"
+    - "magnesium metal anode exchange current density"
+    - "magnesium metal anode dendrite growth ion diffusion"
+    - "magnesium metal anode molecular dynamics ion diffusion"
+    - "magnesium metal anode solid electrolyte interface resistance"
+
+    # calcium metal anode: transport and kinetics
+    - "calcium metal anode self-diffusion activation energy"
+    - "calcium metal anode surface diffusion barrier"
+    - "calcium metal anode adatom diffusion first principles"
+    - "calcium metal anode interphase ion transport"
+    - "calcium metal anode artificial interphase ionic conductivity"
+    - "calcium metal anode charge transfer activation energy"
+    - "calcium metal anode desolvation activation energy"
+    - "calcium metal anode electrochemical impedance temperature dependence"
+    - "calcium metal anode exchange current density"
+    - "calcium metal anode dendrite growth ion diffusion"
+    - "calcium metal anode molecular dynamics ion diffusion"
+    - "calcium metal anode solid electrolyte interface resistance"
+
+    # More compositions, each with its transport
+    - "Zn metal hcp ion diffusion"
+    - "Zn metal hcp activation energy"
+    - "Mg metal hcp ion diffusion"
+    - "Mg metal hcp activation energy"
+    - "Ca metal ion diffusion"
+    - "Ca metal activation energy"
+    - "Al metal anode ion diffusion"
+    - "Al metal anode activation energy"
+    - "ZnF2 interphase ion diffusion"
+    - "ZnF2 interphase activation energy"
+    - "ZnO interphase ion diffusion"
+    - "ZnO interphase activation energy"
+    - "ZnS interphase ion diffusion"
+    - "ZnS interphase activation energy"
+    - "ZnSe interphase ion diffusion"
+    - "ZnSe interphase activation energy"
+    - "Zn3(PO4)2 interphase ion diffusion"
+    - "Zn3(PO4)2 interphase activation energy"
+    - "ZnCO3 interphase ion diffusion"
+    - "ZnCO3 interphase activation energy"
+    - "Zn4SO4(OH)6 ion diffusion"
+    - "Zn4SO4(OH)6 activation energy"
+    - "Zn3N2 interphase ion diffusion"
+    - "Zn3N2 interphase activation energy"
+    - "ZnIn2S4 coating ion diffusion"
+    - "ZnIn2S4 coating activation energy"
+    - "ZnTiO3 coating ion diffusion"
+    - "ZnTiO3 coating activation energy"
+    - "MgF2 interphase ion diffusion"
+    - "MgF2 interphase activation energy"
+    - "MgO interphase ion diffusion"
+    - "MgO interphase activation energy"
+    - "MgCl2 interphase ion diffusion"
+    - "MgCl2 interphase activation energy"
+    - "MgBr2 interphase ion diffusion"
+    - "MgBr2 interphase activation energy"
+    - "MgI2 interphase ion diffusion"
+    - "MgI2 interphase activation energy"
+    - "MgS interphase ion diffusion"
+    - "MgS interphase activation energy"
+    - "Mg3N2 interphase ion diffusion"
+    - "Mg3N2 interphase activation energy"
+    - "MgH2 interphase ion diffusion"
+    - "MgH2 interphase activation energy"
+    - "CaF2 interphase ion diffusion"
+    - "CaF2 interphase activation energy"
+    - "CaO interphase ion diffusion"
+    - "CaO interphase activation energy"
+    - "CaH2 interphase ion diffusion"
+    - "CaH2 interphase activation energy"
+    - "CaCO3 interphase ion diffusion"
+    - "CaCO3 interphase activation energy"
+    - "Al2O3 aluminium anode ion diffusion"
+    - "Al2O3 aluminium anode activation energy"
+    - "AlF3 interphase ion diffusion"
+    - "AlF3 interphase activation energy"
+    - "Mg3Bi2 interphase ion diffusion"
+    - "Mg3Bi2 interphase activation energy"
+    - "Mg-Bi alloy ion diffusion"
+    - "Mg-Bi alloy activation energy"
+    - "Mg-Sn alloy ion diffusion"
+    - "Mg-Sn alloy activation energy"
+    - "Mg-Li alloy ion diffusion"
+    - "Mg-Li alloy activation energy"
+    - "Mg-Al alloy ion diffusion"
+    - "Mg-Al alloy activation energy"
+    - "Zn-Cu alloy ion diffusion"
+    - "Zn-Cu alloy activation energy"
+    - "Zn-Ag alloy ion diffusion"
+    - "Zn-Ag alloy activation energy"
+    - "Zn-Al alloy ion diffusion"
+    - "Zn-Al alloy activation energy"
+    - "Zn-Sn alloy ion diffusion"
+    - "Zn-Sn alloy activation energy"
+    - "Zn-In alloy ion diffusion"
+    - "Zn-In alloy activation energy"
+    - "Zn-Mn alloy ion diffusion"
+    - "Zn-Mn alloy activation energy"
+    - "Zn-Bi alloy ion diffusion"
+    - "Zn-Bi alloy activation energy"
+    - "Ca-Sn alloy ion diffusion"
+    - "Ca-Sn alloy activation energy"
+    - "Al-Cu alloy anode ion diffusion"
+    - "Al-Cu alloy anode activation energy"
+    - "Al-Ga alloy anode ion diffusion"
+    - "Al-Ga alloy anode activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "zinc anode desolvation activation energy"
+    - "zinc anode Zn(H2O)6 desolvation barrier"
+    - "zinc anode zinc ion transference number coating"
+    - "zinc anode adatom surface diffusion barrier"
+    - "zinc anode (002) texture zinc diffusion"
+    - "zinc anode 2D diffusion chronoamperometry"
+    - "zinc anode artificial interphase zinc ion conductivity"
+    - "zinc anode MOF coating zinc ion transport"
+    - "zinc anode polymer coating ion transport"
+    - "zinc anode hydrogel electrolyte ionic conductivity"
+    - "zinc anode electrolyte additive nucleation overpotential"
+    - "zinc anode deep eutectic electrolyte activation energy"
+    - "zinc anode low temperature kinetics"
+    - "zinc anode exchange current density"
+    - "zinc anode hydrogen evolution corrosion interphase"
+    - "zinc anode first principles diffusion barrier"
+    - "zinc anode heterostructure interface zinc migration"
+    - "zinc anode zincophilic site migration barrier"
+    - "magnesium anode SEI magnesium ion transport"
+    - "magnesium anode artificial interphase magnesium conductivity"
+    - "magnesium anode surface diffusion barrier"
+    - "magnesium anode desolvation activation energy"
+    - "magnesium anode chloride-free electrolyte interphase"
+    - "magnesium anode plating overpotential kinetics"
+    - "magnesium anode methoxyethyl amine solvation sheath"
+    - "magnesium anode boron-based electrolyte interphase"
+    - "calcium metal anode SEI calcium migration"
+    - "calcium metal anode plating stripping kinetics"
+    - "calcium anode surface diffusion barrier"
+    - "aluminium anode oxide film chloroaluminate kinetics"
+    - "aluminium anode surface diffusion barrier"
+    - "aqueous aluminium anode interphase kinetics"
+    - "multivalent metal anode interphase ion transport"
+    - "manganese iron metal anode aqueous kinetics"
+    - "tin metal anode aqueous battery kinetics"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"zinc metal anode\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"zinc metal anode\""
+    - "\"activation energy\" \"magnesium metal anode\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"magnesium metal anode\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_anode_zinc_magnesium_metal.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "zinc anode"
+    - "Zn anode"
+    - "zinc metal anode"
+    - "Zn metal anode"
+    - "zinc metal battery"
+    - "zinc metal"
+    - "Zn metal"
+    - "zinc dendrite"
+    - "zinc deposition"
+    - "zinc electrode"
+    - "magnesium anode"
+    - "Mg anode"
+    - "magnesium metal anode"
+    - "magnesium metal"
+    - "magnesium battery"
+    - "magnesium deposition"
+    - "calcium metal"
+    - "calcium anode"
+    - "calcium battery"
+    - "aluminum anode"
+    - "aluminium anode"
+    - "aluminum battery"
+    - "multivalent metal anode"
+    - "Zn4SO4(OH)6"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "reversible capacity"
+    - "capacity retention"
+    - "Coulombic efficiency"
+    - "rate performance"
+    - "voltage"
+
+  # Remove papers of other fields. "cathode" is not excluded: an anode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_anode_zinc_magnesium_metal
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity, efficiency and voltage
+  # go to properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Coulombic_Efficiency, Voltage, Rate_Capability]
+  require_material: true
+  # Values of materials that are no anode (solid electrolytes, interphase salts, molecules) are flagged, and the
+  # ranking leaves them out. Alloys, carbons, titanates and conversion oxides are anodes here.
+  domain: anode

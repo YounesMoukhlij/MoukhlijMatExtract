@@ -6,11 +6,10 @@
 # Kind: crystal-structure type.
 #   Prototype: Li10GeP2S12, tetragonal P42/nmc.
 #
-# 129 queries, 21 topic words. Written by scripts/families/make_family_jobs.py; edit this copy freely
-# (“Search settings…” in the Web scraping window), or the script to change every family at once.
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor).
 #
 # Run (each job keeps its own DOI list, PDF folder and database):
-#   mme-web run --job configs/lgps.yaml          # extracts into WebScraping/web_output_lgps
+#   mme-web run --job configs/electrolyte/lgps.yaml          # extracts into WebScraping/web_output_lgps
 #   mme-rank --domain electrolyte --source WebScraping/web_output_lgps --kind arrhenius
 
 name: lgps
@@ -167,6 +166,62 @@ search:
     - "LGPS bottleneck size migration"
     - "LGPS anion framework lithium diffusion"
 
+    # More compositions, each with its transport
+    - "Li9.6P3S12 ionic conductivity"
+    - "Li9.6P3S12 activation energy"
+    - "Li9P3S9O3 ionic conductivity"
+    - "Li9P3S9O3 activation energy"
+    - "Li11Si2PS12 ionic conductivity"
+    - "Li11Si2PS12 activation energy"
+    - "Li11AlP2S12 ionic conductivity"
+    - "Li11AlP2S12 activation energy"
+    - "Li10Ge0.95Si0.05P2S12 ionic conductivity"
+    - "Li10Ge0.95Si0.05P2S12 activation energy"
+    - "Li10.35Ge1.35P1.65S12 ionic conductivity"
+    - "Li10.35Ge1.35P1.65S12 activation energy"
+    - "Li9.98Ge0.99Sn0.01P2S11.98F0.02 ionic conductivity"
+    - "Li9.98Ge0.99Sn0.01P2S11.98F0.02 activation energy"
+    - "Li9.9SnP2S11.9Cl0.1 ionic conductivity"
+    - "Li9.9SnP2S11.9Cl0.1 activation energy"
+    - "Li10GeP2Se12 ionic conductivity"
+    - "Li10GeP2Se12 activation energy"
+    - "Li9.54[Si0.6Ge0.4]1.74P1.44S11.1Br0.3O0.6 ionic conductivity"
+    - "Li9.54[Si0.6Ge0.4]1.74P1.44S11.1Br0.3O0.6 activation energy"
+    - "Na10GeP2S12 ionic conductivity"
+    - "Na10GeP2S12 activation energy"
+    - "Na10SnP2S12 ionic conductivity"
+    - "Na10SnP2S12 activation energy"
+    - "Na11Sn2PS12 ionic conductivity"
+    - "Na11Sn2PS12 activation energy"
+    - "Na11Sn2SbS12 ionic conductivity"
+    - "Na11Sn2SbS12 activation energy"
+    - "Na11Sn2PSe12 ionic conductivity"
+    - "Na11Sn2PSe12 activation energy"
+    - "Li7SiPS8 ionic conductivity"
+    - "Li7SiPS8 activation energy"
+    - "Li7GePS8 ionic conductivity"
+    - "Li7GePS8 activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "high-entropy LGPS-type lithium superionic conductor"
+    - "LGPS single crystal ionic conductivity anisotropy"
+    - "LGPS grain boundary lithium diffusion"
+    - "LGPS lithium metal interphase decomposition"
+    - "LGPS oxygen doping stability conductivity"
+    - "LGPS halogen doping conductivity"
+    - "LGPS antimony doping air stability"
+    - "LGPS neutron diffraction lithium diffusion pathway"
+    - "LGPS NMR lithium diffusion activation energy"
+    - "LGPS pressure dependence activation volume"
+    - "LGPS thin film ionic conductivity"
+    - "LGPS solution synthesis conductivity"
+    - "LGPS cold pressing pellet conductivity"
+    - "LGPS low temperature conductivity Arrhenius"
+    - "LGPS quasi-elastic neutron scattering"
+    - "LGPS machine learning molecular dynamics"
+    - "LGPS lattice softness inductive effect conductivity"
+    - "tetragonal Li7SiPS8 grain size conductivity"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
@@ -201,6 +256,19 @@ screen:
     - "LSiPSCl"
     - "LSnPS"
     - "LiMPS"
+    - "Li9P3S9O3"
+    - "Li11AlP2S12"
+    - "Li10Ge0.95Si0.05P2S12"
+    - "Li10.35Ge1.35P1.65S12"
+    - "Li9.98Ge0.99Sn0.01P2S11.98F0.02"
+    - "Li9.9SnP2S11.9Cl0.1"
+    - "Li9.54[Si0.6Ge0.4]1.74P1.44S11.1Br0.3O0.6"
+    - "Na10GeP2S12"
+    - "Na10SnP2S12"
+    - "Na11Sn2PS12"
+    - "Na11Sn2SbS12"
+    - "Na11Sn2PSe12"
+    - "Li7SiPS8"
 
     # LGPS formulas
     - "Li10GeP2S12"

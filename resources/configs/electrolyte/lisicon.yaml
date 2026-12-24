@@ -6,11 +6,10 @@
 # Kind: crystal-structure type.
 #   Prototype: gamma-Li3PO4 (Pnma): Li14Zn(GeO4)4; thio-LISICON Li4-xGe1-xPxS4.
 #
-# 127 queries, 36 topic words. Written by scripts/families/make_family_jobs.py; edit this copy freely
-# (“Search settings…” in the Web scraping window), or the script to change every family at once.
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor).
 #
 # Run (each job keeps its own DOI list, PDF folder and database):
-#   mme-web run --job configs/lisicon.yaml          # extracts into WebScraping/web_output_lisicon
+#   mme-web run --job configs/electrolyte/lisicon.yaml          # extracts into WebScraping/web_output_lisicon
 #   mme-rank --domain electrolyte --source WebScraping/web_output_lisicon --kind arrhenius
 
 name: lisicon
@@ -163,6 +162,63 @@ search:
     - "LISICON solid electrolyte bottleneck size migration"
     - "LISICON solid electrolyte anion framework lithium diffusion"
 
+    # More compositions, each with its transport
+    - "Li3.5Ge0.5V0.5O4 ionic conductivity"
+    - "Li3.5Ge0.5V0.5O4 activation energy"
+    - "Li3.6Ge0.8Mo0.2O4 ionic conductivity"
+    - "Li3.6Ge0.8Mo0.2O4 activation energy"
+    - "Li3.5Si0.5P0.5O4 ionic conductivity"
+    - "Li3.5Si0.5P0.5O4 activation energy"
+    - "Li3.75Si0.75P0.25O4 ionic conductivity"
+    - "Li3.75Si0.75P0.25O4 activation energy"
+    - "Li4SiO4 ionic conductivity"
+    - "Li4SiO4 activation energy"
+    - "Li4GeO4 ionic conductivity"
+    - "Li4GeO4 activation energy"
+    - "Li3VO4 ionic conductivity"
+    - "Li3VO4 activation energy"
+    - "Li4SnS4 ionic conductivity"
+    - "Li4SnS4 activation energy"
+    - "Li4GeS4 ionic conductivity"
+    - "Li4GeS4 activation energy"
+    - "Li4SiS4 ionic conductivity"
+    - "Li4SiS4 activation energy"
+    - "Li3.833Sn0.833As0.166S4 ionic conductivity"
+    - "Li3.833Sn0.833As0.166S4 activation energy"
+    - "Li10GeP2O12 ionic conductivity"
+    - "Li10GeP2O12 activation energy"
+    - "Li5AlO4 ionic conductivity"
+    - "Li5AlO4 activation energy"
+    - "Li5GaO4 ionic conductivity"
+    - "Li5GaO4 activation energy"
+    - "Li4TiO4 ionic conductivity"
+    - "Li4TiO4 activation energy"
+    - "Li2ZnGeO4 ionic conductivity"
+    - "Li2ZnGeO4 activation energy"
+    - "Li3.4Si0.4P0.6S4 ionic conductivity"
+    - "Li3.4Si0.4P0.6S4 activation energy"
+    - "Li3AsS4 ionic conductivity"
+    - "Li3AsS4 activation energy"
+    - "Li5AlS4 ionic conductivity"
+    - "Li5AlS4 activation energy"
+    - "Li4PS4I ionic conductivity"
+    - "Li4PS4I activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "gamma-Li3PO4 solid solution lithium conductivity"
+    - "Li4SiO4-Li3PO4 solid solution lithium diffusion"
+    - "Li4SiO4-Li3VO4 conductivity"
+    - "Li4GeO4-Li3VO4 conductivity"
+    - "LISICON thin film electrolyte conductivity"
+    - "high-entropy LISICON lithium conductivity"
+    - "LISICON oxygen sublattice polyanion disorder lithium diffusion"
+    - "LISICON spark plasma sintering conductivity"
+    - "LISICON molecular dynamics concerted lithium migration"
+    - "thio-LISICON tin air stability conductivity"
+    - "LISICON glass ceramic ionic conductivity"
+    - "LISICON fluorine chlorine doping conductivity"
+    - "Li3PO4 thin film lithium diffusion activation energy"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
@@ -200,6 +256,17 @@ screen:
     - "gamma–Li3PO4"
     - "γ-Li3PO4"
     - "Li3PO4-type"
+    - "Li3.5Ge0.5V0.5O4"
+    - "Li3.6Ge0.8Mo0.2O4"
+    - "Li3.75Si0.75P0.25O4"
+    - "Li10GeP2O12"
+    - "Li5AlO4"
+    - "Li5GaO4"
+    - "Li4TiO4"
+    - "Li2ZnGeO4"
+    - "Li3AsS4"
+    - "Li5AlS4"
+    - "Li4PS4I"
 
     # Oxide LISICON formulas and solid solutions
     - "Li14Zn(GeO4)4"

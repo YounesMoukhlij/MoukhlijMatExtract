@@ -1,0 +1,293 @@
+# Olivine phosphate cathodes (LiFePO4, LiMnPO4, LMFP)
+#
+# LiFePO4 (LFP), LiMnPO4, LiMn1-xFexPO4 (LMFP), LiCoPO4, LiNiPO4 and olivine NaFePO4.
+#
+# Structure: olivine, Pnma.
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). cathode.yaml searches
+# all cathode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/cathode/cathode_olivine.yaml          # extracts into WebScraping/web_output_cathode_olivine
+#   mme-rank --domain cathode --source WebScraping/web_output_cathode_olivine --kind arrhenius
+
+name: cathode_olivine
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "LiFePO4 one-dimensional lithium diffusion"
+    - "LiFePO4 antisite defect lithium diffusion"
+    - "LiFePO4 small polaron hopping activation energy"
+    - "LiFePO4 single crystal ionic conductivity"
+    - "LiFePO4 phase boundary lithium transport"
+    - "LiFePO4 carbon coating conductivity"
+    - "FePO4 lithium migration barrier"
+    - "LiFePO4 particle size lithium diffusion"
+    - "LiFePO4 muon spin relaxation lithium diffusion"
+    - "LiNiPO4 lithium migration barrier"
+    - "LMFP cathode lithium diffusion"
+    - "olivine NaFePO4 sodium diffusion"
+    - "aliovalent doping LiFePO4 conductivity"
+    - "LiFePO4 solid-state battery ion transport"
+
+    # LiFePO4: transport and kinetics
+    - "LiFePO4 lithium diffusion coefficient"
+    - "LiFePO4 lithium diffusion activation energy"
+    - "LiFePO4 lithium migration barrier"
+    - "LiFePO4 GITT diffusion coefficient"
+    - "LiFePO4 electrochemical impedance activation energy"
+    - "LiFePO4 electronic conductivity"
+    - "LiFePO4 ionic conductivity"
+    - "LiFePO4 rate capability diffusion kinetics"
+    - "LiFePO4 first principles lithium migration"
+    - "LiFePO4 molecular dynamics lithium diffusion"
+    - "LiFePO4 NMR lithium dynamics"
+    - "LiFePO4 doping lithium diffusion"
+
+    # LiMnPO4: transport and kinetics
+    - "LiMnPO4 lithium diffusion coefficient"
+    - "LiMnPO4 lithium diffusion activation energy"
+    - "LiMnPO4 lithium migration barrier"
+    - "LiMnPO4 GITT diffusion coefficient"
+    - "LiMnPO4 electrochemical impedance activation energy"
+    - "LiMnPO4 electronic conductivity"
+    - "LiMnPO4 ionic conductivity"
+    - "LiMnPO4 rate capability diffusion kinetics"
+    - "LiMnPO4 first principles lithium migration"
+    - "LiMnPO4 molecular dynamics lithium diffusion"
+    - "LiMnPO4 NMR lithium dynamics"
+    - "LiMnPO4 doping lithium diffusion"
+
+    # LiMnxFe1-xPO4: transport and kinetics
+    - "LiMnxFe1-xPO4 lithium diffusion coefficient"
+    - "LiMnxFe1-xPO4 lithium diffusion activation energy"
+    - "LiMnxFe1-xPO4 lithium migration barrier"
+    - "LiMnxFe1-xPO4 GITT diffusion coefficient"
+    - "LiMnxFe1-xPO4 electrochemical impedance activation energy"
+    - "LiMnxFe1-xPO4 electronic conductivity"
+    - "LiMnxFe1-xPO4 ionic conductivity"
+    - "LiMnxFe1-xPO4 rate capability diffusion kinetics"
+    - "LiMnxFe1-xPO4 first principles lithium migration"
+    - "LiMnxFe1-xPO4 molecular dynamics lithium diffusion"
+    - "LiMnxFe1-xPO4 NMR lithium dynamics"
+    - "LiMnxFe1-xPO4 doping lithium diffusion"
+
+    # LiCoPO4: transport and kinetics
+    - "LiCoPO4 lithium diffusion coefficient"
+    - "LiCoPO4 lithium diffusion activation energy"
+    - "LiCoPO4 lithium migration barrier"
+    - "LiCoPO4 GITT diffusion coefficient"
+    - "LiCoPO4 electrochemical impedance activation energy"
+    - "LiCoPO4 electronic conductivity"
+    - "LiCoPO4 ionic conductivity"
+    - "LiCoPO4 rate capability diffusion kinetics"
+    - "LiCoPO4 first principles lithium migration"
+    - "LiCoPO4 molecular dynamics lithium diffusion"
+    - "LiCoPO4 NMR lithium dynamics"
+    - "LiCoPO4 doping lithium diffusion"
+
+    # More compositions, each with its transport
+    - "LiFePO4 lithium diffusion"
+    - "LiFePO4 activation energy"
+    - "FePO4 lithium diffusion"
+    - "FePO4 activation energy"
+    - "Li0.5FePO4 lithium diffusion"
+    - "Li0.5FePO4 activation energy"
+    - "LiMnPO4 lithium diffusion"
+    - "LiMnPO4 activation energy"
+    - "LiCoPO4 lithium diffusion"
+    - "LiCoPO4 activation energy"
+    - "LiNiPO4 lithium diffusion"
+    - "LiNiPO4 activation energy"
+    - "LiFe0.5Mn0.5PO4 lithium diffusion"
+    - "LiFe0.5Mn0.5PO4 activation energy"
+    - "LiMn0.6Fe0.4PO4 lithium diffusion"
+    - "LiMn0.6Fe0.4PO4 activation energy"
+    - "LiMn0.8Fe0.2PO4 lithium diffusion"
+    - "LiMn0.8Fe0.2PO4 activation energy"
+    - "LiMn0.7Fe0.3PO4 lithium diffusion"
+    - "LiMn0.7Fe0.3PO4 activation energy"
+    - "LMFP cathode activation energy"
+    - "NaFePO4 lithium diffusion"
+    - "NaFePO4 activation energy"
+    - "LiFe0.95V0.05PO4 lithium diffusion"
+    - "LiFe0.95V0.05PO4 activation energy"
+    - "LiFe0.95Mn0.05PO4 lithium diffusion"
+    - "LiFe0.95Mn0.05PO4 activation energy"
+    - "LiFePO4 single crystal lithium diffusion"
+    - "LiFePO4 single crystal activation energy"
+    - "LiFePO4 thin film lithium diffusion"
+    - "LiFePO4 thin film activation energy"
+    - "LiFePO4 nanoparticle lithium diffusion"
+    - "LiFePO4 nanoparticle activation energy"
+    - "LiFePO4/C lithium diffusion"
+    - "LiFePO4/C activation energy"
+    - "V-doped LiFePO4 lithium diffusion"
+    - "V-doped LiFePO4 activation energy"
+    - "Mg-doped LiFePO4 lithium diffusion"
+    - "Mg-doped LiFePO4 activation energy"
+    - "Nb-doped LiFePO4 lithium diffusion"
+    - "Nb-doped LiFePO4 activation energy"
+    - "Ti-doped LiFePO4 lithium diffusion"
+    - "Ti-doped LiFePO4 activation energy"
+    - "LiFeSO4F lithium diffusion"
+    - "LiFeSO4F activation energy"
+    - "LiVPO4F lithium diffusion"
+    - "LiVPO4F activation energy"
+    - "Li2FeSiO4 lithium diffusion"
+    - "Li2FeSiO4 activation energy"
+    - "Li2FePO4F lithium diffusion"
+    - "Li2FePO4F activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "olivine antisite defect lithium diffusion"
+    - "olivine b-axis one-dimensional lithium channel migration"
+    - "olivine small polaron hopping electronic conductivity"
+    - "LiFePO4 phase boundary propagation kinetics"
+    - "LiFePO4 solid solution pathway fast charging"
+    - "LiFePO4 low temperature lithium diffusion"
+    - "LiFePO4 charge transfer activation energy"
+    - "LiFePO4 facet orientation lithium diffusion"
+    - "LiFePO4 strain lithium migration barrier"
+    - "LiFePO4 grain boundary dislocation lithium"
+    - "LiFePO4 regenerated recycled lithium diffusion coefficient"
+    - "LiFePO4 nitrogen doped carbon kinetics"
+    - "LiFePO4 molecular dynamics lithium"
+    - "LiFePO4 surface diffusion lithium"
+    - "LiFePO4 thick electrode kinetics"
+    - "LiFePO4 solid polymer electrolyte interface kinetics"
+    - "LiFePO4 halide sulfide electrolyte interface"
+    - "LiMnPO4 Jahn-Teller polaron lithium"
+    - "manganese iron phosphate LMFP doping lithium diffusion"
+    - "high-entropy olivine phosphate cathode"
+    - "LMFP lithium diffusion GITT"
+    - "LiFePO4 neural network potential lithium"
+    - "LiFePO4 muon spin relaxation lithium"
+    - "sodium iron phosphate olivine maricite sodium diffusion"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"LiFePO4\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"LiFePO4\""
+    - "\"activation energy\" \"LiMnPO4\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"LiMnPO4\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_cathode_olivine.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "LiFePO4"
+    - "LixFePO4"
+    - "FePO4"
+    - "LiMnPO4"
+    - "LiCoPO4"
+    - "LiNiPO4"
+    - "NaFePO4"
+    - "LiMn0.5Fe0.5PO4"
+    - "LiMn0.8Fe0.2PO4"
+    - "LiMnxFe1-xPO4"
+    - "LiFe1-xMnxPO4"
+    - "LFP"
+    - "LMFP"
+    - "LFMP"
+    - "olivine cathode"
+    - "olivine phosphate"
+    - "olivine-type"
+    - "lithium iron phosphate"
+    - "lithium manganese phosphate"
+    - "lithium manganese iron phosphate"
+    - "lithium cobalt phosphate"
+    - "Li0.5FePO4"
+    - "LiFe0.5Mn0.5PO4"
+    - "LiMn0.6Fe0.4PO4"
+    - "LiMn0.7Fe0.3PO4"
+    - "LiFe0.95V0.05PO4"
+    - "LiFe0.95Mn0.05PO4"
+    - "LiFeSO4F"
+    - "LiVPO4F"
+    - "Li2FeSiO4"
+    - "Li2FePO4F"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "PITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "discharge capacity"
+    - "capacity retention"
+    - "rate performance"
+    - "voltage"
+    - "redox potential"
+
+  # Remove papers of other fields. "anode" is not excluded: a cathode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "oxygen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_cathode_olivine
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity and voltage go to
+  # properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Voltage, Redox_Potential, Rate_Capability]
+  require_material: true
+  # Values of materials that are no cathode (solid electrolytes, interphase salts, alloys, lithiated carbon) are
+  # flagged, and the ranking leaves them out.
+  domain: cathode

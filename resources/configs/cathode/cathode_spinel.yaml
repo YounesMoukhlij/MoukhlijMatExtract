@@ -1,0 +1,246 @@
+# Spinel cathodes (LiMn2O4, LiNi0.5Mn1.5O4)
+#
+# LiMn2O4 (LMO), high-voltage LiNi0.5Mn1.5O4 (LNMO) and their doped and coated forms.
+#
+# Structure: spinel, Fd-3m (ordered LNMO P4332).
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). cathode.yaml searches
+# all cathode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/cathode/cathode_spinel.yaml          # extracts into WebScraping/web_output_cathode_spinel
+#   mme-rank --domain cathode --source WebScraping/web_output_cathode_spinel --kind arrhenius
+
+name: cathode_spinel
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "LiMn2O4 thin film lithium diffusion"
+    - "LiMn2O4 8a-16c-8a lithium pathway"
+    - "LiMn2O4 polaron hopping conductivity"
+    - "LiMn2O4 Jahn-Teller lithium diffusion"
+    - "ordered disordered LiNi0.5Mn1.5O4 lithium diffusion"
+    - "LNMO high-voltage spinel lithium diffusion"
+    - "LiMn1.5Ni0.5O4 electronic conductivity"
+    - "lambda-MnO2 lithium migration"
+    - "LiCoMnO4 lithium diffusion"
+    - "Al-doped LiMn2O4 lithium diffusion"
+    - "spinel cathode manganese dissolution kinetics"
+    - "LiNi0.5Mn1.5O4 solid electrolyte interface resistance"
+
+    # LiMn2O4: transport and kinetics
+    - "LiMn2O4 lithium diffusion coefficient"
+    - "LiMn2O4 lithium diffusion activation energy"
+    - "LiMn2O4 lithium migration barrier"
+    - "LiMn2O4 GITT diffusion coefficient"
+    - "LiMn2O4 electrochemical impedance activation energy"
+    - "LiMn2O4 electronic conductivity"
+    - "LiMn2O4 ionic conductivity"
+    - "LiMn2O4 rate capability diffusion kinetics"
+    - "LiMn2O4 first principles lithium migration"
+    - "LiMn2O4 molecular dynamics lithium diffusion"
+    - "LiMn2O4 NMR lithium dynamics"
+    - "LiMn2O4 doping lithium diffusion"
+
+    # LiNi0.5Mn1.5O4: transport and kinetics
+    - "LiNi0.5Mn1.5O4 lithium diffusion coefficient"
+    - "LiNi0.5Mn1.5O4 lithium diffusion activation energy"
+    - "LiNi0.5Mn1.5O4 lithium migration barrier"
+    - "LiNi0.5Mn1.5O4 GITT diffusion coefficient"
+    - "LiNi0.5Mn1.5O4 electrochemical impedance activation energy"
+    - "LiNi0.5Mn1.5O4 electronic conductivity"
+    - "LiNi0.5Mn1.5O4 ionic conductivity"
+    - "LiNi0.5Mn1.5O4 rate capability diffusion kinetics"
+    - "LiNi0.5Mn1.5O4 first principles lithium migration"
+    - "LiNi0.5Mn1.5O4 molecular dynamics lithium diffusion"
+    - "LiNi0.5Mn1.5O4 NMR lithium dynamics"
+    - "LiNi0.5Mn1.5O4 doping lithium diffusion"
+
+    # spinel cathode: transport and kinetics
+    - "spinel cathode lithium diffusion coefficient"
+    - "spinel cathode lithium diffusion activation energy"
+    - "spinel cathode lithium migration barrier"
+    - "spinel cathode GITT diffusion coefficient"
+    - "spinel cathode electrochemical impedance activation energy"
+    - "spinel cathode electronic conductivity"
+    - "spinel cathode ionic conductivity"
+    - "spinel cathode rate capability diffusion kinetics"
+    - "spinel cathode first principles lithium migration"
+    - "spinel cathode molecular dynamics lithium diffusion"
+    - "spinel cathode NMR lithium dynamics"
+    - "spinel cathode doping lithium diffusion"
+
+    # More compositions, each with its transport
+    - "LiMn2O4 lithium diffusion"
+    - "LiMn2O4 activation energy"
+    - "LiNi0.5Mn1.5O4 lithium diffusion"
+    - "LiNi0.5Mn1.5O4 activation energy"
+    - "Li2Mn2O4 lithium diffusion"
+    - "Li2Mn2O4 activation energy"
+    - "LiCoMnO4 activation energy"
+    - "LiCrMnO4 lithium diffusion"
+    - "LiCrMnO4 activation energy"
+    - "LiFe0.5Mn1.5O4 lithium diffusion"
+    - "LiFe0.5Mn1.5O4 activation energy"
+    - "LiCo2O4 spinel lithium diffusion"
+    - "LiCo2O4 spinel activation energy"
+    - "LiMn1.5Ti0.5O4 lithium diffusion"
+    - "LiMn1.5Ti0.5O4 activation energy"
+    - "LiMn2O4 thin film activation energy"
+    - "LiMn2O4 nanowire lithium diffusion"
+    - "LiMn2O4 nanowire activation energy"
+    - "LiNi0.5Mn1.5O4 thin film lithium diffusion"
+    - "LiNi0.5Mn1.5O4 thin film activation energy"
+    - "LiNi0.5Mn1.5O4 single crystal lithium diffusion"
+    - "LiNi0.5Mn1.5O4 single crystal activation energy"
+    - "LiNi0.5Mn1.5-xTixO4 lithium diffusion"
+    - "LiNi0.5Mn1.5-xTixO4 activation energy"
+    - "LiV2O4 lithium diffusion"
+    - "LiV2O4 activation energy"
+    - "Li1.05Mn1.95O4 lithium diffusion"
+    - "Li1.05Mn1.95O4 activation energy"
+    - "lambda-MnO2 lithium lithium diffusion"
+    - "lambda-MnO2 lithium activation energy"
+    - "LNMO spinel lithium diffusion"
+    - "LNMO spinel activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "spinel cathode ordered disordered Fd-3m P4332 lithium diffusion"
+    - "spinel cathode 8a 16c lithium migration barrier"
+    - "high-voltage spinel lithium diffusion GITT"
+    - "high-voltage spinel Mn3+ content conductivity"
+    - "high-voltage spinel doping lithium diffusion"
+    - "high-voltage spinel coating impedance"
+    - "spinel cathode Jahn-Teller lithium transport"
+    - "spinel cathode charge transfer activation energy"
+    - "spinel cathode PITT EIS chemical diffusion"
+    - "spinel cathode NMR lithium hopping"
+    - "spinel cathode muon spin relaxation lithium"
+    - "spinel cathode small polaron hopping electronic conductivity"
+    - "spinel cathode molecular dynamics lithium"
+    - "spinel cathode solid electrolyte interface resistance"
+    - "spinel cathode facet orientation lithium diffusion"
+    - "high-entropy spinel cathode lithium"
+    - "spinel layered composite cathode lithium diffusion"
+    - "spinel cathode phase boundary two-phase kinetics"
+    - "LiMn2O4 aqueous battery kinetics"
+    - "LiMn2O4 grain boundary lithium diffusion"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"LiMn2O4\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"LiMn2O4\""
+    - "\"activation energy\" \"LiNi0.5Mn1.5O4\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"LiNi0.5Mn1.5O4\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_cathode_spinel.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "LiMn2O4"
+    - "LixMn2O4"
+    - "Li1+xMn2-xO4"
+    - "LiNi0.5Mn1.5O4"
+    - "LiMn1.5Ni0.5O4"
+    - "LiCoMnO4"
+    - "λ-MnO2"
+    - "LMO"
+    - "LNMO"
+    - "spinel cathode"
+    - "spinel lithium manganese oxide"
+    - "lithium manganese oxide"
+    - "lithium manganate"
+    - "lithium manganese spinel"
+    - "manganese spinel"
+    - "high-voltage spinel"
+    - "lithium nickel manganese oxide"
+    - "Li2Mn2O4"
+    - "LiCrMnO4"
+    - "LiFe0.5Mn1.5O4"
+    - "LiMn1.5Ti0.5O4"
+    - "LiV2O4"
+    - "Li1.05Mn1.95O4"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "PITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "discharge capacity"
+    - "capacity retention"
+    - "rate performance"
+    - "voltage"
+    - "redox potential"
+
+  # Remove papers of other fields. "anode" is not excluded: a cathode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "oxygen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_cathode_spinel
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity and voltage go to
+  # properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Voltage, Redox_Potential, Rate_Capability]
+  require_material: true
+  # Values of materials that are no cathode (solid electrolytes, interphase salts, alloys, lithiated carbon) are
+  # flagged, and the ranking leaves them out.
+  domain: cathode

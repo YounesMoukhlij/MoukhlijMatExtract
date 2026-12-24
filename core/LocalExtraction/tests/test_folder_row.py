@@ -55,6 +55,24 @@ class FileChoicesTests(unittest.TestCase):
         self.row.set("a_very_long_name_for_a_job_file_indeed.yaml")
         self.assertEqual(self.row.choices.cget("text"), "a_very_long_name_for_a_job_…")
 
+    def test_folders_that_belong_together_are_submenus_whichever_holds_the_file(self):
+        from LocalExtraction.gui.widgets import FolderRow
+        for domain, name in (("electrolyte", "garnet.yaml"), ("anode", "anode_silicon.yaml")):
+            os.mkdir(os.path.join(self.folder, domain))
+            open(os.path.join(self.folder, domain, name), "w").close()
+        self.row = FolderRow(self.root, "Job file:", os.path.join(self.folder, "electrolyte", "garnet.yaml"), pick="file",
+                             file_types=[("Job file", "*.yaml *.yml")], folders=("electrolyte", "cathode", "anode"),
+                             on_change=lambda: self.changed.append(1))
+        listed = ["electrolyte", "anode", "Anode.YML", "sse.yaml", "Browse…"]  # cathode: no such folder here
+        self.assertEqual(self.labels(), listed)
+        self.row._submenus[1].invoke(0)
+        self.assertEqual(os.path.realpath(self.row.get()),
+                         os.path.realpath(os.path.join(self.folder, "anode", "anode_silicon.yaml")))
+        self.assertEqual(self.changed, [1])
+        self.assertEqual(self.labels(), listed)  # the same list from the other folder, and from beside them
+        self.row.set(os.path.join(self.folder, "sse.yaml"))
+        self.assertEqual(self.labels(), listed)
+
     def test_a_folder_row_has_no_list(self):
         from LocalExtraction.gui.widgets import FolderRow
         self.assertIsNone(FolderRow(self.root, "Results folder:", self.folder).choices)

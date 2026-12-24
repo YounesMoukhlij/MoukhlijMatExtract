@@ -6,11 +6,10 @@
 # Kind: material class (amorphous thin films and oxide glasses).
 #   Prototype: amorphous Li-P-O-N; lithium borate and borophosphate glasses.
 #
-# 103 queries, 31 topic words. Written by scripts/families/make_family_jobs.py; edit this copy freely
-# (“Search settings…” in the Web scraping window), or the script to change every family at once.
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor).
 #
 # Run (each job keeps its own DOI list, PDF folder and database):
-#   mme-web run --job configs/lipon.yaml          # extracts into WebScraping/web_output_lipon
+#   mme-web run --job configs/electrolyte/lipon.yaml          # extracts into WebScraping/web_output_lipon
 #   mme-rank --domain electrolyte --source WebScraping/web_output_lipon --kind arrhenius
 
 name: lipon
@@ -137,6 +136,80 @@ search:
     - "LiPON bottleneck size migration"
     - "LiPON anion framework lithium diffusion"
 
+    # More compositions, each with its transport
+    - "Li2PO2N ionic conductivity"
+    - "Li2PO2N activation energy"
+    - "LiSiPON ionic conductivity"
+    - "LiSiPON activation energy"
+    - "LiBON ionic conductivity"
+    - "LiBON activation energy"
+    - "LiSiON ionic conductivity"
+    - "LiSiON activation energy"
+    - "LiPOS ionic conductivity"
+    - "LiPOS activation energy"
+    - "LiNbO3 amorphous ionic conductivity"
+    - "LiNbO3 amorphous activation energy"
+    - "Li3BO3 ionic conductivity"
+    - "Li3BO3 activation energy"
+    - "Li2B4O7 ionic conductivity"
+    - "Li2B4O7 activation energy"
+    - "Li2O-B2O3 ionic conductivity"
+    - "Li2O-B2O3 activation energy"
+    - "Li2O-B2O3-SiO2 ionic conductivity"
+    - "Li2O-B2O3-SiO2 activation energy"
+    - "Li2O-SiO2 ionic conductivity"
+    - "Li2O-SiO2 activation energy"
+    - "Li2O-P2O5 ionic conductivity"
+    - "Li2O-P2O5 activation energy"
+    - "Li2O-B2O3-P2O5 ionic conductivity"
+    - "Li2O-B2O3-P2O5 activation energy"
+    - "LiPO3 ionic conductivity"
+    - "LiPO3 activation energy"
+    - "Li2O-Al2O3 ionic conductivity"
+    - "Li2O-Al2O3 activation energy"
+    - "LiAlO2 ALD ionic conductivity"
+    - "LiAlO2 ALD activation energy"
+    - "Li3BO3-Li2SO4 ionic conductivity"
+    - "Li3BO3-Li2SO4 activation energy"
+    - "Li2.9B0.9S0.1O3.1 ionic conductivity"
+    - "Li2.9B0.9S0.1O3.1 activation energy"
+    - "Li3BO3-Li2CO3 ionic conductivity"
+    - "Li3BO3-Li2CO3 activation energy"
+    - "Li2.2C0.8B0.2O3 ionic conductivity"
+    - "Li2.2C0.8B0.2O3 activation energy"
+    - "LiTaO3 amorphous ionic conductivity"
+    - "LiTaO3 amorphous activation energy"
+    - "NaPON ionic conductivity"
+    - "NaPON activation energy"
+    - "Li-La-Zr-O amorphous ionic conductivity"
+    - "Li-La-Zr-O amorphous activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "LiPON atomic layer deposition ionic conductivity"
+    - "LiPON sputtering nitrogen content conductivity"
+    - "LiPON lithium metal interphase cryo-TEM"
+    - "LiPON electronic conductivity breakdown"
+    - "LiPON molecular dynamics lithium diffusion amorphous"
+    - "LiPON activation energy Arrhenius"
+    - "LiPON freestanding film"
+    - "LiPON cathode interface resistance LiCoO2"
+    - "LiPON plasma enhanced ALD conductivity"
+    - "LiPON pulsed laser deposition conductivity"
+    - "LiPON evaporation MOCVD conductivity"
+    - "LiPON neutron structure bridging nitrogen"
+    - "sodium phosphorus oxynitride conductivity"
+    - "oxide glass electrolyte mechanochemical lithium conductivity"
+    - "lithium borate glass conductivity activation energy"
+    - "lithium silicate glass ionic conductivity"
+    - "lithium phosphate glass ionic conductivity"
+    - "mixed glass former effect ionic conductivity"
+    - "lithium borate halide glass conductivity"
+    - "amorphous LLZO thin film conductivity"
+    - "thin-film solid-state battery electrolyte conductivity"
+    - "lithium aluminate ALD film conductivity"
+    - "lithium niobate thin film ionic conductivity"
+    - "lithium tantalate ALD conductivity"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
@@ -176,6 +249,9 @@ screen:
     - "lithium borate glass"
     - "oxide glass electrolyte"
     - "thin-film electrolyte"
+    - "Li2PO2N"
+    - "LiPO3"
+    - "Li2.9B0.9S0.1O3.1"
 
     # Formulas
     - "Li3.3PO3.9N0.17"

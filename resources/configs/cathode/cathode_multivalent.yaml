@@ -1,0 +1,368 @@
+# Cathodes for zinc, magnesium, calcium and aluminium batteries
+#
+# Manganese and vanadium oxides and vanadates for Zn2+, Chevrel phases, spinels and layered sulfides for Mg2+ and Ca2+,
+# graphite for aluminium batteries.
+#
+# Structure: alpha-, delta-MnO2; layered V2O5 (Pmmn); Chevrel Mo6S8 (R-3).
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). cathode.yaml searches
+# all cathode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/cathode/cathode_multivalent.yaml          # extracts into WebScraping/web_output_cathode_multivalent
+#   mme-rank --domain cathode --source WebScraping/web_output_cathode_multivalent --kind arrhenius
+
+name: cathode_multivalent
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "MnO2 cathode zinc diffusion coefficient"
+    - "delta-MnO2 zinc migration barrier"
+    - "alpha-MnO2 zinc diffusion"
+    - "MnO2 proton zinc co-insertion diffusion"
+    - "V2O5 zinc diffusion coefficient"
+    - "V2O5 magnesium migration barrier"
+    - "hydrated vanadium oxide zinc diffusion"
+    - "ammonium vanadate zinc diffusion"
+    - "zinc vanadate cathode diffusion"
+    - "VO2 cathode zinc diffusion"
+    - "VS2 zinc diffusion"
+    - "Mo6S8 magnesium migration barrier"
+    - "Chevrel phase magnesium diffusion"
+    - "MgMn2O4 magnesium migration barrier"
+    - "MgCr2O4 magnesium migration"
+    - "Ti2S4 spinel magnesium diffusion"
+    - "TiS2 magnesium diffusion"
+    - "CaMn2O4 calcium migration barrier"
+    - "calcium-ion battery cathode calcium migration barrier"
+    - "aluminium battery cathode aluminium diffusion"
+    - "chloroaluminate graphite intercalation diffusion"
+    - "pre-intercalated vanadium oxide zinc diffusion"
+    - "multivalent cathode migration barrier first principles"
+
+    # zinc-ion battery cathode: transport and kinetics
+    - "zinc-ion battery cathode ion diffusion coefficient"
+    - "zinc-ion battery cathode ion diffusion activation energy"
+    - "zinc-ion battery cathode ion migration barrier"
+    - "zinc-ion battery cathode GITT diffusion coefficient"
+    - "zinc-ion battery cathode electrochemical impedance activation energy"
+    - "zinc-ion battery cathode electronic conductivity"
+    - "zinc-ion battery cathode ionic conductivity"
+    - "zinc-ion battery cathode rate capability diffusion kinetics"
+    - "zinc-ion battery cathode first principles ion migration"
+    - "zinc-ion battery cathode molecular dynamics ion diffusion"
+    - "zinc-ion battery cathode NMR ion dynamics"
+    - "zinc-ion battery cathode doping ion diffusion"
+
+    # magnesium battery cathode: transport and kinetics
+    - "magnesium battery cathode ion diffusion coefficient"
+    - "magnesium battery cathode ion diffusion activation energy"
+    - "magnesium battery cathode ion migration barrier"
+    - "magnesium battery cathode GITT diffusion coefficient"
+    - "magnesium battery cathode electrochemical impedance activation energy"
+    - "magnesium battery cathode electronic conductivity"
+    - "magnesium battery cathode ionic conductivity"
+    - "magnesium battery cathode rate capability diffusion kinetics"
+    - "magnesium battery cathode first principles ion migration"
+    - "magnesium battery cathode molecular dynamics ion diffusion"
+    - "magnesium battery cathode NMR ion dynamics"
+    - "magnesium battery cathode doping ion diffusion"
+
+    # More compositions, each with its transport
+    - "alpha-MnO2 zinc ion diffusion"
+    - "alpha-MnO2 zinc activation energy"
+    - "beta-MnO2 zinc ion diffusion"
+    - "beta-MnO2 zinc activation energy"
+    - "gamma-MnO2 zinc ion diffusion"
+    - "gamma-MnO2 zinc activation energy"
+    - "delta-MnO2 zinc ion diffusion"
+    - "delta-MnO2 zinc activation energy"
+    - "epsilon-MnO2 zinc ion diffusion"
+    - "epsilon-MnO2 zinc activation energy"
+    - "ZnMn2O4 ion diffusion"
+    - "ZnMn2O4 activation energy"
+    - "Mn3O4 zinc ion diffusion"
+    - "Mn3O4 zinc activation energy"
+    - "Mn2O3 zinc ion diffusion"
+    - "Mn2O3 zinc activation energy"
+    - "V2O5 zinc ion diffusion"
+    - "V2O5 zinc activation energy"
+    - "V2O5 magnesium ion diffusion"
+    - "V2O5 magnesium activation energy"
+    - "V2O5 calcium ion diffusion"
+    - "V2O5 calcium activation energy"
+    - "V2O5 aluminium ion diffusion"
+    - "V2O5 aluminium activation energy"
+    - "V6O13 zinc ion diffusion"
+    - "V6O13 zinc activation energy"
+    - "VO2 zinc ion diffusion"
+    - "VO2 zinc activation energy"
+    - "V2O3 zinc ion diffusion"
+    - "V2O3 zinc activation energy"
+    - "V3O7·H2O ion diffusion"
+    - "V3O7·H2O activation energy"
+    - "Zn0.25V2O5·nH2O ion diffusion"
+    - "Zn0.25V2O5·nH2O activation energy"
+    - "Ca0.25V2O5·nH2O ion diffusion"
+    - "Ca0.25V2O5·nH2O activation energy"
+    - "Mg0.25V2O5·H2O ion diffusion"
+    - "Mg0.25V2O5·H2O activation energy"
+    - "NH4V4O10 ion diffusion"
+    - "NH4V4O10 activation energy"
+    - "(NH4)2V6O16 ion diffusion"
+    - "(NH4)2V6O16 activation energy"
+    - "Zn3V2O7(OH)2 ion diffusion"
+    - "Zn3V2O7(OH)2 activation energy"
+    - "CaV6O16·3H2O ion diffusion"
+    - "CaV6O16·3H2O activation energy"
+    - "Na3V2(PO4)3 zinc ion diffusion"
+    - "Na3V2(PO4)3 zinc activation energy"
+    - "VOPO4 zinc ion diffusion"
+    - "VOPO4 zinc activation energy"
+    - "VOPO4 magnesium ion diffusion"
+    - "VOPO4 magnesium activation energy"
+    - "VS2 zinc ion diffusion"
+    - "VS2 zinc activation energy"
+    - "VS4 magnesium ion diffusion"
+    - "VS4 magnesium activation energy"
+    - "VSe2 zinc ion diffusion"
+    - "VSe2 zinc activation energy"
+    - "MoS2 zinc ion diffusion"
+    - "MoS2 zinc activation energy"
+    - "MoS2 magnesium ion diffusion"
+    - "MoS2 magnesium activation energy"
+    - "MoO3 zinc ion diffusion"
+    - "MoO3 zinc activation energy"
+    - "MoO3 calcium ion diffusion"
+    - "MoO3 calcium activation energy"
+    - "Mo6S8 ion diffusion"
+    - "Mo6S8 activation energy"
+    - "Mo6Se8 ion diffusion"
+    - "Mo6Se8 activation energy"
+    - "Ti2S4 magnesium ion diffusion"
+    - "Ti2S4 magnesium activation energy"
+    - "TiS2 magnesium ion diffusion"
+    - "TiS2 magnesium activation energy"
+    - "MgMn2O4 ion diffusion"
+    - "MgMn2O4 activation energy"
+    - "MgV2O4 ion diffusion"
+    - "MgV2O4 activation energy"
+    - "MgCr2O4 ion diffusion"
+    - "MgCr2O4 activation energy"
+    - "MgCo2O4 ion diffusion"
+    - "MgCo2O4 activation energy"
+    - "MgFeSiO4 ion diffusion"
+    - "MgFeSiO4 activation energy"
+    - "MgMnSiO4 ion diffusion"
+    - "MgMnSiO4 activation energy"
+    - "MgFe2O4 ion diffusion"
+    - "MgFe2O4 activation energy"
+    - "MgTi2S4 ion diffusion"
+    - "MgTi2S4 activation energy"
+    - "CuS magnesium ion diffusion"
+    - "CuS magnesium activation energy"
+    - "CaMn2O4 ion diffusion"
+    - "CaMn2O4 activation energy"
+    - "CaCo2O4 ion diffusion"
+    - "CaCo2O4 activation energy"
+    - "CaV2O4 ion diffusion"
+    - "CaV2O4 activation energy"
+    - "CaV2O5 ion diffusion"
+    - "CaV2O5 activation energy"
+    - "CaMn4O8 ion diffusion"
+    - "CaMn4O8 activation energy"
+    - "Ca3Co2O6 ion diffusion"
+    - "Ca3Co2O6 activation energy"
+    - "Ca3Co4O9 ion diffusion"
+    - "Ca3Co4O9 activation energy"
+    - "CaV6O16 ion diffusion"
+    - "CaV6O16 activation energy"
+    - "TiO2 aluminium ion diffusion"
+    - "TiO2 aluminium activation energy"
+    - "FeCl3 graphite aluminium ion diffusion"
+    - "FeCl3 graphite aluminium activation energy"
+    - "graphite AlCl4 intercalation ion diffusion"
+    - "graphite AlCl4 intercalation activation energy"
+    - "Co9S8 aluminium ion diffusion"
+    - "Co9S8 aluminium activation energy"
+    - "MoS2 aluminium ion diffusion"
+    - "MoS2 aluminium activation energy"
+    - "Cu3(HHTP)2 zinc ion diffusion"
+    - "Cu3(HHTP)2 zinc activation energy"
+    - "polyaniline zinc ion diffusion"
+    - "polyaniline zinc activation energy"
+    - "Mn-doped NASICON calcium ion diffusion"
+    - "Mn-doped NASICON calcium activation energy"
+    - "NaV2(PO4)3 calcium ion diffusion"
+    - "NaV2(PO4)3 calcium activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "zinc-ion battery cathode zinc diffusion coefficient GITT"
+    - "zinc-ion battery cathode H+ Zn2+ co-insertion kinetics"
+    - "zinc-ion battery cathode oxygen vacancy zinc diffusion"
+    - "zinc-ion battery cathode pre-intercalation interlayer diffusion"
+    - "zinc-ion battery cathode migration barrier first principles"
+    - "zinc-ion battery cathode activation energy charge transfer"
+    - "vanadium oxide zinc interlayer water shielding diffusion"
+    - "high-entropy zinc-ion battery cathode"
+    - "Prussian blue analogue zinc cathode kinetics"
+    - "organic cathode zinc-ion battery kinetics"
+    - "magnesium battery cathode magnesium diffusion coefficient"
+    - "magnesium battery cathode migration barrier"
+    - "magnesium spinel oxide cathode diffusion"
+    - "Chevrel phase magnesium diffusion barrier"
+    - "Chevrel phase calcium zinc diffusion"
+    - "layered sulfide magnesium cathode expanded interlayer"
+    - "magnesium lithium hybrid battery cathode kinetics"
+    - "calcium-ion battery cathode calcium diffusion"
+    - "calcium-ion battery cathode migration barrier"
+    - "calcium cobaltite cathode calcium diffusion"
+    - "calcium post-spinel cathode migration"
+    - "aluminium-ion battery cathode aluminium diffusion"
+    - "aluminium-ion battery graphite chloroaluminate diffusion barrier"
+    - "aqueous aluminium-ion battery cathode kinetics"
+    - "multivalent cathode anionic redox kinetics"
+    - "multivalent ion migration barrier descriptor screening"
+    - "proton battery cathode kinetics"
+    - "ammonium-ion battery cathode kinetics"
+    - "zinc-iodine battery cathode conversion kinetics"
+    - "zinc-bromine battery cathode kinetics"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"zinc-ion battery\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"zinc-ion battery\""
+    - "\"activation energy\" \"magnesium battery\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"magnesium battery\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_cathode_multivalent.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "zinc-ion battery"
+    - "zinc-ion batteries"
+    - "aqueous zinc"
+    - "Zn-ion battery"
+    - "magnesium battery"
+    - "magnesium-ion battery"
+    - "magnesium batteries"
+    - "Mg-ion battery"
+    - "calcium-ion battery"
+    - "calcium battery"
+    - "aluminum-ion battery"
+    - "aluminium-ion battery"
+    - "aluminum battery"
+    - "multivalent cathode"
+    - "multivalent-ion battery"
+    - "multivalent battery"
+    - "Chevrel phase"
+    - "Mo6S8"
+    - "MgMn2O4"
+    - "MgCr2O4"
+    - "MgTi2S4"
+    - "ZnMn2O4"
+    - "CaMn2O4"
+    - "MnO2 cathode"
+    - "V2O5 cathode"
+    - "vanadium oxide cathode"
+    - "manganese oxide cathode"
+    - "vanadate cathode"
+    - "Zn0.25V2O5"
+    - "(NH4)2V6O16"
+    - "Zn3V2O7(OH)2"
+    - "MgV2O4"
+    - "MgCo2O4"
+    - "MgFeSiO4"
+    - "MgMnSiO4"
+    - "MgFe2O4"
+    - "CaCo2O4"
+    - "CaV2O4"
+    - "CaV2O5"
+    - "CaMn4O8"
+    - "Ca3Co2O6"
+    - "Ca3Co4O9"
+    - "CaV6O16"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "PITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "discharge capacity"
+    - "capacity retention"
+    - "rate performance"
+    - "voltage"
+    - "redox potential"
+
+  # Remove papers of other fields. "anode" is not excluded: a cathode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "oxygen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_cathode_multivalent
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity and voltage go to
+  # properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Voltage, Redox_Potential, Rate_Capability]
+  require_material: true
+  # Values of materials that are no cathode (solid electrolytes, interphase salts, alloys, lithiated carbon) are
+  # flagged, and the ranking leaves them out.
+  domain: cathode

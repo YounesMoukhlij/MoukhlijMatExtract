@@ -1,0 +1,328 @@
+# Layered sodium and potassium oxide cathodes
+#
+# P2- and O3-type NaxMO2 (M = Mn, Fe, Co, Ni, Cr, V, Ti), high-entropy layered sodium oxides, tunnel Na0.44MnO2 and KxMO2.
+#
+# Structure: layered P2 (P63/mmc), O3 (R-3m); tunnel (Pbam).
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). cathode.yaml searches
+# all cathode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/cathode/cathode_sodium_layered.yaml          # extracts into WebScraping/web_output_cathode_sodium_layered
+#   mme-rank --domain cathode --source WebScraping/web_output_cathode_sodium_layered --kind arrhenius
+
+name: cathode_sodium_layered
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "P2-Na2/3Ni1/3Mn2/3O2 sodium diffusion"
+    - "NaNi1/3Fe1/3Mn1/3O2 sodium diffusion"
+    - "NaCrO2 sodium diffusion"
+    - "NaFeO2 sodium migration"
+    - "NaNiO2 sodium migration barrier"
+    - "NaNi0.5Mn0.5O2 sodium diffusion"
+    - "Na0.44MnO2 sodium diffusion"
+    - "P2-O2 phase transition sodium diffusion"
+    - "O3-P3 phase transition sodium diffusion"
+    - "sodium vacancy ordering diffusion"
+    - "P3-type cathode sodium diffusion"
+    - "high-entropy layered oxide sodium cathode diffusion"
+    - "P2/O3 biphasic cathode sodium diffusion"
+    - "NaxCoO2 ionic conductivity"
+    - "NaxCoO2 quasi-elastic neutron scattering sodium diffusion"
+    - "KxMnO2 potassium diffusion"
+    - "KxCoO2 potassium migration barrier"
+
+    # P2-type layered oxide cathode: transport and kinetics
+    - "P2-type layered oxide cathode sodium diffusion coefficient"
+    - "P2-type layered oxide cathode sodium diffusion activation energy"
+    - "P2-type layered oxide cathode sodium migration barrier"
+    - "P2-type layered oxide cathode GITT diffusion coefficient"
+    - "P2-type layered oxide cathode electrochemical impedance activation energy"
+    - "P2-type layered oxide cathode electronic conductivity"
+    - "P2-type layered oxide cathode ionic conductivity"
+    - "P2-type layered oxide cathode rate capability diffusion kinetics"
+    - "P2-type layered oxide cathode first principles sodium migration"
+    - "P2-type layered oxide cathode molecular dynamics sodium diffusion"
+    - "P2-type layered oxide cathode NMR sodium dynamics"
+    - "P2-type layered oxide cathode doping sodium diffusion"
+
+    # O3-type layered oxide cathode: transport and kinetics
+    - "O3-type layered oxide cathode sodium diffusion coefficient"
+    - "O3-type layered oxide cathode sodium diffusion activation energy"
+    - "O3-type layered oxide cathode sodium migration barrier"
+    - "O3-type layered oxide cathode GITT diffusion coefficient"
+    - "O3-type layered oxide cathode electrochemical impedance activation energy"
+    - "O3-type layered oxide cathode electronic conductivity"
+    - "O3-type layered oxide cathode ionic conductivity"
+    - "O3-type layered oxide cathode rate capability diffusion kinetics"
+    - "O3-type layered oxide cathode first principles sodium migration"
+    - "O3-type layered oxide cathode molecular dynamics sodium diffusion"
+    - "O3-type layered oxide cathode NMR sodium dynamics"
+    - "O3-type layered oxide cathode doping sodium diffusion"
+
+    # NaxCoO2: transport and kinetics
+    - "NaxCoO2 sodium diffusion coefficient"
+    - "NaxCoO2 sodium diffusion activation energy"
+    - "NaxCoO2 sodium migration barrier"
+    - "NaxCoO2 GITT diffusion coefficient"
+    - "NaxCoO2 electrochemical impedance activation energy"
+    - "NaxCoO2 electronic conductivity"
+    - "NaxCoO2 rate capability diffusion kinetics"
+    - "NaxCoO2 first principles sodium migration"
+    - "NaxCoO2 molecular dynamics sodium diffusion"
+    - "NaxCoO2 NMR sodium dynamics"
+    - "NaxCoO2 doping sodium diffusion"
+
+    # NaxMnO2: transport and kinetics
+    - "NaxMnO2 sodium diffusion coefficient"
+    - "NaxMnO2 sodium diffusion activation energy"
+    - "NaxMnO2 sodium migration barrier"
+    - "NaxMnO2 GITT diffusion coefficient"
+    - "NaxMnO2 electrochemical impedance activation energy"
+    - "NaxMnO2 electronic conductivity"
+    - "NaxMnO2 ionic conductivity"
+    - "NaxMnO2 rate capability diffusion kinetics"
+    - "NaxMnO2 first principles sodium migration"
+    - "NaxMnO2 molecular dynamics sodium diffusion"
+    - "NaxMnO2 NMR sodium dynamics"
+    - "NaxMnO2 doping sodium diffusion"
+
+    # More compositions, each with its transport
+    - "NaCoO2 sodium diffusion"
+    - "NaCoO2 activation energy"
+    - "Na0.67CoO2 sodium diffusion"
+    - "Na0.67CoO2 activation energy"
+    - "NaNiO2 sodium diffusion"
+    - "NaNiO2 activation energy"
+    - "NaMnO2 sodium diffusion"
+    - "NaMnO2 activation energy"
+    - "Na0.44MnO2 activation energy"
+    - "Na0.67MnO2 sodium diffusion"
+    - "Na0.67MnO2 activation energy"
+    - "NaFeO2 sodium diffusion"
+    - "NaFeO2 activation energy"
+    - "NaCrO2 activation energy"
+    - "NaVO2 sodium diffusion"
+    - "NaVO2 activation energy"
+    - "NaTiO2 sodium diffusion"
+    - "NaTiO2 activation energy"
+    - "NaNi0.5Mn0.5O2 activation energy"
+    - "Na2/3Ni1/3Mn2/3O2 sodium diffusion"
+    - "Na2/3Ni1/3Mn2/3O2 activation energy"
+    - "NaNi1/3Fe1/3Mn1/3O2 activation energy"
+    - "Na2/3Fe1/2Mn1/2O2 sodium diffusion"
+    - "Na2/3Fe1/2Mn1/2O2 activation energy"
+    - "NaNi1/3Co1/3Mn1/3O2 sodium diffusion"
+    - "NaNi1/3Co1/3Mn1/3O2 activation energy"
+    - "NaFe0.5Co0.5O2 sodium diffusion"
+    - "NaFe0.5Co0.5O2 activation energy"
+    - "NaFe0.5Ni0.5O2 sodium diffusion"
+    - "NaFe0.5Ni0.5O2 activation energy"
+    - "Na0.67Ni0.33Mn0.67O2 sodium diffusion"
+    - "Na0.67Ni0.33Mn0.67O2 activation energy"
+    - "Na0.67Mg0.28Mn0.72O2 sodium diffusion"
+    - "Na0.67Mg0.28Mn0.72O2 activation energy"
+    - "Na0.6Li0.2Mn0.8O2 sodium diffusion"
+    - "Na0.6Li0.2Mn0.8O2 activation energy"
+    - "Na0.75Li0.25Mn0.75O2 sodium diffusion"
+    - "Na0.75Li0.25Mn0.75O2 activation energy"
+    - "Na2/3Zn1/3Mn2/3O2 sodium diffusion"
+    - "Na2/3Zn1/3Mn2/3O2 activation energy"
+    - "Na2Mn3O7 sodium diffusion"
+    - "Na2Mn3O7 activation energy"
+    - "Na0.9Cu0.22Fe0.30Mn0.48O2 sodium diffusion"
+    - "Na0.9Cu0.22Fe0.30Mn0.48O2 activation energy"
+    - "NaCu1/9Ni2/9Fe1/3Mn1/3O2 sodium diffusion"
+    - "NaCu1/9Ni2/9Fe1/3Mn1/3O2 activation energy"
+    - "Na3Ni2SbO6 sodium diffusion"
+    - "Na3Ni2SbO6 activation energy"
+    - "Na3Ni2BiO6 sodium diffusion"
+    - "Na3Ni2BiO6 activation energy"
+    - "Na2RuO3 sodium diffusion"
+    - "Na2RuO3 activation energy"
+    - "Na2IrO3 sodium diffusion"
+    - "Na2IrO3 activation energy"
+    - "NaLi1/3Mn2/3O2 sodium diffusion"
+    - "NaLi1/3Mn2/3O2 activation energy"
+    - "K0.5MnO2 sodium diffusion"
+    - "K0.5MnO2 activation energy"
+    - "KCrO2 sodium diffusion"
+    - "KCrO2 activation energy"
+    - "K0.6CoO2 sodium diffusion"
+    - "K0.6CoO2 activation energy"
+    - "K0.67Ni0.17Co0.17Mn0.66O2 sodium diffusion"
+    - "K0.67Ni0.17Co0.17Mn0.66O2 activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "P2-type layered oxide sodium migration barrier"
+    - "O3-type layered oxide sodium migration barrier"
+    - "P3-type layered oxide sodium diffusion"
+    - "O3-P3 phase transition sodium kinetics"
+    - "P2-O2 transition sodium diffusion"
+    - "Na+/vacancy ordering sodium diffusion"
+    - "high-entropy layered oxide sodium cathode"
+    - "medium-entropy layered oxide sodium cathode"
+    - "tunnel-type sodium manganese oxide diffusion"
+    - "layered tunnel composite sodium cathode"
+    - "sodium layered oxide dumbbell hopping tetrahedral site"
+    - "sodium layered oxide lithium doping diffusion"
+    - "sodium layered oxide magnesium doping diffusion"
+    - "sodium layered oxide titanium doping diffusion"
+    - "sodium layered oxide copper zinc doping diffusion"
+    - "sodium layered oxide calcium potassium pillar diffusion"
+    - "sodium layered oxide boron tungsten doping kinetics"
+    - "sodium layered oxide fluorine doping diffusion"
+    - "sodium layered oxide coating impedance"
+    - "sodium layered oxide single crystal kinetics"
+    - "sodium layered oxide moisture air stability kinetics"
+    - "sodium layered oxide GITT diffusion coefficient"
+    - "sodium layered oxide molecular dynamics sodium"
+    - "sodium layered oxide quasi-elastic neutron muon"
+    - "sodium layered oxide solid electrolyte interface"
+    - "sodium layered oxide low temperature kinetics"
+    - "sodium layered oxide oxygen redox kinetics"
+    - "potassium layered oxide cathode potassium diffusion"
+    - "potassium layered oxide migration barrier"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"sodium-ion battery\" \"layered oxide\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"sodium-ion battery\" \"layered oxide\""
+    - "\"activation energy\" \"NaxCoO2\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"NaxCoO2\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_cathode_sodium_layered.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "P2-type"
+    - "O3-type"
+    - "P3-type"
+    - "P2/O3"
+    - "layered sodium oxide"
+    - "sodium layered oxide"
+    - "sodium layered cathode"
+    - "layered oxide cathode for sodium"
+    - "sodium-ion battery cathode"
+    - "sodium-ion cathode"
+    - "NaxCoO2"
+    - "NaCoO2"
+    - "Na0.7CoO2"
+    - "NaxMnO2"
+    - "NaMnO2"
+    - "Na0.44MnO2"
+    - "Na0.67MnO2"
+    - "Na2/3MnO2"
+    - "Na2/3Ni1/3Mn2/3O2"
+    - "Na0.67Ni0.33Mn0.67O2"
+    - "NaNi1/3Fe1/3Mn1/3O2"
+    - "NaNi0.5Mn0.5O2"
+    - "NaCrO2"
+    - "NaFeO2"
+    - "NaNiO2"
+    - "NaVO2"
+    - "KxMnO2"
+    - "KxCoO2"
+    - "K0.5MnO2"
+    - "potassium layered oxide"
+    - "Na0.67CoO2"
+    - "NaTiO2"
+    - "NaFe0.5Co0.5O2"
+    - "NaFe0.5Ni0.5O2"
+    - "Na0.67Mg0.28Mn0.72O2"
+    - "Na0.6Li0.2Mn0.8O2"
+    - "Na0.75Li0.25Mn0.75O2"
+    - "Na2Mn3O7"
+    - "Na0.9Cu0.22Fe0.30Mn0.48O2"
+    - "Na3Ni2SbO6"
+    - "Na3Ni2BiO6"
+    - "Na2RuO3"
+    - "Na2IrO3"
+    - "KCrO2"
+    - "K0.6CoO2"
+    - "K0.67Ni0.17Co0.17Mn0.66O2"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "PITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "discharge capacity"
+    - "capacity retention"
+    - "rate performance"
+    - "voltage"
+    - "redox potential"
+
+  # Remove papers of other fields. "anode" is not excluded: a cathode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "oxygen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_cathode_sodium_layered
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity and voltage go to
+  # properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Voltage, Redox_Potential, Rate_Capability]
+  require_material: true
+  # Values of materials that are no cathode (solid electrolytes, interphase salts, alloys, lithiated carbon) are
+  # flagged, and the ranking leaves them out.
+  domain: cathode

@@ -1,0 +1,299 @@
+# Sulfur, selenium and lithium sulfide cathodes
+#
+# Elemental sulfur, Li2S, sulfurized polyacrylonitrile, selenium and selenium-sulfur cathodes, and the lithium polysulfides.
+#
+# Structure: molecular S8 (Fddd); Li2S anti-fluorite, Fm-3m.
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). cathode.yaml searches
+# all cathode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/cathode/cathode_sulfur.yaml          # extracts into WebScraping/web_output_cathode_sulfur
+#   mme-rank --domain cathode --source WebScraping/web_output_cathode_sulfur --kind arrhenius
+
+name: cathode_sulfur
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "lithium-sulfur battery lithium diffusion coefficient"
+    - "Li2S lithium vacancy migration barrier"
+    - "Li2S decomposition energy barrier"
+    - "polysulfide conversion activation energy"
+    - "Li2S nucleation activation energy"
+    - "polysulfide diffusion barrier host material"
+    - "single-atom catalyst lithium-sulfur energy barrier"
+    - "all-solid-state lithium-sulfur battery ion transport"
+    - "sulfurized polyacrylonitrile lithium diffusion"
+    - "Li2S ionic conductivity activation energy"
+    - "doped Li2S ionic conductivity"
+    - "selenium sulfide cathode lithium diffusion"
+    - "room-temperature sodium-sulfur battery sodium diffusion"
+    - "sulfur reduction reaction activation energy"
+
+    # sulfur cathode: transport and kinetics
+    - "sulfur cathode lithium diffusion coefficient"
+    - "sulfur cathode lithium diffusion activation energy"
+    - "sulfur cathode lithium migration barrier"
+    - "sulfur cathode GITT diffusion coefficient"
+    - "sulfur cathode electrochemical impedance activation energy"
+    - "sulfur cathode electronic conductivity"
+    - "sulfur cathode ionic conductivity"
+    - "sulfur cathode rate capability diffusion kinetics"
+    - "sulfur cathode first principles lithium migration"
+    - "sulfur cathode molecular dynamics lithium diffusion"
+    - "sulfur cathode NMR lithium dynamics"
+    - "sulfur cathode doping lithium diffusion"
+
+    # Li2S cathode: transport and kinetics
+    - "Li2S cathode lithium diffusion coefficient"
+    - "Li2S cathode lithium diffusion activation energy"
+    - "Li2S cathode lithium migration barrier"
+    - "Li2S cathode GITT diffusion coefficient"
+    - "Li2S cathode electrochemical impedance activation energy"
+    - "Li2S cathode electronic conductivity"
+    - "Li2S cathode ionic conductivity"
+    - "Li2S cathode rate capability diffusion kinetics"
+    - "Li2S cathode first principles lithium migration"
+    - "Li2S cathode molecular dynamics lithium diffusion"
+    - "Li2S cathode NMR lithium dynamics"
+    - "Li2S cathode doping lithium diffusion"
+
+    # lithium polysulfide: transport and kinetics
+    - "lithium polysulfide lithium diffusion coefficient"
+    - "lithium polysulfide lithium diffusion activation energy"
+    - "lithium polysulfide lithium migration barrier"
+    - "lithium polysulfide GITT diffusion coefficient"
+    - "lithium polysulfide electrochemical impedance activation energy"
+    - "lithium polysulfide electronic conductivity"
+    - "lithium polysulfide ionic conductivity"
+    - "lithium polysulfide rate capability diffusion kinetics"
+    - "lithium polysulfide first principles lithium migration"
+    - "lithium polysulfide molecular dynamics lithium diffusion"
+    - "lithium polysulfide NMR lithium dynamics"
+    - "lithium polysulfide doping lithium diffusion"
+
+    # selenium cathode: transport and kinetics
+    - "selenium cathode lithium diffusion coefficient"
+    - "selenium cathode lithium diffusion activation energy"
+    - "selenium cathode lithium migration barrier"
+    - "selenium cathode GITT diffusion coefficient"
+    - "selenium cathode electrochemical impedance activation energy"
+    - "selenium cathode electronic conductivity"
+    - "selenium cathode ionic conductivity"
+    - "selenium cathode rate capability diffusion kinetics"
+    - "selenium cathode first principles lithium migration"
+    - "selenium cathode molecular dynamics lithium diffusion"
+    - "selenium cathode NMR lithium dynamics"
+    - "selenium cathode doping lithium diffusion"
+
+    # More compositions, each with its transport
+    - "Li2S ion diffusion"
+    - "Li2S activation energy"
+    - "Li2S2 ion diffusion"
+    - "Li2S2 activation energy"
+    - "Li2S4 ion diffusion"
+    - "Li2S4 activation energy"
+    - "Li2S6 ion diffusion"
+    - "Li2S6 activation energy"
+    - "Li2S8 ion diffusion"
+    - "Li2S8 activation energy"
+    - "S8 cathode ion diffusion"
+    - "S8 cathode activation energy"
+    - "Li2Se ion diffusion"
+    - "Li2Se activation energy"
+    - "SeS2 cathode ion diffusion"
+    - "SeS2 cathode activation energy"
+    - "selenium cathode ion diffusion"
+    - "selenium cathode activation energy"
+    - "tellurium cathode ion diffusion"
+    - "tellurium cathode activation energy"
+    - "sulfurized polyacrylonitrile ion diffusion"
+    - "sulfurized polyacrylonitrile activation energy"
+    - "SPAN cathode ion diffusion"
+    - "SPAN cathode activation energy"
+    - "Na2S ion diffusion"
+    - "Na2S activation energy"
+    - "Na2S2 ion diffusion"
+    - "Na2S2 activation energy"
+    - "Na2S4 ion diffusion"
+    - "Na2S4 activation energy"
+    - "Na2S6 ion diffusion"
+    - "Na2S6 activation energy"
+    - "K2S ion diffusion"
+    - "K2S activation energy"
+    - "K2S3 ion diffusion"
+    - "K2S3 activation energy"
+    - "Li2S-LiI ion diffusion"
+    - "Li2S-LiI activation energy"
+    - "Li2S-Cu cathode ion diffusion"
+    - "Li2S-Cu cathode activation energy"
+    - "TiS2 sulfur ion diffusion"
+    - "TiS2 sulfur activation energy"
+    - "MoS2 polysulfide ion diffusion"
+    - "MoS2 polysulfide activation energy"
+    - "VS2 sulfur ion diffusion"
+    - "VS2 sulfur activation energy"
+    - "CoS2 polysulfide ion diffusion"
+    - "CoS2 polysulfide activation energy"
+    - "Mo6S8 sulfur ion diffusion"
+    - "Mo6S8 sulfur activation energy"
+    - "VS4 cathode ion diffusion"
+    - "VS4 cathode activation energy"
+    - "TiS4 cathode ion diffusion"
+    - "TiS4 cathode activation energy"
+    - "TiS3 cathode ion diffusion"
+    - "TiS3 cathode activation energy"
+    - "FeS2 cathode ion diffusion"
+    - "FeS2 cathode activation energy"
+    - "MoS3 cathode ion diffusion"
+    - "MoS3 cathode activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "lithium-sulfur battery Li2S decomposition barrier"
+    - "lithium-sulfur polysulfide conversion activation energy"
+    - "lithium-sulfur lithium ion diffusion coefficient cyclic voltammetry"
+    - "lithium-sulfur single atom catalyst lithium diffusion barrier"
+    - "lithium-sulfur sulfur reduction reaction kinetics"
+    - "lithium-sulfur host Li2S nucleation kinetics"
+    - "lithium-sulfur MXene host diffusion barrier"
+    - "lithium-sulfur transition metal nitride diffusion barrier"
+    - "lithium-sulfur transition metal phosphide diffusion barrier"
+    - "lithium-sulfur heterostructure catalyst lithium diffusion"
+    - "lithium-sulfur high-entropy catalyst kinetics"
+    - "all-solid-state lithium-sulfur battery sulfur utilization ionic transport"
+    - "all-solid-state lithium-sulfur mixed conducting interface"
+    - "Li2S lithium vacancy diffusion"
+    - "Li2S doping ionic conductivity"
+    - "Li2S nanocrystalline lithium conductivity"
+    - "Li2S cathode activation overpotential"
+    - "sulfur cathode solid electrolyte triple phase boundary"
+    - "sodium-sulfur battery room temperature conversion barrier"
+    - "sodium polysulfide migration barrier"
+    - "potassium-sulfur battery kinetics"
+    - "lithium-selenium battery kinetics"
+    - "lithium-tellurium solid-state battery kinetics"
+    - "magnesium-sulfur battery kinetics"
+    - "aluminium-sulfur battery kinetics"
+    - "zinc-sulfur battery kinetics"
+    - "calcium-sulfur battery kinetics"
+    - "organosulfur cathode lithium kinetics"
+    - "polysulfide adsorption energy diffusion barrier monolayer"
+    - "sulfur copolymer cathode lithium transport"
+    - "quasi-solid-state conversion sulfur kinetics"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"lithium-sulfur\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"lithium-sulfur\""
+    - "\"activation energy\" \"Li2S\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"Li2S\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_cathode_sulfur.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "sulfur cathode"
+    - "sulphur cathode"
+    - "lithium-sulfur"
+    - "lithium-sulphur"
+    - "lithium sulfur"
+    - "Li-S battery"
+    - "Li-S batteries"
+    - "sodium-sulfur"
+    - "Na-S battery"
+    - "lithium sulfide"
+    - "Li2S"
+    - "Li2S2"
+    - "Li2S4"
+    - "Li2S6"
+    - "polysulfide"
+    - "sulfurized polyacrylonitrile"
+    - "SPAN"
+    - "selenium cathode"
+    - "lithium-selenium"
+    - "Li-Se battery"
+    - "selenium sulfide"
+    - "sulfur reduction reaction"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "PITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "discharge capacity"
+    - "capacity retention"
+    - "rate performance"
+    - "voltage"
+    - "redox potential"
+
+  # Remove papers of other fields. "anode" is not excluded: a cathode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "oxygen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_cathode_sulfur
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity and voltage go to
+  # properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Voltage, Redox_Potential, Rate_Capability]
+  require_material: true
+  # Values of materials that are no cathode (solid electrolytes, interphase salts, alloys, lithiated carbon) are
+  # flagged, and the ranking leaves them out.
+  domain: cathode

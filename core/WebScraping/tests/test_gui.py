@@ -1039,7 +1039,7 @@ class WindowTests(WindowTest):
             about.enter_project_home("web", "dois")
             window = tk.Toplevel(self.root)
             from WebScraping.averageScrap.gui.app import App
-            app = App(window, job_path=os.path.join("configs", "sse.yaml"), output_dir="", workers=2)
+            app = App(window, job_path=os.path.join("configs", "electrolyte", "sse.yaml"), output_dir="", workers=2)
             self.addCleanup(app.close)
             self.pump(0.3)
             web = app.panel
@@ -1052,7 +1052,7 @@ class WindowTests(WindowTest):
                 web.search()
                 self.assertTrue(self.pump(until=lambda: not web.running(), limit=10))
         self.assertTrue(asked and "was deleted" in asked[0], asked)
-        self.assertTrue((home / "configs" / "sse.yaml").is_file())
+        self.assertTrue((home / "configs" / "electrolyte" / "sse.yaml").is_file())
         self.assertTrue((home / "WebScraping" / "papers" / "ledger.sqlite").is_file())  # a new ledger, in the new folder
         self.assertEqual(Path(os.getcwd()).resolve(), home.resolve())
 
@@ -1077,7 +1077,7 @@ def _count_dois(path):
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")
 class SmallestWindowTests(WindowTest):
-    """The window on the job file a new user starts with (configs/sse.yaml), at its minimum size."""
+    """The window on the job file a new user starts with (configs/electrolyte/sse.yaml), at its minimum size."""
 
     def prepare(self):
         import shutil
@@ -1085,12 +1085,12 @@ class SmallestWindowTests(WindowTest):
         here = os.getcwd()
         self.addCleanup(os.chdir, here)
         os.chdir(self.root_folder)  # the job's folders are relative: made here, never in the repository
-        os.makedirs("configs")
-        shutil.copy(os.path.join(mme_home.folder("configs"), "sse.yaml"), "configs/sse.yaml")
+        os.makedirs("configs/electrolyte")
+        shutil.copy(os.path.join(mme_home.folder("configs"), "electrolyte", "sse.yaml"), "configs/electrolyte/sse.yaml")
 
     def make_app(self, root):
         from WebScraping.averageScrap.gui.app import App
-        return App(root, job_path="configs/sse.yaml", output_dir="", workers=2)
+        return App(root, job_path="configs/electrolyte/sse.yaml", output_dir="", workers=2)
 
     def test_the_values_to_check_and_their_buttons_stay_in_view(self):
         width, height = self.root.minsize()

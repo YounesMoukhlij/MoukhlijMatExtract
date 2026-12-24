@@ -1,0 +1,268 @@
+# Cation-disordered rock-salt cathodes (DRX)
+#
+# Lithium-excess disordered rock-salt oxides and oxyfluorides based on Mn, Ti, Nb, V, Mo and Zr.
+#
+# Structure: disordered rock-salt, Fm-3m.
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). cathode.yaml searches
+# all cathode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/cathode/cathode_disordered_rocksalt.yaml          # extracts into WebScraping/web_output_cathode_disordered_rocksalt
+#   mme-rank --domain cathode --source WebScraping/web_output_cathode_disordered_rocksalt --kind arrhenius
+
+name: cathode_disordered_rocksalt
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "0-TM channel lithium percolation"
+    - "lithium percolation disordered rock-salt"
+    - "short-range order cation-disordered cathode lithium diffusion"
+    - "Li2MnO2F lithium diffusion"
+    - "Li2VO2F lithium diffusion"
+    - "Li3NbO4-based cathode lithium diffusion"
+    - "Li1.2Mn0.4Ti0.4O2 lithium diffusion"
+    - "Li1.3Mn0.4Nb0.3O2 lithium diffusion"
+    - "high-entropy disordered rock-salt cathode lithium transport"
+    - "oxyfluoride cathode lithium diffusion"
+    - "partially ordered spinel disordered rock-salt lithium transport"
+    - "Li3V2O5 lithium diffusion"
+    - "manganese-based disordered rock-salt cathode kinetics"
+
+    # disordered rock-salt cathode: transport and kinetics
+    - "disordered rock-salt cathode lithium diffusion coefficient"
+    - "disordered rock-salt cathode lithium diffusion activation energy"
+    - "disordered rock-salt cathode lithium migration barrier"
+    - "disordered rock-salt cathode GITT diffusion coefficient"
+    - "disordered rock-salt cathode electrochemical impedance activation energy"
+    - "disordered rock-salt cathode electronic conductivity"
+    - "disordered rock-salt cathode ionic conductivity"
+    - "disordered rock-salt cathode rate capability diffusion kinetics"
+    - "disordered rock-salt cathode first principles lithium migration"
+    - "disordered rock-salt cathode molecular dynamics lithium diffusion"
+    - "disordered rock-salt cathode NMR lithium dynamics"
+    - "disordered rock-salt cathode doping lithium diffusion"
+
+    # cation-disordered cathode: transport and kinetics
+    - "cation-disordered cathode lithium diffusion coefficient"
+    - "cation-disordered cathode lithium diffusion activation energy"
+    - "cation-disordered cathode lithium migration barrier"
+    - "cation-disordered cathode GITT diffusion coefficient"
+    - "cation-disordered cathode electrochemical impedance activation energy"
+    - "cation-disordered cathode electronic conductivity"
+    - "cation-disordered cathode ionic conductivity"
+    - "cation-disordered cathode rate capability diffusion kinetics"
+    - "cation-disordered cathode first principles lithium migration"
+    - "cation-disordered cathode molecular dynamics lithium diffusion"
+    - "cation-disordered cathode NMR lithium dynamics"
+    - "cation-disordered cathode doping lithium diffusion"
+
+    # lithium-excess rock-salt cathode: transport and kinetics
+    - "lithium-excess rock-salt cathode lithium diffusion coefficient"
+    - "lithium-excess rock-salt cathode lithium diffusion activation energy"
+    - "lithium-excess rock-salt cathode lithium migration barrier"
+    - "lithium-excess rock-salt cathode GITT diffusion coefficient"
+    - "lithium-excess rock-salt cathode electrochemical impedance activation energy"
+    - "lithium-excess rock-salt cathode electronic conductivity"
+    - "lithium-excess rock-salt cathode ionic conductivity"
+    - "lithium-excess rock-salt cathode rate capability diffusion kinetics"
+    - "lithium-excess rock-salt cathode first principles lithium migration"
+    - "lithium-excess rock-salt cathode molecular dynamics lithium diffusion"
+    - "lithium-excess rock-salt cathode NMR lithium dynamics"
+    - "lithium-excess rock-salt cathode doping lithium diffusion"
+
+    # More compositions, each with its transport
+    - "Li1.2Mn0.4Ti0.4O2 activation energy"
+    - "Li1.2Mn0.6Nb0.2O2 lithium diffusion"
+    - "Li1.2Mn0.6Nb0.2O2 activation energy"
+    - "Li1.3Mn0.4Nb0.3O2 activation energy"
+    - "Li1.2Mn0.625Nb0.175O1.95F0.05 lithium diffusion"
+    - "Li1.2Mn0.625Nb0.175O1.95F0.05 activation energy"
+    - "Li2Mn2/3Nb1/3O2F lithium diffusion"
+    - "Li2Mn2/3Nb1/3O2F activation energy"
+    - "Li2Mn1/2Ti1/2O2F lithium diffusion"
+    - "Li2Mn1/2Ti1/2O2F activation energy"
+    - "Li2VO2F activation energy"
+    - "Li2MnO2F activation energy"
+    - "Li2NiO2F lithium diffusion"
+    - "Li2NiO2F activation energy"
+    - "Li1.211Mo0.467Cr0.3O2 lithium diffusion"
+    - "Li1.211Mo0.467Cr0.3O2 activation energy"
+    - "Li1.2Mn0.6Ti0.2O2 lithium diffusion"
+    - "Li1.2Mn0.6Ti0.2O2 activation energy"
+    - "Li1.1Mn0.8Ti0.1O1.9F0.1 lithium diffusion"
+    - "Li1.1Mn0.8Ti0.1O1.9F0.1 activation energy"
+    - "Li2TiS3 lithium diffusion"
+    - "Li2TiS3 activation energy"
+    - "Li3NbS4 lithium diffusion"
+    - "Li3NbS4 activation energy"
+    - "LiFeO2 lithium diffusion"
+    - "LiFeO2 activation energy"
+    - "Li2FeTiO4 lithium diffusion"
+    - "Li2FeTiO4 activation energy"
+    - "Li2MnTiO4 lithium diffusion"
+    - "Li2MnTiO4 activation energy"
+    - "Li2NiTiO4 lithium diffusion"
+    - "Li2NiTiO4 activation energy"
+    - "Li1.24Fe0.38Ti0.38O2 lithium diffusion"
+    - "Li1.24Fe0.38Ti0.38O2 activation energy"
+    - "LiVO2 disordered lithium diffusion"
+    - "LiVO2 disordered activation energy"
+    - "Li4Mn2O5 lithium diffusion"
+    - "Li4Mn2O5 activation energy"
+    - "Li3V2O5 rocksalt lithium diffusion"
+    - "Li3V2O5 rocksalt activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "disordered rocksalt cathode 0-TM percolation lithium diffusion"
+    - "disordered rocksalt short-range order lithium transport"
+    - "high-entropy disordered rocksalt cathode lithium"
+    - "disordered rocksalt oxyfluoride lithium diffusion"
+    - "disordered rocksalt manganese-rich delta phase spinel-like"
+    - "partially disordered spinel cathode lithium diffusion"
+    - "disordered rocksalt lithium-excess migration barrier"
+    - "disordered rocksalt activation barrier distribution"
+    - "disordered rocksalt GITT diffusion coefficient"
+    - "disordered rocksalt electronic conductivity carbon"
+    - "disordered rocksalt oxygen redox kinetics"
+    - "disordered rocksalt cluster expansion Monte Carlo diffusion"
+    - "disordered rocksalt machine learning potential lithium"
+    - "disordered rocksalt molten salt single crystal"
+    - "disordered rocksalt iron titanium low cost"
+    - "disordered rocksalt vanadium oxyfluoride"
+    - "disordered rocksalt magnesium aluminium zirconium substitution"
+    - "disordered rocksalt solid-state battery sulfide halide electrolyte"
+    - "disordered rocksalt surface densification impedance"
+    - "disordered rocksalt sodium cathode"
+    - "cation-disordered sulfide cathode lithium"
+    - "disordered rocksalt nudged elastic band lithium"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"disordered rock-salt\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"disordered rock-salt\""
+    - "\"activation energy\" \"cation-disordered\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"cation-disordered\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_cathode_disordered_rocksalt.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "disordered rock-salt"
+    - "disordered rocksalt"
+    - "cation-disordered"
+    - "cation disordered"
+    - "disordered rock salt"
+    - "DRX"
+    - "DRX cathode"
+    - "lithium-excess rock-salt"
+    - "Li-excess rocksalt"
+    - "0-TM"
+    - "lithium percolation"
+    - "Li2MnO2F"
+    - "Li2VO2F"
+    - "Li1.2Mn0.4Ti0.4O2"
+    - "Li1.3Mn0.4Nb0.3O2"
+    - "Li1.2Ti0.4Mn0.4O2"
+    - "Li1.3Nb0.3Mn0.4O2"
+    - "Li2Mn2/3Nb1/3O2F"
+    - "rock-salt oxyfluoride"
+    - "lithium-rich oxyfluoride"
+    - "Li1.2Mn0.6Nb0.2O2"
+    - "Li1.2Mn0.625Nb0.175O1.95F0.05"
+    - "Li2NiO2F"
+    - "Li1.211Mo0.467Cr0.3O2"
+    - "Li1.2Mn0.6Ti0.2O2"
+    - "Li1.1Mn0.8Ti0.1O1.9F0.1"
+    - "Li2TiS3"
+    - "Li3NbS4"
+    - "LiFeO2"
+    - "Li2FeTiO4"
+    - "Li2MnTiO4"
+    - "Li2NiTiO4"
+    - "Li1.24Fe0.38Ti0.38O2"
+    - "Li4Mn2O5"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "PITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "discharge capacity"
+    - "capacity retention"
+    - "rate performance"
+    - "voltage"
+    - "redox potential"
+
+  # Remove papers of other fields. "anode" is not excluded: a cathode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "oxygen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_cathode_disordered_rocksalt
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity and voltage go to
+  # properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Voltage, Redox_Potential, Rate_Capability]
+  require_material: true
+  # Values of materials that are no cathode (solid electrolytes, interphase salts, alloys, lithiated carbon) are
+  # flagged, and the ranking leaves them out.
+  domain: cathode

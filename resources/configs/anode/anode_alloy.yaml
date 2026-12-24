@@ -1,0 +1,419 @@
+# Alloy anodes other than silicon (Sn, Sb, Ge, P, Bi, In, Al, Mg)
+#
+# Tin, antimony, germanium, phosphorus, bismuth, indium, aluminium and magnesium anodes and their alloys with Li, Na and K.
+#
+# Structure: Sn (I41/amd), Sb (R-3m), black P (Cmce), Li-In.
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). anode.yaml searches
+# all anode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/anode/anode_alloy.yaml          # extracts into WebScraping/web_output_anode_alloy
+#   mme-rank --domain anode --source WebScraping/web_output_anode_alloy --kind arrhenius
+
+name: anode_alloy
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "Li-Sn alloy lithium diffusion"
+    - "Li22Sn5 lithium diffusion"
+    - "Li-In alloy lithium diffusion coefficient"
+    - "Li-Al alloy lithium diffusion coefficient"
+    - "Li-Mg alloy lithium diffusion coefficient"
+    - "Li-Zn alloy lithium diffusion"
+    - "Li-Ag alloy lithium diffusion"
+    - "Li3Sb lithium migration"
+    - "Li3Bi lithium diffusion"
+    - "Na3Sb sodium diffusion"
+    - "Na3P sodium migration barrier"
+    - "black phosphorus lithium diffusion barrier"
+    - "black phosphorus sodium diffusion"
+    - "Na15Sn4 sodium diffusion"
+    - "SnSb anode sodium diffusion"
+    - "intermetallic anode lithium diffusion"
+    - "aluminium foil anode lithium diffusion"
+    - "potassium alloy anode bismuth potassium diffusion"
+
+    # tin anode: transport and kinetics
+    - "tin anode ion diffusion coefficient"
+    - "tin anode ion diffusion activation energy"
+    - "tin anode ion migration barrier"
+    - "tin anode GITT diffusion coefficient"
+    - "tin anode electrochemical impedance activation energy"
+    - "tin anode electronic conductivity"
+    - "tin anode ionic conductivity"
+    - "tin anode rate capability diffusion kinetics"
+    - "tin anode first principles ion migration"
+    - "tin anode molecular dynamics ion diffusion"
+    - "tin anode NMR ion dynamics"
+    - "tin anode doping ion diffusion"
+
+    # antimony anode: transport and kinetics
+    - "antimony anode ion diffusion coefficient"
+    - "antimony anode ion diffusion activation energy"
+    - "antimony anode ion migration barrier"
+    - "antimony anode GITT diffusion coefficient"
+    - "antimony anode electrochemical impedance activation energy"
+    - "antimony anode electronic conductivity"
+    - "antimony anode ionic conductivity"
+    - "antimony anode rate capability diffusion kinetics"
+    - "antimony anode first principles ion migration"
+    - "antimony anode molecular dynamics ion diffusion"
+    - "antimony anode NMR ion dynamics"
+    - "antimony anode doping ion diffusion"
+
+    # germanium anode: transport and kinetics
+    - "germanium anode ion diffusion coefficient"
+    - "germanium anode ion diffusion activation energy"
+    - "germanium anode ion migration barrier"
+    - "germanium anode GITT diffusion coefficient"
+    - "germanium anode electrochemical impedance activation energy"
+    - "germanium anode electronic conductivity"
+    - "germanium anode ionic conductivity"
+    - "germanium anode rate capability diffusion kinetics"
+    - "germanium anode first principles ion migration"
+    - "germanium anode molecular dynamics ion diffusion"
+    - "germanium anode NMR ion dynamics"
+    - "germanium anode doping ion diffusion"
+
+    # phosphorus anode: transport and kinetics
+    - "phosphorus anode ion diffusion coefficient"
+    - "phosphorus anode ion diffusion activation energy"
+    - "phosphorus anode ion migration barrier"
+    - "phosphorus anode GITT diffusion coefficient"
+    - "phosphorus anode electrochemical impedance activation energy"
+    - "phosphorus anode electronic conductivity"
+    - "phosphorus anode ionic conductivity"
+    - "phosphorus anode rate capability diffusion kinetics"
+    - "phosphorus anode first principles ion migration"
+    - "phosphorus anode molecular dynamics ion diffusion"
+    - "phosphorus anode NMR ion dynamics"
+    - "phosphorus anode doping ion diffusion"
+
+    # bismuth anode: transport and kinetics
+    - "bismuth anode ion diffusion coefficient"
+    - "bismuth anode ion diffusion activation energy"
+    - "bismuth anode ion migration barrier"
+    - "bismuth anode GITT diffusion coefficient"
+    - "bismuth anode electrochemical impedance activation energy"
+    - "bismuth anode electronic conductivity"
+    - "bismuth anode ionic conductivity"
+    - "bismuth anode rate capability diffusion kinetics"
+    - "bismuth anode first principles ion migration"
+    - "bismuth anode molecular dynamics ion diffusion"
+    - "bismuth anode NMR ion dynamics"
+    - "bismuth anode doping ion diffusion"
+
+    # More compositions, each with its transport
+    - "Li-Sn ion diffusion"
+    - "Li-Sn activation energy"
+    - "Li-Al ion diffusion"
+    - "Li-Al activation energy"
+    - "Li-In ion diffusion"
+    - "Li-In activation energy"
+    - "Li-Mg ion diffusion"
+    - "Li-Mg activation energy"
+    - "Li-Zn ion diffusion"
+    - "Li-Zn activation energy"
+    - "Li-Ag ion diffusion"
+    - "Li-Ag activation energy"
+    - "Li-Au ion diffusion"
+    - "Li-Au activation energy"
+    - "Li-Bi ion diffusion"
+    - "Li-Bi activation energy"
+    - "Li-Sb ion diffusion"
+    - "Li-Sb activation energy"
+    - "Li-Ge ion diffusion"
+    - "Li-Ge activation energy"
+    - "Li-Ga ion diffusion"
+    - "Li-Ga activation energy"
+    - "Li-Ca ion diffusion"
+    - "Li-Ca activation energy"
+    - "Li-B alloy ion diffusion"
+    - "Li-B alloy activation energy"
+    - "Li17Sn4 ion diffusion"
+    - "Li17Sn4 activation energy"
+    - "Li22Sn5 ion diffusion"
+    - "Li22Sn5 activation energy"
+    - "Li7Sn3 ion diffusion"
+    - "Li7Sn3 activation energy"
+    - "Li13Sn5 ion diffusion"
+    - "Li13Sn5 activation energy"
+    - "LiSn ion diffusion"
+    - "LiSn activation energy"
+    - "Li2Sn5 ion diffusion"
+    - "Li2Sn5 activation energy"
+    - "LiAl ion diffusion"
+    - "LiAl activation energy"
+    - "Li9Al4 ion diffusion"
+    - "Li9Al4 activation energy"
+    - "Li3Al2 ion diffusion"
+    - "Li3Al2 activation energy"
+    - "LiIn ion diffusion"
+    - "LiIn activation energy"
+    - "Li13In3 ion diffusion"
+    - "Li13In3 activation energy"
+    - "LiZn ion diffusion"
+    - "LiZn activation energy"
+    - "LiMg alloy ion diffusion"
+    - "LiMg alloy activation energy"
+    - "Li3Bi ion diffusion"
+    - "Li3Bi activation energy"
+    - "LiBi ion diffusion"
+    - "LiBi activation energy"
+    - "Li3Sb ion diffusion"
+    - "Li3Sb activation energy"
+    - "Li2Sb ion diffusion"
+    - "Li2Sb activation energy"
+    - "Li15Ge4 ion diffusion"
+    - "Li15Ge4 activation energy"
+    - "Li2Ga ion diffusion"
+    - "Li2Ga activation energy"
+    - "Li10Ag3 ion diffusion"
+    - "Li10Ag3 activation energy"
+    - "LiAg ion diffusion"
+    - "LiAg activation energy"
+    - "Li3P ion diffusion"
+    - "Li3P activation energy"
+    - "Na15Sn4 ion diffusion"
+    - "Na15Sn4 activation energy"
+    - "NaSn ion diffusion"
+    - "NaSn activation energy"
+    - "Na3Sb ion diffusion"
+    - "Na3Sb activation energy"
+    - "NaSb ion diffusion"
+    - "NaSb activation energy"
+    - "Na3Bi ion diffusion"
+    - "Na3Bi activation energy"
+    - "NaBi ion diffusion"
+    - "NaBi activation energy"
+    - "Na3P ion diffusion"
+    - "Na3P activation energy"
+    - "Na-In ion diffusion"
+    - "Na-In activation energy"
+    - "Na-K alloy ion diffusion"
+    - "Na-K alloy activation energy"
+    - "Na2Pb ion diffusion"
+    - "Na2Pb activation energy"
+    - "Na15Pb4 ion diffusion"
+    - "Na15Pb4 activation energy"
+    - "NaGe ion diffusion"
+    - "NaGe activation energy"
+    - "K3Bi ion diffusion"
+    - "K3Bi activation energy"
+    - "K3Sb ion diffusion"
+    - "K3Sb activation energy"
+    - "KSn ion diffusion"
+    - "KSn activation energy"
+    - "K3P ion diffusion"
+    - "K3P activation energy"
+    - "KBi2 ion diffusion"
+    - "KBi2 activation energy"
+    - "Mg3Bi2 ion diffusion"
+    - "Mg3Bi2 activation energy"
+    - "Mg2Sn ion diffusion"
+    - "Mg2Sn activation energy"
+    - "Mg3Sb2 ion diffusion"
+    - "Mg3Sb2 activation energy"
+    - "Mg2Ge ion diffusion"
+    - "Mg2Ge activation energy"
+    - "Mg2Ga5 ion diffusion"
+    - "Mg2Ga5 activation energy"
+    - "CaSn3 ion diffusion"
+    - "CaSn3 activation energy"
+    - "Ca2Sn ion diffusion"
+    - "Ca2Sn activation energy"
+    - "CaSi2 ion diffusion"
+    - "CaSi2 activation energy"
+    - "CaZn13 ion diffusion"
+    - "CaZn13 activation energy"
+    - "SnSb anode ion diffusion"
+    - "SnSb anode activation energy"
+    - "Cu6Sn5 anode ion diffusion"
+    - "Cu6Sn5 anode activation energy"
+    - "BiSb anode ion diffusion"
+    - "BiSb anode activation energy"
+    - "red phosphorus ion diffusion"
+    - "red phosphorus activation energy"
+    - "black phosphorus ion diffusion"
+    - "black phosphorus activation energy"
+    - "Sn4P3 anode ion diffusion"
+    - "Sn4P3 anode activation energy"
+    - "Ge anode ion diffusion"
+    - "Ge anode activation energy"
+    - "Sb anode ion diffusion"
+    - "Sb anode activation energy"
+    - "Sn anode ion diffusion"
+    - "Sn anode activation energy"
+    - "Bi anode ion diffusion"
+    - "Bi anode activation energy"
+    - "In anode ion diffusion"
+    - "In anode activation energy"
+    - "Al foil anode ion diffusion"
+    - "Al foil anode activation energy"
+    - "Pb anode ion diffusion"
+    - "Pb anode activation energy"
+    - "Ga anode ion diffusion"
+    - "Ga anode activation energy"
+    - "Zn anode lithium ion diffusion"
+    - "Zn anode lithium activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "lithium alloy lithium diffusion coefficient"
+    - "lithium alloy solid-state battery anode interface diffusion"
+    - "lithium-indium alloy anode kinetics solid-state"
+    - "lithium-aluminium alloy foil anode solid-state"
+    - "lithium-magnesium alloy lithium diffusion pore"
+    - "lithium-silver interlayer lithium diffusion"
+    - "silver-carbon interlayer anode-free solid-state"
+    - "lithium alloy vacancy migration barrier"
+    - "lithium alloy machine learning molecular dynamics diffusion"
+    - "lithium alloy GITT chemical diffusion"
+    - "tin anode sodium diffusion barrier"
+    - "antimony anode potassium diffusion"
+    - "bismuth anode ether electrolyte sodium kinetics"
+    - "bismuth anode potassium diffusion"
+    - "bismuth anode magnesium diffusion"
+    - "phosphorus anode lithium diffusion"
+    - "phosphorus anode potassium diffusion"
+    - "black phosphorus lithium anisotropic diffusion"
+    - "germanium nanowire lithium diffusion"
+    - "high-entropy alloy anode lithium"
+    - "liquid metal anode gallium self-healing lithium"
+    - "intermetallic anode sodium diffusion"
+    - "alloy anode volume expansion diffusion stress"
+    - "tin anode aluminium indium foil fast charging"
+    - "magnesium bismuth alloy magnesium diffusion"
+    - "calcium alloy anode calcium diffusion"
+    - "zinc alloy anode kinetics"
+    - "sodium alloy anode sodium diffusion coefficient"
+    - "sodium-tin alloy solid-state battery"
+    - "potassium alloy anode migration barrier"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"alloy anode\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"alloy anode\""
+    - "\"activation energy\" \"lithium alloy\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"lithium alloy\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_anode_alloy.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "alloy anode"
+    - "alloying anode"
+    - "alloy-type anode"
+    - "tin anode"
+    - "Sn anode"
+    - "antimony anode"
+    - "Sb anode"
+    - "germanium anode"
+    - "Ge anode"
+    - "phosphorus anode"
+    - "red phosphorus"
+    - "black phosphorus"
+    - "phosphorene"
+    - "bismuth anode"
+    - "Bi anode"
+    - "indium anode"
+    - "aluminum anode"
+    - "aluminium anode"
+    - "lithium alloy"
+    - "Li-In"
+    - "Li-Sn"
+    - "Li-Al"
+    - "Li-Mg"
+    - "Li-Zn"
+    - "Li-Ag"
+    - "Li22Sn5"
+    - "Li17Sn4"
+    - "Li3Sb"
+    - "Li3Bi"
+    - "Na3Sb"
+    - "Na15Sn4"
+    - "SnSb"
+    - "intermetallic anode"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "reversible capacity"
+    - "capacity retention"
+    - "Coulombic efficiency"
+    - "rate performance"
+    - "voltage"
+
+  # Remove papers of other fields. "cathode" is not excluded: an anode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "hydrogen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_anode_alloy
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity, efficiency and voltage
+  # go to properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Coulombic_Efficiency, Voltage, Rate_Capability]
+  require_material: true
+  # Values of materials that are no anode (solid electrolytes, interphase salts, molecules) are flagged, and the
+  # ranking leaves them out. Alloys, carbons, titanates and conversion oxides are anodes here.
+  domain: anode

@@ -295,12 +295,14 @@ class Table(ttk.Frame):
 class FolderRow(ttk.Frame):
     """A label, the path, and a button to pick it: a folder, or a file of one kind. A file row also has a list button,
     named after the file chosen, that lists the files of that kind in the folder Browse… opens, to take one in a
-    click."""
+    click. `folders`: the names of folders that belong together (configs/electrolyte, cathode, anode): the list then
+    shows each of them as a submenu, whichever holds the file chosen, and the files beside them."""
 
     def __init__(self, parent: tk.Misc, label: str, value: str, pick: str = "folder",
                  file_types: Sequence[Tuple[str, str]] = (), on_change: Optional[Callable[[], None]] = None,
-                 label_width: int = 0):
+                 label_width: int = 0, folders: Sequence[str] = ()):
         super().__init__(parent)
+        self._folders = tuple(folders)
         self.var = tk.StringVar(value=value)
         self._pick, self._file_types, self._on_change = pick, list(file_types), on_change
         ttk.Label(self, text=label, width=label_width or len(label) + 1).grid(row=0, column=0, sticky="w")
@@ -316,6 +318,7 @@ class FolderRow(ttk.Frame):
             # says which file is chosen now, whether picked here, browsed or typed.
             self.choices = ttk.Menubutton(self)
             self._menu = tk.Menu(self.choices, tearoff=False, postcommand=self._fill_choices)
+            self._submenus: List[tk.Menu] = []
             self.choices.configure(menu=self._menu)
             self.choices.grid(row=0, column=3, padx=(2, 0))
             self._picked = tk.StringVar()
@@ -351,10 +354,21 @@ class FolderRow(ttk.Frame):
         """The folder Browse… opens for a file: the one of the file named, else the current folder."""
         return os.path.dirname(self.get()) or "."
 
-    def files(self) -> List[str]:
-        """The files of the kinds asked (all when none) in `folder()`, by name; none when the folder cannot be read."""
+    def groups(self) -> List[Tuple[str, List[str]]]:
+        """(folder name, its files) of each of `folders` beside or in `folder()` that has files, then ("", the files
+        that are in none of them); ("", files of `folder()`) alone when there are no such folders."""
+        here = self.folder()
+        root = here if os.path.basename(os.path.abspath(here)) not in self._folders else os.path.dirname(here) or (
+            "." if os.path.basename(here) in self._folders else os.pardir)
+        found = [(name, self.files(os.path.join(root, name))) for name in self._folders]
+        found = [(name, files) for name, files in found if files]
+        return [*found, ("", self.files(root))] if found else [("", self.files())]
+
+    def files(self, folder: Optional[str] = None) -> List[str]:
+        """The files of the kinds asked (all when none) in `folder` (default: `folder()`), by name; none when the folder
+        cannot be read."""
         patterns = [p for _, kinds in self._file_types for p in kinds.split()] or ["*"]
-        folder = self.folder()
+        folder = folder or self.folder()
         try:
             names = sorted(os.listdir(folder), key=str.lower)
         except OSError:
@@ -380,13 +394,22 @@ class FolderRow(ttk.Frame):
 
     def _fill_choices(self) -> None:
         self._menu.delete(0, "end")
-        found = self.files()
+        groups = self.groups()
         current = os.path.abspath(self.get()) if self.get() else ""
         self._picked.set(current)
-        for path in found:
-            self._menu.add_radiobutton(label=os.path.basename(path), variable=self._picked,
-                                       value=os.path.abspath(path), command=lambda p=path: self._take(p))
-        if not found:
+        for old in self._submenus:
+            old.destroy()
+        self._submenus = []
+        for name, files in groups:
+            menu = self._menu
+            if name:
+                menu = tk.Menu(self._menu, tearoff=False)
+                self._submenus.append(menu)
+                self._menu.add_cascade(label=name, menu=menu)
+            for path in files:
+                menu.add_radiobutton(label=os.path.basename(path), variable=self._picked,
+                                     value=os.path.abspath(path), command=lambda p=path: self._take(p))
+        if not any(files for _, files in groups):
             self._menu.add_command(label=f"No such file in {os.path.abspath(self.folder())}", state="disabled")
         self._menu.add_separator()
         self._menu.add_command(label="Browse…", command=self._browse)

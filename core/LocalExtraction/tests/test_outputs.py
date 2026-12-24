@@ -46,7 +46,7 @@ class ProjectFolder(unittest.TestCase):
         touch(self.home / "Classification/all_materials.csv")
         touch(self.home / "Classification/by_property/crystal_structure/garnet/all_values/materials.csv")
         touch(self.home / "Classification/crystal_structure/garnet/materials.csv")  # of an earlier version
-        touch(self.home / "configs/sse.yaml")
+        touch(self.home / "configs/electrolyte/sse.yaml")
 
 
 class OutputsTests(ProjectFolder):
@@ -74,7 +74,7 @@ class OutputsTests(ProjectFolder):
         self.assertTrue((self.home / "LocalExtraction/papers/mine.pdf").exists())
         self.assertTrue((self.home / "WebScraping/Fetch_DOIs/my notes.txt").exists())
         self.assertTrue((self.home / "SelectingTopMaterial/results/my notes.txt").exists())
-        self.assertTrue((self.home / "configs/sse.yaml").exists())
+        self.assertTrue((self.home / "configs/electrolyte/sse.yaml").exists())
         self.assertTrue((self.home / "LocalExtraction/local_output").is_dir())  # emptied, not removed
         self.assertEqual(list((self.home / "LocalExtraction/local_output").iterdir()), [])
         self.assertFalse((self.home / "Classification/crystal_structure").exists())

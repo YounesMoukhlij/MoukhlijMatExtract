@@ -6,11 +6,10 @@
 # Kind: crystal-structure type.
 #   Prototype: garnet A3B2(XO4)3; Li7La3Zr2O12: cubic Ia-3d, tetragonal I41/acd.
 #
-# 331 queries, 55 topic words. Written by scripts/families/make_family_jobs.py; edit this copy freely
-# (“Search settings…” in the Web scraping window), or the script to change every family at once.
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor).
 #
 # Run (each job keeps its own DOI list, PDF folder and database):
-#   mme-web run --job configs/garnet.yaml          # extracts into WebScraping/web_output_garnet
+#   mme-web run --job configs/electrolyte/garnet.yaml          # extracts into WebScraping/web_output_garnet
 #   mme-rank --domain electrolyte --source WebScraping/web_output_garnet --kind arrhenius
 
 name: garnet
@@ -401,6 +400,70 @@ search:
     - "garnet solid electrolyte bottleneck size migration"
     - "garnet solid electrolyte anion framework lithium diffusion"
 
+    # More compositions, each with its transport
+    - "Li6.4La3Zr1.4Ta0.6O12 activation energy"
+    - "Li6.5La3Zr1.5Ta0.5O12 activation energy"
+    - "Li6.75La3Zr1.75Ta0.25O12 activation energy"
+    - "Li6.6La3Zr1.6Ta0.4O12 ionic conductivity"
+    - "Li6.6La3Zr1.6Ta0.4O12 activation energy"
+    - "Li6.4Ga0.2La3Zr2O12 ionic conductivity"
+    - "Li6.4Ga0.2La3Zr2O12 activation energy"
+    - "Li6.55Ga0.15La3Zr2O12 ionic conductivity"
+    - "Li6.55Ga0.15La3Zr2O12 activation energy"
+    - "Li6.25Al0.25La3Zr2O12 activation energy"
+    - "Li6.28Al0.24La3Zr2O12 ionic conductivity"
+    - "Li6.28Al0.24La3Zr2O12 activation energy"
+    - "Li6.75La3Zr1.75Nb0.25O12 ionic conductivity"
+    - "Li6.75La3Zr1.75Nb0.25O12 activation energy"
+    - "Li6.4La3Zr1.4Nb0.6O12 ionic conductivity"
+    - "Li6.4La3Zr1.4Nb0.6O12 activation energy"
+    - "Li6.6La3Zr1.6Sb0.4O12 ionic conductivity"
+    - "Li6.6La3Zr1.6Sb0.4O12 activation energy"
+    - "Li7La3Hf2O12 ionic conductivity"
+    - "Li7La3Hf2O12 activation energy"
+    - "Li7La3Sn2O12 ionic conductivity"
+    - "Li7La3Sn2O12 activation energy"
+    - "Li5La3Nb2O12 ionic conductivity"
+    - "Li5La3Nb2O12 activation energy"
+    - "Li5La3Ta2O12 activation energy"
+    - "Li5La3Bi2O12 ionic conductivity"
+    - "Li5La3Bi2O12 activation energy"
+    - "Li6BaLa2Ta2O12 activation energy"
+    - "Li3Nd3Te2O12 ionic conductivity"
+    - "Li3Nd3Te2O12 activation energy"
+    - "LLZNO ionic conductivity"
+    - "LLZNO activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "high-entropy garnet solid electrolyte lithium conductivity"
+    - "garnet electrolyte Li2CO3 surface layer resistance"
+    - "garnet electrolyte critical current density lithium dendrite"
+    - "garnet LLZO proton exchange Li+/H+ conductivity"
+    - "LLZO ultrafast high-temperature sintering conductivity"
+    - "LLZO spark plasma sintering ionic conductivity"
+    - "LLZO hot pressing ionic conductivity"
+    - "LLZO cold sintering conductivity"
+    - "LLZO thin film pulsed laser deposition conductivity"
+    - "LLZO sputtered thin film conductivity"
+    - "LLZO atomic layer deposition"
+    - "LLZO nanofiber electrospinning conductivity"
+    - "LLZO porous scaffold lithium conductivity"
+    - "LLZO single crystal lithium conductivity"
+    - "LLZO tetragonal cubic phase transition conductivity"
+    - "LLZO grain boundary molecular dynamics lithium diffusion"
+    - "LLZO dual doping ionic conductivity"
+    - "LLZO tungsten doping conductivity"
+    - "LLZO molybdenum doping conductivity"
+    - "LLZO calcium strontium barium doping conductivity"
+    - "LLZO yttrium doping conductivity"
+    - "LLZO bismuth doping sintering temperature"
+    - "LLZO machine learning potential lithium diffusion"
+    - "LLZO muon spin relaxation lithium diffusion"
+    - "LLZO tracer diffusion lithium isotope"
+    - "LLZO electronic conductivity dendrite"
+    - "LLZO LiCoO2 cathode interface interdiffusion"
+    - "LLZO sintering additive Li3BO3 conductivity"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
@@ -451,6 +514,12 @@ screen:
     - "doped LLZO"
     - "cubic garnet electrolyte"
     - "tetragonal garnet electrolyte"
+    - "Li6.55Ga0.15La3Zr2O12"
+    - "Li6.28Al0.24La3Zr2O12"
+    - "Li6.4La3Zr1.4Nb0.6O12"
+    - "Li6.6La3Zr1.6Sb0.4O12"
+    - "Li5La3Bi2O12"
+    - "Li3Nd3Te2O12"
 
     # More garnet abbreviations and names
     - "LLZ"

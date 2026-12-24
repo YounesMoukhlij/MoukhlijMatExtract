@@ -7,11 +7,10 @@
 #   Prototype: spinel (Fd-3m), pyrochlore (Fd-3m), scheelite (I41/a), brownmillerite, olivine-related,
 #   layered.
 #
-# 114 queries, 15 topic words. Written by scripts/families/make_family_jobs.py; edit this copy freely
-# (“Search settings…” in the Web scraping window), or the script to change every family at once.
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor).
 #
 # Run (each job keeps its own DOI list, PDF folder and database):
-#   mme-web run --job configs/oxide_structure.yaml          # extracts into WebScraping/web_output_oxide_structure
+#   mme-web run --job configs/electrolyte/oxide_structure.yaml          # extracts into WebScraping/web_output_oxide_structure
 #   mme-rank --domain electrolyte --source WebScraping/web_output_oxide_structure --kind arrhenius
 
 name: oxide_structure
@@ -147,6 +146,81 @@ search:
     - "spinel lithium ion conductor bottleneck size migration"
     - "spinel lithium ion conductor anion framework lithium diffusion"
 
+    # More compositions, each with its transport
+    - "LiMgPO4 ionic conductivity"
+    - "LiMgPO4 activation energy"
+    - "LiAlPO4F ionic conductivity"
+    - "LiAlPO4F activation energy"
+    - "LiGaO2 ionic conductivity"
+    - "LiGaO2 activation energy"
+    - "Li1.25La0.58Nb2O6F ionic conductivity"
+    - "Li1.25La0.58Nb2O6F activation energy"
+    - "LiNiPO4 ionic conductivity"
+    - "LiNiPO4 activation energy"
+    - "LiScGeO4 ionic conductivity"
+    - "LiScGeO4 activation energy"
+    - "LiInGeO4 ionic conductivity"
+    - "LiInGeO4 activation energy"
+    - "LiInSiO4 ionic conductivity"
+    - "LiInSiO4 activation energy"
+    - "Li2MgSiO4 ionic conductivity"
+    - "Li2MgSiO4 activation energy"
+    - "Li2ZnSiO4 ionic conductivity"
+    - "Li2ZnSiO4 activation energy"
+    - "LiY(MoO4)2 ionic conductivity"
+    - "LiY(MoO4)2 activation energy"
+    - "LiLa(MoO4)2 ionic conductivity"
+    - "LiLa(MoO4)2 activation energy"
+    - "CaWO4 lithium ionic conductivity"
+    - "CaWO4 lithium activation energy"
+    - "LiMnTiO4 ionic conductivity"
+    - "LiMnTiO4 activation energy"
+    - "Li2NiGe3O8 ionic conductivity"
+    - "Li2NiGe3O8 activation energy"
+    - "LiAl5O8 ionic conductivity"
+    - "LiAl5O8 activation energy"
+    - "LiGa5O8 ionic conductivity"
+    - "LiGa5O8 activation energy"
+    - "Li2Ga2GeS6 ionic conductivity"
+    - "Li2Ga2GeS6 activation energy"
+    - "LiTaSiO5 ionic conductivity"
+    - "LiTaSiO5 activation energy"
+    - "KTiOPO4 lithium ionic conductivity"
+    - "KTiOPO4 lithium activation energy"
+    - "LiZnNbO4 ionic conductivity"
+    - "LiZnNbO4 activation energy"
+    - "Li2ZnTi3O8 ionic conductivity"
+    - "Li2ZnTi3O8 activation energy"
+    - "LiAlGeO4 ionic conductivity"
+    - "LiAlGeO4 activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "pyrochlore oxyfluoride lithium superionic conductor"
+    - "pyrochlore lithium lanthanum niobate oxyfluoride conductivity"
+    - "spinel oxide lithium superionic conductor face-sharing"
+    - "rocksalt overstoichiometric lithium oxide superionic"
+    - "spinel oxide solid electrolyte lithium migration barrier"
+    - "olivine lithium ion conductor NEB migration barrier"
+    - "scheelite lithium ion conductor conductivity"
+    - "brownmillerite lithium ion conductor"
+    - "tungsten bronze lithium ion conductor"
+    - "hollandite lithium ion conduction"
+    - "ramsdellite lithium ion conductor conductivity"
+    - "titanite structure lithium ion conductor"
+    - "zircon structure lithium ion conductor"
+    - "apatite lithium ion conductor conductivity"
+    - "zeolite lithium ion solid electrolyte conductivity"
+    - "zeolite sodium ion conductivity"
+    - "LiX zeolite electrolyte membrane conductivity"
+    - "honeycomb layered oxide sodium conductivity"
+    - "P2-type layered oxide solid electrolyte sodium conductivity"
+    - "Na2Zn2TeO6 honeycomb sodium conductivity"
+    - "Na2Mg2TeO6 honeycomb sodium conductivity"
+    - "delafossite ion conductor migration"
+    - "mineral-type lithium conductor bond valence screening"
+    - "crystal structure descriptor lithium ion conductivity oxide"
+    - "bcc anion framework oxide lithium conductor"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
@@ -190,6 +264,25 @@ screen:
     - "olivine-type ion conductor"
     - "layered oxide ion conductor"
     - "Ruddlesden-Popper lithium conductor"
+    - "LiMgPO4"
+    - "LiAlPO4F"
+    - "LiGaO2"
+    - "Li1.25La0.58Nb2O6F"
+    - "LiNiPO4"
+    - "LiScGeO4"
+    - "LiInGeO4"
+    - "LiInSiO4"
+    - "Li2MgSiO4"
+    - "Li2ZnSiO4"
+    - "LiY(MoO4)2"
+    - "LiLa(MoO4)2"
+    - "LiMnTiO4"
+    - "Li2NiGe3O8"
+    - "Li2Ga2GeS6"
+    - "LiTaSiO5"
+    - "LiZnNbO4"
+    - "Li2ZnTi3O8"
+    - "LiAlGeO4"
 
   property_words:
     # Activation energy and migration barriers

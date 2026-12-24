@@ -139,10 +139,12 @@ class FullTextJobTests(unittest.TestCase):
             load_job(self.write("search: {queries: [a], fulltext_max: 0}\n"))
 
     def test_every_shipped_job_has_full_text_searches(self):
-        configs = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "resources", "configs")
-        for name in sorted(os.listdir(configs)):
+        import mme_home
+        names = mme_home.shipped(mme_home.CONFIGS)
+        self.assertTrue(names)
+        for name in names:
             with self.subTest(name):
-                job = load_job(os.path.join(configs, name))
+                job = load_job(str(mme_home.folder(mme_home.CONFIGS) / name))
                 self.assertTrue(job.search.fulltext_queries)
                 self.assertTrue(all(fulltext_phrases(q) for q in job.search.fulltext_queries))
 

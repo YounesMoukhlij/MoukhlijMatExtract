@@ -7,11 +7,10 @@
 #   Prototype: Li2S-P2S5 and Na2S-P2S5 glasses and glass-ceramics; Li7P3S11 (P-1), beta-Li3PS4 (Pnma),
 #   cubic Na3PS4 (I-43m).
 #
-# 153 queries, 45 topic words. Written by scripts/families/make_family_jobs.py; edit this copy freely
-# (“Search settings…” in the Web scraping window), or the script to change every family at once.
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor).
 #
 # Run (each job keeps its own DOI list, PDF folder and database):
-#   mme-web run --job configs/sulfide_glass.yaml          # extracts into WebScraping/web_output_sulfide_glass
+#   mme-web run --job configs/electrolyte/sulfide_glass.yaml          # extracts into WebScraping/web_output_sulfide_glass
 #   mme-rank --domain electrolyte --source WebScraping/web_output_sulfide_glass --kind arrhenius
 
 name: sulfide_glass
@@ -192,6 +191,87 @@ search:
     - "Li2S-P2S5 glass bottleneck size migration"
     - "Li2S-P2S5 glass anion framework lithium diffusion"
 
+    # More compositions, each with its transport
+    - "Li2P2S6 ionic conductivity"
+    - "Li2P2S6 activation energy"
+    - "Li4P2S6 ionic conductivity"
+    - "Li4P2S6 activation energy"
+    - "Li4P2S7 ionic conductivity"
+    - "Li4P2S7 activation energy"
+    - "Li7P2S8I ionic conductivity"
+    - "Li7P2S8I activation energy"
+    - "Li7P2S8Br0.5I0.5 ionic conductivity"
+    - "Li7P2S8Br0.5I0.5 activation energy"
+    - "Li10P3S12I ionic conductivity"
+    - "Li10P3S12I activation energy"
+    - "Li10P3S12Br ionic conductivity"
+    - "Li10P3S12Br activation energy"
+    - "Li4PS4I ionic conductivity"
+    - "Li4PS4I activation energy"
+    - "Li2S-P2S5-LiI ionic conductivity"
+    - "Li2S-P2S5-LiI activation energy"
+    - "Li2S-P2S5-LiBr ionic conductivity"
+    - "Li2S-P2S5-LiBr activation energy"
+    - "Li2S-P2S5-LiCl ionic conductivity"
+    - "Li2S-P2S5-LiCl activation energy"
+    - "Li2S-SiS2 ionic conductivity"
+    - "Li2S-SiS2 activation energy"
+    - "Li2S-GeS2 ionic conductivity"
+    - "Li2S-GeS2 activation energy"
+    - "Li2S-B2S3 ionic conductivity"
+    - "Li2S-B2S3 activation energy"
+    - "Li2S-SnS2 ionic conductivity"
+    - "Li2S-SnS2 activation energy"
+    - "Li3BS3 ionic conductivity"
+    - "Li3BS3 activation energy"
+    - "Li2S-P2S5-P2O5 ionic conductivity"
+    - "Li2S-P2S5-P2O5 activation energy"
+    - "Na3PSe4 ionic conductivity"
+    - "Na3PSe4 activation energy"
+    - "Na3SbSe4 ionic conductivity"
+    - "Na3SbSe4 activation energy"
+    - "Na3AsS4 ionic conductivity"
+    - "Na3AsS4 activation energy"
+    - "Na2.88Sb0.88W0.12S4 ionic conductivity"
+    - "Na2.88Sb0.88W0.12S4 activation energy"
+    - "Na2.9Sb0.9W0.1S4 ionic conductivity"
+    - "Na2.9Sb0.9W0.1S4 activation energy"
+    - "Na2.9375PS3.9375Cl0.0625 ionic conductivity"
+    - "Na2.9375PS3.9375Cl0.0625 activation energy"
+    - "Na3BS3 ionic conductivity"
+    - "Na3BS3 activation energy"
+    - "Na4SnS4 ionic conductivity"
+    - "Na4SnS4 activation energy"
+    - "Na4SiS4 ionic conductivity"
+    - "Na4SiS4 activation energy"
+    - "Na2S-SiS2 ionic conductivity"
+    - "Na2S-SiS2 activation energy"
+    - "K3SbS4 ionic conductivity"
+    - "K3SbS4 activation energy"
+    - "Li3PS4-LiBH4 ionic conductivity"
+    - "Li3PS4-LiBH4 activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "beta-Li3PS4 nanoporous ionic conductivity"
+    - "alpha-Li3PS4 stabilization room temperature conductivity"
+    - "thiophosphate glass molecular dynamics lithium diffusion"
+    - "thiophosphate liquid phase synthesis conductivity"
+    - "thiophosphate polyanion rotation paddle-wheel conductivity"
+    - "lithium thioborate ionic conductivity"
+    - "lithium thiosilicate glass conductivity"
+    - "tungsten doped Na3SbS4 conductivity"
+    - "calcium doped Na3PS4 conductivity"
+    - "chlorine doped Na3PS4 sodium vacancy"
+    - "sodium thioantimonate air stability conductivity"
+    - "sulfide glass elastic modulus conductivity"
+    - "sulfide glass mechanical milling conductivity"
+    - "oxygen substituted thiophosphate glass conductivity"
+    - "sodium thioborate conductivity"
+    - "sulfide electrolyte pellet pressure conductivity"
+    - "amorphous sulfide electrolyte lithium transport number"
+    - "thiophosphate glass Raman structure conductivity"
+    - "sodium sulfide glass sodium metal interface"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
@@ -226,6 +306,20 @@ screen:
     - "sulfide glass"
     - "sulfide glass-ceramic"
     - "glass-ceramic electrolyte"
+    - "Li2P2S6"
+    - "Li7P2S8I"
+    - "Li7P2S8Br0.5I0.5"
+    - "Li10P3S12I"
+    - "Li10P3S12Br"
+    - "Li4PS4I"
+    - "Li3BS3"
+    - "Na3AsS4"
+    - "Na2.9Sb0.9W0.1S4"
+    - "Na2.9375PS3.9375Cl0.0625"
+    - "Na3BS3"
+    - "Na4SnS4"
+    - "Na4SiS4"
+    - "K3SbS4"
 
     # Lithium sulfide glass and glass-ceramic formulas
     - "Li2S-P2S5"

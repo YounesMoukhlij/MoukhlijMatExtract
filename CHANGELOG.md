@@ -13,12 +13,17 @@ published.
 - `mme-eval score` also gives precision, recall and F1 field by field; `mme-eval agree`, Cohen's kappa field by field.
 - The documents say what the program does: bootstrap intervals only, no calibration scores, the current commands,
   setup steps and download sources, the measured precision, and an evaluation protocol that can be followed.
-- `scripts/families/make_family_jobs.py` writes the family job files as they are (their own full-text searches and
-  every download source) instead of overwriting them with older settings.
 - Development status: Beta.
 
 ### Added
 
+- **One job file per electrode material:** 12 for cathodes (`cathode_lco`, `cathode_nmc_nca`, `cathode_olivine`,
+  `cathode_sulfur`, …) and 11 for anodes (`anode_graphite`, `anode_silicon`, `anode_lithium_metal`, …), beside those of
+  the electrolyte families. `docs/FAMILIES.md` lists them.
+- **The job files are in three folders:** `configs/electrolyte/`, `configs/cathode/` and `configs/anode/`, in
+  `~/MoukhlijMatExtract` as in the source (`resources/configs/`). The list of the Web scraping window shows the three.
+  The job files an earlier version put in `configs/` move into their folder at the next start, with your changes; a
+  job file of your own stays where it is. A path without the folder (`--job configs/halide.yaml`) still works.
 - **“After 1 · Fetch DOIs, search the articles”**, a box of the Web scraping window: the fetch goes on by itself into
   2 · Search. Ticked or unticked during the fetch, it holds; a fetch stopped or failed goes no further.
 - **Fetch DOIs asks every search source of the job**, not only OpenAlex, Crossref, Semantic Scholar and arXiv:
@@ -36,14 +41,26 @@ published.
   A key saved from any window is checked again by itself.
   A service that does not answer is "not checked", never a bad key. Elsevier's key is checked with its institutional
   token when one is set, as the program uses it. `MME_SKIP_KEY_CHECK=1` turns the check off.
-- **More queries for the garnet and NASICON jobs:** machine learning and prediction (75 and 62 queries), written by
-  `scripts/families/make_family_jobs.py`.
+- **4,274 more queries in the job files** (5,396 before): for every family of electrolytes, cathodes and anodes, single
+  compositions taken from recent papers and reviews, and recent subjects (oxyhalides, high-entropy materials,
+  Wadsley-Roth anodes, interphases, machine-learned potentials). The topic words gained the new formulas. A job file
+  already in `~/MoukhlijMatExtract/configs` is yours and is not changed.
+- **More queries for the garnet and NASICON jobs:** machine learning and prediction (75 and 62 queries).
 
 ### Changed
 
 - **Work already done is not repeated.** Fetch DOIs no longer looks up, at every run, the details of the DOIs that
   OpenAlex and Crossref had already answered for (a look-up that got no answer is still tried again); the search no
   longer asks for the abstracts of papers already downloaded.
+- **Fetch DOIs no longer waits for its slowest source.** Each source has its own line of keywords: a keyword waits 15 s
+  at most for a source once another has answered, and a slower one catches up on its own while the search goes on. A
+  source that refused goes on with its line after its rest; after three refusals in a row its searches are left to the
+  watcher for an hour. A long list is no longer saved after every keyword, but often enough to lose only seconds.
+- **Zenodo gives only papers on the subject.** It matches any one word of a keyword (“migration” brought papers on
+  people moving abroad): the papers without most of the words are left out, and the search ends where the subject does.
+- **The words of a measurement alone no longer make a paper on the subject** (Crossref, Zenodo): for “Li3LuCl6
+  activation energy”, a page on activation energy in general is left out. A formula written with subscripts is found.
+- **OpenAIRE answers again:** its address had changed, and every search and abstract look-up there failed.
 - **Fetch DOIs asks its sources at the same time.** OpenAlex, Crossref, Semantic Scholar and arXiv are asked together
   for each keyword, so a keyword takes as long as its slowest source instead of the four added up (two keywords: 15 s
   instead of 24 s). Pause and Stop reach every source; the answers are added in the same order as before.

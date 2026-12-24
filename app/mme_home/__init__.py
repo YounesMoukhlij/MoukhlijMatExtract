@@ -1,9 +1,10 @@
 # mme_home/__init__.py
 """What a user's ~/MoukhlijMatExtract holds besides the results, made there by the program:
 
-    configs/   the job files of the web search: sse, cathode and anode, and one per family of solid electrolytes
-               (garnet, NASICON, LISICON, …, and garnet_nasicon). Made when missing, never written over: they are the
-               user's to edit ("Search settings…" in the Web scraping window).
+    configs/   the job files of the web search, in three folders: electrolyte/ (sse, garnet, halide, …), cathode/
+               (cathode, cathode_olivine, …) and anode/ (anode, anode_silicon, …). Made when missing, never written
+               over: they are the user's to edit ("Search settings…" in the Web scraping window). A job file the user
+               adds may be in any of the three, or in configs/ itself.
     docs/      the manual, the command reference, the data dictionary, the limitations and the evaluation protocol.
                Brought up to date when the installed version differs: they are read, not edited.
 
@@ -20,6 +21,7 @@ from typing import Dict, List
 
 CONFIGS, DOCS = "configs", "docs"
 SUFFIX = {CONFIGS: ".yaml", DOCS: ".md"}
+JOB_FOLDERS = ("electrolyte", "cathode", "anode")  # the folders of configs/
 MAINTAINER_ONLY = {"PUBLISHING.md"}  # in the repository's docs/, not for a user's folder
 _HERE = Path(__file__).resolve().parent
 _SOURCE = _HERE.parents[1]  # the repository, when the code runs from a checkout
@@ -33,10 +35,13 @@ def folder(kind: str) -> Path:
 
 
 def shipped(kind: str) -> List[str]:
-    """The names of the files of `kind` (CONFIGS or DOCS) given to a user's folder, sorted."""
+    """The names of the files of `kind` (CONFIGS or DOCS) given to a user's folder, sorted. A job file is named with its
+    folder: "electrolyte/garnet.yaml"."""
     where = folder(kind)
     if not where.is_dir():
         return []
+    if kind == CONFIGS:
+        return sorted(f"{name}/{p.name}" for name in JOB_FOLDERS for p in (where / name).glob("*" + SUFFIX[kind]))
     return sorted(p.name for p in where.iterdir() if p.is_file() and p.suffix == SUFFIX[kind]
                   and p.name not in MAINTAINER_ONLY)
 
@@ -61,10 +66,38 @@ def copy(kind: str, name: str, target: Path, replace: bool = False) -> bool:
         return False
 
 
+def job_files(configs: "str | Path") -> List[str]:
+    """Every job file of a configs/ folder: those in it, then those of its folders (electrolyte/, cathode/, anode/, or
+    one the user made)."""
+    configs = Path(configs)
+    return [str(p) for pattern in ("*.yaml", "*/*.yaml") for p in sorted(configs.glob(pattern)) if p.is_file()]
+
+
+def sort_job_files(configs: Path) -> List[Path]:
+    """Moves the shipped job files an earlier version put in configs/ itself into their folder (configs/garnet.yaml →
+    configs/electrolyte/garnet.yaml), as they are: the user may have edited them. One that is in its folder already is
+    never written over, and a job file the user named is left where it is. Returns the files moved; never raises."""
+    moved = []
+    for name in shipped(CONFIGS):
+        old, new = configs / Path(name).name, configs / name
+        try:
+            if old.is_file() and not new.exists():
+                new.parent.mkdir(parents=True, exist_ok=True)
+                old.rename(new)
+                moved.append(new)
+        except OSError as error:
+            logging.debug(f"Could not move {old} to {new}: {error}")
+    if moved:
+        logging.info(f"Moved {len(moved)} job file(s) of {configs} into its folders electrolyte/, cathode/ and anode/ "
+                     "(your changes are kept).")
+    return moved
+
+
 def populate(home: Path) -> List[Path]:
     """Makes `home`/configs (the job files that are missing) and `home`/docs (every document, brought up to date).
     Returns the files written."""
     home = Path(home)
+    sort_job_files(home / CONFIGS)  # first: a job file the user edited must not be taken for a missing one
     written = [home / CONFIGS / name for name in shipped(CONFIGS) if copy(CONFIGS, name, home / CONFIGS / name)]
     written += [home / DOCS / name for name in shipped(DOCS) if copy(DOCS, name, home / DOCS / name, replace=True)]
     if written:
@@ -81,8 +114,9 @@ def status(home: Path) -> Dict[str, object]:
 
 
 def source_path(kind: str, name: str) -> Path:
-    """The repository's own file (for the tools that rewrite them: make commands, make dictionary, the generator)."""
+    """The repository's own file (for the tools that rewrite them: make commands, make dictionary)."""
     return _SOURCE / kind / name
 
 
-__all__ = ["CONFIGS", "DOCS", "MAINTAINER_ONLY", "copy", "folder", "populate", "shipped", "source_path", "status"]
+__all__ = ["CONFIGS", "DOCS", "JOB_FOLDERS", "MAINTAINER_ONLY", "copy", "folder", "job_files", "populate", "shipped",
+           "sort_job_files", "source_path", "status"]

@@ -1,0 +1,347 @@
+# Polyanion cathodes other than olivines (NASICON phosphates, fluorophosphates, silicates, sulfates, borates)
+#
+# Na3V2(PO4)3 and Li3V2(PO4)3, vanadium fluorophosphates (Na3V2(PO4)2F3, LiVPO4F), pyrophosphates, silicates (Li2FeSiO4),
+# sulfates and borates.
+#
+# Structure: NASICON (R-3c), monoclinic (P21/n), tavorite, alluaudite.
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). cathode.yaml searches
+# all cathode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/cathode/cathode_polyanion.yaml          # extracts into WebScraping/web_output_cathode_polyanion
+#   mme-rank --domain cathode --source WebScraping/web_output_cathode_polyanion --kind arrhenius
+
+name: cathode_polyanion
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "Li3V2(PO4)3 lithium diffusion coefficient"
+    - "Li3V2(PO4)3 lithium migration barrier"
+    - "Li3V2(PO4)3 electronic conductivity"
+    - "LiVPO4F lithium diffusion"
+    - "LiFeSO4F lithium migration barrier"
+    - "tavorite cathode lithium diffusion"
+    - "Li2FeSiO4 lithium migration barrier"
+    - "Li2MnSiO4 lithium diffusion"
+    - "LiFeBO3 lithium diffusion"
+    - "Li2FeP2O7 lithium diffusion"
+    - "Na2FeP2O7 sodium diffusion"
+    - "Na4Fe3(PO4)2(P2O7) sodium diffusion"
+    - "Na2FePO4F sodium migration barrier"
+    - "Na3VCr(PO4)3 sodium diffusion"
+    - "Na4MnV(PO4)3 sodium diffusion"
+    - "Na3MnTi(PO4)3 sodium diffusion"
+    - "alluaudite Na2Fe2(SO4)3 sodium diffusion"
+    - "NASICON cathode sodium migration barrier"
+    - "KVPO4F potassium diffusion"
+
+    # Na3V2(PO4)3: transport and kinetics
+    - "Na3V2(PO4)3 sodium diffusion coefficient"
+    - "Na3V2(PO4)3 sodium diffusion activation energy"
+    - "Na3V2(PO4)3 sodium migration barrier"
+    - "Na3V2(PO4)3 GITT diffusion coefficient"
+    - "Na3V2(PO4)3 electrochemical impedance activation energy"
+    - "Na3V2(PO4)3 electronic conductivity"
+    - "Na3V2(PO4)3 ionic conductivity"
+    - "Na3V2(PO4)3 rate capability diffusion kinetics"
+    - "Na3V2(PO4)3 first principles sodium migration"
+    - "Na3V2(PO4)3 molecular dynamics sodium diffusion"
+    - "Na3V2(PO4)3 NMR sodium dynamics"
+    - "Na3V2(PO4)3 doping sodium diffusion"
+
+    # Na3V2(PO4)2F3: transport and kinetics
+    - "Na3V2(PO4)2F3 sodium diffusion coefficient"
+    - "Na3V2(PO4)2F3 sodium diffusion activation energy"
+    - "Na3V2(PO4)2F3 sodium migration barrier"
+    - "Na3V2(PO4)2F3 GITT diffusion coefficient"
+    - "Na3V2(PO4)2F3 electrochemical impedance activation energy"
+    - "Na3V2(PO4)2F3 electronic conductivity"
+    - "Na3V2(PO4)2F3 ionic conductivity"
+    - "Na3V2(PO4)2F3 rate capability diffusion kinetics"
+    - "Na3V2(PO4)2F3 first principles sodium migration"
+    - "Na3V2(PO4)2F3 molecular dynamics sodium diffusion"
+    - "Na3V2(PO4)2F3 NMR sodium dynamics"
+    - "Na3V2(PO4)2F3 doping sodium diffusion"
+
+    # polyanion cathode: transport and kinetics
+    - "polyanion cathode sodium diffusion coefficient"
+    - "polyanion cathode sodium diffusion activation energy"
+    - "polyanion cathode sodium migration barrier"
+    - "polyanion cathode GITT diffusion coefficient"
+    - "polyanion cathode electrochemical impedance activation energy"
+    - "polyanion cathode electronic conductivity"
+    - "polyanion cathode ionic conductivity"
+    - "polyanion cathode rate capability diffusion kinetics"
+    - "polyanion cathode first principles sodium migration"
+    - "polyanion cathode molecular dynamics sodium diffusion"
+    - "polyanion cathode NMR sodium dynamics"
+    - "polyanion cathode doping sodium diffusion"
+
+    # More compositions, each with its transport
+    - "Na3V2(PO4)3 ion diffusion"
+    - "Na3V2(PO4)3 activation energy"
+    - "Na3V2(PO4)2F3 ion diffusion"
+    - "Na3V2(PO4)2F3 activation energy"
+    - "Na3V2O2(PO4)2F ion diffusion"
+    - "Na3V2O2(PO4)2F activation energy"
+    - "Na3(VOPO4)2F ion diffusion"
+    - "Na3(VOPO4)2F activation energy"
+    - "NaVPO4F ion diffusion"
+    - "NaVPO4F activation energy"
+    - "Na4Fe3(PO4)2P2O7 ion diffusion"
+    - "Na4Fe3(PO4)2P2O7 activation energy"
+    - "Na2FeP2O7 ion diffusion"
+    - "Na2FeP2O7 activation energy"
+    - "Na2MnP2O7 ion diffusion"
+    - "Na2MnP2O7 activation energy"
+    - "Na2FePO4F ion diffusion"
+    - "Na2FePO4F activation energy"
+    - "Na2MnPO4F ion diffusion"
+    - "Na2MnPO4F activation energy"
+    - "NaFePO4 ion diffusion"
+    - "NaFePO4 activation energy"
+    - "Na4Mn3(PO4)2P2O7 ion diffusion"
+    - "Na4Mn3(PO4)2P2O7 activation energy"
+    - "Na4Co3(PO4)2P2O7 ion diffusion"
+    - "Na4Co3(PO4)2P2O7 activation energy"
+    - "Na4MnV(PO4)3 ion diffusion"
+    - "Na4MnV(PO4)3 activation energy"
+    - "Na3MnTi(PO4)3 ion diffusion"
+    - "Na3MnTi(PO4)3 activation energy"
+    - "Na3MnZr(PO4)3 ion diffusion"
+    - "Na3MnZr(PO4)3 activation energy"
+    - "Na4MnCr(PO4)3 ion diffusion"
+    - "Na4MnCr(PO4)3 activation energy"
+    - "Na3Cr2(PO4)3 ion diffusion"
+    - "Na3Cr2(PO4)3 activation energy"
+    - "Na3Fe2(PO4)3 ion diffusion"
+    - "Na3Fe2(PO4)3 activation energy"
+    - "Na4FeV(PO4)3 ion diffusion"
+    - "Na4FeV(PO4)3 activation energy"
+    - "Na3.5Mn0.5V1.5(PO4)3 ion diffusion"
+    - "Na3.5Mn0.5V1.5(PO4)3 activation energy"
+    - "Na2Fe2(SO4)3 ion diffusion"
+    - "Na2Fe2(SO4)3 activation energy"
+    - "Na2+2xFe2-x(SO4)3 ion diffusion"
+    - "Na2+2xFe2-x(SO4)3 activation energy"
+    - "NaFe(SO4)2 ion diffusion"
+    - "NaFe(SO4)2 activation energy"
+    - "Na2Fe(SO4)2 ion diffusion"
+    - "Na2Fe(SO4)2 activation energy"
+    - "Na2FeSiO4 ion diffusion"
+    - "Na2FeSiO4 activation energy"
+    - "Na2MnSiO4 ion diffusion"
+    - "Na2MnSiO4 activation energy"
+    - "Na7V4(P2O7)4PO4 ion diffusion"
+    - "Na7V4(P2O7)4PO4 activation energy"
+    - "Na4VMn0.5Fe0.5(PO4)3 ion diffusion"
+    - "Na4VMn0.5Fe0.5(PO4)3 activation energy"
+    - "Na3VCr(PO4)3 ion diffusion"
+    - "Na3VCr(PO4)3 activation energy"
+    - "Na2FeP2O7 Na4Fe3(PO4)2P2O7 ion diffusion"
+    - "Na2FeP2O7 Na4Fe3(PO4)2P2O7 activation energy"
+    - "Li3V2(PO4)3 ion diffusion"
+    - "Li3V2(PO4)3 activation energy"
+    - "LiVPO4F ion diffusion"
+    - "LiVPO4F activation energy"
+    - "LiVOPO4 ion diffusion"
+    - "LiVOPO4 activation energy"
+    - "LiFeSO4F ion diffusion"
+    - "LiFeSO4F activation energy"
+    - "Li2FeSiO4 ion diffusion"
+    - "Li2FeSiO4 activation energy"
+    - "Li2MnSiO4 ion diffusion"
+    - "Li2MnSiO4 activation energy"
+    - "Li2FeP2O7 ion diffusion"
+    - "Li2FeP2O7 activation energy"
+    - "KVPO4F ion diffusion"
+    - "KVPO4F activation energy"
+    - "KVOPO4 ion diffusion"
+    - "KVOPO4 activation energy"
+    - "K3V2(PO4)3 ion diffusion"
+    - "K3V2(PO4)3 activation energy"
+    - "KTiPO4F ion diffusion"
+    - "KTiPO4F activation energy"
+    - "KFeSO4F ion diffusion"
+    - "KFeSO4F activation energy"
+    - "LiFeBO3 ion diffusion"
+    - "LiFeBO3 activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "NASICON-type cathode sodium diffusion coefficient"
+    - "NASICON cathode Na1 Na2 site sodium migration"
+    - "high-entropy NASICON cathode sodium"
+    - "manganese-based NASICON cathode kinetics"
+    - "iron-based mixed phosphate pyrophosphate sodium diffusion"
+    - "iron sulfate alluaudite sodium diffusion"
+    - "fluorophosphate cathode sodium migration barrier"
+    - "polyanionic cathode carbon coating electronic conductivity"
+    - "polyanionic cathode low temperature sodium"
+    - "polyanionic cathode doping sodium diffusion coefficient"
+    - "polyanionic cathode GITT EIS sodium"
+    - "polyanionic cathode potassium diffusion barrier"
+    - "vanadium phosphate cathode lithium diffusion"
+    - "silicate cathode lithium migration barrier"
+    - "borate cathode lithium diffusion"
+    - "pyrophosphate cathode ion migration"
+    - "polyanionic cathode BVSE sodium pathway"
+    - "polyanionic cathode molecular dynamics sodium"
+    - "chromium polyanionic cathode sodium diffusion"
+    - "polyanionic cathode symmetric cell solid-state sodium"
+    - "Na3V2(PO4)3 magnesium aluminium doping sodium diffusion"
+    - "Na3V2(PO4)3 Na3Zr2Si2PO12 interface"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"Na3V2(PO4)3\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"Na3V2(PO4)3\""
+    - "\"activation energy\" \"Li3V2(PO4)3\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"Li3V2(PO4)3\""
+    - "\"activation energy\" \"polyanion cathode\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"polyanion cathode\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_cathode_polyanion.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "Na3V2(PO4)3"
+    - "Li3V2(PO4)3"
+    - "Na3V2(PO4)2F3"
+    - "Na3V2(PO4)2O2F"
+    - "NaVPO4F"
+    - "LiVPO4F"
+    - "KVPO4F"
+    - "LiFeSO4F"
+    - "Li2FeSiO4"
+    - "Li2MnSiO4"
+    - "LiFeBO3"
+    - "Li2FeP2O7"
+    - "Na2FeP2O7"
+    - "Na4Fe3(PO4)2P2O7"
+    - "Na4Fe3(PO4)2(P2O7)"
+    - "Na2FePO4F"
+    - "Na4MnV(PO4)3"
+    - "Na3MnTi(PO4)3"
+    - "Na2Fe2(SO4)3"
+    - "NVP cathode"
+    - "NVPF"
+    - "polyanion cathode"
+    - "polyanionic cathode"
+    - "polyanionic compound"
+    - "fluorophosphate cathode"
+    - "NASICON-type cathode"
+    - "NASICON cathode"
+    - "tavorite"
+    - "alluaudite"
+    - "pyrophosphate cathode"
+    - "silicate cathode"
+    - "Na3V2O2(PO4)2F"
+    - "Na3(VOPO4)2F"
+    - "Na2MnP2O7"
+    - "Na2MnPO4F"
+    - "NaFePO4"
+    - "Na4Mn3(PO4)2P2O7"
+    - "Na4Co3(PO4)2P2O7"
+    - "Na3MnZr(PO4)3"
+    - "Na4MnCr(PO4)3"
+    - "Na3Cr2(PO4)3"
+    - "Na3Fe2(PO4)3"
+    - "Na4FeV(PO4)3"
+    - "Na3.5Mn0.5V1.5(PO4)3"
+    - "NaFe(SO4)2"
+    - "Na2Fe(SO4)2"
+    - "Na2FeSiO4"
+    - "Na2MnSiO4"
+    - "Na7V4(P2O7)4PO4"
+    - "Na4VMn0.5Fe0.5(PO4)3"
+    - "Na3VCr(PO4)3"
+    - "LiVOPO4"
+    - "KVOPO4"
+    - "K3V2(PO4)3"
+    - "KTiPO4F"
+    - "KFeSO4F"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "PITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "discharge capacity"
+    - "capacity retention"
+    - "rate performance"
+    - "voltage"
+    - "redox potential"
+
+  # Remove papers of other fields. "anode" is not excluded: a cathode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "oxygen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_cathode_polyanion
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity and voltage go to
+  # properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Voltage, Redox_Potential, Rate_Capability]
+  require_material: true
+  # Values of materials that are no cathode (solid electrolytes, interphase salts, alloys, lithiated carbon) are
+  # flagged, and the ranking leaves them out.
+  domain: cathode

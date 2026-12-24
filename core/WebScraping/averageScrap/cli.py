@@ -2,7 +2,7 @@
 """The command line of Project 2: search, review, fetch, extract. Works inside ~/MoukhlijMatExtract
 (made with WebScraping/papers and WebScraping/web_output if missing), from wherever it is started.
 
-    python -m WebScraping                            search + screen (configs/sse.yaml), stop for your review
+    python -m WebScraping                            search + screen (configs/electrolyte/sse.yaml), stop for your review
     python -m WebScraping --stage fetch              after the review: fetch what you approved, then extract it
     python -m WebScraping --check                    test the setup (network, API keys, folders) first
     python -m WebScraping --job my_job.yaml --limit 10
@@ -233,7 +233,7 @@ def _since_last_search(job, last: Optional[str]) -> None:
 
 def _update_all(args: argparse.Namespace) -> int:
     """mme-web update: `run --update` for every job file whose ledger exists, one after the other."""
-    from glob import glob
+    from mme_home import job_files
 
     from .job import load_job
     enter_project_home("web", "dois")
@@ -244,7 +244,7 @@ def _update_all(args: argparse.Namespace) -> int:
     from .keycheck import print_at_start
     print_at_start()
     worst = 0
-    for path in sorted(glob(os.path.join("configs", "*.yaml"))):
+    for path in job_files("configs"):
         name = os.path.splitext(os.path.basename(path))[0]
         try:
             folder = load_job(path).fetch.folder

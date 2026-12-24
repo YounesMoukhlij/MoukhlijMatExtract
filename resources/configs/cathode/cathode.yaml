@@ -1,7 +1,7 @@
 # Cathode materials of lithium-, sodium-, potassium-, magnesium- and zinc-ion batteries: ion transport in them
 # (activation energy, diffusion coefficient, ionic and electronic conductivity), with their capacity and voltage.
 #
-#   mme-web run --job configs/cathode.yaml --output WebScraping/web_output_cathode
+#   mme-web run --job configs/cathode/cathode.yaml --output WebScraping/web_output_cathode
 #   mme-rank --domain cathode --source WebScraping/web_output_cathode --kind arrhenius
 #
 # Its papers, its search ledger and its DOI list are kept apart from those of the electrolyte job (sse.yaml), so
@@ -89,6 +89,67 @@ search:
     - "single-crystal cathode lithium diffusion"
     - "composite cathode solid-state battery ion transport"
     - "cathode electrolyte interphase lithium transport"
+
+    # Across the families: recent materials and methods
+    - "high-entropy cathode ion diffusion"
+    - "single-crystal cathode lithium diffusion coefficient"
+    - "cobalt-free cathode lithium diffusion"
+    - "cathode coating ionic conductivity lithium diffusion"
+    - "cathode dopant lithium migration barrier"
+    - "cathode machine learning migration barrier prediction"
+    - "cathode high-throughput NEB migration barrier"
+    - "cathode molecular dynamics lithium diffusion"
+    - "cathode quasi-elastic neutron scattering diffusion"
+    - "cathode PITT chemical diffusion coefficient"
+    - "cathode charge transfer activation energy"
+    - "cathode low temperature kinetics activation energy"
+    - "cathode fast charging lithium diffusion"
+    - "cathode grain boundary lithium diffusion"
+    - "cathode small polaron hopping activation energy"
+    - "composite cathode effective ionic conductivity solid-state"
+    - "cathode solid electrolyte interface diffusion"
+    - "recycled regenerated cathode lithium diffusion"
+    - "LMFP cathode lithium diffusion"
+    - "LiMn0.6Fe0.4PO4 lithium diffusion"
+    - "LiNi0.9Mn0.1O2 lithium diffusion"
+    - "LiNi0.8Co0.1Mn0.1O2 lithium diffusion"
+    - "LiNi0.8Co0.15Al0.05O2 lithium diffusion"
+    - "Li1.2Mn0.54Ni0.13Co0.13O2 lithium diffusion"
+    - "Li1.2Mn0.4Ti0.4O2 lithium diffusion"
+    - "Li2MnO3 lithium migration barrier"
+    - "Li2FeSiO4 lithium diffusion"
+    - "LiVPO4F lithium diffusion"
+    - "FeF3 lithium diffusion"
+    - "V2O5 lithium diffusion"
+    - "Li2S lithium vacancy migration"
+    - "FeS2 cathode lithium diffusion"
+    - "Na4Fe3(PO4)2P2O7 sodium diffusion"
+    - "Na3V2(PO4)2F3 sodium diffusion"
+    - "Na4MnV(PO4)3 sodium diffusion"
+    - "Na2FeP2O7 sodium diffusion"
+    - "Na2Fe2(SO4)3 sodium diffusion"
+    - "NaNi1/3Fe1/3Mn1/3O2 sodium diffusion"
+    - "Na2/3Ni1/3Mn2/3O2 sodium diffusion"
+    - "Na0.44MnO2 sodium diffusion"
+    - "NaCrO2 sodium diffusion"
+    - "high-entropy layered oxide sodium diffusion"
+    - "Prussian white sodium diffusion"
+    - "K2Mn[Fe(CN)6] potassium diffusion"
+    - "KVPO4F potassium diffusion"
+    - "K0.5MnO2 potassium diffusion"
+    - "potassium-ion battery cathode migration barrier"
+    - "zinc-ion battery cathode zinc diffusion coefficient"
+    - "ZnMn2O4 zinc migration"
+    - "V2O5 zinc diffusion"
+    - "Mo6S8 magnesium diffusion"
+    - "MgMn2O4 magnesium migration barrier"
+    - "CaMn2O4 calcium migration barrier"
+    - "calcium-ion battery cathode migration barrier"
+    - "aluminium-ion battery cathode diffusion"
+    - "fluoride-ion battery cathode diffusion"
+    - "organic cathode ion diffusion"
+    - "lithium-sulfur cathode Li2S decomposition barrier"
+    - "disordered rocksalt oxyfluoride lithium percolation"
 
   years: [2014, 2026]
 

@@ -11,7 +11,7 @@ from WebScraping.averageScrap.ids import candidate_key, normalize_doi
 from WebScraping.averageScrap.ledger import Candidate
 from WebScraping.averageScrap.sources.common import NOT_A_COPY, Source, abstract_or_nothing, in_years, plain, spell_license, year_of
 
-API = "https://api.openaire.eu/graph/v1/researchProducts"
+API = "https://api.openaire.eu/graph/v2/researchProducts"
 _OPEN = {"gold", "green", "hybrid", "bronze", "diamond"}
 
 

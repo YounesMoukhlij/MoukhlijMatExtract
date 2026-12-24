@@ -110,12 +110,14 @@ Before the first search:
 API keys for other services (Scopus, Springer Nature, Elsevier …) are optional. Without any key, the open sources
 still work.
 
-**What to search for** is set by a job file in `~/MoukhlijMatExtract/configs/`. By default MME searches solid
-electrolytes. Other jobs are ready: one for cathodes, one for anodes, and one per family of solid electrolytes
-(garnet, NASICON, argyrodite, halide …). For example, for cathodes:
+**What to search for** is set by a job file in `~/MoukhlijMatExtract/configs/`, in three folders:
+`electrolyte/`, `cathode/` and `anode/`. By default MME searches solid electrolytes. Other jobs are ready: one for all
+cathodes, one for all anodes, and one per material — electrolytes (`garnet.yaml`, `halide.yaml` …), cathodes
+(`cathode_olivine.yaml`, `cathode_nmc_nca.yaml` …) and anodes (`anode_silicon.yaml`, `anode_graphite.yaml` …).
+[All of them](docs/FAMILIES.md). For example, for cathodes:
 
 ```bash
-mme-web run --job configs/cathode.yaml
+mme-web run --job configs/cathode/cathode.yaml
 mme-rank --domain cathode --source WebScraping/web_output_cathode
 ```
 
@@ -147,7 +149,7 @@ next to their sentence and page.
 ```
 ~/MoukhlijMatExtract/
 ├── .env                          your e-mail and API keys
-├── configs/                      the job files of the web search
+├── configs/                      the job files of the web search (electrolyte/, cathode/, anode/)
 ├── LocalExtraction/papers/       ← put your own PDFs here
 ├── LocalExtraction/local_output/ the database of step 1
 ├── WebScraping/papers/           the PDFs downloaded in step 2

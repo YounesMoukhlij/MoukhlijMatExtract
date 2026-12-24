@@ -6,7 +6,7 @@
 # transport, electrochemical, structural, experimental or computational information.
 #
 # Run:
-#   mme-web run --job configs/garnet_nasicon.yaml --output WebScraping/web_output_garnet_nasicon
+#   mme-web run --job configs/electrolyte/garnet_nasicon.yaml --output WebScraping/web_output_garnet_nasicon
 #   mme-rank --domain electrolyte --source WebScraping/web_output_garnet_nasicon --kind arrhenius
 #
 # This job keeps its papers, search ledger and DOI list separate from other jobs.
@@ -849,6 +849,60 @@ search:
     - "garnet NASICON high-throughput screening"
     - "garnet NASICON data-driven solid electrolyte"
     - "garnet NASICON artificial intelligence solid-state electrolyte"
+
+    # Across the families: recent materials and methods
+    - "high-entropy garnet solid electrolyte lithium conductivity"
+    - "garnet electrolyte Li2CO3 surface layer resistance"
+    - "garnet electrolyte critical current density lithium dendrite"
+    - "garnet LLZO proton exchange Li+/H+ conductivity"
+    - "LLZO ultrafast high-temperature sintering conductivity"
+    - "LLZO spark plasma sintering ionic conductivity"
+    - "LLZO hot pressing ionic conductivity"
+    - "LLZO cold sintering conductivity"
+    - "LLZO thin film pulsed laser deposition conductivity"
+    - "LLZO sputtered thin film conductivity"
+    - "LLZO atomic layer deposition"
+    - "LLZO nanofiber electrospinning conductivity"
+    - "LLZO porous scaffold lithium conductivity"
+    - "LLZO single crystal lithium conductivity"
+    - "LLZO tetragonal cubic phase transition conductivity"
+    - "LLZO grain boundary molecular dynamics lithium diffusion"
+    - "LLZO dual doping ionic conductivity"
+    - "LLZO tungsten doping conductivity"
+    - "LLZO molybdenum doping conductivity"
+    - "LLZO calcium strontium barium doping conductivity"
+    - "LLZO yttrium doping conductivity"
+    - "LLZO bismuth doping sintering temperature"
+    - "LLZO machine learning potential lithium diffusion"
+    - "LLZO muon spin relaxation lithium diffusion"
+    - "LLZO tracer diffusion lithium isotope"
+    - "LLZO electronic conductivity dendrite"
+    - "LLZO LiCoO2 cathode interface interdiffusion"
+    - "LLZO sintering additive Li3BO3 conductivity"
+    - "high-entropy NASICON solid electrolyte conductivity"
+    - "NASICON monoclinic rhombohedral transition sodium conductivity"
+    - "NASICON grain boundary resistance sintering"
+    - "NASICON liquid phase sintering conductivity"
+    - "NASICON cold sintering conductivity"
+    - "NASICON microwave sintering conductivity"
+    - "NASICON tape casting sodium conductivity"
+    - "NASICON thin film ionic conductivity"
+    - "LATP lithium metal reduction interface"
+    - "LAGP lithium metal interphase conductivity"
+    - "LATP grain boundary lithium diffusion simulation"
+    - "NASICON sodium migration molecular dynamics"
+    - "NASICON bottleneck size activation energy"
+    - "NASICON concerted migration sodium"
+    - "NASICON rare earth doping sodium conductivity"
+    - "NASICON scandium substitution sodium conductivity"
+    - "NASICON single crystal conductivity"
+    - "NASICON machine learning screening conductivity"
+    - "sodium rare earth silicate Na5RESi4O12 ionic conductivity"
+    - "LATP spark plasma sintering conductivity"
+    - "LAGP glass ceramic ionic conductivity"
+    - "NASICON sodium critical current density"
+    - "NASICON impedance spectroscopy grain bulk activation energy"
+    - "NASICON aqueous processing conductivity"
 
   years: [2014, 2026]
 

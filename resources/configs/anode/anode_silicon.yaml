@@ -1,0 +1,311 @@
+# Silicon and silicon-based anodes
+#
+# Crystalline and amorphous silicon, SiOx, silicon-carbon composites and the lithium silicides (Li15Si4, Li22Si5).
+#
+# Structure: diamond, Fd-3m; Li15Si4, I-43d.
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). anode.yaml searches
+# all anode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/anode/anode_silicon.yaml          # extracts into WebScraping/web_output_anode_silicon
+#   mme-rank --domain anode --source WebScraping/web_output_anode_silicon --kind arrhenius
+
+name: anode_silicon
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "silicon lithiation activation energy"
+    - "lithium diffusion in crystalline silicon barrier"
+    - "lithium diffusion amorphous LixSi"
+    - "lithium silicide lithium diffusion"
+    - "Li15Si4 lithium migration"
+    - "Li22Si5 lithium diffusion"
+    - "silicon nanowire lithium diffusion"
+    - "silicon thin film lithium diffusion coefficient"
+    - "silicon lithiation reaction front kinetics"
+    - "stress effect lithium diffusion silicon"
+    - "silicon monoxide lithium diffusion"
+    - "silicene lithium diffusion barrier"
+    - "silicon anode sulfide solid electrolyte lithium diffusion"
+    - "silicon anode SEI lithium transport"
+    - "prelithiated silicon anode kinetics"
+
+    # silicon anode: transport and kinetics
+    - "silicon anode lithium diffusion coefficient"
+    - "silicon anode lithium diffusion activation energy"
+    - "silicon anode lithium migration barrier"
+    - "silicon anode GITT diffusion coefficient"
+    - "silicon anode electrochemical impedance activation energy"
+    - "silicon anode electronic conductivity"
+    - "silicon anode ionic conductivity"
+    - "silicon anode rate capability diffusion kinetics"
+    - "silicon anode first principles lithium migration"
+    - "silicon anode molecular dynamics lithium diffusion"
+    - "silicon anode NMR lithium dynamics"
+    - "silicon anode doping lithium diffusion"
+
+    # amorphous silicon anode: transport and kinetics
+    - "amorphous silicon anode lithium diffusion coefficient"
+    - "amorphous silicon anode lithium diffusion activation energy"
+    - "amorphous silicon anode lithium migration barrier"
+    - "amorphous silicon anode GITT diffusion coefficient"
+    - "amorphous silicon anode electrochemical impedance activation energy"
+    - "amorphous silicon anode electronic conductivity"
+    - "amorphous silicon anode ionic conductivity"
+    - "amorphous silicon anode rate capability diffusion kinetics"
+    - "amorphous silicon anode first principles lithium migration"
+    - "amorphous silicon anode molecular dynamics lithium diffusion"
+    - "amorphous silicon anode NMR lithium dynamics"
+    - "amorphous silicon anode doping lithium diffusion"
+
+    # SiOx anode: transport and kinetics
+    - "SiOx anode lithium diffusion coefficient"
+    - "SiOx anode lithium diffusion activation energy"
+    - "SiOx anode lithium migration barrier"
+    - "SiOx anode GITT diffusion coefficient"
+    - "SiOx anode electrochemical impedance activation energy"
+    - "SiOx anode electronic conductivity"
+    - "SiOx anode ionic conductivity"
+    - "SiOx anode rate capability diffusion kinetics"
+    - "SiOx anode first principles lithium migration"
+    - "SiOx anode molecular dynamics lithium diffusion"
+    - "SiOx anode NMR lithium dynamics"
+    - "SiOx anode doping lithium diffusion"
+
+    # silicon carbon composite anode: transport and kinetics
+    - "silicon carbon composite anode lithium diffusion coefficient"
+    - "silicon carbon composite anode lithium diffusion activation energy"
+    - "silicon carbon composite anode lithium migration barrier"
+    - "silicon carbon composite anode GITT diffusion coefficient"
+    - "silicon carbon composite anode electrochemical impedance activation energy"
+    - "silicon carbon composite anode electronic conductivity"
+    - "silicon carbon composite anode ionic conductivity"
+    - "silicon carbon composite anode rate capability diffusion kinetics"
+    - "silicon carbon composite anode first principles lithium migration"
+    - "silicon carbon composite anode molecular dynamics lithium diffusion"
+    - "silicon carbon composite anode NMR lithium dynamics"
+    - "silicon carbon composite anode doping lithium diffusion"
+
+    # More compositions, each with its transport
+    - "silicon lithium diffusion"
+    - "silicon activation energy"
+    - "SiOx lithium diffusion"
+    - "SiOx activation energy"
+    - "SiO anode lithium diffusion"
+    - "SiO anode activation energy"
+    - "Si/C composite lithium diffusion"
+    - "Si/C composite activation energy"
+    - "silicon graphite composite lithium diffusion"
+    - "silicon graphite composite activation energy"
+    - "porous silicon lithium diffusion"
+    - "porous silicon activation energy"
+    - "silicon nanoparticle lithium diffusion"
+    - "silicon nanoparticle activation energy"
+    - "silicon nanotube lithium diffusion"
+    - "silicon nanotube activation energy"
+    - "silicon microparticle lithium diffusion"
+    - "silicon microparticle activation energy"
+    - "columnar silicon film lithium diffusion"
+    - "columnar silicon film activation energy"
+    - "silicon carbide anode lithium diffusion"
+    - "silicon carbide anode activation energy"
+    - "silicon nitride anode SiNx lithium diffusion"
+    - "silicon nitride anode SiNx activation energy"
+    - "Li15Si4 lithium diffusion"
+    - "Li15Si4 activation energy"
+    - "Li12Si7 lithium diffusion"
+    - "Li12Si7 activation energy"
+    - "Li7Si3 lithium diffusion"
+    - "Li7Si3 activation energy"
+    - "Li13Si4 lithium diffusion"
+    - "Li13Si4 activation energy"
+    - "Li21Si5 lithium diffusion"
+    - "Li21Si5 activation energy"
+    - "Li22Si5 activation energy"
+    - "LiSi lithium diffusion"
+    - "LiSi activation energy"
+    - "Li2Si2O5 lithium diffusion"
+    - "Li2Si2O5 activation energy"
+    - "Li2SiO3 lithium diffusion"
+    - "Li2SiO3 activation energy"
+    - "Li4SiO4 lithium diffusion"
+    - "Li4SiO4 activation energy"
+    - "P-doped silicon lithium diffusion"
+    - "P-doped silicon activation energy"
+    - "B-doped silicon lithium diffusion"
+    - "B-doped silicon activation energy"
+    - "siloxene lithium diffusion"
+    - "siloxene activation energy"
+    - "silicene lithium diffusion"
+    - "silicene activation energy"
+    - "SiOC anode lithium diffusion"
+    - "SiOC anode activation energy"
+    - "SiGe anode lithium diffusion"
+    - "SiGe anode activation energy"
+    - "Mg2Si anode lithium diffusion"
+    - "Mg2Si anode activation energy"
+    - "FeSi2 anode lithium diffusion"
+    - "FeSi2 anode activation energy"
+    - "silicon MXene lithium diffusion"
+    - "silicon MXene activation energy"
+    - "SiP anode lithium diffusion"
+    - "SiP anode activation energy"
+    - "SiP2 anode lithium diffusion"
+    - "SiP2 anode activation energy"
+    - "silicon oxycarbide lithium diffusion"
+    - "silicon oxycarbide activation energy"
+    - "polysilane anode lithium diffusion"
+    - "polysilane anode activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "silicon anode all-solid-state battery lithium diffusion"
+    - "silicon anode sulfide electrolyte free"
+    - "micro silicon anode solid-state"
+    - "silicon anode halide polymer electrolyte"
+    - "silicon anode carbon coating lithium diffusion"
+    - "silicon anode crack fracture diffusion induced stress"
+    - "silicon anode lithiation self-limiting"
+    - "silicon anode phase boundary velocity lithiation"
+    - "silicon anode reactive force field molecular dynamics"
+    - "silicon anode machine learning potential lithium"
+    - "silicon anode phase-field diffusion"
+    - "silicon anode GITT PITT EIS"
+    - "silicon anode NMR lithium silicides dynamics"
+    - "silicon anode binder ionic conductivity"
+    - "silicon anode fluoroethylene carbonate SEI ion transport"
+    - "silicon anode LiF-rich SEI"
+    - "silicon anode prelithiation kinetics"
+    - "silicon anode fast charging"
+    - "silicon anode low temperature kinetics"
+    - "silicon anode charge transfer activation energy"
+    - "silicon anode grain boundary lithium"
+    - "silicon surface lithium adsorption diffusion barrier"
+    - "silicon anode phosphorus boron doping lithium"
+    - "silicon anode germanium tin alloying lithium diffusion"
+    - "silicon anode calendar ageing lithium trapping"
+    - "silicon delithiation lithium trapping diffusion"
+    - "silicon oxide lithium silicate lithium conduction"
+    - "silicon thin film secondary ion mass spectrometry lithium diffusion"
+    - "silicon neutron reflectometry lithium"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"silicon anode\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"silicon anode\""
+    - "\"activation energy\" \"lithium silicide\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"lithium silicide\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_anode_silicon.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "silicon anode"
+    - "Si anode"
+    - "silicon-based anode"
+    - "Si-based anode"
+    - "silicon electrode"
+    - "Si electrode"
+    - "silicon nanowire"
+    - "silicon nanoparticle"
+    - "amorphous silicon"
+    - "lithiated silicon"
+    - "silicon lithiation"
+    - "lithium silicide"
+    - "silicon-carbon"
+    - "silicon/carbon"
+    - "Si/C"
+    - "silicon oxide anode"
+    - "silicon monoxide"
+    - "silicon suboxide"
+    - "SiOx"
+    - "SiOx anode"
+    - "silicene"
+    - "Li15Si4"
+    - "Li22Si5"
+    - "Li12Si7"
+    - "Li13Si4"
+    - "Li2Si2O5"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "reversible capacity"
+    - "capacity retention"
+    - "Coulombic efficiency"
+    - "rate performance"
+    - "voltage"
+
+  # Remove papers of other fields. "cathode" is not excluded: an anode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "hydrogen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_anode_silicon
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity, efficiency and voltage
+  # go to properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Coulombic_Efficiency, Voltage, Rate_Capability]
+  require_material: true
+  # Values of materials that are no anode (solid electrolytes, interphase salts, molecules) are flagged, and the
+  # ranking leaves them out. Alloys, carbons, titanates and conversion oxides are anodes here.
+  domain: anode

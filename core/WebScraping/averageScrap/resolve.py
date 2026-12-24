@@ -57,7 +57,7 @@ def email_advice(email: str, problem: str, in_job_file: bool = False) -> str:
     why = ("no contact e-mail is set" if problem == MISSING_EMAIL or not email else
            f"it refused the contact e-mail “{email}”: it accepts only a real address of your own "
            "(not example.com, not a typo)")
-    where = ("Change contact_email in the job file (configs/sse.yaml, a text file) to your own academic or "
+    where = ("Change contact_email in the job file (configs/electrolyte/sse.yaml, a text file) to your own academic or "
              "professional e-mail — or empty it to use the one of “API keys…”" if in_job_file else
              "Set your own academic or professional e-mail in “API keys…” → “Your contact e-mail”")
     return (f"Unpaywall, the service that finds most of the free copies, was not asked: {why}.\n\n"

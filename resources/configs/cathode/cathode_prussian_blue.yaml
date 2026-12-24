@@ -1,0 +1,286 @@
+# Prussian blue analogue cathodes
+#
+# Hexacyanoferrates and hexacyanomanganates of Fe, Mn, Ni, Co and Cu, hosting Na, K, Li, Zn and other ions.
+#
+# Structure: open framework, Fm-3m; monoclinic and rhombohedral forms.
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). cathode.yaml searches
+# all cathode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/cathode/cathode_prussian_blue.yaml          # extracts into WebScraping/web_output_cathode_prussian_blue
+#   mme-rank --domain cathode --source WebScraping/web_output_cathode_prussian_blue --kind arrhenius
+
+name: cathode_prussian_blue
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "Prussian blue potassium diffusion"
+    - "Prussian blue analogue potassium migration barrier"
+    - "Na2Fe[Fe(CN)6] sodium diffusion"
+    - "manganese hexacyanoferrate sodium diffusion"
+    - "nickel hexacyanoferrate ion diffusion"
+    - "copper hexacyanoferrate ion diffusion"
+    - "zinc hexacyanoferrate zinc diffusion"
+    - "Prussian blue vacancies water ion diffusion"
+    - "Prussian blue analogue lithium diffusion"
+    - "Prussian blue analogue aqueous battery ion diffusion"
+    - "high-entropy Prussian blue analogue diffusion"
+    - "Prussian blue analogue proton conductivity activation energy"
+    - "potassium manganese hexacyanoferrate diffusion"
+
+    # Prussian blue analogue cathode: transport and kinetics
+    - "Prussian blue analogue cathode sodium diffusion coefficient"
+    - "Prussian blue analogue cathode sodium diffusion activation energy"
+    - "Prussian blue analogue cathode sodium migration barrier"
+    - "Prussian blue analogue cathode GITT diffusion coefficient"
+    - "Prussian blue analogue cathode electrochemical impedance activation energy"
+    - "Prussian blue analogue cathode electronic conductivity"
+    - "Prussian blue analogue cathode ionic conductivity"
+    - "Prussian blue analogue cathode rate capability diffusion kinetics"
+    - "Prussian blue analogue cathode first principles sodium migration"
+    - "Prussian blue analogue cathode molecular dynamics sodium diffusion"
+    - "Prussian blue analogue cathode NMR sodium dynamics"
+    - "Prussian blue analogue cathode doping sodium diffusion"
+
+    # Prussian white cathode: transport and kinetics
+    - "Prussian white cathode sodium diffusion coefficient"
+    - "Prussian white cathode sodium diffusion activation energy"
+    - "Prussian white cathode sodium migration barrier"
+    - "Prussian white cathode GITT diffusion coefficient"
+    - "Prussian white cathode electrochemical impedance activation energy"
+    - "Prussian white cathode electronic conductivity"
+    - "Prussian white cathode ionic conductivity"
+    - "Prussian white cathode rate capability diffusion kinetics"
+    - "Prussian white cathode first principles sodium migration"
+    - "Prussian white cathode molecular dynamics sodium diffusion"
+    - "Prussian white cathode NMR sodium dynamics"
+    - "Prussian white cathode doping sodium diffusion"
+
+    # hexacyanoferrate cathode: transport and kinetics
+    - "hexacyanoferrate cathode sodium diffusion coefficient"
+    - "hexacyanoferrate cathode sodium diffusion activation energy"
+    - "hexacyanoferrate cathode sodium migration barrier"
+    - "hexacyanoferrate cathode GITT diffusion coefficient"
+    - "hexacyanoferrate cathode electrochemical impedance activation energy"
+    - "hexacyanoferrate cathode electronic conductivity"
+    - "hexacyanoferrate cathode ionic conductivity"
+    - "hexacyanoferrate cathode rate capability diffusion kinetics"
+    - "hexacyanoferrate cathode first principles sodium migration"
+    - "hexacyanoferrate cathode molecular dynamics sodium diffusion"
+    - "hexacyanoferrate cathode NMR sodium dynamics"
+    - "hexacyanoferrate cathode doping sodium diffusion"
+
+    # More compositions, each with its transport
+    - "Na2Fe[Fe(CN)6] ion diffusion"
+    - "Na2Fe[Fe(CN)6] activation energy"
+    - "Na2Mn[Fe(CN)6] ion diffusion"
+    - "Na2Mn[Fe(CN)6] activation energy"
+    - "Na2Mn[Mn(CN)6] ion diffusion"
+    - "Na2Mn[Mn(CN)6] activation energy"
+    - "Na2Ni[Fe(CN)6] ion diffusion"
+    - "Na2Ni[Fe(CN)6] activation energy"
+    - "Na2Co[Fe(CN)6] ion diffusion"
+    - "Na2Co[Fe(CN)6] activation energy"
+    - "Na2Cu[Fe(CN)6] ion diffusion"
+    - "Na2Cu[Fe(CN)6] activation energy"
+    - "Na2Zn3[Fe(CN)6]2 ion diffusion"
+    - "Na2Zn3[Fe(CN)6]2 activation energy"
+    - "K2Fe[Fe(CN)6] ion diffusion"
+    - "K2Fe[Fe(CN)6] activation energy"
+    - "K2Mn[Fe(CN)6] ion diffusion"
+    - "K2Mn[Fe(CN)6] activation energy"
+    - "K2Ni[Fe(CN)6] ion diffusion"
+    - "K2Ni[Fe(CN)6] activation energy"
+    - "K2Zn3[Fe(CN)6]2 ion diffusion"
+    - "K2Zn3[Fe(CN)6]2 activation energy"
+    - "KFe[Fe(CN)6] ion diffusion"
+    - "KFe[Fe(CN)6] activation energy"
+    - "FeFe(CN)6 ion diffusion"
+    - "FeFe(CN)6 activation energy"
+    - "CuHCF ion diffusion"
+    - "CuHCF activation energy"
+    - "NiHCF ion diffusion"
+    - "NiHCF activation energy"
+    - "ZnHCF ion diffusion"
+    - "ZnHCF activation energy"
+    - "CoHCF ion diffusion"
+    - "CoHCF activation energy"
+    - "MnHCF ion diffusion"
+    - "MnHCF activation energy"
+    - "VHCF ion diffusion"
+    - "VHCF activation energy"
+    - "InHCF ion diffusion"
+    - "InHCF activation energy"
+    - "LiFeFe(CN)6 ion diffusion"
+    - "LiFeFe(CN)6 activation energy"
+    - "Berlin green ion diffusion"
+    - "Berlin green activation energy"
+    - "Prussian white ion diffusion"
+    - "Prussian white activation energy"
+    - "manganese hexacyanoferrate ion diffusion"
+    - "manganese hexacyanoferrate activation energy"
+    - "nickel hexacyanoferrate activation energy"
+    - "copper hexacyanoferrate activation energy"
+    - "zinc hexacyanoferrate ion diffusion"
+    - "zinc hexacyanoferrate activation energy"
+    - "cobalt hexacyanoferrate ion diffusion"
+    - "cobalt hexacyanoferrate activation energy"
+    - "vanadium hexacyanoferrate ion diffusion"
+    - "vanadium hexacyanoferrate activation energy"
+    - "manganese hexacyanomanganate ion diffusion"
+    - "manganese hexacyanomanganate activation energy"
+    - "chromium hexacyanochromate ion diffusion"
+    - "chromium hexacyanochromate activation energy"
+    - "iron hexacyanoferrate ion diffusion"
+    - "iron hexacyanoferrate activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "Prussian blue analogue sodium migration barrier"
+    - "Prussian blue analogue zinc ion diffusion"
+    - "Prussian blue analogue magnesium calcium insertion"
+    - "Prussian blue analogue ammonium proton diffusion"
+    - "Prussian blue analogue aluminium ion insertion"
+    - "Prussian blue analogue vacancy water sodium diffusion"
+    - "Prussian blue analogue interstitial water removal kinetics"
+    - "high-entropy Prussian blue analogue sodium"
+    - "high-entropy hexacyanoferrate potassium"
+    - "Prussian blue analogue monoclinic cubic rhombohedral kinetics"
+    - "Prussian blue analogue GITT diffusion coefficient"
+    - "Prussian blue analogue electronic conductivity polaron"
+    - "Prussian blue analogue single crystal cubic kinetics"
+    - "Prussian blue analogue solid-state sodium battery"
+    - "Prussian blue analogue molecular dynamics ion diffusion"
+    - "Prussian blue analogue Grotthuss proton conduction"
+    - "Prussian blue analogue low temperature kinetics"
+    - "Prussian blue analogue chelating synthesis diffusion"
+    - "Prussian blue analogue doping nickel sodium diffusion"
+    - "Prussian blue analogue carbon nanotube graphene composite kinetics"
+    - "Prussian blue analogue thin film ion diffusion"
+    - "hexacyanoferrate aqueous battery activation energy"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"Prussian blue\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"Prussian blue\""
+    - "\"activation energy\" \"hexacyanoferrate\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"hexacyanoferrate\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_cathode_prussian_blue.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "Prussian blue"
+    - "Prussian white"
+    - "Prussian blue analogue"
+    - "Prussian blue analog"
+    - "hexacyanoferrate"
+    - "hexacyanoferrate(II)"
+    - "hexacyanomanganate"
+    - "hexacyanometallate"
+    - "metal hexacyanoferrate"
+    - "iron hexacyanoferrate"
+    - "manganese hexacyanoferrate"
+    - "nickel hexacyanoferrate"
+    - "copper hexacyanoferrate"
+    - "zinc hexacyanoferrate"
+    - "cyanide framework"
+    - "Fe4[Fe(CN)6]3"
+    - "Na2Fe[Fe(CN)6]"
+    - "Na2Mn[Fe(CN)6]"
+    - "K2Mn[Fe(CN)6]"
+    - "Na2Mn[Mn(CN)6]"
+    - "Na2Ni[Fe(CN)6]"
+    - "Na2Co[Fe(CN)6]"
+    - "Na2Cu[Fe(CN)6]"
+    - "Na2Zn3[Fe(CN)6]2"
+    - "K2Fe[Fe(CN)6]"
+    - "K2Ni[Fe(CN)6]"
+    - "K2Zn3[Fe(CN)6]2"
+    - "KFe[Fe(CN)6]"
+    - "FeFe(CN)6"
+    - "LiFeFe(CN)6"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "PITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "discharge capacity"
+    - "capacity retention"
+    - "rate performance"
+    - "voltage"
+    - "redox potential"
+
+  # Remove papers of other fields. "anode" is not excluded: a cathode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "oxygen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_cathode_prussian_blue
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity and voltage go to
+  # properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Voltage, Redox_Potential, Rate_Capability]
+  require_material: true
+  # Values of materials that are no cathode (solid electrolytes, interphase salts, alloys, lithiated carbon) are
+  # flagged, and the ranking leaves them out.
+  domain: cathode

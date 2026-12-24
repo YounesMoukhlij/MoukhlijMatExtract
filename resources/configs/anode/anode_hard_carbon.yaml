@@ -1,0 +1,261 @@
+# Hard and soft carbon anodes
+#
+# Disordered carbons for Na, K and Li: hard carbon, soft carbon, biomass-derived and heteroatom-doped carbons.
+#
+# Structure: disordered (non-graphitic) carbon.
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). anode.yaml searches
+# all anode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/anode/anode_hard_carbon.yaml          # extracts into WebScraping/web_output_anode_hard_carbon
+#   mme-rank --domain anode --source WebScraping/web_output_anode_hard_carbon --kind arrhenius
+
+name: anode_hard_carbon
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "hard carbon sodium storage mechanism diffusion"
+    - "hard carbon plateau region sodium diffusion"
+    - "hard carbon closed pore sodium diffusion"
+    - "hard carbon interlayer spacing sodium migration barrier"
+    - "hard carbon potassium diffusion coefficient"
+    - "hard carbon lithium diffusion coefficient"
+    - "biomass-derived hard carbon sodium diffusion"
+    - "nitrogen-doped carbon sodium diffusion barrier"
+    - "sulfur-doped carbon sodium diffusion"
+    - "phosphorus-doped hard carbon sodium diffusion"
+    - "hard carbon charge transfer activation energy"
+    - "hard carbon low temperature sodium-ion kinetics"
+    - "hard carbon SEI sodium transport"
+    - "heteroatom-doped carbon potassium adsorption diffusion barrier"
+
+    # hard carbon anode: transport and kinetics
+    - "hard carbon anode sodium diffusion coefficient"
+    - "hard carbon anode sodium diffusion activation energy"
+    - "hard carbon anode sodium migration barrier"
+    - "hard carbon anode GITT diffusion coefficient"
+    - "hard carbon anode electrochemical impedance activation energy"
+    - "hard carbon anode electronic conductivity"
+    - "hard carbon anode ionic conductivity"
+    - "hard carbon anode rate capability diffusion kinetics"
+    - "hard carbon anode first principles sodium migration"
+    - "hard carbon anode molecular dynamics sodium diffusion"
+    - "hard carbon anode NMR sodium dynamics"
+    - "hard carbon anode doping sodium diffusion"
+
+    # soft carbon anode: transport and kinetics
+    - "soft carbon anode sodium diffusion coefficient"
+    - "soft carbon anode sodium diffusion activation energy"
+    - "soft carbon anode sodium migration barrier"
+    - "soft carbon anode GITT diffusion coefficient"
+    - "soft carbon anode electrochemical impedance activation energy"
+    - "soft carbon anode electronic conductivity"
+    - "soft carbon anode ionic conductivity"
+    - "soft carbon anode rate capability diffusion kinetics"
+    - "soft carbon anode first principles sodium migration"
+    - "soft carbon anode molecular dynamics sodium diffusion"
+    - "soft carbon anode NMR sodium dynamics"
+    - "soft carbon anode doping sodium diffusion"
+
+    # disordered carbon anode: transport and kinetics
+    - "disordered carbon anode sodium diffusion coefficient"
+    - "disordered carbon anode sodium diffusion activation energy"
+    - "disordered carbon anode sodium migration barrier"
+    - "disordered carbon anode GITT diffusion coefficient"
+    - "disordered carbon anode electrochemical impedance activation energy"
+    - "disordered carbon anode electronic conductivity"
+    - "disordered carbon anode ionic conductivity"
+    - "disordered carbon anode rate capability diffusion kinetics"
+    - "disordered carbon anode first principles sodium migration"
+    - "disordered carbon anode molecular dynamics sodium diffusion"
+    - "disordered carbon anode NMR sodium dynamics"
+    - "disordered carbon anode doping sodium diffusion"
+
+    # More compositions, each with its transport
+    - "hard carbon sodium diffusion"
+    - "hard carbon activation energy"
+    - "biomass hard carbon sodium diffusion"
+    - "biomass hard carbon activation energy"
+    - "cellulose hard carbon sodium diffusion"
+    - "cellulose hard carbon activation energy"
+    - "lignin hard carbon sodium diffusion"
+    - "lignin hard carbon activation energy"
+    - "phenolic resin hard carbon sodium diffusion"
+    - "phenolic resin hard carbon activation energy"
+    - "sucrose hard carbon sodium diffusion"
+    - "sucrose hard carbon activation energy"
+    - "pitch derived carbon sodium diffusion"
+    - "pitch derived carbon activation energy"
+    - "anthracite carbon sodium diffusion"
+    - "anthracite carbon activation energy"
+    - "soft carbon sodium sodium diffusion"
+    - "soft carbon sodium activation energy"
+    - "N-doped hard carbon sodium diffusion"
+    - "N-doped hard carbon activation energy"
+    - "S-doped hard carbon sodium diffusion"
+    - "S-doped hard carbon activation energy"
+    - "P-doped hard carbon sodium diffusion"
+    - "P-doped hard carbon activation energy"
+    - "B-doped hard carbon sodium diffusion"
+    - "B-doped hard carbon activation energy"
+    - "O-doped hard carbon sodium diffusion"
+    - "O-doped hard carbon activation energy"
+    - "porous carbon sodium sodium diffusion"
+    - "porous carbon sodium activation energy"
+    - "carbon nanosheet sodium sodium diffusion"
+    - "carbon nanosheet sodium activation energy"
+    - "carbon fiber sodium sodium diffusion"
+    - "carbon fiber sodium activation energy"
+    - "expanded graphite sodium sodium diffusion"
+    - "expanded graphite sodium activation energy"
+    - "hard carbon potassium sodium diffusion"
+    - "hard carbon potassium activation energy"
+    - "hard carbon lithium sodium diffusion"
+    - "hard carbon lithium activation energy"
+    - "graphene sodium sodium diffusion"
+    - "graphene sodium activation energy"
+    - "CMK-3 sodium sodium diffusion"
+    - "CMK-3 sodium activation energy"
+    - "coal derived carbon sodium diffusion"
+    - "coal derived carbon activation energy"
+    - "glassy carbon sodium sodium diffusion"
+    - "glassy carbon sodium activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "hard carbon plateau sloping sodium diffusion"
+    - "hard carbon closed pore sodium filling kinetics"
+    - "hard carbon GITT sodium diffusion coefficient"
+    - "hard carbon sodium cluster nanopore"
+    - "hard carbon interlayer spacing sodium intercalation barrier"
+    - "hard carbon defect sodium adsorption"
+    - "hard carbon SEI sodium transport ether ester"
+    - "hard carbon low temperature sodium kinetics"
+    - "hard carbon fast charging sodium"
+    - "hard carbon desolvation activation energy"
+    - "hard carbon molecular dynamics sodium"
+    - "hard carbon machine learning potential sodium"
+    - "hard carbon solid-state sodium battery"
+    - "hard carbon chemical vapor deposition pore tightening"
+    - "hard carbon pre-oxidation crosslinking sodium"
+    - "hard carbon presodiation kinetics"
+    - "hard carbon NMR sodium"
+    - "hard carbon in situ Raman sodium storage mechanism"
+    - "hard carbon small angle X-ray scattering sodium"
+    - "hard carbon pitch coating sodium diffusion"
+    - "hard carbon zinc activation pore sodium"
+    - "hard carbon potassium ion diffusion coefficient"
+    - "hard carbon lithium fast charging diffusion"
+    - "hard carbon expanded interlayer heteroatom kinetics"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"hard carbon\" \"sodium\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"hard carbon\" \"sodium\""
+    - "\"activation energy\" \"soft carbon\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"soft carbon\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_anode_hard_carbon.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "hard carbon"
+    - "soft carbon"
+    - "hard-carbon"
+    - "non-graphitic carbon"
+    - "non-graphitizable carbon"
+    - "disordered carbon"
+    - "amorphous carbon anode"
+    - "biomass-derived carbon"
+    - "biomass-derived hard carbon"
+    - "nitrogen-doped carbon"
+    - "sulfur-doped carbon"
+    - "phosphorus-doped carbon"
+    - "heteroatom-doped carbon"
+    - "closed pore"
+    - "porous carbon anode"
+    - "carbon anode"
+    - "carbonaceous anode"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "reversible capacity"
+    - "capacity retention"
+    - "Coulombic efficiency"
+    - "rate performance"
+    - "voltage"
+
+  # Remove papers of other fields. "cathode" is not excluded: an anode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "hydrogen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_anode_hard_carbon
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity, efficiency and voltage
+  # go to properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Coulombic_Efficiency, Voltage, Rate_Capability]
+  require_material: true
+  # Values of materials that are no anode (solid electrolytes, interphase salts, molecules) are flagged, and the
+  # ranking leaves them out. Alloys, carbons, titanates and conversion oxides are anodes here.
+  domain: anode

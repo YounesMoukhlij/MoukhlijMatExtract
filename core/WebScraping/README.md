@@ -10,7 +10,7 @@ Work inside the project's virtual environment (`.venv/`); see the
 every terminal (`source .venv/bin/activate`).
 
 ```
-configs/sse.yaml ─▶ 1 · search (25 services) ─▶ review ─▶ 2 · download (legal copies) ─▶ WebScraping/papers/ ─▶ 3 · extract ─▶ WebScraping/web_output/
+configs/electrolyte/sse.yaml ─▶ 1 · search (25 services) ─▶ review ─▶ 2 · download (legal copies) ─▶ WebScraping/papers/ ─▶ 3 · extract ─▶ WebScraping/web_output/
 ```
 
 The code is in [`averageScrap/`](averageScrap/README.md): it searches 25 services (OpenAlex, arXiv,
@@ -33,7 +33,7 @@ step says so and waits for it to come back.
 ## From the terminal
 
 ```bash
-python -m WebScraping                  # search, screen, download, extract (configs/sse.yaml)
+python -m WebScraping                  # search, screen, download, extract (configs/electrolyte/sse.yaml)
 python -m WebScraping --check          # test the setup (network, API keys, folders)
 python -m WebScraping --stage extract  # only extract what is already in WebScraping/papers/
 ```

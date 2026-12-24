@@ -6,11 +6,10 @@
 # Kind: crystal-structure type.
 #   Prototype: anti-perovskite (anti-ABX3); Li3OCl, cubic Pm-3m.
 #
-# 145 queries, 27 topic words. Written by scripts/families/make_family_jobs.py; edit this copy freely
-# (“Search settings…” in the Web scraping window), or the script to change every family at once.
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor).
 #
 # Run (each job keeps its own DOI list, PDF folder and database):
-#   mme-web run --job configs/antiperovskite.yaml          # extracts into WebScraping/web_output_antiperovskite
+#   mme-web run --job configs/electrolyte/antiperovskite.yaml          # extracts into WebScraping/web_output_antiperovskite
 #   mme-rank --domain electrolyte --source WebScraping/web_output_antiperovskite --kind arrhenius
 
 name: antiperovskite
@@ -181,6 +180,84 @@ search:
     - "antiperovskite solid electrolyte bottleneck size migration"
     - "antiperovskite solid electrolyte anion framework lithium diffusion"
 
+    # More compositions, each with its transport
+    - "Li3OBr ionic conductivity"
+    - "Li3OBr activation energy"
+    - "Li3OCl0.5Br0.5 ionic conductivity"
+    - "Li3OCl0.5Br0.5 activation energy"
+    - "Li2OHBr ionic conductivity"
+    - "Li2OHBr activation energy"
+    - "Li2.99Ba0.005OCl ionic conductivity"
+    - "Li2.99Ba0.005OCl activation energy"
+    - "Li3SI ionic conductivity"
+    - "Li3SI activation energy"
+    - "Li3SBF4 ionic conductivity"
+    - "Li3SBF4 activation energy"
+    - "Li3OBH4 ionic conductivity"
+    - "Li3OBH4 activation energy"
+    - "Li6OSI2 ionic conductivity"
+    - "Li6OSI2 activation energy"
+    - "Li7O2Br3 ionic conductivity"
+    - "Li7O2Br3 activation energy"
+    - "(Li2Fe)SO ionic conductivity"
+    - "(Li2Fe)SO activation energy"
+    - "Na3OBr ionic conductivity"
+    - "Na3OBr activation energy"
+    - "Na3OI ionic conductivity"
+    - "Na3OI activation energy"
+    - "Na3OBH4 ionic conductivity"
+    - "Na3OBH4 activation energy"
+    - "Na4OI2 ionic conductivity"
+    - "Na4OI2 activation energy"
+    - "Na3SI ionic conductivity"
+    - "Na3SI activation energy"
+    - "Na3OCN ionic conductivity"
+    - "Na3OCN activation energy"
+    - "Na3NO3 ionic conductivity"
+    - "Na3NO3 activation energy"
+    - "Na3SO4F ionic conductivity"
+    - "Na3SO4F activation energy"
+    - "Na2.9Sr0.05OBr0.6I0.4 ionic conductivity"
+    - "Na2.9Sr0.05OBr0.6I0.4 activation energy"
+    - "K3OI ionic conductivity"
+    - "K3OI activation energy"
+    - "K2.9Ba0.05OI ionic conductivity"
+    - "K2.9Ba0.05OI activation energy"
+    - "Na3HS ionic conductivity"
+    - "Na3HS activation energy"
+    - "Na3HSe ionic conductivity"
+    - "Na3HSe activation energy"
+    - "Li3HSe ionic conductivity"
+    - "Li3HSe activation energy"
+    - "Li3HTe ionic conductivity"
+    - "Li3HTe activation energy"
+    - "Mg3NAs ionic conductivity"
+    - "Mg3NAs activation energy"
+    - "Ag3SI ionic conductivity"
+    - "Ag3SI activation energy"
+    - "Ag3SBr ionic conductivity"
+    - "Ag3SBr activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "anti-perovskite Schottky defect lithium migration"
+    - "anti-perovskite grain boundary lithium conduction"
+    - "anti-perovskite Frenkel defect conductivity"
+    - "anti-perovskite proton hydroxide lithium conductivity"
+    - "anti-perovskite melt processing low melting point electrolyte"
+    - "anti-perovskite thin film lithium conductivity"
+    - "anti-perovskite glassy amorphous lithium conductivity"
+    - "anti-perovskite cluster anion superhalogen conductivity"
+    - "anti-perovskite chalcohalide hydride conductivity"
+    - "anti-perovskite fluorine doping lithium metal"
+    - "double anti-perovskite sodium conductivity"
+    - "anti-perovskite potassium ion conductor"
+    - "anti-perovskite magnesium ion conductor"
+    - "anti-perovskite soft phonon octahedral tilting conductivity"
+    - "anti-perovskite tolerance factor migration barrier"
+    - "anti-perovskite machine learning screening conductivity"
+    - "anti-perovskite OH rotation lithium dynamics NMR"
+    - "Li2OHCl orthorhombic cubic transition conductivity"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
@@ -215,6 +292,22 @@ screen:
     - "lithium-rich anti-perovskite"
     - "sodium-rich anti-perovskite"
     - "cluster-ion anti-perovskite"
+    - "Li2.99Ba0.005OCl"
+    - "Li3SBF4"
+    - "Li7O2Br3"
+    - "(Li2Fe)SO"
+    - "Na3NO3"
+    - "Na3SO4F"
+    - "Na2.9Sr0.05OBr0.6I0.4"
+    - "K3OI"
+    - "K2.9Ba0.05OI"
+    - "Na3HS"
+    - "Na3HSe"
+    - "Li3HSe"
+    - "Li3HTe"
+    - "Mg3NAs"
+    - "Ag3SI"
+    - "Ag3SBr"
 
     # Anti-perovskite formulas
     - "Li3OCl"

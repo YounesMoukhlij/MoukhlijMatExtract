@@ -101,8 +101,8 @@ $ mme-web                                2 · Search (keywords + saved DOIs), th
 $ mme-web --stage fetch --limit 50       after the review: download 50 approved papers, extract them
 $ mme-web --dois                         only the saved DOIs: check, download, extract
 $ mme-web --check                        test the network, the API keys and the folders
-$ mme-web --job configs/cathode.yaml --output WebScraping/web_output_cathode     the same for cathodes
-$ mme-web --job configs/anode.yaml --output WebScraping/web_output_anode         … and for anodes
+$ mme-web --job configs/cathode/cathode.yaml --output WebScraping/web_output_cathode     the same for cathodes
+$ mme-web --job configs/anode/anode.yaml --output WebScraping/web_output_anode         … and for anodes
 $ mme-local --domain cathode --input ~/pdfs/cathodes --output LocalExtraction/output_cathode
 $ mme-rank --component bulk --element Li --top 20
 $ mme-rank --kind arrhenius --origin experimental --attribution this-work     one kind of energy, measured

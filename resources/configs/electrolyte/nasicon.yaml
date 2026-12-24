@@ -6,11 +6,10 @@
 # Kind: crystal-structure type.
 #   Prototype: NZP / NaZr2(PO4)3 framework, rhombohedral R-3c; Na3Zr2Si2PO12 also monoclinic C2/c.
 #
-# 356 queries, 55 topic words. Written by scripts/families/make_family_jobs.py; edit this copy freely
-# (“Search settings…” in the Web scraping window), or the script to change every family at once.
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor).
 #
 # Run (each job keeps its own DOI list, PDF folder and database):
-#   mme-web run --job configs/nasicon.yaml          # extracts into WebScraping/web_output_nasicon
+#   mme-web run --job configs/electrolyte/nasicon.yaml          # extracts into WebScraping/web_output_nasicon
 #   mme-rank --domain electrolyte --source WebScraping/web_output_nasicon --kind arrhenius
 
 name: nasicon
@@ -428,6 +427,80 @@ search:
     - "NASICON solid electrolyte bottleneck size migration"
     - "NASICON solid electrolyte anion framework lithium diffusion"
 
+    # More compositions, each with its transport
+    - "Li1.3Al0.3Ti1.7(PO4)3 ionic conductivity"
+    - "Li1.4Al0.4Ti1.6(PO4)3 ionic conductivity"
+    - "Li1.4Al0.4Ti1.6(PO4)3 activation energy"
+    - "Li1.5Al0.5Ge1.5(PO4)3 activation energy"
+    - "Li1.5Al0.5Ti1.5(PO4)3 ionic conductivity"
+    - "Li1.5Al0.5Ti1.5(PO4)3 activation energy"
+    - "LiSn2(PO4)3 ionic conductivity"
+    - "LiSn2(PO4)3 activation energy"
+    - "LiHf2(PO4)3 ionic conductivity"
+    - "LiHf2(PO4)3 activation energy"
+    - "LiGe2(PO4)3 activation energy"
+    - "LiTi2(PO4)3 ionic conductivity"
+    - "LiTi2(PO4)3 activation energy"
+    - "Li1.4Y0.4Ti1.6(PO4)3 ionic conductivity"
+    - "Li1.4Y0.4Ti1.6(PO4)3 activation energy"
+    - "Li3Zr2Si2PO12 ionic conductivity"
+    - "Li3Zr2Si2PO12 activation energy"
+    - "Na3.4Zr2Si2.4P0.6O12 activation energy"
+    - "Na3.2Zr2Si2.2P0.8O12 ionic conductivity"
+    - "Na3.2Zr2Si2.2P0.8O12 activation energy"
+    - "Na3.3Zr1.7La0.3Si2PO12 ionic conductivity"
+    - "Na3.3Zr1.7La0.3Si2PO12 activation energy"
+    - "Na3.4Zr1.6Sc0.4Si2PO12 ionic conductivity"
+    - "Na3.4Zr1.6Sc0.4Si2PO12 activation energy"
+    - "Na3.4Sc0.4Zr1.6(SiO4)2(PO4) ionic conductivity"
+    - "Na3.4Sc0.4Zr1.6(SiO4)2(PO4) activation energy"
+    - "Na3Sc2(PO4)3 ionic conductivity"
+    - "Na3Sc2(PO4)3 activation energy"
+    - "Na3Hf2Si2PO12 ionic conductivity"
+    - "Na3Hf2Si2PO12 activation energy"
+    - "Na4Zr2Si3O12 ionic conductivity"
+    - "Na4Zr2Si3O12 activation energy"
+    - "NaZr2(PO4)3 ionic conductivity"
+    - "NaZr2(PO4)3 activation energy"
+    - "NaGe2(PO4)3 ionic conductivity"
+    - "NaGe2(PO4)3 activation energy"
+    - "Na5YSi4O12 ionic conductivity"
+    - "Na5YSi4O12 activation energy"
+    - "Na5SmSi4O12 ionic conductivity"
+    - "Na5SmSi4O12 activation energy"
+    - "Na5GdSi4O12 ionic conductivity"
+    - "Na5GdSi4O12 activation energy"
+    - "Mg0.5Zr2(PO4)3 ionic conductivity"
+    - "Mg0.5Zr2(PO4)3 activation energy"
+    - "KZr2(PO4)3 ionic conductivity"
+    - "KZr2(PO4)3 activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "high-entropy NASICON solid electrolyte conductivity"
+    - "NASICON monoclinic rhombohedral transition sodium conductivity"
+    - "NASICON grain boundary resistance sintering"
+    - "NASICON liquid phase sintering conductivity"
+    - "NASICON cold sintering conductivity"
+    - "NASICON microwave sintering conductivity"
+    - "NASICON tape casting sodium conductivity"
+    - "NASICON thin film ionic conductivity"
+    - "LATP lithium metal reduction interface"
+    - "LAGP lithium metal interphase conductivity"
+    - "LATP grain boundary lithium diffusion simulation"
+    - "NASICON sodium migration molecular dynamics"
+    - "NASICON bottleneck size activation energy"
+    - "NASICON concerted migration sodium"
+    - "NASICON rare earth doping sodium conductivity"
+    - "NASICON scandium substitution sodium conductivity"
+    - "NASICON single crystal conductivity"
+    - "NASICON machine learning screening conductivity"
+    - "sodium rare earth silicate Na5RESi4O12 ionic conductivity"
+    - "LATP spark plasma sintering conductivity"
+    - "LAGP glass ceramic ionic conductivity"
+    - "NASICON sodium critical current density"
+    - "NASICON impedance spectroscopy grain bulk activation energy"
+    - "NASICON aqueous processing conductivity"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
@@ -476,6 +549,19 @@ screen:
     - "lithium aluminum titanium phosphate"
     - "lithium aluminum germanium phosphate"
     - "sodium zirconium silicon phosphate"
+    - "Li1.4Y0.4Ti1.6(PO4)3"
+    - "Li3Zr2Si2PO12"
+    - "Na3.3Zr1.7La0.3Si2PO12"
+    - "Na3.4Zr1.6Sc0.4Si2PO12"
+    - "Na3.4Sc0.4Zr1.6(SiO4)2(PO4)"
+    - "Na4Zr2Si3O12"
+    - "NaZr2(PO4)3"
+    - "NaGe2(PO4)3"
+    - "Na5YSi4O12"
+    - "Na5SmSi4O12"
+    - "Na5GdSi4O12"
+    - "Mg0.5Zr2(PO4)3"
+    - "KZr2(PO4)3"
 
     # More NASICON names and abbreviations ("sodium superionic conductor" is left out: it names sulfides and halides too, not the NASICON family only)
     - "LZP"

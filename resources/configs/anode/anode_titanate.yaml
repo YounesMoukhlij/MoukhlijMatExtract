@@ -1,0 +1,339 @@
+# Titanium oxide and titanate anodes
+#
+# Li4Ti5O12 (LTO), TiO2 (anatase, rutile, bronze), Na2Ti3O7, Li2TiSiO5 and NaTi2(PO4)3 as an anode.
+#
+# Structure: spinel Li4Ti5O12 (Fd-3m); anatase TiO2 (I41/amd).
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). anode.yaml searches
+# all anode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/anode/anode_titanate.yaml          # extracts into WebScraping/web_output_anode_titanate
+#   mme-rank --domain anode --source WebScraping/web_output_anode_titanate --kind arrhenius
+
+name: anode_titanate
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "Li4Ti5O12 lithium diffusion coefficient lithiation"
+    - "Li7Ti5O12 lithium diffusion"
+    - "Li4+xTi5O12 lithium mobility"
+    - "Li4Ti5O12 muon spin relaxation"
+    - "Li4Ti5O12 oxygen vacancy conductivity"
+    - "anatase TiO2 lithium migration barrier"
+    - "anatase TiO2 lithium diffusion coefficient"
+    - "TiO2(B) lithium diffusion"
+    - "rutile TiO2 lithium diffusion anisotropy"
+    - "amorphous TiO2 lithium diffusion"
+    - "TiO2 sodium diffusion barrier"
+    - "Na2Ti3O7 sodium migration barrier"
+    - "Na2Ti6O13 sodium diffusion"
+    - "Li2TiSiO5 lithium diffusion"
+    - "LiTi2O4 lithium diffusion"
+    - "NaTi2(PO4)3 sodium diffusion"
+    - "potassium titanate anode potassium diffusion"
+
+    # Li4Ti5O12: transport and kinetics
+    - "Li4Ti5O12 ion diffusion coefficient"
+    - "Li4Ti5O12 ion diffusion activation energy"
+    - "Li4Ti5O12 ion migration barrier"
+    - "Li4Ti5O12 GITT diffusion coefficient"
+    - "Li4Ti5O12 electrochemical impedance activation energy"
+    - "Li4Ti5O12 electronic conductivity"
+    - "Li4Ti5O12 ionic conductivity"
+    - "Li4Ti5O12 rate capability diffusion kinetics"
+    - "Li4Ti5O12 first principles ion migration"
+    - "Li4Ti5O12 molecular dynamics ion diffusion"
+    - "Li4Ti5O12 NMR ion dynamics"
+    - "Li4Ti5O12 doping ion diffusion"
+
+    # TiO2 anode: transport and kinetics
+    - "TiO2 anode ion diffusion coefficient"
+    - "TiO2 anode ion diffusion activation energy"
+    - "TiO2 anode ion migration barrier"
+    - "TiO2 anode GITT diffusion coefficient"
+    - "TiO2 anode electrochemical impedance activation energy"
+    - "TiO2 anode electronic conductivity"
+    - "TiO2 anode ionic conductivity"
+    - "TiO2 anode rate capability diffusion kinetics"
+    - "TiO2 anode first principles ion migration"
+    - "TiO2 anode molecular dynamics ion diffusion"
+    - "TiO2 anode NMR ion dynamics"
+    - "TiO2 anode doping ion diffusion"
+
+    # sodium titanate anode: transport and kinetics
+    - "sodium titanate anode ion diffusion coefficient"
+    - "sodium titanate anode ion diffusion activation energy"
+    - "sodium titanate anode ion migration barrier"
+    - "sodium titanate anode GITT diffusion coefficient"
+    - "sodium titanate anode electrochemical impedance activation energy"
+    - "sodium titanate anode electronic conductivity"
+    - "sodium titanate anode ionic conductivity"
+    - "sodium titanate anode rate capability diffusion kinetics"
+    - "sodium titanate anode first principles ion migration"
+    - "sodium titanate anode molecular dynamics ion diffusion"
+    - "sodium titanate anode NMR ion dynamics"
+    - "sodium titanate anode doping ion diffusion"
+
+    # More compositions, each with its transport
+    - "Li4Ti5O12 ion diffusion"
+    - "Li4Ti5O12 activation energy"
+    - "Li7Ti5O12 ion diffusion"
+    - "Li7Ti5O12 activation energy"
+    - "Li4+xTi5O12 ion diffusion"
+    - "Li4+xTi5O12 activation energy"
+    - "Li4Ti5O12 thin film ion diffusion"
+    - "Li4Ti5O12 thin film activation energy"
+    - "Nb-doped Li4Ti5O12 ion diffusion"
+    - "Nb-doped Li4Ti5O12 activation energy"
+    - "Mg-doped Li4Ti5O12 ion diffusion"
+    - "Mg-doped Li4Ti5O12 activation energy"
+    - "Al-doped Li4Ti5O12 ion diffusion"
+    - "Al-doped Li4Ti5O12 activation energy"
+    - "W-doped Li4Ti5O12 ion diffusion"
+    - "W-doped Li4Ti5O12 activation energy"
+    - "Li2Ti3O7 ion diffusion"
+    - "Li2Ti3O7 activation energy"
+    - "Li2TiO3 ion diffusion"
+    - "Li2TiO3 activation energy"
+    - "LiTi2O4 ion diffusion"
+    - "LiTi2O4 activation energy"
+    - "LiCrTiO4 ion diffusion"
+    - "LiCrTiO4 activation energy"
+    - "Li2MgTi3O8 ion diffusion"
+    - "Li2MgTi3O8 activation energy"
+    - "Li2ZnTi3O8 ion diffusion"
+    - "Li2ZnTi3O8 activation energy"
+    - "Li2CoTi3O8 ion diffusion"
+    - "Li2CoTi3O8 activation energy"
+    - "Na2Li2Ti6O14 ion diffusion"
+    - "Na2Li2Ti6O14 activation energy"
+    - "SrLi2Ti6O14 ion diffusion"
+    - "SrLi2Ti6O14 activation energy"
+    - "BaLi2Ti6O14 ion diffusion"
+    - "BaLi2Ti6O14 activation energy"
+    - "LiTi2(PO4)3 ion diffusion"
+    - "LiTi2(PO4)3 activation energy"
+    - "NaTi2(PO4)3 ion diffusion"
+    - "NaTi2(PO4)3 activation energy"
+    - "TiP2O7 ion diffusion"
+    - "TiP2O7 activation energy"
+    - "anatase TiO2 ion diffusion"
+    - "anatase TiO2 activation energy"
+    - "rutile TiO2 ion diffusion"
+    - "rutile TiO2 activation energy"
+    - "TiO2(B) ion diffusion"
+    - "TiO2(B) activation energy"
+    - "brookite TiO2 ion diffusion"
+    - "brookite TiO2 activation energy"
+    - "amorphous TiO2 ion diffusion"
+    - "amorphous TiO2 activation energy"
+    - "TiO2 nanotube ion diffusion"
+    - "TiO2 nanotube activation energy"
+    - "black TiO2 ion diffusion"
+    - "black TiO2 activation energy"
+    - "Na2Ti3O7 ion diffusion"
+    - "Na2Ti3O7 activation energy"
+    - "Na2Ti6O13 ion diffusion"
+    - "Na2Ti6O13 activation energy"
+    - "Na4Ti5O12 ion diffusion"
+    - "Na4Ti5O12 activation energy"
+    - "Na0.66Li0.22Ti0.78O2 ion diffusion"
+    - "Na0.66Li0.22Ti0.78O2 activation energy"
+    - "NaTiO2 ion diffusion"
+    - "NaTiO2 activation energy"
+    - "NaLiTi3O7 ion diffusion"
+    - "NaLiTi3O7 activation energy"
+    - "K2Ti4O9 ion diffusion"
+    - "K2Ti4O9 activation energy"
+    - "K2Ti6O13 ion diffusion"
+    - "K2Ti6O13 activation energy"
+    - "K2Ti8O17 ion diffusion"
+    - "K2Ti8O17 activation energy"
+    - "KTi2(PO4)3 ion diffusion"
+    - "KTi2(PO4)3 activation energy"
+    - "H2Ti3O7 ion diffusion"
+    - "H2Ti3O7 activation energy"
+    - "H2Ti12O25 ion diffusion"
+    - "H2Ti12O25 activation energy"
+    - "Li2TiSiO5 ion diffusion"
+    - "Li2TiSiO5 activation energy"
+    - "TiS2 anode ion diffusion"
+    - "TiS2 anode activation energy"
+    - "LiYTiO4 ion diffusion"
+    - "LiYTiO4 activation energy"
+    - "Li0.5La0.5TiO3 anode ion diffusion"
+    - "Li0.5La0.5TiO3 anode activation energy"
+    - "LLTO anode ion diffusion"
+    - "LLTO anode activation energy"
+    - "MgTi2O5 ion diffusion"
+    - "MgTi2O5 activation energy"
+    - "FeTiO3 ion diffusion"
+    - "FeTiO3 activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "lithium titanate spinel lithium migration barrier"
+    - "lithium titanate phase boundary kinetic pathway lithium"
+    - "lithium titanate two-phase face-sharing lithium"
+    - "lithium titanate grain boundary lithium"
+    - "lithium titanate electronic conductivity oxygen vacancy"
+    - "lithium titanate NMR muon lithium diffusion"
+    - "lithium titanate thin film diffusion coefficient"
+    - "lithium titanate low temperature kinetics"
+    - "lithium titanate fast charging lithium diffusion"
+    - "lithium titanate solid-state battery interface"
+    - "lithium titanate sodium diffusion"
+    - "TiO2 lithium diffusion anisotropy"
+    - "TiO2 sodium insertion diffusion barrier"
+    - "TiO2 bronze lithium migration"
+    - "TiO2 magnesium aluminium insertion"
+    - "sodium titanate sodium diffusion coefficient"
+    - "sodium titanate migration barrier"
+    - "sodium titanate layered zigzag interlayer"
+    - "potassium titanate potassium diffusion"
+    - "titanium phosphate anode sodium diffusion"
+    - "titanate anode doping lithium diffusion"
+    - "perovskite titanate anode lithium diffusion"
+    - "lithium titanium silicate anode lithium diffusion"
+    - "titanate anode aqueous battery kinetics"
+    - "titanium-based anode review diffusion"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"Li4Ti5O12\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"Li4Ti5O12\""
+    - "\"activation energy\" \"Na2Ti3O7\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"Na2Ti3O7\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_anode_titanate.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "Li4Ti5O12"
+    - "Li7Ti5O12"
+    - "Li4+xTi5O12"
+    - "LiTi2O4"
+    - "Li2TiSiO5"
+    - "TiO2(B)"
+    - "LixTiO2"
+    - "Na2Ti3O7"
+    - "Na2Ti6O13"
+    - "K2Ti4O9"
+    - "NaTi2(PO4)3"
+    - "LTO"
+    - "LTO anode"
+    - "lithium titanate"
+    - "lithium titanium oxide"
+    - "sodium titanate"
+    - "potassium titanate"
+    - "TiO2 anode"
+    - "TiO2 electrode"
+    - "titanium dioxide anode"
+    - "titanate anode"
+    - "anatase TiO2"
+    - "bronze TiO2"
+    - "Li2Ti3O7"
+    - "Li2TiO3"
+    - "LiCrTiO4"
+    - "Li2MgTi3O8"
+    - "Li2ZnTi3O8"
+    - "Li2CoTi3O8"
+    - "Na2Li2Ti6O14"
+    - "SrLi2Ti6O14"
+    - "BaLi2Ti6O14"
+    - "LiTi2(PO4)3"
+    - "TiP2O7"
+    - "Na4Ti5O12"
+    - "Na0.66Li0.22Ti0.78O2"
+    - "NaTiO2"
+    - "NaLiTi3O7"
+    - "K2Ti6O13"
+    - "K2Ti8O17"
+    - "KTi2(PO4)3"
+    - "H2Ti3O7"
+    - "H2Ti12O25"
+    - "LiYTiO4"
+    - "MgTi2O5"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "reversible capacity"
+    - "capacity retention"
+    - "Coulombic efficiency"
+    - "rate performance"
+    - "voltage"
+
+  # Remove papers of other fields. "cathode" is not excluded: an anode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "hydrogen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_anode_titanate
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity, efficiency and voltage
+  # go to properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Coulombic_Efficiency, Voltage, Rate_Capability]
+  require_material: true
+  # Values of materials that are no anode (solid electrolytes, interphase salts, molecules) are flagged, and the
+  # ranking leaves them out. Alloys, carbons, titanates and conversion oxides are anodes here.
+  domain: anode

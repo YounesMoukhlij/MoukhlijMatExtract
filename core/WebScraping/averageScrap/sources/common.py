@@ -3,6 +3,7 @@
 and titles cleaned of the markup the services send, the job's years, licences in one spelling."""
 
 import html
+import math
 import os
 import re
 from typing import Iterator, List, Optional, Tuple
@@ -73,6 +74,28 @@ def year_of(text: object) -> int:
     """The year in "2024", "2024-05-01" or 2024; 0 when there is none."""
     match = re.search(r'(?<!\d)(1[89]\d\d|20\d\d)(?!\d)', str(text or ""))
     return int(match.group(1)) if match else 0
+
+
+# The words of a keyword that say what is measured, not of what: any field of chemistry has an activation energy.
+_MEASURED = frozenset("activation energy energies ionic ion ions electronic conductivity conductivities diffusion "
+                      "diffusivity coefficient migration barrier transport kinetics".split())
+_FIELD = ("electrolyte", "batter", "cathode", "anode", "electrode", "lithium", "sodium", "ion conduct", "superionic")
+_SUBSCRIPTS = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
+
+
+def mentions_most(keyword: str, text: str) -> bool:
+    """True when two thirds of the keyword's words (3+ letters) are in the text: for the services that match any one
+    word of a search ("migration" alone brings papers on people moving abroad). The words of the measurement are not
+    enough: "Li3LuCl6 activation energy" also wants the material, or at least a word of the field, in the text. A
+    formula is found with its subscripts or spaces."""
+    words = set(re.findall(r"\w{3,}", keyword.lower()))
+    text = plain(text).translate(_SUBSCRIPTS).lower()
+    joined = "".join(text.split())
+    found = {word for word in words if word in text or (any(c.isdigit() for c in word) and word in joined)}
+    subject = words - _MEASURED
+    if subject and not found & subject and not any(word in text for word in _FIELD):
+        return False
+    return len(found) >= math.ceil(len(words) * 2 / 3)
 
 
 # A keyword's words that a search syntax would read as its own (a formula's brackets, a field's colon): such a word

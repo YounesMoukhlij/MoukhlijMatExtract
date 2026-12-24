@@ -148,7 +148,7 @@ options:
   --count, -n N  how many NEW DOIs to add to the list (1 or more), then stop. Without it there is
                  no limit: the search goes on until you stop it (Ctrl-C); what was found is kept
   --job JOB      job file whose queries, years, sources and max_per_query are used (default:
-                 configs/sse.yaml)
+                 configs/electrolyte/sse.yaml)
   --max MAX      results asked from each source per keyword (default: the job's max_per_query,
                  else 100)
   --out OUT      CSV file (default: the job's doi_list, else WebScraping/Fetch_DOIs/dois.csv)
@@ -171,7 +171,7 @@ usage: mme-web run [-h] [--job JOB] [--output OUTPUT] [--workers WORKERS] [--ver
 options:
   -h, --help            show this help message and exit
   --job JOB             Job file (YAML): what to search for, which papers to keep, what to extract
-                        (default: configs/sse.yaml)
+                        (default: configs/electrolyte/sse.yaml)
   --output, -o OUTPUT   Directory to write the extracted database into (default: the job's own,
                         beside its PDF folder — WebScraping/web_output for WebScraping/papers,
                         WebScraping/web_output_NAME for WebScraping/papers_NAME — so that two jobs
@@ -221,7 +221,7 @@ usage: mme-web gui [-h] [--job JOB] [--output OUTPUT] [--workers WORKERS] [--ver
 options:
   -h, --help            show this help message and exit
   --job JOB             Job file (YAML): what to search for, which papers to keep, what to extract
-                        (default: configs/sse.yaml)
+                        (default: configs/electrolyte/sse.yaml)
   --output, -o OUTPUT   Directory to write the extracted database into (default: the job's own,
                         beside its PDF folder — WebScraping/web_output for WebScraping/papers,
                         WebScraping/web_output_NAME for WebScraping/papers_NAME — so that two jobs
