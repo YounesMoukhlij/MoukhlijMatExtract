@@ -1,20 +1,19 @@
 # WebScraping/gui/dialogs.py
 """The windows that open on top of the window of the web project: the API keys and contact address,
 one card per organization (the ~/MoukhlijMatExtract/.env file), the question asked each time the
-Web scraping window opens, the job, and the check of the setup."""
+Web scraping window opens, the job. (The check of the setup is in check_dialog.py.)"""
 
 import os
 import re
-import threading
 import tkinter as tk
 import webbrowser
 from tkinter import messagebox, ttk
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence
 
 from LocalExtraction.gui import layout
 from LocalExtraction.gui.dialogs import Dialog
 
-from ..job import ENV_SETTINGS, KEY_GROUPS, Job, KeyGroup, read_env, save_env
+from ..job import ENV_SETTINGS, KEY_GROUPS, KeyGroup, read_env, save_env
 from .job_dialog import JobDialog, open_job_settings  # noqa: F401  (the settings form lives in its own file)
 
 _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
@@ -297,48 +296,6 @@ class StartDialog(Dialog):
     def _cancel(self) -> None:
         self.destroy()
         self._on_cancel()
-
-
-class CheckDialog(Dialog):
-    """`--check` in a window: what this setup can reach and whether its keys work."""
-
-    def __init__(self, parent: tk.Misc, post: Callable[..., None], job: Job, output_dir: str):
-        super().__init__(parent, "Check of the setup", "760x420")
-        self._post = post
-        self.text = tk.Text(self.body, wrap="word", relief="flat", padx=8, pady=6, state="disabled")
-        self.text.tag_configure("ok", foreground="#1a7f37")
-        self.text.tag_configure("no", foreground="#b3261e")
-        self.text.pack(fill="both", expand=True)
-        ttk.Button(self.body, text="Close", command=self.destroy).pack(anchor="e", pady=(10, 0))
-        self._write("Asking each service once …\n", "")
-        threading.Thread(target=self._work, args=(job, output_dir), daemon=True).start()
-
-    def _write(self, line: str, tag: str) -> None:
-        if not self.winfo_exists():
-            return
-        self.text.configure(state="normal")
-        self.text.insert("end", line, tag)
-        self.text.configure(state="disabled")
-
-    def _work(self, job: Job, output_dir: str) -> None:
-        from ..doctor import report
-        from ..http import PoliteClient
-        try:
-            lines = report(job, PoliteClient(job.email()), papers_csv=os.path.join(output_dir, "papers.csv"))
-        except Exception as error:  # a check must report, not crash
-            lines = [(False, f"The check itself failed: {type(error).__name__}: {error}")]
-        self._post(self._show, lines)
-
-    def _show(self, lines: Sequence[Tuple[bool, str]]) -> None:
-        if not self.winfo_exists():
-            return
-        if not self.winfo_viewable():
-            # Tk stalls when wrapped text is added to a window that is not drawn (the main window
-            # minimised, say): the answer waits until this one can be seen.
-            self.after(300, lambda: self._show(lines))
-            return
-        for ok, text in lines:
-            self._write(f"{'✓' if ok else '✗'}  {text}\n\n", "ok" if ok else "no")
 
 
 # The colour of each reason a paper was not downloaded (by_hand.REASONS), in the dialog below.

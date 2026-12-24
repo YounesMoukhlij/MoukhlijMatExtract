@@ -1,7 +1,7 @@
 # LocalExtraction/gui/dialogs.py
 """The windows that open on top of the main one: the frame of every dialog, and the details of a
 row. (The dialogs of the web project — its keys, its job, the check of its setup — are in
-WebScraping/gui/dialogs.py.)"""
+WebScraping/averageScrap/gui/.)"""
 
 import tkinter as tk
 from tkinter import ttk
