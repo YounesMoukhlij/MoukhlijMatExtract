@@ -1,5 +1,7 @@
-# mme_gui/make_guide.py
-"""Every `make` command of the project explained: what it does, why and when to use it, an example, its options.
+# mme_gui/make_commands.py
+"""Every command of the project explained: what it does, why and when to use it, an example, its options. Each has two
+forms: `make …`, in the folder of the source code, and `mme …` (INSTALLED), for the program installed with pip, from any
+folder.
 
 The Process flow shows each command on the step it belongs to (process_flow.py), and the Manual lists them all
 (manual.py). Every target of the Makefile is explained here (a test checks it), so neither falls behind the Makefile."""
@@ -40,6 +42,67 @@ class MakeCommand:
     @property
     def command(self) -> str:
         return self.example or f"make {self.target}"
+
+    @property
+    def installed(self) -> str:
+        """The same with the program installed with pip; "" when it needs the source code."""
+        return INSTALLED.get(self.target, "")
+
+
+# target -> the same command of the installed program (a test checks that each exists, with its options).
+INSTALLED: Dict[str, str] = {
+    "gui": "mme gui",
+    "app": "mme gui --install-app",
+    "local": "mme local",
+    "local-gui": "mme local gui",
+    "local-rebuild": "mme local --rebuild",
+    "local-cathode": "mme local --domain cathode --input LocalExtraction/papers_cathode "
+                     "--output LocalExtraction/output_cathode",
+    "local-anode": "mme local --domain anode --input LocalExtraction/papers_anode "
+                   "--output LocalExtraction/output_anode",
+    "web-check": "mme web --check",
+    "doi": "mme dois --count 200",
+    "web": "mme web",
+    "web-gui": "mme web gui",
+    "web-fetch": "mme web --stage fetch",
+    "web-extract": "mme web --stage extract",
+    "web-dois": "mme web --dois",
+    "web-cathode": "mme web --job configs/cathode/cathode.yaml",
+    "web-anode": "mme web --job configs/anode/anode.yaml",
+    "update": "mme web update",
+    "coverage": "mme web coverage",
+    "rank": "mme rank",
+    "rank-gui": "mme rank gui",
+    "rank-cathode": "mme rank --domain cathode --source WebScraping/web_output_cathode "
+                    "--out SelectingTopMaterial/results_cathode",
+    "rank-anode": "mme rank --domain anode --source WebScraping/web_output_anode "
+                  "--out SelectingTopMaterial/results_anode",
+    "classify": "mme classify",
+    "classify-gui": "mme classify gui",
+    "ml-export": "mme ml-export --family garnet --target Ea",
+    "ml-gui": "mme ml-export gui",
+    "eval-sheet": "mme eval sheet --papers 60",
+    "eval-score": "mme eval score",
+    "eval-agree": "mme eval agree a.xlsx b.xlsx",
+    "eval-benchmark": "mme eval benchmark",
+    "eval-gold": "mme eval gold",
+    "eval-reference": "mme eval reference",
+    "commands": "mme commands",
+    "manual": "mme help",
+    "version": "mme --version",
+    "gui-help": "mme gui --help",
+    "local-help": "mme local --help",
+    "local-gui-help": "mme local gui --help",
+    "web-help": "mme web --help",
+    "web-gui-help": "mme web gui --help",
+    "doi-help": "mme dois --help",
+    "rank-help": "mme rank --help",
+    "rank-gui-help": "mme rank gui --help",
+    "classify-help": "mme classify --help",
+    "classify-gui-help": "mme classify gui --help",
+    "eval-help": "mme eval --help",
+    "mme-help": "mme --help",
+}
 
 
 def _help(target: str, of: str) -> MakeCommand:

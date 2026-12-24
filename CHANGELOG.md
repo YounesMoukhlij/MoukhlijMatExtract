@@ -70,7 +70,9 @@ published.
   needs; the flow of the project; every command with its options. The Requirements and Make commands buttons are gone
   from the main window.
 - **The flow shows the commands.** Each step of the Process flow (the “⇄ Flow” button of every window, and the Manual)
-  names its `make` command; clicked, it explains each command of the step, with a link that copies it.
+  names its command; clicked, it gives every command of the step, with a link that copies it: those of the program
+  installed with pip (`pip install moukhlijmatextract`, `mme gui`, `mme local`, `mme web --stage fetch`, …), from any
+  folder, then the `make` ones of the source code.
 - **Work already done is not repeated.** Fetch DOIs no longer looks up, at every run, the details of the DOIs that
   OpenAlex and Crossref had already answered for (a look-up that got no answer is still tried again); the search no
   longer asks for the abstracts of papers already downloaded.
