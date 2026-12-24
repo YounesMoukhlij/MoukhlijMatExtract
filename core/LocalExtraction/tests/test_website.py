@@ -75,10 +75,9 @@ class WindowTests(unittest.TestCase):
 
     def test_the_guides_and_tables_show_it(self):
         from LocalExtraction.gui.about_window import open_about
-        from mme_gui import hub
         from mme_gui import manual
         with mock.patch.object(manual, "help_text", lambda command: (True, "usage: …")):
-            windows = (open_about(self.root), hub.open_requirements(self.root), manual.open_manual(self.root))
+            windows = (open_about(self.root), manual.open_manual(self.root))
         for window in windows:
             self.root.update_idletasks()
             self.assertEqual(len(_website_links(window)), 1, window.title())

@@ -121,9 +121,9 @@ class BackTests(unittest.TestCase):
         self.assertFalse(window.winfo_exists())
 
     def test_the_part_windows_and_guides_opened_from_the_main_window_have_it(self):
-        from mme_gui import hub
+        from mme_gui import hub, manual
         hub.build(self.root)
-        for opener in (hub.open_rank, hub.open_ml, hub.open_requirements):
+        for opener in (hub.open_rank, hub.open_ml, manual.open_manual):
             before = set(self.root.winfo_children())
             opener(self.root)
             self.root.update()

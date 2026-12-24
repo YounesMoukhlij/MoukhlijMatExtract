@@ -1,6 +1,5 @@
 # mme_gui/tests/test_hub.py
-"""The hub window: the Requirements button is red until the guide is opened, then green (and that is
-remembered on disk), and the guide holds the manual and the requirements (Tesseract, the language model, …).
+"""The hub window: its size, what each part says, its main folder button, its banner in the terminal.
 
 The window tests need a screen; without one they are skipped."""
 
@@ -13,27 +12,6 @@ from unittest import mock
 from LocalExtraction.tests import docs_here
 from LocalExtraction.tests.test_gui import has_screen
 from mme_gui import hub
-
-
-class MarkerTests(unittest.TestCase):
-    """The red/green state, remembered between sessions — no screen needed."""
-
-    def setUp(self):
-        self.marker = Path(tempfile.mkdtemp()) / "sub" / "requirements_seen"
-        patch = mock.patch.object(hub, "_MARKER", self.marker)
-        patch.start()
-        self.addCleanup(patch.stop)
-
-    def test_it_starts_unseen_and_is_remembered_once_opened(self):
-        self.assertFalse(hub.requirements_seen())
-        hub.mark_requirements_seen()
-        self.assertTrue(hub.requirements_seen())
-        self.assertTrue(self.marker.exists())  # written to disk, so the next session reads green
-
-    def test_a_read_only_home_does_not_crash(self):
-        with mock.patch.object(Path, "mkdir", side_effect=OSError):
-            hub.mark_requirements_seen()  # must not raise
-        self.assertFalse(hub.requirements_seen())
 
 
 class BannerTests(unittest.TestCase):
@@ -58,17 +36,6 @@ class BannerTests(unittest.TestCase):
             hub.print_closed(hub.print_live_banner(Path("/x"), "v"))
 
 
-class ManualTests(unittest.TestCase):
-    def test_the_manual_names_what_the_program_needs(self):
-        for needed in ("Tesseract", "spacy download en_core_web_sm", "API keys",
-                       "Local extraction", "Web scraping", "Ranking", "Classification"):
-            self.assertIn(needed, hub.MANUAL, needed)
-        # … and the features a newcomer would not find alone.
-        for needed in ("Search settings", "Pause", "main results folder", "results card", "Delete outputs",
-                       "skipped"):
-            self.assertIn(needed, hub.MANUAL, needed)
-
-
 def _widgets(widget):
     for child in widget.winfo_children():
         yield child
@@ -79,37 +46,9 @@ def _widgets(widget):
 class WindowTests(unittest.TestCase):
     def setUp(self):
         import tkinter as tk
-        self.marker = Path(tempfile.mkdtemp()) / "requirements_seen"
-        patch = mock.patch.object(hub, "_MARKER", self.marker)
-        patch.start()
-        self.addCleanup(patch.stop)
         self.root = tk.Tk()
         self.root.attributes("-alpha", 0.0)
         self.addCleanup(self.root.destroy)
-
-    def _close_dialogs(self):
-        import tkinter as tk
-        for child in self.root.winfo_children():
-            if isinstance(child, tk.Toplevel):
-                child.destroy()
-
-    def test_the_button_is_red_until_opened_then_green(self):
-        button = hub.build(self.root)
-        self.root.update_idletasks()
-        self.assertIn("Requirements", button.cget("text"))
-        self.assertEqual(str(button.cget("background")), hub._RED)  # red the first time
-
-        button.open()  # opening the guide marks it seen and turns the button green
-        self.root.update_idletasks()
-        self.assertTrue(self.marker.exists())
-        self.assertEqual(str(button.cget("background")), hub._GREEN)
-        self._close_dialogs()
-
-    def test_a_later_session_starts_green(self):
-        hub.mark_requirements_seen()  # as if opened in an earlier session
-        button = hub.build(self.root)
-        self.root.update_idletasks()
-        self.assertEqual(str(button.cget("background")), hub._GREEN)
 
     def test_at_its_smallest_each_part_says_what_it_does_whole(self):
         """The line under each part's name wraps to the room it has, rather than being cut at the card's edge."""
@@ -137,25 +76,6 @@ class WindowTests(unittest.TestCase):
         if content + 200 < layout.usable(self.root)[1]:  # a screen tall enough: everything in view, no bar
             self.assertFalse(body.scrolls())
         self.assertLessEqual(self.root.winfo_height(), layout.usable(self.root)[1] + 2)
-
-    def test_the_guide_opens_with_the_manual(self):
-        import tkinter as tk
-        window = hub.open_requirements(self.root)
-        self.root.update_idletasks()
-        self.assertIsInstance(window, tk.Toplevel)
-        texts = [w for w in _descendants(window) if isinstance(w, tk.Text)]
-        self.assertTrue(texts)
-        shown = texts[0].get("1.0", "end")
-        self.assertIn("Tesseract", shown)
-        self.assertIn("spacy download", shown)
-        window.destroy()
-
-
-def _descendants(widget):
-    for child in widget.winfo_children():
-        yield child
-        yield from _descendants(child)
-
 
 if __name__ == "__main__":
     unittest.main()

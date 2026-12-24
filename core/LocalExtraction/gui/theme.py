@@ -135,7 +135,7 @@ def suggest(button: Optional[ttk.Button], yes: bool = True) -> None:
 
 
 def label_hover(label: tk.Label, color: "callable") -> None:
-    """A coloured label used as a button (the hub's Requirements): lighter under the mouse, darker when
+    """A coloured label used as a button (the hub's Manual): lighter under the mouse, darker when
     pressed. `color()` gives its colour at rest (it may change)."""
     def shade(factor: float) -> str:
         r, g, b = (v // 256 for v in label.winfo_rgb(color()))

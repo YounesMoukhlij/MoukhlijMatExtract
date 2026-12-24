@@ -91,11 +91,11 @@ class SingleWindowTests(unittest.TestCase):
         from mme_gui import process_flow
         win = process_flow.open_flow(self.root, "Web scraping")
         win.attributes("-alpha", 0.0)
-        self.assertEqual(win.here, process_flow.here_of("Web scraping"))
+        self.assertEqual(win.view.here, process_flow.here_of("Web scraping"))
         again = process_flow.open_flow(self.root, "Ranking the materials")
         self.assertIs(again, win)
-        self.assertEqual(win.here, ("rank",))  # “You are here” moved
-        self.assertEqual(win.diagram.texts.count("You are here"), 1)
+        self.assertEqual(win.view.here, ("rank",))  # “You are here” moved
+        self.assertEqual(win.view.diagram.texts.count("You are here"), 1)
         self.assertEqual(len([t for t in self.toplevels() if t.title() == "MoukhlijMatExtract · Process flow"]), 1)
 
     def test_a_delete_button_keeps_the_window_s_files_while_its_dialog_is_open(self):

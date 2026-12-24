@@ -1,9 +1,10 @@
 # mme_gui/manual.py
-"""The hub's Manual: every command of the project with all of its options.
+"""The hub's Manual, in three tabs: how to use the program and what it needs; the flow of the project, with the make
+commands of each step (process_flow.py); every command with all of its options.
 
 The options are not copied here: each command is asked for its own `--help` (in a separate Python,
-in the background), so the manual always says what the installed program does. The make shortcuts
-are read from the Makefile when the project folder is there. tkinter is imported lazily."""
+in the background), so the manual always says what the installed program does. The make commands
+(make_commands.py) are listed when the project folder is there. tkinter is imported lazily."""
 
 from __future__ import annotations
 
@@ -81,7 +82,99 @@ COMMANDS: List[Command] = [
             "recall against curated databases (OBELiX, Liverpool)", "make eval-reference"),
 ]
 
-# "§ " heading, "• " bullet, "$ " a command to type, "| " a fixed-width line, blank line a gap.
+# How to use the program and what it needs. "§ " heading, "• " bullet, "    - " sub-point, "$ " a command to type,
+# blank line a gap.
+GUIDE = """
+§ What this program does
+MoukhlijMatExtract reads scientific papers on solid-state electrolytes, pulls out their data
+(activation energies, conductivities, diffusion coefficients, …), ranks the materials and classifies
+them by structure. It has five parts; run them in order.
+
+§ What it needs
+Everything the program needs is installed with it. Two things are worth a check, because the program opens without them:
+• Tesseract — reads scanned or image-only PDFs; without it, those pages give no text:
+    - macOS:    brew install tesseract
+    - Linux:    sudo apt install tesseract-ocr
+    - Windows:  installer at github.com/UB-Mannheim/tesseract/wiki
+• The language model — ties each value to its material; without it, fewer values are kept. “make install” installs it;
+  otherwise, once:
+$ python -m spacy download en_core_web_sm
+• API keys — optional, and nearly all free. Set them with the “API keys…” button of the Web scraping window.
+  Without any key the open sources still work; each key just opens more papers.
+
+§ How to use it — the five steps
+Steps 1 and 2 build the database; step 3 classifies it; steps 4 and 5 use the classes. Everything is saved in the folder
+MoukhlijMatExtract of your home folder (~/MoukhlijMatExtract), whatever folder you start from.
+
+• 1 · Local extraction — put your own PDFs in  ~/MoukhlijMatExtract/LocalExtraction/papers/ , then
+  open this part. It reads them into a database at  LocalExtraction/local_output/ .
+• 2 · Web scraping — find papers in the open sources (OpenAlex, arXiv, Crossref and twenty-two more):
+    - 1 · Fetch DOIs — collects the DOIs of the topic from every search source of the job and saves them.
+    - 2 · Search — searches with the saved keywords and the saved DOIs, and proposes the papers worth
+      reading; review them in the table.
+    - 3 · Download — fetches the legal open-access copy of each paper kept (Unpaywall, arXiv, PubMed
+      Central, …) into  WebScraping/papers/ .
+    - 4 · Extract — reads them into a database at  WebScraping/web_output/ .
+    - “Search settings…” changes what it looks for (searches, years, sources, words).
+• 3 · Classification — sorts the materials by crystal family (NASICON, garnet, …) and by structure
+  family (oxide, sulfide, halide, …), one folder per class in  Classification/by_property/ ; “By property”
+  then splits each family by property, mobile ion, transport component and origin. The extraction does not
+  know the family of every material: run it before ranking and the ML datasets, which take each material's
+  family from it (they say when it is missing or older than the databases).
+• 4 · Ranking — ranks the materials by activation energy (the lowest first) or by ionic conductivity
+  at room temperature (the highest first): Superionic, Performant, Acceptable or Rejected — one
+  ranking for each mobile ion (Li+, Na+, …) and each transport component (bulk, grain boundary,
+  total), never mixed. Each is written to its own folder in  SelectingTopMaterial/results/<ion>/
+  (results_ionic_conductivity/ by conductivity).
+• 5 · ML datasets — prepares datasets for machine learning, step by step: the family, the property,
+  the transport component, measured or computed, the filters, then “Generate the dataset for ML”.
+  They are written into  Ready for ML/ , one per mobile ion (…_Li, …_Na) or, if you choose so, one
+  with all the ions (…_all_ions): one row per material, every value with its sentence and page, what
+  was left out and why, and a datasheet.
+
+§ Checking the values
+• The Verify tab of windows 1 and 2 shows each value with its sentence, beside the page it was read from: say whether
+  it is correct (c), wrong (w), or correct it (e). The ranking follows your checks.
+• “AI opinion…” in that tab is optional and off: an AI model on this computer says whether it agrees with a value.
+  It needs the free program Ollama (ollama.com) and a model of 3 to 20 GB; the window says which ones this
+  computer can run. It never changes your data.
+
+§ Where your files go
+Everything lands in  ~/MoukhlijMatExtract , the main results folder:  LocalExtraction/ ,
+WebScraping/ ,  SelectingTopMaterial/results/  and  Classification/ . The button under the title
+makes it (“Create the main results folder”) and then opens it (“Open the main results folder”);
+opening a part makes it too. Every table names its articles (a title column).
+
+§ Seeing every result
+• “Results…”, next to each part here, opens every table of that part: the papers, the materials,
+  each transport quantity, every property, the methods, the rankings, the classes — searchable and
+  sortable, with every cell of the chosen row.
+
+§ When a step ends
+• A results card appears above the tables: done, with problems, or nothing new; the numbers; the main
+  findings with their articles; and buttons for the next step.
+• Pause holds a running step (what is under way finishes first); Resume goes on. Stop ends it;
+  the next run goes on where it stopped.
+• No internet? The step says so and waits for the connection to come back, then goes on by itself.
+• Work already done is skipped and said so (“Already extracted”, “Already ranked”, …): running a part
+  again only does what is new.
+• “Delete outputs…”, next to each part here and in each window, starts a part over. The files go to
+  the Trash; your own PDFs, the search settings and the API keys are never deleted.
+
+§ Good to know
+• The “Project flow” tab of this window draws the whole project, step by step, with the commands of each step; the
+  “Commands” tab lists every command with all its options, to run each part from a terminal.
+• Web scraping fetches legal open-access copies only, and follows each site's robots.txt.
+• macOS: when the main window opens, it offers to add MoukhlijMatExtract to the Dock (one click to start it, with
+  its own name and icon). Declined? mme-gui --install-app makes the app, to open from Applications or drag to
+  the Dock.
+• “‹ Back to the main window”, at the top left of each window (⌘[ on macOS, Alt+← elsewhere), brings you
+  back here; while a step runs it asks first, and keeps what the step has finished.
+• The website shows how to use the program step by step and gives an overview of the project:
+  its address is at the bottom of every window, and a click opens it.
+"""
+
+# The commands, in the same marks.
 START = """
 § Start here
 • Every command runs inside the project's venv. Open a terminal in the project folder, then:
@@ -205,125 +298,209 @@ def mono(size: int, weight: str = "normal") -> tuple:
     return (font.nametofont("TkFixedFont").actual("family"), size, weight)
 
 
+class TextTab:
+    """A tab of text with its sections listed on the left and a “Find” line above: every match lit, Next (or Enter)
+    goes from one to the next."""
+
+    def __init__(self, parent):
+        import tkinter as tk
+        from tkinter import ttk
+
+        from LocalExtraction.gui import theme
+        colours = theme.palette(parent)
+        top = ttk.Frame(parent, padding=(4, 10, 4, 6))
+        top.pack(fill="x")
+        ttk.Label(top, text="Find:").pack(side="left")
+        self.query = tk.StringVar(master=parent)
+        self.entry = ttk.Entry(top, textvariable=self.query, width=34)
+        self.entry.pack(side="left", padx=(6, 6))
+        ttk.Button(top, text="Next", command=self.find_next).pack(side="left")
+        self.found = ttk.Label(top, style="Muted.TLabel")
+        self.found.pack(side="left", padx=10)
+        self.status = ttk.Label(top, style="Muted.TLabel")
+        self.status.pack(side="right")
+
+        panes = ttk.PanedWindow(parent, orient="horizontal")
+        panes.pack(fill="both", expand=True)
+        left = ttk.Frame(panes)
+        self.sections = tk.Listbox(left, activestyle="none", exportselection=False, borderwidth=0, highlightthickness=0,
+                                   font=("TkDefaultFont", 12), width=26, background=colours["stripe"],
+                                   foreground=colours["ink"], selectbackground=colours["selected"],
+                                   selectforeground=colours["ink"])
+        self.sections.pack(fill="both", expand=True)
+        panes.add(left, weight=0)
+        right = ttk.Frame(panes)
+        self.text = text = tk.Text(right, wrap="word", padx=18, pady=12, relief="flat", font=("TkDefaultFont", 11),
+                                   background=colours["card"], foreground=colours["ink"], undo=False,
+                                   highlightthickness=0)
+        bar = ttk.Scrollbar(right, orient="vertical", command=text.yview)
+        text.configure(yscrollcommand=bar.set)
+        bar.pack(side="right", fill="y")
+        text.pack(side="left", fill="both", expand=True)
+        panes.add(right, weight=1)
+
+        ink, quiet, accent, garnet = colours["ink"], colours["muted"], colours["accent"], colours["garnet"]
+        text.tag_configure("h", font=("TkDefaultFont", 15, "bold"), foreground=accent, spacing1=16, spacing3=6)
+        text.tag_configure("h2", font=("TkDefaultFont", 12, "bold"), foreground=ink, spacing1=12, spacing3=2)
+        text.tag_configure("cmdhead", font=mono(13, "bold"), foreground=accent, spacing1=18, spacing3=2)
+        text.tag_configure("target", font=mono(12, "bold"), foreground=ink, lmargin1=18, spacing1=10)
+        text.tag_configure("note", foreground=quiet, spacing3=6)
+        text.tag_configure("bullet", lmargin1=18, lmargin2=34, spacing3=2)
+        text.tag_configure("cont", lmargin1=34, lmargin2=34, spacing3=2)
+        text.tag_configure("sub", lmargin1=42, lmargin2=58, foreground=quiet, spacing3=2)
+        text.tag_configure("cmd", font=mono(11), foreground=garnet, lmargin1=34, lmargin2=34, spacing1=1, spacing3=1)
+        text.tag_configure("fixed", font=mono(11), lmargin1=18, lmargin2=18, wrap="none")
+        text.tag_configure("pending", foreground=quiet, lmargin1=18, font=("TkDefaultFont", 11, "italic"))
+        text.tag_configure("error", foreground=garnet, lmargin1=18, lmargin2=18)
+        text.tag_configure("found", background="#ffe58a", foreground="#1f2328")
+        text.tag_configure("current", background="#ffb84d", foreground="#1f2328")
+
+        self.marks: List[str] = []  # the mark of each section listed, in the text
+        self.sections.bind("<<ListboxSelect>>", self._go_to)
+        self.query.trace_add("write", lambda *a: self.highlight())
+        self.entry.bind("<Return>", self.find_next)
+
+    def heading(self, title: str, tag: str = "h", listed: Optional[str] = None) -> None:
+        mark = f"section{len(self.marks)}"
+        self.text.mark_set(mark, "end-1c")
+        self.text.mark_gravity(mark, "left")
+        self.text.insert("end", title + "\n", tag)
+        self.marks.append(mark)
+        self.sections.insert("end", listed or title)
+
+    def write(self, words: str, *tags: str) -> None:
+        self.text.insert("end", words + "\n", tags)
+
+    def write_marked(self, block: str) -> None:
+        for line in block.strip("\n").splitlines():
+            if line.startswith("§ "):
+                self.heading(line[2:])
+            elif line.startswith("$ "):
+                self.write(line[2:], "cmd")
+            elif line.startswith("• "):
+                self.write(line, "bullet")
+            elif line.startswith("    - "):
+                self.write("– " + line[6:], "sub")
+            elif line.startswith("  ") and line.strip():
+                self.write(line.strip(), "cont")
+            else:
+                self.write(line)
+
+    def _go_to(self, event=None) -> None:
+        chosen = self.sections.curselection()
+        if chosen:
+            self.text.see("end")  # so the heading lands at the top, not just in view
+            self.text.see(self.marks[chosen[0]])
+
+    def highlight(self) -> int:
+        import tkinter as tk
+        text = self.text
+        text.tag_remove("found", "1.0", "end")
+        text.tag_remove("current", "1.0", "end")
+        words = self.query.get().strip()
+        if not words:
+            self.found.configure(text="")
+            return 0
+        count, start, length = 0, "1.0", tk.IntVar(master=text)
+        while True:
+            at = text.search(words, start, "end", nocase=True, count=length)
+            if not at or not length.get():
+                break
+            text.tag_add("found", at, f"{at}+{length.get()}c")
+            start = f"{at}+{length.get()}c"
+            count += 1
+        self.found.configure(text=f"{count} found" if count else "not found")
+        return count
+
+    def find_next(self, event=None) -> None:
+        if not self.highlight_kept():
+            return
+        text = self.text
+        current = text.tag_ranges("current")
+        after = current[1] if current else text.index("@0,0")
+        hit = text.tag_nextrange("found", after) or text.tag_nextrange("found", "1.0")
+        text.tag_remove("current", "1.0", "end")
+        text.tag_add("current", *hit)
+        text.see(hit[0])
+
+    def highlight_kept(self) -> bool:
+        """Whether a match is lit (the match under way is kept: Next goes on from it)."""
+        return bool(self.text.tag_ranges("found")) or bool(self.highlight())
+
+
 @once("manual", "The Manual")
 def open_manual(parent) -> "object":
     """The Manual window: what is fixed is shown at once, each command's options as they come."""
     import tkinter as tk
     from tkinter import ttk
 
+    from LocalExtraction.gui import design, layout, theme
+
+    from .process_flow import FlowView
+
     win = tk.Toplevel(parent)
-    win.title("MoukhlijMatExtract · Manual — every command and its options")
-    from LocalExtraction.gui import layout
-    layout.place(win, (1000, 720), (700, 460), parent=parent)
-    try:
-        win.transient(parent.winfo_toplevel())
-    except Exception:
-        pass
-    win.bind("<Escape>", lambda event: win.destroy())
+    win.title("MoukhlijMatExtract · Manual")
+    layout.place(win, (1320, 880), (900, 560), parent=parent)
+    theme.apply(win)
+    design.header(win, "Manual", "how to use the program, the flow of the project, every command", compact=True,
+                  flow=False)
+    footer = ttk.Frame(win, padding=(14, 8))
+    tabs = ttk.Notebook(win)
+    tabs.pack(fill="both", expand=True, padx=14, pady=(10, 0))
+    footer.pack(fill="x")
 
-    # Find, at the top
-    top = ttk.Frame(win, padding=(12, 10, 12, 4))
-    top.pack(fill="x")
-    ttk.Label(top, text="Find:").pack(side="left")
-    query = tk.StringVar()
-    entry = ttk.Entry(top, textvariable=query, width=34)
-    entry.pack(side="left", padx=(6, 6))
-    next_button = ttk.Button(top, text="Next")
-    next_button.pack(side="left")
-    found_label = ttk.Label(top, foreground="#8c8c8c")
-    found_label.pack(side="left", padx=10)
-    status = ttk.Label(top, foreground="#8c8c8c")
-    status.pack(side="right")
+    pages = {}
+    for key, title in (("guide", "How to use it"), ("flow", "Project flow"), ("commands", "Commands")):
+        pages[key] = ttk.Frame(tabs, padding=(4, 8, 4, 0) if key == "flow" else 0)
+        tabs.add(pages[key], text=f"  {title}  ")
 
-    # The sections on the left, the text on the right
-    panes = ttk.PanedWindow(win, orient="horizontal")
-    panes.pack(fill="both", expand=True, padx=12)
-    left = ttk.Frame(panes)
-    sections = tk.Listbox(left, activestyle="none", exportselection=False, borderwidth=0, highlightthickness=0,
-                          font=("TkDefaultFont", 12), width=26, background="#f2f5f8", foreground="#143a5c",
-                          selectbackground=_BLUE, selectforeground="white")
-    sections.pack(fill="both", expand=True)
-    panes.add(left, weight=0)
-    right = ttk.Frame(panes)
-    text = tk.Text(right, wrap="word", padx=18, pady=12, relief="flat", font=("TkDefaultFont", 11),
-                   background="white", foreground="#222222", undo=False)
-    bar = ttk.Scrollbar(right, orient="vertical", command=text.yview)
-    text.configure(yscrollcommand=bar.set)
-    bar.pack(side="right", fill="y")
-    text.pack(side="left", fill="both", expand=True)
-    panes.add(right, weight=1)
+    # ---- how to use it, and what it needs
+    guide = TextTab(pages["guide"])
+    guide.write_marked(GUIDE)
+    guide.text.configure(state="disabled")
 
-    text.tag_configure("h", font=("TkDefaultFont", 15, "bold"), foreground="#143a5c", spacing1=16, spacing3=6)
-    text.tag_configure("cmdhead", font=mono(13, "bold"), foreground="#143a5c", spacing1=18, spacing3=2)
-    text.tag_configure("note", foreground="#666666", spacing3=6)
-    text.tag_configure("bullet", lmargin1=18, lmargin2=34, spacing3=2)
-    text.tag_configure("cont", lmargin1=34, lmargin2=34, spacing3=2)
-    text.tag_configure("cmd", font=mono(11), foreground="#8a3b00", lmargin1=34, lmargin2=34,
-                       spacing1=1, spacing3=1)
-    text.tag_configure("fixed", font=mono(11), lmargin1=18, lmargin2=18, wrap="none")
-    text.tag_configure("pending", foreground="#8c8c8c", lmargin1=18, font=("TkDefaultFont", 11, "italic"))
-    text.tag_configure("error", foreground="#c62828", lmargin1=18, lmargin2=18)
-    text.tag_configure("found", background="#ffe58a")
-    text.tag_configure("current", background="#ffb84d")
+    # ---- the flow of the project, the commands of each step
+    flow = FlowView(pages["flow"])
 
-    titles: List[Tuple[str, str]] = []  # (title in the list, mark in the text)
-
-    def heading(title: str, tag: str = "h", listed: Optional[str] = None) -> None:
-        mark = f"section{len(titles)}"
-        text.mark_set(mark, "end-1c")
-        text.mark_gravity(mark, "left")
-        text.insert("end", title + "\n", tag)
-        titles.append((listed or title, mark))
-
-    def write_marked(block: str) -> None:
-        for line in block.strip("\n").splitlines():
-            if line.startswith("§ "):
-                heading(line[2:])
-            elif line.startswith("$ "):
-                text.insert("end", line[2:] + "\n", "cmd")
-            elif line.startswith("• "):
-                text.insert("end", line + "\n", "bullet")
-            elif line.startswith("  ") and line.strip():
-                text.insert("end", line.strip() + "\n", "cont")
-            else:
-                text.insert("end", line + "\n")
-
-    write_marked(START)
-    heading("Every command at a glance")
-    text.insert("end", "\n".join(overview()) + "\n", "fixed")
-    shortcuts = make_lines()
-    if shortcuts:
-        heading("make shortcuts")
-        text.insert("end", "From the project folder (where the Makefile is). Options go as NAME=value: "
-                           "make local INPUT=~/pdfs WORKERS=8\n", "note")
-        text.insert("end", "\n".join(shortcuts) + "\n", "fixed")
-    heading("All the options", listed="All the options:")
-    text.insert("end", "Every command with all its options — each one below is the command's own --help.\n", "note")
+    # ---- every command, its options, the make commands
+    tab = TextTab(pages["commands"])
+    text = tab.text
+    tab.write_marked(START)
+    tab.heading("Every command at a glance")
+    tab.write("\n".join(overview()), "fixed")
+    if make_lines():
+        from .make_commands import COMMANDS as MAKE, STAGES
+        tab.heading("make commands")
+        tab.write("From the project folder (where the Makefile is). Options go as NAME=value: "
+                  "make local INPUT=~/pdfs WORKERS=8", "note")
+        for key, title, about, *_ in STAGES:
+            tab.heading(title, "h2", listed=f"   {title}")
+            tab.write(about, "note")
+            for command in MAKE:
+                if command.stage == key:
+                    tab.write(f"make {command.target}", "target")
+                    tab.write(command.what, "cont")
+                    tab.write(f"Why: {command.why}", "cont")
+                    if command.options:
+                        tab.write(f"Options: {command.options}", "cont")
+                    if command.command != f"make {command.target}":
+                        tab.write(command.command, "cmd")
+    tab.heading("All the options", listed="All the options:")
+    tab.write("Every command with all its options — each one below is the command's own --help.", "note")
 
     futures = read_all()
     pending: Dict[Command, str] = {}
     for n, command in enumerate(COMMANDS):
-        heading(command.name, "cmdhead", listed=f"   {command.name}")
+        tab.heading(command.name, "cmdhead", listed=f"   {command.name}")
         also = f"{command.part} — {command.what}.   Same as: {command.python_form}"
         if command.make:
             also += f"   ·   make: {command.make}"
-        text.insert("end", also + "\n", "note")
+        tab.write(also, "note")
         tag = f"wait{n}"
-        text.insert("end", "Reading its options…\n", ("pending", tag))
+        tab.write("Reading its options…", "pending", tag)
         pending[command] = tag
     text.insert("end", "\n")
     text.configure(state="disabled")
-
-    for title, _mark in titles:
-        sections.insert("end", title)
-
-    def go_to(event=None) -> None:
-        chosen = sections.curselection()
-        if chosen:
-            text.see("end")  # so the heading lands at the top, not just in view
-            text.see(titles[chosen[0]][1])
-
-    sections.bind("<<ListboxSelect>>", go_to)
 
     def fill(command: Command, ok: bool, body: str) -> None:
         tag = pending.pop(command)
@@ -339,8 +516,8 @@ def open_manual(parent) -> "object":
             text.insert(start, f"Its options could not be read here. {body}\n"
                                f"In a terminal: {command.name} --help\n", "error")
         text.configure(state="disabled")
-        if query.get().strip():
-            highlight()
+        if tab.query.get().strip():
+            tab.highlight()
 
     def poll() -> None:
         if not win.winfo_exists():
@@ -354,70 +531,44 @@ def open_manual(parent) -> "object":
                     ok, body = False, str(error)
                 fill(command, ok, body)
         left_over = len(pending)
-        status.configure(text=f"Reading the options of {left_over} command{'s' if left_over != 1 else ''}…"
-                         if left_over else f"{len(COMMANDS)} commands")
+        tab.status.configure(text=f"Reading the options of {left_over} command{'s' if left_over != 1 else ''}…"
+                             if left_over else f"{len(COMMANDS)} commands")
         if left_over:
             win.after(100, poll)
 
-    # Find: every match lit, Next (or Enter) goes from one to the next
-    def highlight(event=None) -> int:
-        text.tag_remove("found", "1.0", "end")
-        text.tag_remove("current", "1.0", "end")
-        words = query.get().strip()
-        if not words:
-            found_label.configure(text="")
-            return 0
-        count, start, length = 0, "1.0", tk.IntVar()
-        while True:
-            at = text.search(words, start, "end", nocase=True, count=length)
-            if not at or not length.get():
-                break
-            text.tag_add("found", at, f"{at}+{length.get()}c")
-            start = f"{at}+{length.get()}c"
-            count += 1
-        found_label.configure(text=f"{count} found" if count else "not found")
-        return count
+    def find(event=None) -> str:
+        shown = {str(pages["guide"]): guide, str(pages["commands"]): tab}.get(str(tabs.select()))
+        if shown is None:  # the flow has no text to look in: the commands do
+            tabs.select(pages["commands"])
+            shown = tab
+        shown.entry.focus_set()
+        return "break"
 
-    def find_next(event=None) -> None:
-        if not highlight():
-            return
-        current = text.tag_ranges("current")
-        after = current[1] if current else text.index("@0,0")
-        hit = text.tag_nextrange("found", after) or text.tag_nextrange("found", "1.0")
-        text.tag_remove("current", "1.0", "end")
-        text.tag_add("current", *hit)
-        text.see(hit[0])
-
-    query.trace_add("write", lambda *a: highlight())
-    entry.bind("<Return>", find_next)
-    next_button.configure(command=find_next)
-    win.bind("<Command-f>" if sys.platform == "darwin" else "<Control-f>", lambda e: (entry.focus_set(), "break"))
-
-    footer = ttk.Frame(win, padding=(12, 8))
-    footer.pack(fill="x")
+    win.bind("<Command-f>" if sys.platform == "darwin" else "<Control-f>", find)
+    win.bind("<Escape>", lambda event: design.go_back(win))
 
     def copy_all() -> None:
+        shown = guide if str(tabs.select()) == str(pages["guide"]) else tab
         win.clipboard_clear()
-        win.clipboard_append(text.get("1.0", "end-1c"))
-        status.configure(text="The whole manual is copied.")
+        win.clipboard_append(shown.text.get("1.0", "end-1c"))
+        shown.status.configure(text="The whole text is copied.")
 
-    from LocalExtraction.gui.design import back_button
-    back_button(footer, win).pack(side="right")
-    ttk.Button(footer, text="Copy all", command=copy_all).pack(side="right", padx=(0, 6))
-    ttk.Label(footer, foreground="#8c8c8c",
-              text="Any command followed by --help prints the same in a terminal.").pack(side="left")
+    copy_button = ttk.Button(footer, text="Copy the text", command=copy_all)
+    copy_button.pack(side="right")
+    tabs.bind("<<NotebookTabChanged>>", lambda event: copy_button.configure(
+        state="disabled" if str(tabs.select()) == str(pages["flow"]) else "normal"))
+    ttk.Label(footer, style="Muted.TLabel",
+              text="Any command followed by --help prints its options in a terminal.").pack(side="left")
+    design.website_line(win)
 
-    from LocalExtraction.gui.design import website_line
-    website_line(win)
-    win.manual_text = text  # hooks for the tests
-    win.manual_pending = pending
+    win.tabs, win.guide_text, win.flow, win.manual_text = tabs, guide.text, flow, text  # hooks for the tests
+    win.manual_pending, win.find_entry = pending, tab.entry
     poll()
-    entry.focus_set()
     return win
 
 
 def add_manual_button(parent, root):
-    """The blue “Manual” button beside Requirements. `widget.open()` opens the manual (the tests use it)."""
+    """The blue “Manual” button of the main window. `widget.open()` opens the manual (the tests use it)."""
     import tkinter as tk
 
     button = tk.Label(parent, text="☰ Manual", cursor="hand2", font=("TkDefaultFont", 11, "bold"), fg="white",

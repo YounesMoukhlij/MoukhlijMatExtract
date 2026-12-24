@@ -1,5 +1,5 @@
 # mme_gui/tests/test_manual.py
-"""The hub's Manual: every command is listed with its python -m form and make shortcut, the options come
+"""The hub's Manual: how to use the program, the flow of the project, and every command. Each command is listed with its python -m form and make shortcut, the options come
 from each command's own --help, the make shortcuts from the Makefile, and asking a command for its
 --help creates no folder. The window tests need a screen; without one they are skipped."""
 
@@ -72,6 +72,17 @@ class ContentTests(unittest.TestCase):
         self.assertIn("code", text)
 
 
+class GuideTests(unittest.TestCase):
+    def test_the_guide_names_what_the_program_needs(self):
+        for needed in ("Tesseract", "spacy download en_core_web_sm", "API keys",
+                       "Local extraction", "Web scraping", "Ranking", "Classification"):
+            self.assertIn(needed, manual.GUIDE, needed)
+        # … and the features a newcomer would not find alone.
+        for needed in ("Search settings", "Pause", "main results folder", "results card", "Delete outputs",
+                       "skipped"):
+            self.assertIn(needed, manual.GUIDE, needed)
+
+
 class HelpMakesNoFolderTests(unittest.TestCase):
     """--help only prints: the main results folder is not made by asking a command for its options."""
 
@@ -121,18 +132,38 @@ class WindowTests(unittest.TestCase):
             self.root.update()
             time.sleep(0.01)
 
-    def test_the_hub_has_a_manual_button_beside_requirements(self):
+    def test_the_main_window_has_one_button_for_all_the_help(self):
         from mme_gui import hub
-        with mock.patch.object(hub, "_MARKER", Path(tempfile.mkdtemp()) / "seen"), \
-             mock.patch.object(manual, "help_text", lambda command: (True, f"usage: {command.name}")):
-            requirements = hub.build(self.root)
+        with mock.patch.object(manual, "help_text", lambda command: (True, f"usage: {command.name}")):
+            hub.build(self.root)
             self.root.update()
             button = self.root._mme_manual
             self.assertIn("Manual", button.cget("text"))
-            self.assertEqual(button.master, requirements.master)
+            beside = [str(w.cget("text")) for w in button.master.winfo_children() if "text" in w.keys()]
+            for gone in ("Requirements", "Make commands", "API keys"):
+                self.assertFalse(any(gone in words for words in beside), gone)
             window = button.open()
+            window.attributes("-alpha", 0.0)
             self._wait(window)
             window.destroy()
+
+    def test_its_three_tabs_hold_the_guide_the_flow_and_the_commands(self):
+        from mme_gui.make_commands import COMMANDS as MAKE
+        with mock.patch.object(manual, "help_text", lambda command: (True, "usage: x")):
+            window = manual.open_manual(self.root)
+            window.attributes("-alpha", 0.0)
+            self._wait(window)
+        self.assertEqual([window.tabs.tab(t, "text").strip() for t in window.tabs.tabs()],
+                         ["How to use it", "Project flow", "Commands"])
+        guide = window.guide_text.get("1.0", "end")
+        self.assertIn("Tesseract", guide)
+        self.assertIn("spacy download", guide)
+        window.flow.show("local")
+        self.assertEqual(window.flow.chosen, "local")
+        listed = window.manual_text.get("1.0", "end")
+        for command in MAKE:
+            self.assertIn(f"make {command.target}\n", listed)
+        window.destroy()
 
     def test_the_window_fills_each_command_as_its_options_come(self):
         import threading
@@ -156,15 +187,14 @@ class WindowTests(unittest.TestCase):
         self.assertNotIn("Reading its options", shown)
         self.assertIn("usage: mme-web gui [--an-option]", shown)
         self.assertIn("In a terminal: mme-rank --help", shown)  # a failure says what to type instead
-        self.assertIn("make shortcuts", shown)
+        self.assertIn("make commands", shown)
         window.destroy()
 
     def test_find_lights_every_match(self):
         with mock.patch.object(manual, "help_text", lambda command: (True, "usage: --findme")):
             window = manual.open_manual(self.root)
             self._wait(window)
-        entry = next(w for w in window.winfo_children()[0].winfo_children() if w.winfo_class() == "TEntry")
-        entry.insert(0, "--FINDME")
+        window.find_entry.insert(0, "--FINDME")
         self.root.update()
         self.assertEqual(len(window.manual_text.tag_ranges("found")) // 2, len(manual.COMMANDS))
         window.destroy()
