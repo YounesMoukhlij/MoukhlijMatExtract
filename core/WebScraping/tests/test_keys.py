@@ -183,6 +183,55 @@ class StartTests(unittest.TestCase):
             window.app.close()
             self.pump(0.4)
 
+    def test_the_message_is_not_shown_again_once_asked_and_a_box_of_the_options_brings_it_back(self):
+        from pathlib import Path
+        from WebScraping.averageScrap.gui import dialogs
+        with open(self.env, "w", encoding="utf-8") as f:
+            f.write("MME_EMAIL=saved@uni.edu\n")
+        off = Path(tempfile.mkdtemp()) / "made when needed" / "tip_off"
+        patcher = mock.patch.object(dialogs, "TIP_OFF", off)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+        def opened():
+            window, question = self.open_window()
+            self.pump(0.2)
+            question._continue()
+            self.pump(0.4)
+            for tip in self.tips(window):
+                tip.attributes("-alpha", 0.0)
+            return window, self.tips(window)
+
+        def closed(window):
+            window.app.close()
+            self.pump(0.4)
+
+        window, (tip,) = opened()
+        self.assertFalse(tip.never.get())  # not ticked by itself
+        tip.destroy()
+        self.assertTrue(dialogs.tip_wanted())  # closed only: shown the next time
+        closed(window)
+        window, (tip,) = opened()
+        tip.never_box.invoke()
+        tip.tk.call(tip.protocol("WM_DELETE_WINDOW") or ("destroy", str(tip)))  # by its cross: the box counts too
+        self.pump(0.2)
+        self.assertFalse(dialogs.tip_wanted())
+        self.assertFalse(window.app.panel.show_tip.get())  # the box of the Options says the same
+        closed(window)
+        window, tips = opened()
+        self.assertEqual(tips, [])
+        self.assertIsNone(window.grab_current())  # the window is ready at once
+        window.app.panel.show_tip.set(True)
+        closed(window)
+        window, tips = opened()
+        self.assertEqual(len(tips), 1)
+        tips[0].never_box.invoke()
+        tips[0].open_button.invoke()  # both: the options open, the message is not shown again
+        self.pump(0.3)
+        self.assertTrue(window.app.panel.options.winfo_manager())
+        self.assertFalse(dialogs.tip_wanted())
+        closed(window)
+
     def test_the_keys_opened_from_the_question_answer_the_mouse_and_save(self):
         """The question holds the mouse (the window behind it waits). "API keys…" opened from it must take
         the mouse while it is open — else its Save button, its boxes and its scrolling do not answer — and
