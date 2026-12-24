@@ -8,8 +8,11 @@ configs/sse.yaml (the one WebScraping searches with), unless others are given
 on the command line. The job's years, max_per_query, sources and
 contact_email are used too.
 
-Sources: OpenAlex, Crossref, Semantic Scholar and arXiv — open indexes, asked through the
-interfaces they offer to programs. Every run adds its new DOIs to the
+Sources: OpenAlex, Crossref, Semantic Scholar and arXiv, searched here, and every other source the job's
+search.sources lists (Europe PMC, OpenAIRE, CORE, DataCite, OSTI.GOV, HAL, CiNii Research, …), searched with
+the program's own clients (WebScraping/averageScrap/sources/); one that needs a key you have not set is
+skipped, with a line saying so. All are asked through the interfaces they offer to programs, the sources
+of a keyword at the same time. Every run adds its new DOIs to the
 list already saved (one row per DOI), and the list is saved after each keyword.
 
 How many: --count N adds N new DOIs (1 or more) and stops. Without it there is no
@@ -41,7 +44,10 @@ import re
 import signal
 import sys
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
@@ -61,7 +67,8 @@ HERE = Path(__file__).resolve().parent            # WebScraping/Fetch_DOIs (wher
 # next to the rest of the project's data (and where the scraper looks).
 OUTPUT = PROJECT_HOME / "WebScraping" / "Fetch_DOIs" / "dois.csv"
 JOB_FILE = PROJECT_HOME / "configs" / "sse.yaml"
-# The API keys stay with the installed package (shared across the folders you work in).
+# The API keys: ~/MoukhlijMatExtract/.env, the file of the API keys window and of every other part, read first; the
+# file an earlier version kept beside the package only adds what that one lacks (an old key there must not win).
 ENV_FILE = HERE.parent / "averageScrap" / ".env"
 
 PER_SOURCE = 100       # results asked from each source per keyword, if the job does not say
@@ -69,6 +76,7 @@ EXTRA_PER_SOURCE = 50  # results asked per source for a keyword made of topic + 
 EXTRA_MIN_SHARE = 5    # new DOIs one such keyword may add at least (fewer keywords, faster runs)
 LOOKUP_EVERY = 50      # extra keywords between two look-ups of the details the sources left out
 CROSSREF_LOOKUPS = 200  # DOIs asked of Crossref, one by one, in one look-up of the missing details
+REFUSED_REST = 600     # seconds a source sits out after refusing or not answering (its own retries spent)
 SEARCH_KEPT_DAYS = 30  # a keyword a source answered in full is not asked again for this many days (--refresh: now)
 
 # The words extra keywords are made of when the job file lists none (screen.topic_words / property_words).
@@ -137,6 +145,8 @@ def load_job(path):
     }
 
 
+from WebScraping.averageScrap.job import load_env as _load_main_env  # noqa: E402
+_load_main_env()
 load_env(ENV_FILE)
 EMAIL = ""
 
@@ -164,13 +174,74 @@ def _retry_wait(attempt, response=None):
     return min(MAX_WAIT, given or 2.0 * 2 ** attempt)
 
 
+class SourceResting(requests.HTTPError):
+    """A source said its limit is used up until a time further off than MAX_WAIT (OpenAlex's daily budget): it is not
+    asked again before then. An HTTP 429, so the watcher asks the search again later (refused_now)."""
+
+
+_RESTING = {}  # host -> time.time() until which it is not asked (its limit is used up)
+_RESTING_LOCK = threading.Lock()
+
+
+def _seconds(text):
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        return None
+
+
+def _limit_reset(response):
+    """Seconds until a refusing host takes requests again, as its headers say; 0 when they do not say.
+    Retry-After (seconds, or a date) wins. Otherwise X-RateLimit-Reset counts only when a X-RateLimit-Remaining*
+    header says nothing is left: OpenAlex sends the reset of its daily budget with every answer, a refusal for
+    asking too fast included, and that one must not rest the source for hours."""
+    headers = response.headers
+    given = headers.get("Retry-After")
+    if given:
+        seconds = _seconds(given)
+        if seconds is None:
+            try:
+                seconds = parsedate_to_datetime(given).timestamp() - time.time()
+            except (TypeError, ValueError, IndexError):
+                seconds = 0.0
+        return max(0.0, seconds)
+    used_up = any((_seconds(value) is not None and _seconds(value) <= 0)
+                  for name, value in headers.items() if name.lower().startswith("x-ratelimit-remaining"))
+    reset = _seconds(headers.get("X-RateLimit-Reset"))
+    if not used_up or not reset:
+        return 0.0
+    return max(0.0, reset - time.time()) if reset > 1e9 else reset  # a moment (epoch seconds) or seconds from now
+
+
+def _until(seconds):
+    hours, minutes = divmod(round(seconds / 60), 60)
+    return f"{hours} h {minutes:02d} min" if hours else f"{minutes} min"
+
+
+def _resting(host):
+    """The SourceResting to raise for `host` while it rests, else None."""
+    with _RESTING_LOCK:
+        left = _RESTING.get(host, 0.0) - time.time()
+        if left <= 0:
+            _RESTING.pop(host, None)
+            return None
+    response = requests.Response()
+    response.status_code = 429
+    return SourceResting(f"429 {host}: its limit is used up, not asked again for {_until(left)}", response=response)
+
+
 def get(url, params=None, headers=None):
     """GET, asked again up to RETRIES times on a rate limit, a busy server or a dropped connection.
     The waits are made here, not inside requests, so that Pause holds them and Stop (or Ctrl-C) ends them. A host
     whose limit counts every request of the user (Semantic Scholar: 1 a second across all its endpoints) is asked in
-    its turn among all the requests of the program, a retry too, whatever else is running (ratelimit.py)."""
+    its turn among all the requests of the program, a retry too, whatever else is running (ratelimit.py).
+    A host that says its limit is used up for longer than MAX_WAIT (OpenAlex's daily budget) rests until then: every
+    request to it fails at once (SourceResting), instead of waiting out five retries per keyword."""
     host = urlsplit(url).netloc.lower()
     for attempt in range(RETRIES + 1):
+        resting = _resting(host)
+        if resting is not None:
+            raise resting
         ratelimit.wait_turn(host, runcontrol.sleep)
         try:
             response = SESSION.get(url, params=params, headers=headers, timeout=30)
@@ -179,6 +250,13 @@ def get(url, params=None, headers=None):
                 raise
             runcontrol.sleep(_retry_wait(attempt))
             continue
+        if response.status_code == 429:
+            reset = _limit_reset(response)
+            if reset > MAX_WAIT:
+                response.close()
+                with _RESTING_LOCK:
+                    _RESTING[host] = max(_RESTING.get(host, 0.0), time.time() + reset)
+                raise _resting(host)
         if response.status_code in RETRY_STATUS and attempt < RETRIES:
             wait = _retry_wait(attempt, response)
             response.close()
@@ -348,6 +426,52 @@ SOURCES = [
     ("Semantic Scholar", "semanticscholar", from_semantic_scholar),
     ("arXiv", "arxiv", from_arxiv),
 ]
+
+
+NATIVE = {key for _, key, _ in SOURCES}  # the sources this file searches itself
+
+
+def program_source(name, client, contact=""):
+    """(label, search) for a search source of the program (WebScraping/averageScrap/sources/) this file has no
+    search of its own for: its candidates with a DOI, as records. None for a name the program does not know."""
+    from WebScraping.averageScrap import sources as program
+    from WebScraping.averageScrap.job import LABELS
+    if name not in program.CLASSES:
+        return None
+    source = program.make(name, client, contact)
+    label = LABELS.get(name, name)
+
+    def search(keyword, limit, years):
+        return [record(c.doi, c.title, c.year, c.authors, c.journal, f"given by {label}")
+                for c in source.search(keyword, years, limit) if c.doi]
+    search.available = source.available
+    return label, search
+
+
+def job_sources(wanted, client=None, contact=""):
+    """The searches of a run, in the job's order of search.sources: this file's own four (all four when the job
+    lists none of them), then the program's other sources it lists. Returns (searches, skipped), skipped being the
+    labels of the sources left out for want of a key."""
+    wanted = list(wanted or [])
+    searches = [(name, search) for name, key, search in SOURCES if not wanted or key in wanted]
+    if not searches:  # the job searches none of these four: ask them all
+        searches = [(name, search) for name, _, search in SOURCES]
+    skipped = []
+    others = [name for name in wanted if name not in NATIVE]
+    if others:
+        if client is None:
+            from WebScraping.averageScrap.http import PoliteClient
+            client = PoliteClient(contact)
+        for name in others:
+            made = program_source(name, client, contact)
+            if made is None:
+                continue
+            label, search = made
+            if search.available():
+                searches.append((label, search))
+            else:
+                skipped.append(label)
+    return searches, skipped
 
 
 # ---------------- stopping ----------------
@@ -660,9 +784,32 @@ def collect(rows, keywords, sources, limit, years, count=None, extra=(), after_k
     until none is left or the search is stopped. `after_keyword(phase, number, total)` is called
     after each keyword (the caller saves there); `used` counts the base and extra keywords used.
     `searched` (optional) remembers which source answered which keyword in full: one already answered
-    is skipped (unless `refresh`), and each one answered in full now is added to it."""
+    is skipped (unless `refresh`), and each one answered in full now is added to it.
+
+    The sources of a keyword are asked at the same time (each is another server, with its own pace), so a keyword
+    takes as long as its slowest source, not the sum of them; their answers are then added in the order of
+    `sources`, as before. The threads work for the step that runs the search: Pause holds them, Stop ends them.
+    A source that refused or did not answer (its retries spent) sits out REFUSED_REST seconds: the keywords of
+    that time are left to the watcher for it, so that one source down does not hold up every keyword."""
     used = used if used is not None else {}
+    control = runcontrol.current()
+    own_control = None
+    if not isinstance(control, runcontrol.RunControl):  # a run from the terminal: Ctrl-C must end the threads too
+        own_control = control = runcontrol.RunControl()
+    pool = ThreadPoolExecutor(max_workers=max(1, len(sources)), thread_name_prefix="get_dois")
+    try:
+        return _collect(pool, control, rows, keywords, sources, limit, years, count, extra, after_keyword, used,
+                        searched, refresh)
+    finally:
+        if own_control is not None:
+            own_control.set()  # threads still asking (the search was stopped) stop waiting and asking
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+def _collect(pool, control, rows, keywords, sources, limit, years, count, extra, after_keyword, used, searched,
+             refresh):
     added = 0
+    resting = {}  # source -> time.monotonic() until which it sits out
     for phase, words, depth in (("base", list(keywords), limit),
                                 ("extra", list(extra), min(limit, EXTRA_PER_SOURCE))):
         if not words or (count is not None and added >= count):
@@ -681,23 +828,34 @@ def collect(rows, keywords, sources, limit, years, count=None, extra=(), after_k
             so_far = f"{added} of {count}" if count is not None else str(added)
             print(f"\n=== [{'' if phase == 'base' else 'extra '}{number}/{len(words)}] {keyword}"
                   f"   (new DOIs so far: {so_far})")
+            asked = depth
+            asking = []  # (name, search, key, answer to come), in the order of `sources`
             for name, search in list(sources):
-                asked = depth
                 key = search_key(name, keyword, years)
                 when = None if refresh else already_searched(searched, key, asked)
                 if when:
                     print(f"  {name}: already fetched on {when} — skipped")
                     used["skipped"] = used.get("skipped", 0) + 1
                     continue
-                complete = True
                 used["asked"] = used.get("asked", 0) + 1
                 used.setdefault("keywords", set()).add(keyword)
+                left = resting.get(name, 0.0) - time.monotonic()
+                if left > 0:
+                    used.setdefault("refused", []).append((name, search, keyword, asked))
+                    print(f"  {name}: sitting out after a refusal ({_until(left)} more) — the watcher asks again later")
+                    continue
+                asking.append((name, search, key,
+                               pool.submit(runcontrol.task(control, search, keyword, asked, years))))
+            for name, search, key, answer in asking:
+                complete = True
                 try:
-                    found = search(keyword, asked, years)
+                    found = answer.result()
                 except Exception as exc:  # one failing source must not stop the others
                     if refused_now(exc):
                         used.setdefault("refused", []).append((name, search, keyword, asked))
-                        print(f"  {name}: refused ({exc.__class__.__name__}: {exc}) — the watcher asks again later")
+                        resting[name] = time.monotonic() + REFUSED_REST
+                        print(f"  {name}: refused ({exc.__class__.__name__}: {exc}) — the watcher asks again later; "
+                              f"it sits out {_until(REFUSED_REST)}")
                     else:
                         print(f"  {name}: failed ({exc.__class__.__name__}: {exc})")
                     continue
@@ -713,9 +871,8 @@ def collect(rows, keywords, sources, limit, years, count=None, extra=(), after_k
                 if searched is not None and complete and new == len(fresh):  # every DOI it gave is in
                     searched[key] = {"depth": asked, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
                 if room is not None:
-                    room -= new
-                    if room <= 0:
-                        break  # this keyword's share is in: the next keyword gets the rest
+                    # this keyword's share is in: the sources still to add only mark the DOIs already in the list
+                    room = max(0, room - new)
             used[phase] = used.get(phase, 0) + 1
             if after_keyword is not None:
                 after_keyword(phase, number, len(words))
@@ -727,6 +884,9 @@ def refused_now(exc):
     server, a connection that broke or timed out."""
     if isinstance(exc, requests.HTTPError) and exc.response is not None:
         code = exc.response.status_code
+        return code in (408, 425, 429) or code >= 500
+    code = getattr(exc, "status", None)  # the program's own clients (averageScrap/http.py HttpError)
+    if isinstance(code, int):
         return code in (408, 425, 429) or code >= 500
     return isinstance(exc, (requests.ConnectionError, requests.Timeout))
 
@@ -833,6 +993,9 @@ def main(argv=None):
     job = load_job(args.job)
     args.out = list_of(job, args.out)
     set_contact(os.environ.get("MME_EMAIL") or job.get("email", ""))
+    if not isinstance(runcontrol.current(), runcontrol.RunControl):  # run as a command (the window checked at its start)
+        from WebScraping.averageScrap.keycheck import print_at_start
+        print_at_start()
 
     keywords = args.keywords or job.get("queries")
     if not keywords:
@@ -853,10 +1016,9 @@ def main(argv=None):
         topics = job.get("topic_words") or FALLBACK_TOPICS
         extra = extra_keywords(keywords, topics, properties, anchor=main_topic(keywords, topics))
 
-    wanted = job.get("sources")
-    sources = [(name, search) for name, key, search in SOURCES if not wanted or key in wanted]
-    if not sources:  # the job searches none of these four: ask them all
-        sources = [(name, search) for name, _, search in SOURCES]
+    sources, skipped = job_sources(job.get("sources"), contact=EMAIL)
+    if skipped:
+        print(f"Left out for want of their key (see the API keys window): {', '.join(skipped)}.")
 
     origin = "the command line" if args.keywords else args.job
     more = (f" (+ {len(extra)} more made of topic and property words, "

@@ -167,7 +167,7 @@ search:
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
             scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
-            dimensions]
+            dimensions, osti, hal, cinii]
 
   max_per_query: 200
   include_preprints: true

@@ -35,6 +35,11 @@ python -m WebScraping --check            # test the setup (network, keys, folder
 python -m WebScraping gui                # the same steps in a window
 ```
 
+At each start (`mme-web`, `mme-dois`, the main window) the API keys that are set are checked — one small request
+each, about two seconds: a key its service refuses (expired, revoked, mistyped, a subscription ended) is said, with
+where a new one is had. In the main window, a red badge on the **API keys** button counts the refused keys; a click
+checks again and lists every key. `MME_SKIP_KEY_CHECK=1` turns the automatic check off.
+
 One command runs every stage: it searches, keeps the papers whose title and abstract score
 (`screen.min_score`), downloads them and extracts them into `WebScraping/web_output/`. To look at
 the list before anything is downloaded, set `review: true` in the job file: the command then stops
@@ -135,8 +140,11 @@ The window has one button for each: **1 · Fetch DOIs**, then **2 · Search**. B
 keywords saved in the job file (`search.queries`), and both end in the same review, download and
 extraction.
 
-- **1 · Fetch DOIs** (or `mme-dois`) asks OpenAlex, Crossref, Semantic Scholar and arXiv the
-  keywords, then more made of the topic and property words, and saves only the DOIs, in
+- **1 · Fetch DOIs** (or `mme-dois`) asks every search source of the job (`search.sources`: OpenAlex,
+  Crossref, Semantic Scholar, arXiv, Europe PMC, OSTI.GOV, HAL, CiNii Research, …; one whose key is not set is
+  left out, with a line saying so) the keywords — the sources of a keyword at the same time; a source that
+  refuses sits out ten minutes and the watcher asks it again — then more keywords made of the topic and
+  property words, and saves only the DOIs, in
   `search.doi_list` (`WebScraping/Fetch_DOIs/dois.csv`) — a wide net (tens of thousands of DOIs, many
   off topic). The window shows how many are saved, and when they were fetched.
 - **2 · Search** fetches no DOI itself: it searches with what is saved — the keywords, asked of each of
@@ -284,6 +292,9 @@ source that needs a key is skipped — with a line saying so — until the key i
 | `osf` | The preprint servers OSF hosts — ECSarXiv (the Electrochemical Society's), engrXiv, EarthArXiv, … — through SHARE | — |
 | `lareferencia` | The open repositories of Latin America and Spain: articles and theses, many in Spanish or Portuguese | — |
 | `thesesfr` | Every doctoral thesis defended in France, with its abstract, and its full text (in HAL) when public | — |
+| `osti` | OSTI.GOV, the US Department of Energy's index: articles (many as the public accepted manuscript), national-laboratory reports, theses | — |
+| `hal` | HAL, the French national open archive: articles, theses and reports, most with the authors' full text | — |
+| `cinii` | CiNii Research (NII, Japan): Japanese journals and the papers of Japanese researchers | `CINII_APPID` (optional, free): https://support.nii.ac.jp/en/cinii/api/api_outline → API User Registration |
 | `lens` | The Lens: 250 million works merged from Crossref, PubMed, OpenAlex and others | `LENS_API_TOKEN`: through your institution's subscription, or a non-commercial trial — https://www.lens.org/lens/user/subscriptions → API & Data |
 | `base` | BASE (Bielefeld): 400 million documents from 11,000 repositories | `BASE_ACCESS=yes`, once BASE has registered your network's IP address (free for non-commercial research): https://www.base-search.net/about/en/contact.php |
 | `dimensions` | Dimensions: 140 million publications with their abstracts | `DIMENSIONS_API_KEY`: free for non-commercial scientometric research, on application — https://www.dimensions.ai/scientometric-research/ |

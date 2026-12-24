@@ -21,12 +21,37 @@ published.
 
 - **“After 1 · Fetch DOIs, search the articles”**, a box of the Web scraping window: the fetch goes on by itself into
   2 · Search. Ticked or unticked during the fetch, it holds; a fetch stopped or failed goes no further.
+- **Fetch DOIs asks every search source of the job**, not only OpenAlex, Crossref, Semantic Scholar and arXiv:
+  Europe PMC, OpenAIRE, DOAJ, J-STAGE, Scopus, NASA ADS, Zenodo, DataCite and the others of `search.sources`, through
+  the clients 2 · Search uses. A source whose key is not set is left out, with a line saying so. One keyword of the
+  test run gave 887 new DOIs instead of 242.
+- **Three new search sources:** `osti` (OSTI.GOV, the US Department of Energy's index: articles, many as the public
+  accepted manuscript, and national-laboratory reports), `hal` (HAL, the French national open archive) and `cinii`
+  (CiNii Research, Japan; an optional free application ID, `CINII_APPID`). New jobs search them; an existing job file
+  uses them once they are added to its `search.sources`.
+- **The API keys are checked each time the program starts** (the main window, `mme-web`, `mme-dois`): one small request
+  per key that is set, all at once, about two seconds. A key its service refuses — expired, revoked, mistyped, or a
+  subscription that ended — is said with where a new one is had. In the main window, a new
+  **API keys** button carries a red badge with the number of keys refused; clicked, it checks again and lists every key.
+  A key saved from any window is checked again by itself.
+  A service that does not answer is "not checked", never a bad key. Elsevier's key is checked with its institutional
+  token when one is set, as the program uses it. `MME_SKIP_KEY_CHECK=1` turns the check off.
+- **More queries for the garnet and NASICON jobs:** machine learning and prediction (75 and 62 queries), written by
+  `scripts/families/make_family_jobs.py`.
 
 ### Changed
 
 - **Work already done is not repeated.** Fetch DOIs no longer looks up, at every run, the details of the DOIs that
   OpenAlex and Crossref had already answered for (a look-up that got no answer is still tried again); the search no
   longer asks for the abstracts of papers already downloaded.
+- **Fetch DOIs asks its sources at the same time.** OpenAlex, Crossref, Semantic Scholar and arXiv are asked together
+  for each keyword, so a keyword takes as long as its slowest source instead of the four added up (two keywords: 15 s
+  instead of 24 s). Pause and Stop reach every source; the answers are added in the same order as before.
+- **A source whose limit is used up rests until it resets.** When a source says it takes no more requests for longer
+  than a minute (OpenAlex's daily budget), Fetch DOIs stops asking it until then, instead of waiting through five
+  retries — almost four minutes — at every keyword. Its searches are left to the watcher and to the next run.
+- **A source that refuses or does not answer sits out ten minutes.** Once its own retries are spent, Fetch DOIs leaves
+  its searches of the next ten minutes to the watcher, so that one source down does not hold up every keyword.
 - **“Created by” is no longer at the bottom of every window**: the author is named in About.
 - **The program wears its own logo.** The drawings of `brand/` are the icon of the windows and of the Mac app, the
   mark at the top of every window, and the logo of the README.
@@ -35,6 +60,9 @@ published.
 
 ### Fixed
 
+- **`mme-dois` uses the keys of the API keys window.** Run as a command, Fetch DOIs read only the `.env` file an
+  earlier version kept beside the package, so a key replaced in the window (CORE's, in the case found) was still sent
+  in its old, refused form. It now reads `~/MoukhlijMatExtract/.env` first, like every other part.
 - **PDFs that are copies of a paper of the database are no longer counted as left to extract.** The count went by the
   file's name only, so a paper saved twice under two names was announced as “to extract” before every run, though the
   run read none of them again. A copy counts once, until a run has recognised it.

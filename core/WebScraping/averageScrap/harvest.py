@@ -45,7 +45,7 @@ MAX_ATTEMPTS = 3  # a paper that fails this many times is given up on (status "c
 
 
 # The steps of the search, in order: (key, what it does).
-SEARCH_STEPS = (("dois", "Fetch DOIs: the keywords asked of OpenAlex, Crossref, Semantic Scholar and arXiv for DOIs"),
+SEARCH_STEPS = (("dois", "Fetch DOIs: the keywords asked of every search source for DOIs"),
                 ("keywords", "Keyword search: the keywords asked of every search source"),
                 ("check", "Check the new papers — the DOI list's among them: OpenAlex record, abstract"),
                 ("snowball", "Citation snowballing: the references of the papers kept, and the papers citing them"),
@@ -352,7 +352,7 @@ class Harvest:
 
     def collect_dois(self, job_path: str = "") -> int:
         """Fetch DOIs, the first step of the search (search.collect_dois): the job's keywords asked of
-        OpenAlex, Crossref, Semantic Scholar and arXiv; the DOIs they give go to the DOI list
+        every search source of the job (search.sources); the DOIs they give go to the DOI list
         (search.doi_list), which the search then takes in. Returns how many DOIs were new to the list."""
         import contextlib
         from WebScraping.Fetch_DOIs import get_dois

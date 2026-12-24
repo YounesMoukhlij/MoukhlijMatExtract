@@ -6,7 +6,7 @@
 # Kind: crystal-structure type.
 #   Prototype: garnet A3B2(XO4)3; Li7La3Zr2O12: cubic Ia-3d, tetragonal I41/acd.
 #
-# 256 queries, 55 topic words. Written by scripts/families/make_family_jobs.py; edit this copy freely
+# 331 queries, 55 topic words. Written by scripts/families/make_family_jobs.py; edit this copy freely
 # (“Search settings…” in the Web scraping window), or the script to change every family at once.
 #
 # Run (each job keeps its own DOI list, PDF folder and database):
@@ -291,6 +291,85 @@ search:
     - "LLZO machine learning interatomic potential molecular dynamics"
     - "garnet electrolyte composition property prediction"
 
+    # MACHINE LEARNING, AI AND PREDICTION: garnet
+    - "garnet solid electrolyte machine learning"
+    - "garnet solid electrolyte machine learning prediction ionic conductivity"
+    - "garnet electrolyte artificial intelligence"
+    - "garnet electrolyte AI discovery"
+    - "garnet electrolyte deep learning"
+    - "garnet electrolyte neural network"
+    - "garnet electrolyte graph neural network"
+    - "garnet electrolyte neural network potential"
+    - "garnet electrolyte machine learning activation energy prediction"
+    - "garnet electrolyte machine learning dopant selection"
+    - "garnet electrolyte machine learning high-entropy"
+    - "garnet electrolyte machine learning grain boundary"
+    - "garnet electrolyte machine learning lithium metal interface"
+    - "garnet electrolyte machine learning dendrite"
+    - "garnet electrolyte machine learning stability"
+    - "garnet electrolyte machine learning density functional theory"
+    - "garnet electrolyte machine learning synthesis"
+    - "garnet electrolyte machine learning sintering"
+    - "garnet electrolyte machine learning microstructure"
+    - "garnet electrolyte active learning"
+    - "garnet electrolyte Bayesian optimization"
+    - "garnet electrolyte random forest"
+    - "garnet electrolyte high-throughput screening"
+    - "garnet electrolyte virtual screening"
+    - "garnet electrolyte descriptors ionic conductivity prediction"
+    - "garnet electrolyte data-driven design"
+    - "garnet electrolyte text mining"
+    - "garnet electrolyte large language model"
+    - "garnet electrolyte generative model"
+    - "garnet lithium ionic conductivity prediction"
+    - "garnet lithium conductor prediction dopant"
+    - "LLZO machine learning"
+    - "LLZO deep learning"
+    - "LLZO artificial intelligence"
+    - "LLZO neural network"
+    - "LLZO neural network potential molecular dynamics"
+    - "LLZO deep potential molecular dynamics"
+    - "LLZO machine learning force field"
+    - "LLZO machine-learned potential"
+    - "LLZO moment tensor potential"
+    - "LLZO universal interatomic potential"
+    - "LLZO machine learning dopant"
+    - "LLZO machine learning activation energy"
+    - "LLZO machine learning lithium diffusion"
+    - "LLZO machine learning grain boundary"
+    - "LLZO machine learning phase transition"
+    - "LLZO machine learning interface stability"
+    - "LLZO machine learning Li2CO3"
+    - "LLZO active learning doped"
+    - "LLZO Bayesian optimization"
+    - "LLZO high-throughput"
+    - "LLZO data-driven"
+    - "LLZO conductivity prediction"
+    - "LLZO language model synthesis"
+    - "Li7La3Zr2O12 machine learning"
+    - "Li7La3Zr2O12 neural network"
+    - "Li7La3Zr2O12 machine learning ionic conductivity"
+    - "Li7La3Zr2O12 machine learning potential"
+    - "Li7La3Zr2O12 machine learning molecular dynamics"
+    - "Li7La3Zr2O12 machine learning dopant"
+    - "Li7La3Zr2O12 deep learning"
+    - "Li7La3Zr2O12 high-throughput screening"
+    - "LLZTO machine learning"
+    - "LLZTO neural network potential"
+    - "lithium lanthanum zirconium oxide machine learning"
+
+    # MACHINE LEARNING, AI AND PREDICTION: garnet and NASICON together
+    - "garnet NASICON machine learning solid electrolyte"
+    - "garnet NASICON ionic conductivity prediction"
+    - "garnet NASICON perovskite machine learning ionic conductivity"
+    - "garnet NASICON argyrodite machine learning"
+    - "LLZO LATP machine learning"
+    - "LLZO NASICON machine learning"
+    - "LLZO NASICON machine learning interatomic potential"
+    - "garnet NASICON high-throughput screening"
+    - "garnet NASICON data-driven solid electrolyte"
+    - "garnet NASICON artificial intelligence solid-state electrolyte"
+
     # garnet solid electrolyte: every transport measurement and method
     - "garnet solid electrolyte fast ion conductor"
     - "garnet solid electrolyte superionic conductor"
@@ -326,7 +405,7 @@ search:
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
             scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
-            dimensions]
+            dimensions, osti, hal, cinii]
 
   max_per_query: 200
   include_preprints: true

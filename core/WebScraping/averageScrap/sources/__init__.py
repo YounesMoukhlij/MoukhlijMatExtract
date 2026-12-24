@@ -10,6 +10,7 @@ from WebScraping.averageScrap.http import PoliteClient
 from WebScraping.averageScrap.sources.ads import ADS
 from WebScraping.averageScrap.sources.arxiv import ArXiv
 from WebScraping.averageScrap.sources.base import BASE
+from WebScraping.averageScrap.sources.cinii import CiNii
 from WebScraping.averageScrap.sources.core import Core
 from WebScraping.averageScrap.sources.crossref import Crossref
 from WebScraping.averageScrap.sources.datacite import DataCite
@@ -17,6 +18,7 @@ from WebScraping.averageScrap.sources.dimensions import Dimensions
 from WebScraping.averageScrap.sources.doaj import DOAJ
 from WebScraping.averageScrap.sources.europepmc import EuropePMC
 from WebScraping.averageScrap.sources.figshare import Figshare
+from WebScraping.averageScrap.sources.hal import HAL
 from WebScraping.averageScrap.sources.ieee import IEEE
 from WebScraping.averageScrap.sources.jstage import JStage
 from WebScraping.averageScrap.sources.lareferencia import LAReferencia
@@ -25,6 +27,7 @@ from WebScraping.averageScrap.sources.ntrs import NTRS
 from WebScraping.averageScrap.sources.openaire import OpenAIRE
 from WebScraping.averageScrap.sources.openalex import OpenAlex
 from WebScraping.averageScrap.sources.osf import OSFPreprints
+from WebScraping.averageScrap.sources.osti import OSTI
 from WebScraping.averageScrap.sources.plos import PLOS
 from WebScraping.averageScrap.sources.scopus import Scopus
 from WebScraping.averageScrap.sources.semanticscholar import SemanticScholar
@@ -37,7 +40,9 @@ CLASSES: Dict[str, Type] = {cls.name: cls for cls in (
     OpenAlex, ArXiv, Crossref, SemanticScholar, EuropePMC, OpenAIRE, Core, DOAJ, JStage, SpringerNature, Scopus,
     ADS, IEEE, WebOfScience,
     # Repositories, preprint servers, national and regional platforms, and the large indexes with a free key
-    Zenodo, DataCite, PLOS, NTRS, Figshare, OSFPreprints, LAReferencia, ThesesFr, Lens, BASE, Dimensions)}
+    Zenodo, DataCite, PLOS, NTRS, Figshare, OSFPreprints, LAReferencia, ThesesFr, Lens, BASE, Dimensions,
+    # National archives: the US Department of Energy's, France's, Japan's
+    OSTI, HAL, CiNii)}
 
 
 def make(name: str, client: PoliteClient, contact: str = "", arxiv_categories: Optional[List[str]] = None):

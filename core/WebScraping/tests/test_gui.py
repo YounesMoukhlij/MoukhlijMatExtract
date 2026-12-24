@@ -811,14 +811,17 @@ class WindowTests(WindowTest):
             web.stop()
             self.assertTrue(self.pump(until=lambda: not web.running(), limit=5))
             first = list(asked)
-            self.assertEqual(_count_dois(out), 2 * (len(first) - 1))  # every keyword finished is saved
+            saved, odd = divmod(_count_dois(out), 2)
+            self.assertEqual(odd, 0)  # every keyword finished is saved whole
+            # the keyword under way at the stop is cut short, or was not started yet (its source checks Stop first)
+            self.assertIn(saved, (len(first) - 1, len(first)))
             asked.clear()
             web.fetch_dois()
             self.assertTrue(self.pump(until=lambda: len(asked) >= 2))
             web.stop()
             self.assertTrue(self.pump(until=lambda: not web.running(), limit=5))
-        self.assertTrue(set(first[:-1]).isdisjoint(asked))  # the keywords already done are skipped
-        self.assertEqual(asked[0], first[-1])  # the one cut short is asked again
+        self.assertTrue(set(first[:saved]).isdisjoint(asked))  # the keywords already done are skipped
+        self.assertEqual(asked[0], f"keyword {saved}")  # it goes on with the first keyword not done
 
     # ------------------------------------------------------------------
     # The papers got by hand, and the folders of a job
