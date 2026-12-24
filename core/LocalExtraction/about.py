@@ -85,8 +85,11 @@ DEFAULT_OUTPUT = os.path.join("LocalExtraction", "local_output")
 
 
 def require_tk(command: str) -> None:
-    """Stops with how to install Tk, the window toolkit, when this Python was built without it (Homebrew's
-    Python, some Linux ones), in place of a traceback. The terminal commands do not need it."""
+    """What every window needs before it opens. The program runs under its name, MME, from here on (runname.py). Stops
+    with how to install Tk, the window toolkit, when this Python was built without it (Homebrew's Python, some Linux
+    ones), in place of a traceback. The terminal commands do not need it."""
+    from .runname import run_as_mme, title_terminal
+    run_as_mme()
     try:
         import tkinter  # noqa: F401
     except ImportError:
@@ -96,11 +99,12 @@ def require_tk(command: str) -> None:
             f"  macOS (Homebrew Python): brew install python-tk@{version}\n"
             "  Ubuntu/Debian:           sudo apt install python3-tk\n"
             "The terminal commands (mme-local extract, mme-web run, mme-rank, mme-classify, …) work without it.")
-    # Before the first window: the app menu macOS builds with it says “MoukhlijMatExtract”, not “Python”.
+    title_terminal()
+    # Before the first window: the app menu macOS builds with it says “MME”, not “Python”.
     try:
-        from .gui.appname import NAME, _bundle_name
+        from .gui.appname import _bundle_name, app_name
         if sys.platform == "darwin":
-            _bundle_name(NAME)
+            _bundle_name(app_name())
     except Exception:
         pass
 

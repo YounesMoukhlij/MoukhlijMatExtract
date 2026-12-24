@@ -51,6 +51,9 @@ published.
 
 ### Changed
 
+- **A window started from a terminal runs under the name MME**, not “python3.13”, from its first moment: in the Dock,
+  the app switcher, the menu bar and the title of the terminal's tab (macOS, Linux). MoukhlijMatExtract.app keeps its
+  name.
 - **“Check setup” is a window to read at a glance:** whether the setup is ready, how many services work, need a look or
   wait for a key, then each of them under “The essentials”, “Finding the papers” and “Downloading the papers”, shown
   the moment it answers. A key that is not set is no longer shown as a fault: its line has a button to where it is had.
