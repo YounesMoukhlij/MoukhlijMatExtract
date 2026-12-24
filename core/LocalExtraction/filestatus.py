@@ -18,7 +18,7 @@ import csv
 import io
 import os
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set
 
 import pandas as pd
 
@@ -46,6 +46,8 @@ TODO = {
     COPY: "Nothing: the same file as another PDF of the folder, read once. The copy can be deleted.",
 }
 GONE = "Deleted from the folder."
+SAME_FILE = "the same file as "  # why a copy is one, then the paper it is a copy of
+_TIME = "%Y-%m-%d %H:%M:%S"
 
 
 def path_of(output_dir: str) -> str:
@@ -72,6 +74,35 @@ def read(output_dir: str) -> List[Dict[str, str]]:
             return [row for row in csv.DictReader(f) if row.get("file")]
     except OSError:
         return []
+
+
+def copies(output_dir: str, input_dir: str, papers: Set[str]) -> Set[str]:
+    """The PDFs of a folder the last extraction found to be the same file as a paper of the database (`papers`: its
+    file names and ids), under another name. One put there since is not known yet: it is not among them."""
+    found = set()
+    for row in read(output_dir):
+        if row.get("result") != COPY or row.get("why", "").removeprefix(SAME_FILE) not in papers:
+            continue
+        try:
+            changed = os.path.getmtime(os.path.join(input_dir, row["file"]))
+            if changed <= datetime.strptime(row.get("checked_at", ""), _TIME).timestamp() + 1:
+                found.add(row["file"])
+        except (OSError, ValueError):
+            continue
+    return found
+
+
+def not_read(output_dir: str, since: float = 0.0) -> List[Dict[str, str]]:
+    """The PDFs that could not be read (damaged, or failed) in the runs since then."""
+    found = []
+    for row in read(output_dir):
+        if row.get("result") in (DAMAGED, FAILED):
+            try:
+                if datetime.strptime(row.get("checked_at", ""), _TIME).timestamp() + 1 >= since:
+                    found.append(row)
+            except ValueError:
+                continue
+    return found
 
 
 def is_damage(error: BaseException) -> bool:
@@ -107,14 +138,14 @@ class ExtractionStatus:
         self.input_dir = input_dir
         self.properties = properties
         self.rows: Dict[str, Dict[str, str]] = {row["file"]: row for row in read(output_dir)}
-        self.run = datetime.now().strftime("%Y-%m-%d %H:%M:%S")  # the run each line of the history belongs to
+        self.run = datetime.now().strftime(_TIME)  # the run each line of the history belongs to
         self._events: List[Dict[str, str]] = []  # the lines of the history not written yet
 
     def _set(self, filename: str, path: str, result: str, why: str, values: str = "", materials: str = "",
              paper_id: str = "") -> None:
         self.rows[filename] = {"file": filename, "result": result, "values": values, "materials": materials,
                                "why": why, "what_to_do": TODO[result], "pdf_in_folder": "yes", "paper_id": paper_id,
-                               "checked_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                               "checked_at": datetime.now().strftime(_TIME),
                                "path": os.path.abspath(path)}
         row = self.rows[filename]
         self._events.append({"time": row["checked_at"], "run": self.run, "file": filename, "result": result,

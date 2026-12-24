@@ -1,5 +1,5 @@
 # LocalExtraction/gui/busy_window.py
-"""The small “Working …” window with the turning wheel: a program of its own, started by busy.py.
+"""The small “Working …” window: the program's mark and name, what it is busy with, for how long, a turning wheel: a program of its own, started by busy.py.
 
 A window whose program is busy cannot draw, so a wheel inside it would stand still exactly when it is needed. This
 one runs beside it and only reads orders, one JSON object per line on its standard input:
@@ -12,13 +12,17 @@ started with `python -I`), takes neither the keyboard nor the focus, and has no 
 
 import json
 import queue
+import runpy
 import signal
 import sys
 import threading
 import time
 import tkinter as tk
+from pathlib import Path
 
-WIDTH, HEIGHT = 270, 84
+BRAND = runpy.run_path(str(Path(__file__).with_name("brand.py")))  # by its path: `python -I` knows no package
+NAME = "MoukhlijMatExtract (MME)"
+WIDTH, HEIGHT = 420, 150  # at least: larger where the letters are
 DOTS, TURN_MS = 12, 70
 AT_LEAST_S = 0.4   # once shown it stays this long: no flash
 SECONDS_AFTER = 3  # from then on it says for how long
@@ -37,7 +41,11 @@ def mix(back: str, front: str, share: float) -> str:
     return "#{:02x}{:02x}{:02x}".format(*(round(p + (q - p) * share) for p, q in zip(a, b)))
 
 
-def shorten(text: str, most: int = 34) -> str:
+def lasted(seconds: int) -> str:
+    return f"{seconds} s" if seconds < 60 else f"{seconds // 60} min {seconds % 60:02d} s"
+
+
+def shorten(text: str, most: int = 90) -> str:
     text = " ".join(str(text).split())
     return text if len(text) <= most else text[:most - 1].rstrip() + "…"
 
@@ -72,14 +80,25 @@ class BusyWindow:
         window.overrideredirect(True)
         window.attributes("-topmost", True)
         window.configure(highlightthickness=1)
-        self.wheel = tk.Canvas(window, width=44, height=44, highlightthickness=0, borderwidth=0)
-        self.wheel.pack(side="left", padx=(18, 12))
-        self.words = tk.Frame(window)
+        self.top = tk.Frame(window)  # the program: its mark and its name
+        self.top.pack(fill="x", padx=18, pady=(12, 8))
+        self.mark = tk.Canvas(self.top, width=28, height=28, highlightthickness=0, borderwidth=0)
+        self.mark.pack(side="left", padx=(0, 10))
+        self.name = tk.Label(self.top, text=NAME, anchor="w", font=("TkDefaultFont", 13, "bold"))
+        self.name.pack(side="left", fill="x", expand=True)
+        self.rule = tk.Frame(window, height=1)
+        self.rule.pack(fill="x")
+        self.body = tk.Frame(window)
+        self.body.pack(fill="both", expand=True, padx=18, pady=(8, 12))
+        self.wheel = tk.Canvas(self.body, width=44, height=44, highlightthickness=0, borderwidth=0)
+        self.wheel.pack(side="left", padx=(0, 14))
+        self.words = tk.Frame(self.body)
         self.words.pack(side="left", fill="x", expand=True)
-        self.title = tk.Label(self.words, text="Working …", anchor="w", font=("TkDefaultFont", 13, "bold"))
+        # What it is busy with: on two lines when it is long.
+        self.title = tk.Label(self.words, anchor="w", justify="left", wraplength=WIDTH - 110, font=("TkDefaultFont", 13))
         self.title.pack(fill="x")
         self.line = tk.Label(self.words, anchor="w")
-        self.line.pack(fill="x")
+        self.line.pack(fill="x", pady=(2, 0))
         self.dots = []
         from math import cos, pi, sin
         for i in range(DOTS):
@@ -95,12 +114,18 @@ class BusyWindow:
             self._hiding = None
         self.colours = c = DARK if dark else LIGHT
         self.text = shorten(text)
-        for widget in (self.window, self.wheel, self.words, self.title, self.line):
+        for widget in (self.window, self.top, self.mark, self.name, self.body, self.wheel, self.words, self.title, self.line):
             widget.configure(background=c["back"])
+        self.rule.configure(background=c["line"])
+        self.mark.delete("all")
+        BRAND["draw"](self.mark, 28, dark)
+        self.name.configure(foreground=c["ink"])
+        self.title.configure(text=self.text or "Working …")
         self.window.configure(highlightbackground=c["line"], highlightcolor=c["line"])
         self.title.configure(foreground=c["ink"])
         self.line.configure(foreground=c["muted"])
-        self.window.geometry(place(over))
+        self.window.update_idletasks()
+        self.window.geometry(place(over, max(WIDTH, self.window.winfo_reqwidth()), max(HEIGHT, self.window.winfo_reqheight())))
         if self.shown_at is None:
             self.shown_at = time.monotonic()
             self.window.deiconify()
@@ -117,8 +142,7 @@ class BusyWindow:
                                                    max(0.15, 1 - behind / DOTS)))
         self.turn = (self.turn + 1) % DOTS
         seconds = int(time.monotonic() - self.shown_at)
-        since = f"{seconds} s" if seconds >= SECONDS_AFTER else ""
-        self.line.configure(text=" · ".join(part for part in (self.text, since) if part) or "Please wait")
+        self.line.configure(text="Please wait" + (f" · {lasted(seconds)}" if seconds >= SECONDS_AFTER else " …"))
         self._turning = self.root.after(TURN_MS, self._turn)
 
     def hide(self) -> None:

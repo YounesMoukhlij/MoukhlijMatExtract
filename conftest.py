@@ -4,6 +4,7 @@ real ~/MoukhlijMatExtract; and every test gets back the working folder a command
 import gc
 import os
 import shutil
+import socket
 import sys
 import tempfile
 
@@ -69,7 +70,22 @@ def _default_root_kept():
                 continue
 
 
+def _no_internet():
+    """No test asks a real website: its answer, and how long it takes, would decide whether the test passes (a test
+    download asked Europe PMC about its made-up papers). A name that is not this computer's is not found, as without a
+    connection; the servers some tests start on this computer are reached as usual."""
+    look_up = socket.getaddrinfo
+
+    def local_only(host, *args, **kwargs):
+        name = host.decode() if isinstance(host, bytes) else host
+        if name in (None, "", "localhost", "127.0.0.1", "0.0.0.0", "::1", "::"):
+            return look_up(host, *args, **kwargs)
+        raise socket.gaierror(socket.EAI_NONAME, f"the tests do not use the internet ({name})")
+    socket.getaddrinfo = local_only
+
+
 def pytest_configure(config):
+    _no_internet()
     # The home folder first, before any module of the program is imported: the main folder's path is fixed when
     # LocalExtraction.about is first imported.
     config.mme_home = tempfile.mkdtemp(prefix="mme-home-")

@@ -4,7 +4,10 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] — after 1.1.0
+## [1.0.0] — not released yet
+
+The first public release. The sections below it, by date, are the development versions that led to it; they were never
+published.
 
 ### Evaluation and documents (December 2026)
 - `mme-eval score` also gives precision, recall and F1 field by field; `mme-eval agree`, Cohen's kappa field by field.
@@ -14,8 +17,20 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
   every download source) instead of overwriting them with older settings.
 - Development status: Beta.
 
+### Changed
+
+- **The program wears its own logo.** The drawings of `brand/` are the icon of the windows and of the Mac app, the
+  mark at the top of every window, and the logo of the README.
+- **The small “please wait” window is larger and says more:** the program's name and mark, the name of the step under
+  way (on several lines when it is long), and how long it has lasted.
+
 ### Fixed
 
+- **PDFs that are copies of a paper of the database are no longer counted as left to extract.** The count went by the
+  file's name only, so a paper saved twice under two names was announced as “to extract” before every run, though the
+  run read none of them again. A copy counts once, until a run has recognised it.
+- **“Extraction failed” is no longer said when nothing was left to extract.** A run whose only unread PDFs are damaged
+  or incomplete now says “Nothing new to extract”, names them, and says what to do. Any failure names its PDFs.
 - **Closing a window or quitting during a run no longer loses the last batch.** A part window closed (or “‹ Back”)
   while its step ran disappeared at once while the step went on saving with no window; quitting the main window (its
   close button or ⌘Q) then ended the program with the save half done, and the papers of the last batch were lost
@@ -1208,7 +1223,7 @@ one row of 123 changed, for the better.
 - **NMR relaxation** ("SLR rates", "spin-lattice", relaxometry) counts as a measurement; a value given for "X = Cl,
   Br" no longer falls back on the paragraph's material.
 
-## [1.1.0]
+## Development version — November 2026
 
 ### Added
 
@@ -1650,7 +1665,7 @@ one row of 123 changed, for the better.
 - `make install` now also installs the project itself in editable mode (`pip install -e .`), so the
   `mme-*` commands run the code of the folder, not an older copy installed earlier.
 
-## [1.0.2] — 2026-10-29
+## Development version — 2026-10-29
 
 ### Changed
 - Every command now works inside `~/MoukhlijMatExtract`, whatever folder it is started from, and
@@ -1674,9 +1689,9 @@ one row of 123 changed, for the better.
 - The Classification window no longer shows a message box when it is opened before any database
   exists; it says to run part 1 or 2 first.
 
-## [1.0.0] — 2026-10-25
+## Development version — 2026-10-25
 
-First public release.
+The first installable version.
 
 ### Added
 - **Part 1 · LocalExtraction** — extract structured data from your own PDFs (text, tables, figures,

@@ -217,14 +217,14 @@ class Watcher:
             return None
         waiting = self.waiting
         if waiting and waiting[2] and now - waiting[1] > DELAY_S:
-            return waiting[0] or "Please wait"  # asked from outside the program (Ctrl-C in the terminal)
+            return waiting[0] or "Working …"  # asked from outside the program (Ctrl-C in the terminal)
         if not self.in_front:
             return None
         if waiting and now - waiting[1] > DELAY_S:
-            return waiting[0] or "Please wait"
+            return waiting[0] or "Working …"
         quiet = now - self.beat
         if _stack[-1:] == ["run"] and now - max(self.beat, _since) > DELAY_S:
-            return self.pressed or "Please wait"
+            return self.pressed or "Working …"
         if self.shown and quiet > DELAY_S and _stack[-1:] != ["wait"]:
             return self.shown  # the action is over, but the window is still drawing what it made
         return None
@@ -278,7 +278,7 @@ def during(widget: tk.Misc, still: Callable[[], bool], text: str = "", behind: b
         _watcher.during(widget, still, text, behind)
 
 
-STOPPING = "Stopping — saving the work"  # the wheel's line holds 34 characters
+STOPPING = "Stopping — saving the work"
 
 
 def stopping(widget: tk.Misc, still: Callable[[], bool], behind: bool = False) -> None:

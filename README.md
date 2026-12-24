@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/YounesMoukhlij/MoukhlijMatExtract/main/brand/mme-logo-on-dark.svg">
+  <img src="https://raw.githubusercontent.com/YounesMoukhlij/MoukhlijMatExtract/main/brand/mme-logo.svg" alt="The MoukhlijMatExtract logo" width="457">
+</picture>
+
 # MoukhlijMatExtract (MME)
 
 > Reads scientific papers on battery materials and builds a database of their ion-transport values, each one linked
