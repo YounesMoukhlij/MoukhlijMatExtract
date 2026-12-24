@@ -21,7 +21,7 @@ from .outcomes import extraction_outcome, snapshot
 from .delete_pdfs import BUTTON_TEXT as DELETE_TEXT, offer_deletion
 from .result_card import DONE, Outcome, ResultCard, Stat, number
 from .results import ResultsLine, pending_pdfs
-from .summary import Tally, final_summary, summarize_paper
+from .summary import Tally, final_line, final_summary, paper_line, summarize_paper
 from . import busy, theme
 from .widgets import LogPane, Pausable, Stopped, WrapLabel, open_path
 
@@ -211,11 +211,13 @@ class LocalPanel(Pausable, ttk.LabelFrame):
             self.activity.write(f"[FAILED] {filename}")
             return
         self._papers.append(paper)
-        self.activity.write(f"[DONE] {filename}\n{summarize_paper(paper)}")
+        self.activity.write(f"[DONE] {filename}\n{summarize_paper(paper)}", short=paper_line(filename, paper))
 
     def _summed_up(self, code: int) -> None:
-        self.activity.write(final_summary(self._papers) if code == 0 and self._total
-                            else "Nothing new to read." if code == 0 else "The extraction did not run: see the log below.")
+        if code == 0 and self._total:
+            self.activity.write(final_summary(self._papers), short=final_line(self._papers))
+        else:
+            self.activity.write("Nothing new to read." if code == 0 else "The extraction did not run: see the log below.")
 
     def _outputs_deleted(self, deleted: bool) -> None:
         if deleted:

@@ -17,6 +17,10 @@ published.
 
 ### Added
 
+- **A log that reads at a glance:** in the Activity tab and at the bottom of the Web scraping and Local extraction
+  windows, each line is the time, a coloured sign (▶ step, ✓ done, ! warning, ✕ problem), a few plain words, then the
+  details in grey. Lines that repeat are joined: the pages of a PDF read as images, the papers saved so far, the
+  sources of one keyword, the PDFs skipped. Each paper read takes one line. “Copy the log” copies the full messages.
 - **One job file per electrode material:** 12 for cathodes (`cathode_lco`, `cathode_nmc_nca`, `cathode_olivine`,
   `cathode_sulfur`, …) and 11 for anodes (`anode_graphite`, `anode_silicon`, `anode_lithium_metal`, …), beside those of
   the electrolyte families. `docs/FAMILIES.md` lists them.

@@ -23,7 +23,7 @@ from LocalExtraction.gui.delete_pdfs import BUTTON_TEXT as DELETE_TEXT, offer_de
 from LocalExtraction.gui.outcomes import extraction_outcome, snapshot
 from LocalExtraction.gui.result_card import BAD, FAILED as CARD_FAILED, GOOD, GREY, NOTHING, WARNING, Outcome as Card, ResultCard, Stat, number
 from LocalExtraction.gui.results import ResultsLine, pending_pdfs
-from LocalExtraction.gui.summary import Tally, final_summary, summarize_paper
+from LocalExtraction.gui.summary import Tally, final_line, final_summary, paper_line, summarize_paper
 from LocalExtraction.gui import busy, theme
 from LocalExtraction.gui.progress import (Tracker, details_button, show_fraction, show_stop_note, stop_note,
                                          style_running)
@@ -1652,10 +1652,13 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self.activity.write(f"[FAILED] {filename}")
             return
         self._papers.append(paper)
-        self.activity.write(f"[DONE] {filename}\n{summarize_paper(paper)}")
+        self.activity.write(f"[DONE] {filename}\n{summarize_paper(paper)}", short=paper_line(filename, paper))
 
     def _extraction_finished(self, total: int, output: str = "", before=None) -> None:
-        self.activity.write(final_summary(self._papers) if total else "Nothing new to extract.")
+        if total:
+            self.activity.write(final_summary(self._papers), short=final_line(self._papers))
+        else:
+            self.activity.write("Nothing new to extract.")
         if self._papers:
             self.open_verify()  # the values just read, each against its page
         if before is None:
