@@ -140,8 +140,11 @@ class AnnouncementTests(unittest.TestCase):
         card = self.hub.announce_website(self.root, seconds=1)
         self.addCleanup(card.close)
         self.root.update()
-        card.event_generate("<Enter>")
-        self.wait(1.4)
+        with mock.patch.object(self.hub, "_pointer_inside", return_value=True):  # wherever the real mouse is
+            card.event_generate("<Enter>")
+            self.wait(0.2)
+            card.event_generate("<Leave>")  # onto one of its parts, or the real mouse going by
+            self.wait(1.2)
         self.assertTrue(card.winfo_exists())  # held: still there after its second
         self.assertIn("Held while the pointer is here", card.note.cget("text"))
         with mock.patch.object(self.hub, "_pointer_inside", return_value=False):
