@@ -102,8 +102,13 @@ where each key is had (see [Where papers are searched for](#where-papers-are-sea
     copies are looked for, the properties to keep — each number within its bounds, and saves it as a
     job file the terminal reads too, keeping its comments and `# headings`. What may not change (the
     folder of the PDFs, the job's name) is shown, not offered; **Reset to defaults** puts back the
-    shipped job. **Check setup** is `--check`, line by line as
-    each service answers: what works, what to look at, which services wait for a key and where it is had.
+    shipped job.
+  - **Options ▾** opens what is set once or seldom: which steps follow one another, how many papers to download at
+    most, the articles filter, the results folder, and the tools (Webscraping settings…, Check setup, Get the rest with
+    my browser…, Evaluate…, Delete outputs…). Folded away, a line says which options are on, and
+    **Must see ▸** stands beside the button. Each time the window opens, after *Before you start*, a small window says
+    what the Options hold and opens them (**Open the Options**), or is closed.
+  - **Check setup** (in the Options) is `--check`, line by line as each service answers: what works, what to look at, which services wait for a key and where it is had.
   - **Pause** holds the running step (what is under way finishes first) and **Resume** goes on.
     When the internet goes, the step says *No internet connection — waiting for it to come back* and
     goes on by itself once it is back, instead of taking every paper of the outage for failed.
@@ -157,12 +162,12 @@ extraction.
   with a legal copy known. A DOI not looked up yet (the search stopped first) is not scored on its bare
   title: the next search looks it up first. With no DOI saved, it says so and offers to search with the
   keywords only.
-- **After 1 · Fetch DOIs, search the articles** (a box under the buttons, off at first): the fetch goes on by
+- **After 1 · Fetch DOIs, search the articles** (a box of the **Options**, off at first): the fetch goes on by
   itself into 2 · Search. It is read when the fetch ends, so it can be ticked during it. A fetch stopped, or one
   that failed, goes no further: to chain the two, give a number of DOIs rather than ending the fetch with Stop.
-- **After 2 · Search, download the papers proposed** (a box under the buttons): the search goes on by
-  itself into 3 · Download, and — with **then extract them** — into 4 · Extract: one click from the
-  search to the database. A search stopped, or one that failed, goes no further. **then extract them**
+- **After 2 · Search, download the papers proposed** (a box of the **Options**): the search goes on by
+  itself into 3 · Download, and — with **After 3 · Download, extract the papers** — into 4 · Extract: one click from the
+  search to the database. A search stopped, or one that failed, goes no further. That last box
   also extracts the PDFs downloaded before and not extracted yet, not only what the download brought.
 - In the terminal, `mme-web` does both in one command when `search.collect_dois: true` (Fetch DOIs
   first); `mme-web --dois` checks the saved DOIs and downloads what is on topic, without a keyword search.

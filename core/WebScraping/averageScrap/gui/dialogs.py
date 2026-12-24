@@ -298,6 +298,64 @@ class StartDialog(Dialog):
         self._on_cancel()
 
 
+class OptionsTip(Dialog):
+    """Shown each time the Web scraping window opens, once “Before you start” is answered: the Options button to press
+    first, what is behind it, and what is on now. “Open the Options” opens them; closed any other way, the window is
+    left as it is."""
+
+    LINES = (("One after another", "Tick which steps start by themselves: fetch, search, download, extract."),
+             ("Download at most", "Give a number for a first try. Left empty, every paper proposed is downloaded."),
+             ("Articles filter", "On, it looks up the missing abstracts: more exact, but hours to days. "
+                                 "Untick it for a quick search."),
+             ("Results folder", "Where the values extracted from the papers are saved."),
+             ("Tools", "Check setup says whether the services and your keys work. Delete outputs… starts over."))
+
+    def __init__(self, parent: tk.Misc, on_open: Callable[[], None], options_on: str = ""):
+        super().__init__(parent, "Web scraping · the options")
+        from LocalExtraction.gui import theme
+        self.resizable(False, False)
+        self._on_open = on_open
+        ttk.Label(self.body, text="Look at the Options first", font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
+        ttk.Label(self.body, wraplength=540, justify="left",
+                  text="Click the “Options ▾” button, at the right of the four steps, before you start. "
+                       "This is what you set there:").pack(anchor="w", pady=(4, 0))
+        table = ttk.Frame(self.body)
+        table.pack(fill="x", pady=(10, 0))
+        for row, (name, text) in enumerate(self.LINES):
+            ttk.Label(table, text=name, font=("TkDefaultFont", 11, "bold")).grid(row=row, column=0, sticky="nw",
+                                                                                 padx=(0, 14), pady=4)
+            ttk.Label(table, text=text, wraplength=400, justify="left").grid(row=row, column=1, sticky="w", pady=4)
+        self.now = ttk.Label(self.body, text=options_on, wraplength=540, justify="left", style="Section.TLabel",
+                             font=("TkDefaultFont", 11, "bold"))
+        if options_on:
+            self.now.pack(anchor="w", pady=(10, 0))
+        ttk.Label(self.body, wraplength=540, justify="left", foreground="#8c8c8c",
+                  text="Then press the steps in their order, 1 to 4. Stop keeps everything done so far. The boxes of "
+                       "the Options can be ticked or unticked at any time, even while a step runs.").pack(anchor="w", pady=(10, 0))
+        buttons = ttk.Frame(self.body)
+        buttons.pack(fill="x", pady=(14, 0))
+        self.open_button = ttk.Button(buttons, text="Open the Options", style=theme.NEXT, command=self._open)
+        self.open_button.pack(side="right")
+        ttk.Button(buttons, text="Close", command=self.destroy).pack(side="right", padx=6)
+        self.bind("<Return>", lambda event: self._open())
+        self.open_button.focus_set()
+        self._centre(parent.winfo_toplevel())
+
+    def _centre(self, over: tk.Misc) -> None:
+        """In the middle of the window it is about, and whole on the screen."""
+        self.update_idletasks()
+        width, height = self.winfo_reqwidth(), self.winfo_reqheight()
+        x = over.winfo_rootx() + (over.winfo_width() - width) // 2
+        y = over.winfo_rooty() + (over.winfo_height() - height) // 2
+        x = min(max(x, 0), max(self.winfo_screenwidth() - width, 0))
+        y = min(max(y, 0), max(self.winfo_screenheight() - height, 0))
+        self.geometry(f"+{x}+{y}")
+
+    def _open(self) -> None:
+        self.destroy()
+        self._on_open()
+
+
 # The colour of each reason a paper was not downloaded (by_hand.REASONS), in the dialog below.
 _REASON_COLOURS = {"Site refuses programs": "#d97706", "Subscription needed": "#2563eb", "No open copy found": "#b3261e",
                    "Not found at the sources": "#6b7280", "Site busy or not answering": "#2e9e5b"}

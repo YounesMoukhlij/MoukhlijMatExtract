@@ -483,7 +483,7 @@ class WindowTests(WindowTest):
 
     def test_search_says_so_when_no_doi_is_saved(self):
         web = self.app.panel
-        self.assertEqual(web.dois_note.get(), "no DOI saved yet")
+        self.assertEqual(web.dois_note.get(), "No DOI saved yet")
         self.answer = False  # "Search with the keywords only?" — no
         with mock.patch("WebScraping.averageScrap.gui.panel._dois_csv", lambda: os.path.join(self.root_folder, "none.csv")):
             web.search()
@@ -698,6 +698,60 @@ class WindowTests(WindowTest):
         panel.activity.write("after")  # what comes next is shown as before
         self.pump(0.2)
         self.assertIn("after", panel.activity.contents())
+
+    def test_the_options_are_folded_away_and_a_line_says_which_are_on(self):
+        web = self.app.panel
+        tools = (web.webscraping_settings_button, web.check_button, web.browser_button, web.evaluate_button,
+                 web.delete_button)
+        self.pump(0.2)
+        for button in (web.edit_button, web.fetch_dois_button, web.search_button, web.download_button,
+                       web.extract_button, web.stop_button, web.options_button):
+            self.assertTrue(button.winfo_ismapped(), button.cget("text"))
+        self.assertFalse(any(button.winfo_ismapped() for button in tools))
+        self.assertEqual(web.options_note.get(), "Options on: extract after the download · articles filter (slow)")
+        self.assertTrue(web._options_line.winfo_ismapped())
+        self.assertTrue(web.must_see.winfo_ismapped())  # “Must see”, just left of the button
+        self.assertIn("Must see", web.must_see.cget("text"))
+        self.assertLess(0, web.options_button.winfo_rootx() - web.must_see.winfo_rootx() - web.must_see.winfo_width())
+        # Folded or not, a setting holds, and the line follows it at once.
+        web.limit_var.set("50")
+        web.fetch_then_search.set(True)
+        self.assertEqual(web.options_note.get(), "Options on: search after the DOIs · extract after the download · "
+                                                 "at most 50 papers · articles filter (slow)")
+        for setting in (web.fetch_then_search, web.then_extract, web.articles_filter):
+            setting.set(False)
+        web.limit_var.set("")
+        self.assertEqual(web.options_note.get(), "Options on: none")
+        web.options_button.invoke()
+        self.pump(0.3)
+        self.assertEqual(web.options_button.cget("text"), "Options ▴")
+        self.assertTrue(all(button.winfo_ismapped() for button in tools))
+        self.assertFalse(web._options_line.winfo_ismapped() or web.must_see.winfo_ismapped())  # seen: not said
+        web.open_options()  # open already: nothing changes
+        self.assertTrue(web.options.winfo_manager())
+        web.options_button.invoke()
+        self.pump(0.3)
+        self.assertEqual(web.options_button.cget("text"), "Options ▾")
+        self.assertFalse(web.options.winfo_ismapped())
+        web.must_see.event_generate("<ButtonRelease-1>")  # clicked, it opens them too
+        self.assertTrue(web.options.winfo_manager())
+
+    def test_the_progress_and_the_steps_of_a_search_show_once_there_is_something_to_follow(self):
+        web = self.app.panel
+        self.pump(0.2)
+        self.assertFalse(web.progress.winfo_ismapped() or web._details_button.winfo_ismapped())
+        self.assertFalse(web._search_flow.winfo_ismapped())
+        go_on = threading.Event()
+        web._run(go_on.wait)
+        web._show_step("keywords")
+        self.pump(0.2)
+        self.assertTrue(web.progress.winfo_ismapped() and web._details_button.winfo_ismapped())
+        self.assertTrue(web._search_flow.winfo_ismapped())
+        go_on.set()
+        self.assertTrue(self.pump(until=lambda: not web.running()))
+        self.pump(0.2)
+        self.assertFalse(web.progress.winfo_ismapped())
+        self.assertTrue(web._details_button.winfo_ismapped())  # the step that ended can still be read
 
     def test_the_log_keeps_up_with_a_flood_of_lines(self):
         """A long search writes thousands of lines: the log takes them in batches, so the window (and Stop)
@@ -1099,6 +1153,22 @@ class SmallestWindowTests(WindowTest):
     def make_app(self, root):
         from WebScraping.averageScrap.gui.app import App
         return App(root, job_path="configs/electrolyte/sse.yaml", output_dir="", workers=2)
+
+    def test_nothing_scrolls_until_the_options_are_opened_and_then_they_fit(self):
+        panel = self.app.panel
+        self.pump(0.5)
+        self.assertFalse(panel.stack.upper.scrolls())
+        panel.options_button.invoke()
+        self.pump(0.5)
+        if self.root.winfo_height() >= 850:  # a smaller screen: the options scroll
+            self.assertFalse(panel.stack.upper.scrolls())
+        width, height = self.root.minsize()
+        panel.options_button.invoke()
+        self.root.geometry(f"{width}x{height}")
+        self.pump(0.5)
+        self.assertFalse(panel.stack.upper.scrolls())  # folded: whole in the smallest window too
+        self.assertGreaterEqual(panel.must_see.winfo_width(), panel.must_see.winfo_reqwidth())
+        self.assertGreater(panel.must_see.winfo_rootx(), panel.stop_button.winfo_rootx() + panel.stop_button.winfo_width())
 
     def test_the_values_to_check_and_their_buttons_stay_in_view(self):
         width, height = self.root.minsize()

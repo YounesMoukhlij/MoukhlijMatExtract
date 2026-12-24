@@ -152,6 +152,37 @@ class StartTests(unittest.TestCase):
         self.assertTrue(window.winfo_exists())  # the Web scraping window, ready
         self.assertEqual((read_env(self.env)["MME_EMAIL"], os.environ["MME_EMAIL"]), ("me@uni.edu", "me@uni.edu"))
 
+    def tips(self, window):
+        from WebScraping.averageScrap.gui.dialogs import OptionsTip
+        return [child for child in window.winfo_children() if isinstance(child, OptionsTip)]
+
+    def test_each_time_once_answered_a_window_in_the_middle_points_to_the_options(self):
+        with open(self.env, "w", encoding="utf-8") as f:
+            f.write("MME_EMAIL=saved@uni.edu\n")
+        for time_opened, opens in enumerate((True, False)):  # each time, not only the first
+            window, question = self.open_window()
+            self.pump(0.3)
+            self.assertEqual(self.tips(window), [])  # not before the question is answered
+            question._continue()
+            self.pump(0.4)
+            tip, = self.tips(window)
+            tip.attributes("-alpha", 0.0)
+            panel = window.app.panel
+            self.assertEqual(str(tip.grab_current()), str(tip), time_opened)  # the window behind it waits
+            self.assertEqual(tip.now.cget("text"), panel.options_note.get())  # what is on now
+            middle = window.winfo_rootx() + window.winfo_width() / 2
+            self.assertAlmostEqual(tip.winfo_rootx() + tip.winfo_width() / 2, middle, delta=40)
+            if opens:
+                tip.open_button.invoke()
+            else:
+                tip.destroy()
+            self.pump(0.3)
+            self.assertEqual(self.tips(window), [])
+            self.assertEqual(bool(panel.options.winfo_manager()), opens)
+            self.assertIsNone(window.grab_current())  # the window answers again
+            window.app.close()
+            self.pump(0.4)
+
     def test_the_keys_opened_from_the_question_answer_the_mouse_and_save(self):
         """The question holds the mouse (the window behind it waits). "API keys…" opened from it must take
         the mouse while it is open — else its Save button, its boxes and its scrolling do not answer — and
@@ -189,6 +220,8 @@ class StartTests(unittest.TestCase):
         window, question = self.open_window()
         self.assertEqual(question.email.get(), "saved@uni.edu")
         question._cancel()
+        if window.winfo_exists():
+            self.assertEqual(self.tips(window), [])  # cancelled: nothing more to show
         self.pump(0.4)  # the window closes itself (its step stopped, its log let go)
         self.assertFalse(window.winfo_exists())
 

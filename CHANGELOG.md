@@ -51,6 +51,12 @@ published.
 
 ### Changed
 
+- **The Web scraping window is simpler:** the job file, the four steps, Stop, Pause and the progress are in view; the
+  rest opens with **Options ▾** — which steps follow one another, “Download at most”, the articles filter, the results
+  folder, Webscraping settings…, Check setup, Get the rest with my browser…, Evaluate…, Delete outputs…. Folded away,
+  every option holds, and a line says which are on. The steps of a search and the progress bar show while they are of
+  use. The list of papers has about twice the room. Each time the window opens, after “Before you start”, a small
+  window in the middle points to the Options and says what they hold; “Must see ▸” stands beside the button.
 - **A window started from a terminal runs under the name MME**, not “python3.13”, from its first moment: in the Dock,
   the app switcher, the menu bar and the title of the terminal's tab (macOS, Linux). MoukhlijMatExtract.app keeps its
   name.

@@ -51,6 +51,8 @@ if TYPE_CHECKING:
 
 _QUIET, _NOW, _DONE = "#8c8c8c", "#0a66c2", "#1a7f37"  # a step to come, under way, done
 _EMPTY = "#b3261e"  # no DOI saved yet
+_MUST_SEE = "#8c1d40"  # the garnet of the windows' design: white is read on it, in light and in dark
+_TABS_KEEP, _TABS_KEEP_OPTIONS = 0.5, 0.28  # of the height, for the tabs: less while the options are open
 # The steps "2 · Search" shows: Fetch DOIs is its own button, "1 · Fetch DOIs", in the window.
 _GUI_STEPS = tuple(step for step in SEARCH_STEPS if step[0] != "dois")
 _NORMAL_FONT, _BOLD_FONT = ("TkDefaultFont", 11), ("TkDefaultFont", 11, "bold")
@@ -157,7 +159,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         from LocalExtraction.gui.layout import Stack
         # The tabs (the papers, the values to check) keep half of the height at the least: on a short screen
         # (1024 × 768, a laptop at 150 %) the many controls above scroll instead of crushing the lists.
-        self.stack = Stack(self, keep=0.5)
+        self.stack = Stack(self, keep=_TABS_KEEP)
         host = self.stack.host
         self.app = app
         self.job: Optional[Job] = None
@@ -180,21 +182,11 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.job_file.pack(side="left", fill="x", expand=True)
         self.edit_button = ttk.Button(row, text="Search settings…", command=self._edit_job)
         self.edit_button.pack(side="left", padx=(6, 0))
-        # How the papers found are chosen: the selection criterion (the relevance score) on or off.
-        self.webscraping_settings_button = ttk.Button(row, text="Webscraping settings…",
-                                                      command=self._webscraping_settings)
-        self.webscraping_settings_button.pack(side="left", padx=(6, 0))
         when_saved(self._settings_saved)
-        self.check_button = ttk.Button(row, text="Check setup", command=self._check)
-        self.check_button.pack(side="left", padx=(6, 0))
-        # No folder named (here or with --output): the job's own database, which changes with the job (output_for).
-        self._output_follows_job = not output_dir
-        self.output = FolderRow(host, "Results folder:", output_dir or DEFAULT_OUTPUT, label_width=15,
-                                on_change=self._output_chosen)
-        self.output.pack(fill="x", pady=(4, 0))
         self.job_summary = tk.StringVar()
         WrapLabel(host, textvariable=self.job_summary, foreground="#8c8c8c").pack(fill="x", pady=(2, 8))
 
+        # What is used every time is in view: the job, the four steps, what they are at. The rest is under “Options”.
         steps = ttk.Frame(host)
         steps.pack(fill="x")
         self.fetch_dois_button = ttk.Button(steps, text="1 · Fetch DOIs", command=self.fetch_dois)
@@ -205,35 +197,37 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.download_button.pack(side="left", padx=(6, 0))
         self.extract_button = ttk.Button(steps, text="4 · Extract", command=self.extract)
         self.extract_button.pack(side="left", padx=(6, 0))
-        from Evaluation.gui import evaluate_button  # how accurate the extraction in the results folder is
-        self.evaluate_button = evaluate_button(steps, self.output.get, "web", "web articles")
-        self.evaluate_button.pack(side="left", padx=(6, 0))
         self.stop_button = ttk.Button(steps, text="Stop", command=self.stop, state="disabled")
-        self.stop_button.pack(side="left", padx=(6, 0))
+        self.stop_button.pack(side="left", padx=(18, 0))
         self.pause_button(steps).pack(side="left", padx=(6, 0))
-        # The ledger is let go of while the dialog is open (it may be deleted), and opened again after.
-        self.delete_button = delete_outputs_button(steps, "web", before=self.close, after=self._outputs_deleted,
-                                                   groups=self.output_groups)
-        self.delete_button.pack(side="right")
-        # The papers left on the hand list, fetched with the user's own browser (browser_helper.py).
-        self.browser_button = ttk.Button(steps, text="Get the rest with my browser…", command=self.open_browser_helper)
-        self.browser_button.pack(side="right", padx=(0, 6))
+        self.options_button = ttk.Button(steps, command=self.toggle_options)
+        self.options_button.pack(side="right")
+        # Beside the button while the options are folded away; it opens them too.
+        self.must_see = tk.Label(steps, text="Must see ▸", font=("TkDefaultFont", 11, "bold"), padx=8, pady=3,
+                                 background=_MUST_SEE, foreground="white", cursor="hand2")
+        self.must_see.bind("<ButtonRelease-1>", lambda event: self.open_options())
+        self._steps_row = steps
+        # Which options are on, while they are folded away: a slow one (the articles filter) is never out of sight.
+        self.options_note = tk.StringVar()
+        self._options_line = WrapLabel(host, textvariable=self.options_note, foreground=_QUIET)
+        self._build_options(host, output_dir)
+        self._show_options(False)
         outputs.register("web", self.running, "a step of the web scraping is running")
         outputs.register("web", self.holds_ledger, "the “Search and download” window has the ledger open: "
                                                    "close it, or delete from that window", groups=("papers",))
-        # What "2 · Search" searches with: the DOIs "1 · Fetch DOIs" saved, and the keywords saved in the job.
+        # What "2 · Search" searches with: the DOIs "1 · Fetch DOIs" saved, and the keywords of the job.
         uses = ttk.Frame(host)
         uses.pack(fill="x", pady=(6, 0))
-        ttk.Label(uses, text="2 · Search uses:", foreground=_QUIET).pack(side="left")
         self.dois_note = tk.StringVar()
         self._dois_label = ttk.Label(uses, textvariable=self.dois_note, font=_BOLD_FONT)
-        self._dois_label.pack(side="left", padx=(6, 0))
+        self._dois_label.pack(side="left")
         self.keywords_note = tk.StringVar()
         WrapLabel(uses, textvariable=self.keywords_note, foreground=_QUIET).pack(side="left", fill="x", expand=True,
                                                                                 padx=(6, 0))
-        # What "2 · Search" does, step by step: the step under way is marked, the ones done ticked.
-        flow = ttk.Frame(host)
-        flow.pack(fill="x", pady=(4, 0))
+        # What "2 · Search" does, step by step: the step under way is marked, the ones done ticked. Shown from the
+        # first search on (_show_step).
+        self._uses_row = uses
+        self._search_flow = flow = ttk.Frame(host)
         ttk.Label(flow, text="2 · Search does:", foreground=_QUIET).pack(side="left")
         self._step_labels: Dict[str, ttk.Label] = {}
         for index, (key, _) in enumerate(_GUI_STEPS):
@@ -248,55 +242,17 @@ class WebPanel(Pausable, ttk.LabelFrame):
         # The whole pipeline, every run together: found → scored → proposed → tried → downloaded → extracted, and what
         # is left. Kept up to date while a step runs, so the step under way is seen within the whole.
         self.pipeline_note = tk.StringVar()
-        WrapLabel(host, textvariable=self.pipeline_note, font=_BOLD_FONT).pack(fill="x", pady=(4, 0))
+        self._pipeline_label = WrapLabel(host, textvariable=self.pipeline_note, font=_BOLD_FONT)
         self._pipeline_at = 0.0  # when it was last counted (a running step counts it at most every few seconds)
-        options = ttk.Frame(host)
-        options.pack(fill="x", pady=(6, 0))
-        # 1 · Fetch DOIs can go on by itself into 2 · Search, 2 · Search into 3 · Download, and 3 · Download into
-        # 4 · Extract. The first box has a line of its own: the options' line is full.
-        self.fetch_then_search = tk.BooleanVar(value=False)
-        # Read when 1 · Fetch DOIs ends: ticked or unticked during the fetch, it holds.
-        self.fetch_then_search_box = ttk.Checkbutton(
-            host, text="After 1 · Fetch DOIs, search the articles (2 · Search)", variable=self.fetch_then_search)
-        self.fetch_then_search_box.pack(anchor="w", pady=(6, 0), before=options)
-        self._search_next = False  # the fetch that just ended goes on into the search
-        self.search_then_download = tk.BooleanVar(value=False)
-        # Read when 2 · Search ends: ticked or unticked during the search, it holds.
-        self.search_then_download_box = ttk.Checkbutton(options, text="After 2 · Search, download the papers proposed",
-                                                        variable=self.search_then_download)
-        self.search_then_download_box.pack(side="left")
-        ttk.Label(options, text="·  Download at most", foreground=_QUIET).pack(side="left", padx=(10, 0))
-        self.limit_var = tk.StringVar()
-        self.limit_var.trace_add("write", lambda *_: self._limit_changed())
-        ttk.Entry(options, textvariable=self.limit_var, width=5).pack(side="left", padx=4)
-        ttk.Label(options, text="papers (empty: all)  ·", foreground=_QUIET).pack(side="left")
-        self.then_extract = tk.BooleanVar(value=True)
-        # Plain copies of the window's settings, for the step's thread (Tk is read on the window's thread only):
-        # a step reads them as it goes, so that a box ticked or a number changed during it holds.
-        self._then_extract_on, self._articles_on, self._limit_now = True, True, None
-        self.then_extract.trace_add("write", lambda *_: setattr(self, "_then_extract_on", self.then_extract.get()))
-        ttk.Checkbutton(options, text="then extract them (4 · Extract)", variable=self.then_extract).pack(
-            side="left", padx=(6, 0))
-        self._chain_download = False  # the search under way goes on into the download (the box above)
-        # The articles filter (screen.articles_filter): the box starts as the job file says, then the window's choice
-        # holds for the job until another job file is chosen.
-        filters = ttk.Frame(host)
-        filters.pack(fill="x", pady=(4, 0))
-        self.articles_filter = tk.BooleanVar(value=True)
-        self._filter_job_path: Optional[str] = None
-        ttk.Checkbutton(filters, text="Articles filter: look up the missing abstracts, then score every paper",
-                        variable=self.articles_filter, command=self._articles_filter_changed).pack(side="left")
-        ttk.Label(filters, foreground=_QUIET,
-                  text="·  slow (hours to days). Off: papers without an abstract are proposed as they are, "
-                       "and the extraction sorts them out").pack(side="left", padx=(6, 0))
 
         progress = ttk.Frame(host)
         progress.pack(fill="x", pady=(8, 6))
+        self.pipeline_note.trace_add("write", lambda *_: self._show_pipeline_line(progress))
+        # The bar is there while a step runs, the details from the first step on (_show_progress).
         self.progress = ttk.Progressbar(progress, mode="determinate", length=170)
-        self.progress.pack(side="right", padx=(8, 0))
         # The whole step followed in a window of its own: its phases, what is searched or fetched when, the time left.
         self.tracker: Optional[Tracker] = None
-        details_button(progress, lambda: self.tracker, "Web scraping").pack(side="right", padx=(8, 0))
+        self._details_button = details_button(progress, lambda: self.tracker, "Web scraping")
         self.status = tk.StringVar()
         self.status_label = WrapLabel(progress, textvariable=self.status)  # dark yellow while a step runs
         self.status_label.pack(side="left", fill="x", expand=True)
@@ -356,6 +312,149 @@ class WebPanel(Pausable, ttk.LabelFrame):
 
         self.load_job()
 
+    # ------------------------------------------------------------------
+    # The options: folded away until they are asked for
+    # ------------------------------------------------------------------
+    def _build_options(self, host: tk.Misc, output_dir: str) -> None:
+        """What is set once or seldom: how the steps follow one another, how the papers are chosen, the results
+        folder, the tools. Built whole and hidden: folded or not, every setting holds."""
+        self.options = box = ttk.LabelFrame(host, text=" Options ", padding=(10, 6))
+        box.columnconfigure(1, weight=1)
+
+        def line(row: int, name: str) -> ttk.Frame:
+            ttk.Label(box, text=name, font=_BOLD_FONT).grid(row=row, column=0, sticky="nw", padx=(0, 14), pady=4)
+            frame = ttk.Frame(box)
+            frame.grid(row=row, column=1, sticky="ew", pady=3)
+            return frame
+
+        # 1 · Fetch DOIs can go on by itself into 2 · Search, 2 · Search into 3 · Download, and 3 · Download into
+        # 4 · Extract. Each box is read when its step ends: ticked or unticked during the step, it holds.
+        chain = line(0, "One after another")
+        self.fetch_then_search = tk.BooleanVar(value=False)
+        self.fetch_then_search_box = ttk.Checkbutton(
+            chain, text="After 1 · Fetch DOIs, search the articles (2 · Search)", variable=self.fetch_then_search)
+        self.fetch_then_search_box.pack(anchor="w")
+        self._search_next = False  # the fetch that just ended goes on into the search
+        self.search_then_download = tk.BooleanVar(value=False)
+        self.search_then_download_box = ttk.Checkbutton(
+            chain, text="After 2 · Search, download the papers proposed (3 · Download)",
+            variable=self.search_then_download)
+        self.search_then_download_box.pack(anchor="w", pady=(3, 0))
+        self._chain_download = False  # the search under way goes on into the download (the box above)
+        self.then_extract = tk.BooleanVar(value=True)
+        # Plain copies of the window's settings, for the step's thread (Tk is read on the window's thread only):
+        # a step reads them as it goes, so that a box ticked or a number changed during it holds.
+        self._then_extract_on, self._articles_on, self._limit_now = True, True, None
+        self.then_extract.trace_add("write", lambda *_: setattr(self, "_then_extract_on", self.then_extract.get()))
+        ttk.Checkbutton(chain, text="After 3 · Download, extract the papers (4 · Extract)",
+                        variable=self.then_extract).pack(anchor="w", pady=(3, 0))
+
+        papers = line(1, "Papers")
+        most = ttk.Frame(papers)
+        most.pack(anchor="w")
+        ttk.Label(most, text="Download at most").pack(side="left")
+        self.limit_var = tk.StringVar()
+        self.limit_var.trace_add("write", lambda *_: self._limit_changed())
+        ttk.Entry(most, textvariable=self.limit_var, width=6).pack(side="left", padx=4)
+        ttk.Label(most, text="papers (empty: all)", foreground=_QUIET).pack(side="left")
+        # The articles filter (screen.articles_filter): the box starts as the job file says, then the window's choice
+        # holds for the job until another job file is chosen.
+        self.articles_filter = tk.BooleanVar(value=True)
+        self._filter_job_path: Optional[str] = None
+        ttk.Checkbutton(papers, text="Articles filter: look up the missing abstracts, then score every paper",
+                        variable=self.articles_filter, command=self._articles_filter_changed).pack(anchor="w", pady=(3, 0))
+        WrapLabel(papers, foreground=_QUIET,
+                  text="Slow (hours to days). Off: papers without an abstract are proposed as they are, "
+                       "and the extraction sorts them out.").pack(fill="x", padx=(24, 0))
+
+        folders = line(2, "Folders")
+        # No folder named (here or with --output): the job's own database, which changes with the job (output_for).
+        self._output_follows_job = not output_dir
+        self.output = FolderRow(folders, "Results folder:", output_dir or DEFAULT_OUTPUT, label_width=13,
+                                on_change=self._output_chosen)
+        self.output.pack(fill="x")
+        self.folders_note = tk.StringVar()
+        WrapLabel(folders, textvariable=self.folders_note, foreground=_QUIET).pack(fill="x", pady=(2, 0))
+
+        tools = line(3, "Tools")
+        # How the papers found are chosen: the selection criterion (the relevance score) on or off.
+        self.webscraping_settings_button = ttk.Button(tools, text="Webscraping settings…",
+                                                      command=self._webscraping_settings)
+        self.webscraping_settings_button.pack(side="left")
+        self.check_button = ttk.Button(tools, text="Check setup", command=self._check)
+        self.check_button.pack(side="left", padx=(6, 0))
+        # The papers left on the hand list, fetched with the user's own browser (browser_helper.py).
+        self.browser_button = ttk.Button(tools, text="Get the rest with my browser…", command=self.open_browser_helper)
+        self.browser_button.pack(side="left", padx=(6, 0))
+        from Evaluation.gui import evaluate_button  # how accurate the extraction in the results folder is
+        self.evaluate_button = evaluate_button(tools, self.output.get, "web", "web articles")
+        self.evaluate_button.pack(side="left", padx=(6, 0))
+        # The ledger is let go of while the dialog is open (it may be deleted), and opened again after.
+        self.delete_button = delete_outputs_button(tools, "web", before=self.close, after=self._outputs_deleted,
+                                                   groups=self.output_groups)
+        self.delete_button.pack(side="right")
+        for setting in (self.fetch_then_search, self.search_then_download, self.then_extract, self.articles_filter):
+            setting.trace_add("write", lambda *_: self._note_options())
+
+    def toggle_options(self) -> None:
+        """“Options”: opens them under the steps, or folds them away."""
+        self._show_options(not self.options.winfo_manager())
+        self.stack.keep = _TABS_KEEP_OPTIONS if self.options.winfo_manager() else _TABS_KEEP
+        self.stack.host.update_idletasks()
+        self.stack.fit()  # the tabs make room, or take it back
+
+    def open_options(self) -> None:
+        """The options open (nothing changes if they are already)."""
+        if not self.options.winfo_manager():
+            self.toggle_options()
+
+    def _show_options(self, shown: bool) -> None:
+        self.options_button.configure(text="Options ▴" if shown else "Options ▾")
+        if shown:
+            self._options_line.pack_forget()
+            self.must_see.pack_forget()
+            self.options.pack(fill="x", pady=(8, 2), after=self._steps_row)
+        else:
+            self.options.pack_forget()
+            self.must_see.pack(side="right", padx=(0, 8))
+            self._options_line.pack(fill="x", pady=(6, 0), after=self._steps_row)
+        self._note_options()
+
+    def _note_options(self) -> None:
+        """The line that stands for the options while they are folded away: those that are on."""
+        on = [text for text, yes in (
+            ("search after the DOIs", self.fetch_then_search.get()),
+            ("download after the search", self.search_then_download.get()),
+            ("extract after the download", self.then_extract.get()),
+            (f"at most {self._limit_now:,} papers" if self._limit_now is not None else "", self._limit_now is not None),
+            ("articles filter (slow)", self.articles_filter.get())) if yes]
+        self.options_note.set("Options on: " + (" · ".join(on) if on else "none"))
+
+    def _show_pipeline_line(self, progress: tk.Misc) -> None:
+        """The line of the whole pipeline, above the progress; no empty line while there is nothing to count."""
+        shown = bool(self._pipeline_label.winfo_manager())
+        if self.pipeline_note.get() and not shown:
+            self._pipeline_label.pack(fill="x", pady=(4, 0), before=progress)
+        elif not self.pipeline_note.get() and shown:
+            self._pipeline_label.pack_forget()
+
+    def _show_progress(self, running: bool) -> None:
+        """The bar while a step runs; “Progress details” from the first step on (it shows the last one too)."""
+        if not running:
+            self.progress.pack_forget()
+            return
+        self._details_button.pack_forget()
+        self.progress.pack(side="right", padx=(8, 0), before=self.status_label)
+        self._details_button.pack(side="right", padx=(8, 0), before=self.status_label)
+
+    def _describe_job(self) -> None:
+        """The line under the job file, and the folders named in the options."""
+        search = self.job.search
+        years = f" · {search.years[0]}–{search.years[1]}" if search.years else ""
+        self.job_summary.set(f"{len(search.queries):,} keywords{years} · {len(search.sources)} sources searched")
+        self.folders_note.set(f"PDFs: {self.job.fetch.folder} ({len(self.job.fetch.sources)} sources of copies) · "
+                              f"DOI list: {self._doi_csv()}")
+
     def _tried_so_far(self) -> List[Dict[str, str]]:
         """“Every paper tried so far” of the Downloads tab: each paper the downloads got or tried, as it stands now
         in the ledger (the log only holds the downloads made since it exists)."""
@@ -413,11 +512,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self.articles_filter.set(self.job.screen.articles_filter)
         self.job.screen.articles_filter = self._articles_on = self.articles_filter.get()
         self._follow_job()
+        self._describe_job()
         search = self.job.search
-        years = f" · {search.years[0]}–{search.years[1]}" if search.years else ""
-        self.job_summary.set(f"{len(search.queries)} keywords{years} in {len(search.sources)} sources · "
-                             f"{len(self.job.fetch.sources)} sources of copies · PDFs go to {self.job.fetch.folder}"
-                             f" · extracted into {self.output.get()}")
         self._step_texts = {"keywords": f"① Keywords in {len(search.sources)} sources"
                                         + (" + full texts" if search.fulltext_queries else ""),
                             "check": "② Check the new papers and the saved DOIs",
@@ -482,6 +578,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
 
     def _no_job(self, why: str) -> None:
         self.job_summary.set(why)
+        self.folders_note.set("")
         self._buttons()
         self.show_candidates()
 
@@ -493,6 +590,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self._limit_now = None
         elif text.isdigit():
             self._limit_now = int(text)
+        self._note_options()
 
     def _window_ticks(self, job: Job) -> None:
         """What the window sets on top of the job file (read on the step's thread: plain values, no Tk)."""
@@ -503,10 +601,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.activity.write(f"--- Settings changed during the step, followed from now on: {', '.join(changed)}.")
         self.status.set("Settings changed — the step under way follows them now.")
         if self.job is not None:
-            search = self.job.search
-            years = f" · {search.years[0]}–{search.years[1]}" if search.years else ""
-            self.job_summary.set(f"{len(search.queries)} keywords{years} in {len(search.sources)} sources · "
-                                 f"{len(self.job.fetch.sources)} sources of copies · PDFs go to {self.job.fetch.folder}")
+            self._describe_job()
 
     def _articles_filter_changed(self) -> None:
         """The articles filter ticked or unticked. A search under way reads it when it gets to the abstracts and to the
@@ -872,6 +967,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
                 self.app.post(self._finished, papers)
 
         self._working = True
+        self._show_progress(True)
         self._step_failed = False
         self._papers_read = None  # the list of papers a step already read for its card (handed on to the table)
         self._thread = threading.Thread(target=guarded, daemon=True)
@@ -887,6 +983,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         show_stop_note(self.stop_note, self.tracker, False)
         self.progress.stop()
         self.progress.configure(mode="determinate", value=0)
+        self._show_progress(False)
         for button in self._steps():
             theme.unmark(button)
         self._buttons()
@@ -1013,6 +1110,10 @@ class WebPanel(Pausable, ttk.LabelFrame):
         keys = [key for key, _ in _GUI_STEPS]
         if step is not None and step not in keys:
             return  # a step the window does not show (Fetch DOIs: its own button here)
+        if (step is not None or done) and not self._search_flow.winfo_manager():
+            self._search_flow.pack(fill="x", pady=(4, 0), after=self._uses_row)
+        elif step is None and not done:
+            self._search_flow.pack_forget()
         current = keys.index(step) if step in keys else (len(keys) if done else -1)
         for index, key in enumerate(keys):
             text = self._step_texts.get(key, key)
@@ -1143,20 +1244,20 @@ class WebPanel(Pausable, ttk.LabelFrame):
     def _show_dois_note(self) -> None:
         """How many DOIs are saved (and when they were fetched), and how many keywords."""
         total = _count_lines(self._doi_txt())
+        keywords = f"{len(self.job.search.queries) if self.job is not None else 0:,} keywords"
         if total:
             try:
-                when = time.strftime(", fetched %d %b %Y %H:%M", time.localtime(os.path.getmtime(self._doi_txt())))
+                when = time.strftime("fetched %d %b %Y %H:%M · ", time.localtime(os.path.getmtime(self._doi_txt())))
             except OSError:
                 when = ""
             self.dois_note.set(f"{total:,} DOIs saved")
             self._dois_label.configure(foreground=_DONE)
-            where = f"({self._doi_csv()}{when})"
+            self.keywords_note.set(f"· {when}2 · Search uses them with the {keywords}")
         else:
-            self.dois_note.set("no DOI saved yet")
+            self.dois_note.set("No DOI saved yet")
             self._dois_label.configure(foreground=_EMPTY)
-            where = "— press “1 · Fetch DOIs” to collect them"
-        keywords = len(self.job.search.queries) if self.job is not None else 0
-        self.keywords_note.set(f"{where} · {keywords} keywords saved in the job file")
+            self.keywords_note.set("— press “1 · Fetch DOIs” to collect them; 2 · Search then uses them with the "
+                                   f"{keywords}")
 
     def fetch_dois(self) -> None:
         """1 · Fetch DOIs (mme-dois): the job's keywords asked of OpenAlex, Crossref, Semantic Scholar and
