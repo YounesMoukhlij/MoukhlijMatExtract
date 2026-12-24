@@ -6,7 +6,7 @@
 # Kind: crystal-structure type.
 #   Prototype: NZP / NaZr2(PO4)3 framework, rhombohedral R-3c; Na3Zr2Si2PO12 also monoclinic C2/c.
 #
-# 294 queries, 55 topic words. Written by scripts/families/make_family_jobs.py; edit this copy freely
+# 356 queries, 55 topic words. Written by scripts/families/make_family_jobs.py; edit this copy freely
 # (“Search settings…” in the Web scraping window), or the script to change every family at once.
 #
 # Run (each job keeps its own DOI list, PDF folder and database):
@@ -327,6 +327,72 @@ search:
     - "NASICON machine learning interatomic potential molecular dynamics"
     - "NASICON electrolyte composition property prediction"
 
+    # MACHINE LEARNING, AI AND PREDICTION: NASICON
+    - "NASICON machine learning"
+    - "NASICON solid electrolyte machine learning"
+    - "NASICON artificial intelligence"
+    - "NASICON deep learning"
+    - "NASICON neural network"
+    - "NASICON graph neural network"
+    - "NASICON convolutional neural network"
+    - "NASICON neural network potential"
+    - "NASICON machine learning force field"
+    - "NASICON machine-learned potential"
+    - "NASICON deep potential molecular dynamics"
+    - "NASICON universal interatomic potential"
+    - "NASICON machine learning activation energy"
+    - "NASICON machine learning sodium ion diffusion"
+    - "NASICON machine learning lithium ion conductor"
+    - "NASICON machine learning dopant"
+    - "NASICON machine learning migration barrier"
+    - "NASICON machine learning synthesizability"
+    - "NASICON machine learning phase stability"
+    - "NASICON machine learning interface"
+    - "NASICON machine learning high-entropy"
+    - "NASICON machine learning density functional theory"
+    - "NASICON machine learning synthesis"
+    - "NASICON active learning"
+    - "NASICON Bayesian optimization"
+    - "NASICON random forest"
+    - "NASICON high-throughput screening"
+    - "NASICON high-throughput computational"
+    - "NASICON materials informatics"
+    - "NASICON data-driven design"
+    - "NASICON descriptors ionic conductivity prediction"
+    - "NASICON ionic conductivity prediction"
+    - "NASICON activation energy prediction"
+    - "NASICON text mining literature"
+    - "NASICON large language model"
+    - "NASICON generative model"
+    - "sodium superionic conductor NASICON machine learning"
+    - "Na3Zr2Si2PO12 machine learning"
+    - "Na3Zr2Si2PO12 neural network"
+    - "Na3Zr2Si2PO12 machine learning potential"
+    - "Na3Zr2Si2PO12 machine learning molecular dynamics"
+    - "Na3Zr2Si2PO12 high-throughput"
+    - "LATP machine learning"
+    - "LATP machine learning ionic conductivity"
+    - "LATP machine learning interatomic potential"
+    - "LATP Bayesian optimization sintering"
+    - "LATP neural network"
+    - "LATP machine learning interface"
+    - "LAGP machine learning"
+    - "LAGP machine learning potential"
+    - "LiZr2(PO4)3 machine learning"
+    - "LiTi2(PO4)3 machine learning"
+
+    # MACHINE LEARNING, AI AND PREDICTION: garnet and NASICON together
+    - "garnet NASICON machine learning solid electrolyte"
+    - "garnet NASICON ionic conductivity prediction"
+    - "garnet NASICON perovskite machine learning ionic conductivity"
+    - "garnet NASICON argyrodite machine learning"
+    - "LLZO LATP machine learning"
+    - "LLZO NASICON machine learning"
+    - "LLZO NASICON machine learning interatomic potential"
+    - "garnet NASICON high-throughput screening"
+    - "garnet NASICON data-driven solid electrolyte"
+    - "garnet NASICON artificial intelligence solid-state electrolyte"
+
     # NASICON solid electrolyte: every transport measurement and method
     - "NASICON solid electrolyte fast ion conductor"
     - "NASICON solid electrolyte superionic conductor"
@@ -366,7 +432,7 @@ search:
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
             scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
-            dimensions]
+            dimensions, osti, hal, cinii]
 
   max_per_query: 200
   include_preprints: true

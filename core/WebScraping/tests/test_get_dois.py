@@ -332,7 +332,8 @@ class WatcherTests(unittest.TestCase):
                 raise requests.HTTPError(f"{code} Too Many Requests", response=response)
             return [paper(f"{keyword}-1"), paper(f"{keyword}-2")]
         rows, used, searched, pauses = {}, {}, {}, []
-        with mock.patch.object(gd.runcontrol, "sleep", pauses.append), redirect_stdout(io.StringIO()):
+        with mock.patch.object(gd.runcontrol, "sleep", pauses.append), redirect_stdout(io.StringIO()), \
+                mock.patch.object(gd, "REFUSED_REST", 0):  # (sitting out is tested on its own)
             added = gd.collect(rows, ["garnet", "argyrodite"], [("Stand-in", search)], limit=100, years=None,
                                used=used, searched=searched)
             self.assertEqual((added, len(used["refused"])), (2, 1))  # argyrodite answered; garnet kept
@@ -356,6 +357,137 @@ class WatcherTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             gd.collect({}, ["garnet"], [("Stand-in", search)], limit=100, years=None, used=used)
         self.assertEqual(used.get("refused") or [], [])
+
+
+class ParallelSourceTests(unittest.TestCase):
+    def setUp(self):
+        gd._STOP.clear()
+
+    def test_the_sources_of_a_keyword_are_asked_at_the_same_time(self):
+        import threading
+        both = threading.Barrier(2, timeout=5)  # asked one after the other, the first would wait in vain
+
+        def stand_in(name):
+            def search(keyword, limit, years):
+                both.wait()
+                return [paper(f"{name}-{keyword}")]
+            return search
+        rows, out = {}, io.StringIO()
+        with redirect_stdout(out):
+            added = gd.collect(rows, ["k"], [("First", stand_in("a")), ("Second", stand_in("b"))], 100, None)
+        self.assertEqual(added, 2)
+        said = out.getvalue()
+        self.assertLess(said.index("First:"), said.index("Second:"))  # answers are added in the order of the sources
+
+    def test_a_share_filled_by_one_source_takes_no_new_doi_from_the_next(self):
+        rows = {"10.1234/old": gd.new_row("10.1234/old")}
+        sources = [("First", source({"k": ["x"]})), ("Second", source({"k": ["y", "old"]}))]
+        with redirect_stdout(io.StringIO()):
+            added = gd.collect(rows, ["k"], sources, 100, None, count=1)
+        self.assertEqual((added, sorted(rows)), (1, ["10.1234/old", "10.1234/x"]))
+        self.assertIn("Second", rows["10.1234/old"]["found_by"])  # a DOI already in the list still gains its source
+
+
+    def test_a_source_that_refused_sits_out_the_next_keywords(self):
+        import requests
+        asked = []
+
+        def down(keyword, limit, years):
+            asked.append(keyword)
+            raise requests.Timeout("read timed out")
+        used, out = {}, io.StringIO()
+        with redirect_stdout(out):
+            gd.collect({}, ["k1", "k2", "k3"], [("Down", down), ("Up", source({"k2": ["a"]}))], 100, None, used=used)
+        self.assertEqual(asked, ["k1"])  # asked once, then left out while it rests
+        self.assertEqual([keyword for _, _, keyword, _ in used["refused"]], ["k1", "k2", "k3"])  # all for the watcher
+        self.assertIn("sitting out", out.getvalue())
+
+
+class RestTests(unittest.TestCase):
+    URL = "https://api.example.org/works"
+
+    def setUp(self):
+        gd._RESTING.clear()
+        self.addCleanup(gd._RESTING.clear)
+
+    @staticmethod
+    def answer(code, **headers):
+        import requests
+        response = requests.Response()
+        response.status_code = code
+        response.headers.update(headers)
+        response.raw = io.BytesIO(b"")
+        return response
+
+    def test_a_limit_used_up_for_hours_rests_the_source_instead_of_retrying(self):
+        asked = []
+
+        def refuse(*a, **k):
+            asked.append(1)
+            return self.answer(429, **{"Retry-After": "7200"})
+        with mock.patch.object(gd.SESSION, "get", refuse), mock.patch.object(gd.runcontrol, "sleep") as slept:
+            with self.assertRaises(gd.SourceResting) as first:
+                gd.get(self.URL)
+            with self.assertRaises(gd.SourceResting):
+                gd.get(self.URL + "?page=2")
+        self.assertEqual(len(asked), 1)  # the second request was not sent
+        slept.assert_not_called()  # no retry waited for
+        self.assertTrue(gd.refused_now(first.exception))  # the watcher asks the search again later
+        self.assertIn("2 h", str(first.exception))
+
+    def test_a_budget_reset_sent_with_a_too_fast_refusal_does_not_rest_the_source(self):
+        ok = self.answer(200)
+        answers = [self.answer(429, **{"X-RateLimit-Reset": "8000", "X-RateLimit-Remaining": "900"}), ok]
+        with mock.patch.object(gd.SESSION, "get", lambda *a, **k: answers.pop(0)), \
+                mock.patch.object(gd.runcontrol, "sleep") as slept:
+            self.assertIs(gd.get(self.URL), ok)
+        slept.assert_called_once()  # a short wait, then asked again
+        self.assertEqual(gd._RESTING, {})
+
+    def test_a_budget_used_up_rests_the_source_until_its_reset(self):
+        refused = self.answer(429, **{"X-RateLimit-Reset": "8000", "X-RateLimit-Remaining-USD": "0"})
+        self.assertEqual(gd._limit_reset(refused), 8000)
+        with mock.patch.object(gd.SESSION, "get", lambda *a, **k: refused):
+            with self.assertRaises(gd.SourceResting):
+                gd.get(self.URL)
+
+    def test_a_rest_ends_at_its_time(self):
+        gd._RESTING["api.example.org"] = 0.0  # its time has come
+        ok = self.answer(200)
+        with mock.patch.object(gd.SESSION, "get", return_value=ok):
+            self.assertIs(gd.get(self.URL), ok)
+
+
+class ProgramSourceTests(unittest.TestCase):
+    def test_the_job_s_other_sources_are_searched_and_those_without_their_key_are_named(self):
+        from WebScraping.tests.test_web import FakeSession, client_for
+        with mock.patch.dict(os.environ, {"CORE_API_KEY": ""}):
+            searches, skipped = gd.job_sources(["openalex", "hal", "core", "osti", "nothing-of-that-name"],
+                                               client=client_for(FakeSession()))
+        self.assertEqual([name for name, _ in searches], ["OpenAlex", "HAL", "OSTI"])
+        self.assertEqual(skipped, ["CORE"])
+
+    def test_a_job_with_none_of_the_four_still_asks_them(self):
+        from WebScraping.tests.test_web import FakeSession, client_for
+        searches, _ = gd.job_sources(["hal"], client=client_for(FakeSession()))
+        self.assertEqual([name for name, _ in searches], ["OpenAlex", "Crossref", "Semantic Scholar", "arXiv", "HAL"])
+
+    def test_a_program_source_gives_its_dois_as_records(self):
+        from WebScraping.averageScrap.ledger import Candidate
+        from WebScraping.tests.test_web import FakeSession, client_for
+        label, search = gd.program_source("hal", client_for(FakeSession()))
+        found = [Candidate(key="a", doi="10.1/A", title="Paper A", year=2024, authors=["X"], journal="J"),
+                 Candidate(key="b", title="No DOI")]
+        with mock.patch("WebScraping.averageScrap.sources.hal.HAL.search", return_value=iter(found)):
+            records = search("k", 100, None)
+        self.assertEqual(label, "HAL")
+        self.assertEqual(records, [gd.record("10.1/A", "Paper A", 2024, ["X"], "J", "given by HAL")])
+
+    def test_a_refusal_of_a_program_source_is_asked_again_later(self):
+        from WebScraping.averageScrap.http import HttpError
+        self.assertTrue(gd.refused_now(HttpError("https://x", 429)))
+        self.assertTrue(gd.refused_now(HttpError("https://x", 503)))
+        self.assertFalse(gd.refused_now(HttpError("https://x", 400)))
 
 
 if __name__ == "__main__":

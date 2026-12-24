@@ -95,6 +95,7 @@ def pytest_configure(config):
         os.environ["MPLCONFIGDIR"] = real_cache
     os.environ["HOME"] = os.environ["USERPROFILE"] = config.mme_home  # Path.home() on POSIX / Windows
     os.environ["MME_NO_NET_WAIT"] = "1"  # a test's failed request fails: it never waits for the internet
+    os.environ["MME_SKIP_KEY_CHECK"] = "1"  # no check of the API keys at a command's start (its own tests turn it on)
     from LocalExtraction import about
     if not str(about.PROJECT_HOME).startswith(config.mme_home):  # never a person's own ~/MoukhlijMatExtract
         raise pytest.UsageError(f"the tests would work in {about.PROJECT_HOME}, a person's own folder: "

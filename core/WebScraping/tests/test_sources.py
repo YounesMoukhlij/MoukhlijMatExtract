@@ -695,6 +695,53 @@ class AddedSourceTests(KeyedTestCase):
         self.assertEqual(session.calls[0][1], {"key": "dim-key"})
         self.assertEqual(session.calls[1][2], {"Authorization": "JWT t"})
 
+    def test_osti_reads_its_records_and_asks_for_the_years(self):
+        from WebScraping.averageScrap.sources.osti import OSTI
+        record = {"doi": "10.1016/J.MTENER.2026.102459", "title": "Lithium and argyrodite interface",
+                  "description": ABSTRACT, "publication_date": "2026-12-01T00:00:00Z", "journal_name": "Materials Today Energy",
+                  "product_type": "Journal Article", "authors": ["Jamkar, Subhadra", "Hu, Enyuan (ORCID:0000000218814534)"],
+                  "links": [{"rel": "citation", "href": "https://www.osti.gov/biblio/17433374"},
+                            {"rel": "fulltext", "href": "https://www.osti.gov/servlets/purl/17433374"}]}
+        session = FakeSession([("osti.gov/api", FakeResponse(200, json_data=[record]))])
+        (c,) = first(OSTI(client_for(session)), years=(2014, 2026))
+        self.assertEqual((c.doi, c.year, c.work_type, c.abstract_from), ("10.1016/j.mtener.2026.102459", 2026, "article", "osti"))
+        self.assertEqual(c.authors, ["Jamkar, Subhadra", "Hu, Enyuan"])
+        self.assertEqual(c.oa_urls, ["https://www.osti.gov/servlets/purl/17433374"])
+        params = session.calls[-1][1]
+        self.assertEqual((params["publication_date_start"], params["publication_date_end"]), ("01/01/2014", "12/31/2026"))
+
+    def test_hal_takes_deposited_full_texts_and_leaves_out_what_is_no_paper(self):
+        from WebScraping.averageScrap.sources.hal import HAL
+        docs = [{"docid": "1", "doiId_s": "10.3390/ma13184028", "title_s": ["Argyrodite synthesis"], "abstract_s": [ABSTRACT],
+                 "producedDateY_i": 2020, "authFullName_s": ["Anh Ha Dao"], "journalTitle_s": "Materials", "docType_s": "ART",
+                 "uri_s": "https://hal.science/hal-02936753v1", "fileMain_s": "https://hal.science/hal-02936753/document"},
+                {"docid": "2", "title_s": ["A video"], "docType_s": "VIDEO", "producedDateY_i": 2021}]
+        session = FakeSession([("archives-ouvertes", FakeResponse(200, json_data={"response": {"docs": docs}}))])
+        (c,) = first(HAL(client_for(session)), query="Li6PS5Cl conductivity", years=(2015, 2026))
+        self.assertEqual((c.doi, c.year, c.journal, c.oa_status), ("10.3390/ma13184028", 2020, "Materials", "green"))
+        self.assertEqual((c.oa_urls, c.copy_pages), (["https://hal.science/hal-02936753/document"],
+                                                     ["https://hal.science/hal-02936753v1"]))
+        params = session.calls[-1][1]
+        self.assertEqual((params["fq"], params["q.op"]), ("producedDateY_i:[2015 TO 2026]", "AND"))
+
+    def test_cinii_reads_the_doi_among_its_identifiers_and_sends_its_id_when_set(self):
+        from WebScraping.averageScrap.sources.cinii import CiNii
+        item = {"@id": "https://cir.nii.ac.jp/crid/1360853567517074816", "title": "Ionic conductivity of LLZO",
+                "dc:creator": ["A. Author"], "dc:type": "Article", "prism:publicationName": "Solid State Ionics",
+                "prism:publicationDate": "2020-11", "description": ABSTRACT,
+                "dc:identifier": [{"@type": "cir:URI", "@value": "https://example.org"},
+                                  {"@type": "cir:DOI", "@value": "10.1016/j.ssi.2020.115458"}]}
+        session = FakeSession([("cir.nii.ac.jp", FakeResponse(200, json_data={"items": [item]}))])
+        with mock.patch.dict(os.environ, {"CINII_APPID": ""}):
+            source = CiNii(client_for(session))
+            self.assertTrue(source.available())  # it answers without an ID
+            (c,) = first(source, years=(2014, 2026))
+        self.assertEqual((c.doi, c.year, c.journal), ("10.1016/j.ssi.2020.115458", 2020, "Solid State Ionics"))
+        self.assertNotIn("appid", session.calls[-1][1])
+        with mock.patch.dict(os.environ, {"CINII_APPID": "my-id"}):
+            first(CiNii(client_for(session)))
+        self.assertEqual(session.calls[-1][1]["appid"], "my-id")
+
     def test_base_says_how_to_be_registered_when_it_refuses_the_network(self):
         from WebScraping.averageScrap.sources.base import BASE
         refused = FakeResponse(200, json_data={"error": "Access denied for IP address 1.2.3.4."})

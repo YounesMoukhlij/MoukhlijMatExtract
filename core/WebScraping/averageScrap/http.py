@@ -36,6 +36,8 @@ _MIN_INTERVAL = {
     "zenodo.org": 1.1, "api.datacite.org": 0.5, "api.plos.org": 6.5, "ntrs.nasa.gov": 1.0, "api.figshare.com": 0.5,
     "share.osf.io": 1.0, "buscador.lareferencia.info": 1.0, "theses.fr": 0.5, "api.lens.org": 1.5,
     "api.base-search.net": 1.0, "app.dimensions.ai": 2.0, "doi.org": 0.2,
+    # OSTI.GOV and CiNii Research (its robots.txt asks for a second between requests); HAL is listed above.
+    "www.osti.gov": 1.0, "cir.nii.ac.jp": 1.0,
     # The Internet Archive's Wayback Machine: its index and its archived files (a slow site kept by a non-profit).
     "web.archive.org": 3.0,
 }

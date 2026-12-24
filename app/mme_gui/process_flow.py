@@ -64,7 +64,7 @@ STEPS: Tuple[Step, ...] = (
          "The job: the keywords, the years, the sources to search; your API keys for the publishers.",
          "One job per topic (garnet, NASICON …), each with its own papers and its own database.", "web"),
     Step("dois", "build", "1 · Fetch DOIs", "Web scraping › 1 · Fetch DOIs",
-         "Asks OpenAlex, Crossref, Semantic Scholar and arXiv for the DOIs of the job's keywords.",
+         "Asks every search source of the job (OpenAlex, Crossref, OSTI, HAL, …) for the DOIs of its keywords.",
          "Builds the list of papers to retrieve before anything is downloaded.", "web"),
     Step("search", "build", "2 · Search", "Web scraping › 2 · Search",
          "Searches with the saved keywords and DOIs, completes each paper's record and abstract, scores it.",

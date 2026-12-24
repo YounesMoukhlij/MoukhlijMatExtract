@@ -42,6 +42,7 @@ ENV_SETTINGS = (
     ("LENS_API_TOKEN", "The Lens Scholarly API token (institutional subscription, or a non-commercial trial)", True),
     ("DIMENSIONS_API_KEY", "Dimensions API key (free for non-commercial research, on application)", True),
     ("BASE_ACCESS", "BASE: write yes once BASE has registered your network's IP address", False),
+    ("CINII_APPID", "CiNii Research application ID (optional: it answers without one)", False),
     ("MP_API_KEY", "Materials Project API key (computed data of the ranked materials: mme-rank --materials-project)",
      True),
     ("MPDS_API_KEY", "MPDS API key (the Pauling File, the data of Pearson's Crystal Data: a subscription)", True),
@@ -52,6 +53,7 @@ ENV_SETTINGS = (
 KEY_SIGNUP = {
     "ELSEVIER_API_KEY": "https://dev.elsevier.com/ → I want an API key (create it on your university's network)",
     "WILEY_TDM_TOKEN": "https://onlinelibrary.wiley.com/library-info/resources/text-and-datamining",
+    "OPENALEX_API_KEY": "https://openalex.org/settings/api",
     "SEMANTIC_SCHOLAR_API_KEY": "https://www.semanticscholar.org/product/api#api-key-form",
     "CORE_API_KEY": "https://core.ac.uk/services/api → Register now",
     "SPRINGER_NATURE_API_KEY": "https://dev.springernature.com/ → Sign up (the Basic plan)",
@@ -68,6 +70,7 @@ KEY_SIGNUP = {
                     "on your account page",
     "ICSD_LOGIN": "https://icsd.products.fiz-karlsruhe.de/en/products/icsd-products → the ICSD API service: an ICSD "
                   "licence and the API agreement your institution concludes with FIZ Karlsruhe",
+    "CINII_APPID": "https://support.nii.ac.jp/en/cinii/api/api_outline → API User Registration (free)",
     "BASE_ACCESS": "https://www.base-search.net/about/en/contact.php → ask BASE to register your IP address for "
                    "non-commercial research, then write yes",
 }
@@ -97,7 +100,7 @@ KEY_GROUPS = (
              (("WILEY_TDM_TOKEN", "Text-and-data-mining token"),), KEY_SIGNUP["WILEY_TDM_TOKEN"]),
     KeyGroup("OpenAlex", "The main search index. Without a key it gives the first 100 results of each search, on "
              "a daily budget shared with your network; a free key gives every result and a budget of its own.",
-             (("OPENALEX_API_KEY", "API key (optional)"),), "https://openalex.org/settings/api"),
+             (("OPENALEX_API_KEY", "API key (optional)"),), KEY_SIGNUP["OPENALEX_API_KEY"]),
     KeyGroup("Semantic Scholar", "Searches and abstracts. It works without a key; one makes it steadier.",
              (("SEMANTIC_SCHOLAR_API_KEY", "API key (optional)"),), KEY_SIGNUP["SEMANTIC_SCHOLAR_API_KEY"]),
     KeyGroup("CORE", "Full texts of the world's repositories: their search, and copies of the papers.",
@@ -119,6 +122,8 @@ KEY_GROUPS = (
     KeyGroup("BASE (Bielefeld)", "Over 400 million documents from 11,000 repositories. BASE answers only the networks "
              "it has registered: once it has registered yours, write yes.", (("BASE_ACCESS", "Registered (yes)"),),
              KEY_SIGNUP["BASE_ACCESS"]),
+    KeyGroup("CiNii Research", "Japanese journals and the papers of Japanese researchers. It answers without an ID; NII "
+             "asks programs to register for one (free).", (("CINII_APPID", "Application ID"),), KEY_SIGNUP["CINII_APPID"]),
     KeyGroup("Materials Project", "Not a source of papers: measured and computed crystal structures. With a key, the "
              "Materials Project check of 3 · Classification gives a crystal family to the materials the papers leave "
              "without one, and mme-rank --materials-project writes each ranked material beside its entry (stability, "
@@ -142,7 +147,8 @@ STRUCTURE_KEY_GROUPS = tuple(g for g in KEY_GROUPS if g.organization in (
 # key are skipped, with a line saying so, until the key is in ~/MoukhlijMatExtract/.env.
 SOURCES = ("openalex", "arxiv", "crossref", "semanticscholar", "europepmc", "openaire", "doaj", "jstage", "core",
            "springernature", "scopus", "ads", "ieee", "wos",
-           "zenodo", "datacite", "plos", "ntrs", "figshare", "osf", "lareferencia", "thesesfr", "lens", "base", "dimensions")
+           "zenodo", "datacite", "plos", "ntrs", "figshare", "osf", "lareferencia", "thesesfr", "lens", "base", "dimensions",
+           "osti", "hal", "cinii")
 # Who is asked, in this order, for the abstract of a paper its search record came without (screening
 # reads the title and the abstract). Springer Nature only knows its own papers, IEEE its own, and
 # Scopus gives abstracts only on the network of the institution its key belongs to.
@@ -163,7 +169,7 @@ LABELS = {
     "europepmc": "Europe PMC", "openaire": "OpenAIRE", "doaj": "DOAJ", "jstage": "J-STAGE", "core": "CORE",
     "springernature": "Springer Nature", "scopus": "Scopus", "ads": "NASA ADS", "ieee": "IEEE Xplore",
     "wos": "Web of Science", "elsevier": "Elsevier", "wiley": "Wiley", "aps": "APS", "unpaywall": "Unpaywall",
-    "pmc": "PubMed Central", "osti": "OSTI", "hal": "HAL",
+    "pmc": "PubMed Central", "osti": "OSTI", "hal": "HAL", "cinii": "CiNii Research",
     "zenodo": "Zenodo", "datacite": "DataCite", "plos": "PLOS", "ntrs": "NASA NTRS", "figshare": "Figshare",
     "osf": "OSF Preprints", "lareferencia": "LA Referencia", "thesesfr": "theses.fr", "lens": "The Lens", "base": "BASE",
     "dimensions": "Dimensions", "publisher": "Publisher's page (open-access journals)",

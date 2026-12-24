@@ -211,7 +211,7 @@ class JobTests(unittest.TestCase):
                                              "crossref", "preprint", "wayback"])
         # Every search source too (one whose key is missing is skipped), and every service asked for a missing abstract.
         self.assertEqual(job.search.sources[:2], ["openalex", "arxiv"])
-        self.assertEqual(len(job.search.sources), 25)
+        self.assertEqual(len(job.search.sources), 28)
         self.assertEqual(job.search.abstract_sources[0], "openaire")
         self.assertFalse(job.screen.propose_closed)
 

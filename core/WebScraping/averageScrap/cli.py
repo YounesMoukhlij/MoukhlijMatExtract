@@ -198,6 +198,9 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     print_banner(f"{FULL_NAME} · Web scraping", DESCRIPTION)
     load_env()  # ELSEVIER_API_KEY, MME_EMAIL, ... from ~/MoukhlijMatExtract/.env
+    if not args.check:  # (--check tries every key itself, and more)
+        from .keycheck import print_at_start
+        print_at_start()  # a key expired or revoked is said now, not hours into the run
 
     if args.command == "gui":  # without --output, the window follows the job chosen in it
         from LocalExtraction.about import require_tk
@@ -238,6 +241,8 @@ def _update_all(args: argparse.Namespace) -> int:
                         format="%(asctime)s [%(levelname)s] %(message)s", datefmt="%H:%M:%S")
     print_banner(f"{FULL_NAME} · Update", DESCRIPTION)
     load_env()
+    from .keycheck import print_at_start
+    print_at_start()
     worst = 0
     for path in sorted(glob(os.path.join("configs", "*.yaml"))):
         name = os.path.splitext(os.path.basename(path))[0]
