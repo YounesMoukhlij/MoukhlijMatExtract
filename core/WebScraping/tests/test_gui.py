@@ -12,6 +12,7 @@ import csv
 import logging
 import os
 import sys
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -713,10 +714,14 @@ class WindowTests(WindowTest):
         self.assertLessEqual(text.count("\n"), _MAX_LOG_LINES + 2)
 
     def test_a_stopped_download_goes_on_where_it_stopped(self):
+        """The downloads are let through a few at a time, so that some are always left when Stop is pressed, however
+        slow the computer is."""
         from LocalExtraction import runcontrol
+        turns = threading.Semaphore(4)
 
-        def slow_fetch(downloader, candidate):
-            runcontrol.sleep(0.4)
+        def fetch_in_turn(downloader, candidate):
+            while not turns.acquire(blocking=False):
+                runcontrol.sleep(0.05)  # a Pause holds it here, a Stop ends it
             name = candidate.key.replace("/", "_") + ".pdf"
             Path(downloader.folder, name).write_bytes(b"%PDF-1.4")  # a download leaves its PDF in the folder
             return Outcome(candidate.key, DOWNLOADED, file=name, sha256="x", service="pmc", url="u")
@@ -728,19 +733,20 @@ class WindowTests(WindowTest):
         harvest.ledger.write_review(harvest.review_path)
         # A paper the database already holds is marked extracted by the download: it counts as downloaded too.
         downloaded = lambda: sum(harvest.ledger.counts().get(s, 0) for s in (DOWNLOADED, "extracted"))  # noqa: E731
-        with mock.patch("WebScraping.averageScrap.harvest.Downloader.fetch", slow_fetch):
+        with mock.patch("WebScraping.averageScrap.harvest.Downloader.fetch", fetch_in_turn):
             web.download()
-            self.assertTrue(self.pump(until=lambda: downloaded() >= 3))
+            self.assertTrue(self.pump(until=lambda: downloaded() == 5, limit=15))  # the one extracted before, and four
             web.toggle_pause()
-            self.pump(0.6)  # what was under way finishes
-            held = downloaded()
+            self.pump(0.5)  # every download has seen the pause
+            turns.release(2)
             self.pump(1.2)
-            self.assertEqual(downloaded(), held)  # nothing new while paused
+            self.assertEqual(downloaded(), 5)  # nothing new while paused
             web.toggle_pause()
-            self.assertTrue(self.pump(until=lambda: downloaded() > held, limit=5))  # Resume goes on
+            self.assertTrue(self.pump(until=lambda: downloaded() == 7, limit=15))  # Resume goes on
             web.stop()
-            self.assertTrue(self.pump(until=lambda: not web.running(), limit=5))
-            self.assertLess(downloaded(), 10)
+            self.assertTrue(self.pump(until=lambda: not web.running(), limit=15))
+            self.assertEqual(downloaded(), 7)  # the three papers left were not downloaded
+            turns.release(3)
             web.download()  # the same button goes on with the papers left
             self.assertTrue(self.pump(until=lambda: not web.running() and downloaded() == 10, limit=15),
                             harvest.ledger.counts())
