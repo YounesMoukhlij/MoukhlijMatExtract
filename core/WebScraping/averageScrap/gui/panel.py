@@ -184,7 +184,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.edit_button.pack(side="left", padx=(6, 0))
         when_saved(self._settings_saved)
         self.job_summary = tk.StringVar()
-        WrapLabel(host, textvariable=self.job_summary, foreground="#8c8c8c").pack(fill="x", pady=(2, 8))
+        WrapLabel(host, textvariable=self.job_summary, foreground="#8c8c8c").pack(fill="x", pady=(2, 6))
 
         # What is used every time is in view: the job, the four steps, what they are at. The rest is under “Options”.
         steps = ttk.Frame(host)
@@ -217,7 +217,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
                                                    "close it, or delete from that window", groups=("papers",))
         # What "2 · Search" searches with: the DOIs "1 · Fetch DOIs" saved, and the keywords of the job.
         uses = ttk.Frame(host)
-        uses.pack(fill="x", pady=(6, 0))
+        uses.pack(fill="x", pady=(4, 0))
         self.dois_note = tk.StringVar()
         self._dois_label = ttk.Label(uses, textvariable=self.dois_note, font=_BOLD_FONT)
         self._dois_label.pack(side="left")
@@ -255,7 +255,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self._details_button = details_button(progress, lambda: self.tracker, "Web scraping")
         self.status = tk.StringVar()
         self.status_label = WrapLabel(progress, textvariable=self.status)  # dark yellow while a step runs
-        self.status_label.pack(side="left", fill="x", expand=True)
+        self._progress_row = progress
+        self.status.trace_add("write", lambda *_: self._fit_progress_row())
+        self._fit_progress_row()
         # What the download says of the papers a busy service refused ("too many requests"): they are tried again
         # at the end, one after another and spaced. Shown under the status while it holds, until the next step.
         self.notice = tk.StringVar()
@@ -263,7 +265,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self._notice_after = progress
         self.stop_note = stop_note(host)  # while a step runs: what stopping now keeps
         self.results = ResultsLine(host, app, self.output.get)  # what the results folder holds, and its files
-        self.results.pack(fill="x", pady=(0, 6))
+        self.results.pack(fill="x", pady=(0, 2))
 
         self.book = ttk.Notebook(self)
         self.card = ResultCard(host)  # what the last step did, above the tabs
@@ -399,7 +401,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
     def toggle_options(self) -> None:
         """“Options”: opens them under the steps, or folds them away."""
         self._show_options(not self.options.winfo_manager())
-        self.stack.keep = _TABS_KEEP_OPTIONS if self.options.winfo_manager() else _TABS_KEEP
+        opened = bool(self.options.winfo_manager())
+        self.stack.keep = _TABS_KEEP_OPTIONS if opened else _TABS_KEEP
+        self.stack.short_keep = _TABS_KEEP_OPTIONS if opened else self.stack.SHORT_KEEP  # on a small screen too
         self.stack.host.update_idletasks()
         self.stack.fit()  # the tabs make room, or take it back
 
@@ -417,7 +421,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         else:
             self.options.pack_forget()
             self.must_see.pack(side="right", padx=(0, 8))
-            self._options_line.pack(fill="x", pady=(6, 0), after=self._steps_row)
+            self._options_line.pack(fill="x", pady=(4, 0), after=self._steps_row)
         self._note_options()
 
     def _note_options(self) -> None:
@@ -442,10 +446,25 @@ class WebPanel(Pausable, ttk.LabelFrame):
         """The bar while a step runs; “Progress details” from the first step on (it shows the last one too)."""
         if not running:
             self.progress.pack_forget()
+            self._fit_progress_row()
             return
+        self._fit_progress_row(needed=True)
         self._details_button.pack_forget()
         self.progress.pack(side="right", padx=(8, 0), before=self.status_label)
         self._details_button.pack(side="right", padx=(8, 0), before=self.status_label)
+
+    def _fit_progress_row(self, needed: bool = False) -> None:
+        """The line of the progress takes no room while it says nothing: no step under way, none to look back at."""
+        needed = needed or bool(self.status.get() or self._details_button.winfo_manager())
+        shown = bool(self.status_label.winfo_manager())
+        if needed and not shown:
+            self.status_label.pack(side="left", fill="x", expand=True)
+            self._progress_row.pack_configure(pady=(8, 6))
+        elif not needed:
+            self.status_label.pack_forget()
+            for height in (2, 1):  # an emptied frame keeps its last height unless told another one
+                self._progress_row.configure(height=height)
+            self._progress_row.pack_configure(pady=(4, 0))
 
     def _describe_job(self) -> None:
         """The line under the job file, and the folders named in the options."""
