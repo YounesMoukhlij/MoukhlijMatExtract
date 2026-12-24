@@ -1,5 +1,5 @@
 # mme_gui/manual.py
-"""The hub's Manual, in three tabs: how to use the program and what it needs; the flow of the project, with the make
+"""The hub's Manual, in three tabs: how to use the program and what it needs; the flow of the project, with the
 commands of each step (process_flow.py); every command with all of its options.
 
 The options are not copied here: each command is asked for its own `--help` (in a separate Python,
@@ -177,9 +177,13 @@ opening a part makes it too. Every table names its articles (a title column).
 # The commands, in the same marks.
 START = """
 § Start here
-• Every command runs inside the project's venv. Open a terminal in the project folder, then:
+• Installed with pip (pip install moukhlijmatextract), the commands work from any folder:
+$ mme gui                                the main window
+$ mme help                               every command at a glance
+• mme-gui is the same as mme gui, mme-local as mme local, and so on. Every part runs from the terminal, with the
+  commands below.
+• With the source code, they run inside the project's venv. Open a terminal in the project folder, then:
 $ source .venv/bin/activate              (Windows: .venv\\Scripts\\activate)
-• mme-gui opens the main window. Every part also runs from the terminal, with the commands below.
 • Each mme-* command has a python -m form that works without installing the project
   (mme-local = python -m LocalExtraction extract), and a make shortcut (make local).
 • Any command followed by --help prints the options listed in this manual.
@@ -481,6 +485,8 @@ def open_manual(parent) -> "object":
                     tab.write(f"make {command.target}", "target")
                     tab.write(command.what, "cont")
                     tab.write(f"Why: {command.why}", "cont")
+                    if command.installed:
+                        tab.write(f"Installed with pip: {command.installed}", "cont")
                     if command.options:
                         tab.write(f"Options: {command.options}", "cont")
                     if command.command != f"make {command.target}":

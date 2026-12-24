@@ -37,6 +37,18 @@ class ContentTests(unittest.TestCase):
         self.assertEqual([target for target, times in shown.items() if times > 1], [])
         self.assertEqual(set(shown), set(BY_TARGET))
 
+    def test_every_step_has_the_command_of_the_installed_program(self):
+        """The program is installed with pip: a step without an `mme` (or pip) command needs the source code, and only
+        the article's figures do."""
+        without = [step.key for step in flow.STEPS if not step.installed]
+        self.assertEqual(without, ["paper"])
+        for step in flow.STEPS:
+            for command, what in step.installed:
+                self.assertTrue(command.startswith(("mme ", "pip install ", "python -m spacy ")), command)
+                self.assertTrue(what)
+        self.assertEqual([flow.BY_KEY[k].main_command for k in ("install", "hub", "local", "download", "paper")],
+                         ["pip install moukhlijmatextract", "mme gui", "mme local", "mme web --stage fetch", "make paper"])
+
     def test_the_windows_it_marks_are_steps(self):
         for title, keys in flow.HERE.items():
             for key in keys:
@@ -77,7 +89,7 @@ class WindowTests(unittest.TestCase):
             self.assertLessEqual(x2, flow.WIDTH - 12)
         self.assertEqual(win.view.diagram.texts.count("You are here"), 6)
         self.assertIn("2 · Search", win.view.diagram.texts)
-        self.assertTrue(any(words.startswith("make web ") for words in win.view.diagram.texts))
+        self.assertTrue(any(words.startswith("mme web ") for words in win.view.diagram.texts))
 
     def test_a_step_says_where_and_opens_its_part(self):
         win = flow.open_flow(self.root, "Ranking the materials")
@@ -100,7 +112,7 @@ class WindowTests(unittest.TestCase):
             button.invoke()
         self.assertIs(opened.call_args[0][1], hub.open_classify)
 
-    def test_a_step_gives_its_make_commands_to_copy(self):
+    def test_a_step_gives_its_commands_to_copy(self):
         win = flow.open_flow(self.root)
         win.attributes("-alpha", 0.0)
         view = win.view
@@ -108,15 +120,17 @@ class WindowTests(unittest.TestCase):
         labels = [w for row in view.commands.winfo_children() for w in row.winfo_children()]
         said = [str(w.cget("text")) for w in labels]
         self.assertEqual([t.split()[1] for t in said if t.startswith("make ")], list(flow.BY_KEY["rank"].make))
+        self.assertEqual([t for t in said if t.startswith("mme ")], [c for c, _ in flow.BY_KEY["rank"].installed])
         copy = [w for w in labels if w.cget("text") == "Copy"]
         with mock.patch.object(view.canvas, "clipboard_clear"), \
                 mock.patch.object(view.canvas, "clipboard_append") as copied:  # never a person's own clipboard
-            view._copy("make rank", copy[0])
-            view._copy("make rank-gui", copy[1])
-        self.assertEqual(copied.call_args[0][0], "make rank-gui")
+            view._copy("mme rank", copy[0])
+            view._copy("mme rank gui", copy[1])
+        self.assertEqual(copied.call_args[0][0], "mme rank gui")
         self.assertEqual([w.cget("text") for w in copy[:2]], ["Copy", "✓ Copied"])
-        view.show("review")  # done in the window: no command
-        self.assertEqual(view.commands.winfo_children(), [])
+        view.show("review")  # done in the window, which a command opens
+        said = [str(w.cget("text")) for row in view.commands.winfo_children() for w in row.winfo_children()]
+        self.assertEqual([t for t in said if t != "Copy"], ["mme web gui"])
 
     def test_every_window_with_a_header_has_the_button_and_the_flow_window_none(self):
         import tkinter as tk

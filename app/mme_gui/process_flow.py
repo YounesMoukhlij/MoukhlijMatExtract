@@ -2,7 +2,8 @@
 """“Process flow”: the whole of MoukhlijMatExtract from scratch, as the windows show it — set up once, build the
 database (your own PDFs, or the literature from the web: Fetch DOIs → Search → review → Download → Extract), use it
 (check values by hand, rank, classify, ML datasets), measure the accuracy, share it. Each step names the window and
-the button, and the `make` commands that do the same in a terminal; the step of the window it was opened from is
+the button, and the commands that do the same in a terminal: `mme …` once installed with pip, `make …` in the folder of
+the source code; the step of the window it was opened from is
 marked “You are here”.
 
 Every window with a header band has the floating “⇄ Flow” button (design.header calls `add_flow_button`): a click
@@ -48,21 +49,39 @@ class Step:
     why: str
     opens: str = ""     # a part the window can open: local, web, rank, classify, ml
     make: Tuple[str, ...] = ()  # its make commands (make_commands.py), the main one first
+    pip: Tuple[Tuple[str, str], ...] = ()  # more commands of the installed program: (command, what it does)
+
+    @property
+    def installed(self) -> Tuple[Tuple[str, str], ...]:
+        """Its commands once the program is installed with pip, the main one first, each with what it does."""
+        return self.pip + tuple((BY_TARGET[t].installed, BY_TARGET[t].what) for t in self.make if BY_TARGET[t].installed)
+
+    @property
+    def main_command(self) -> str:
+        return self.installed[0][0] if self.installed else f"make {self.make[0]}"
 
 
 STEPS: Tuple[Step, ...] = (
-    Step("install", "start", "Install the program", "Terminal, once: make install",
-         "Creates the program's environment and installs everything it needs (and the language model).",
-         "Done once per computer; make install-locked installs the exact versions used for published results.",
-         make=("install", "install-locked")),
-    Step("check", "start", "Check it works", "Terminal, if you like: make demo",
-         "Runs the worked example: two open-access papers through every step, with the values expected.",
-         "Shows the whole pipeline in a minute, and that the installation gives the right values.",
-         make=("demo", "test", "hooks")),
+    Step("install", "start", "Install the program", "Terminal, once",
+         "Installs the program with everything it needs, then the English language model.",
+         "Done once per computer, from PyPI. With the source code instead, make install does both; make install-locked "
+         "installs the exact versions used for published results.",
+         make=("install", "install-locked"),
+         pip=(("pip install moukhlijmatextract", "Installs the program and its mme commands (Python 3.11 to 3.13)."),
+              ("python -m spacy download en_core_web_sm", "The language model, once: it ties each value to its material."),
+              ("pip install --upgrade moukhlijmatextract", "Later: brings the program up to date."))),
+    Step("check", "start", "Check it works", "Terminal, if you like",
+         "Says the version installed. With the source code: runs the worked example, two open-access papers through "
+         "every step, with the values expected.",
+         "A version printed means the program is installed; the example shows that it gives the right values.",
+         make=("demo", "test", "hooks"),
+         pip=(("mme --version", "Prints the version: the program is installed and answers."),
+              ("mme help", "Every command at a glance, with the typical runs."))),
     Step("folder", "start", "Create the main folder", "Main window › Create the main results folder",
          "Makes ~/MoukhlijMatExtract with its job files (configs/) and the documents.",
-         "Every part reads and writes there, so they find each other's results."),
-    Step("hub", "start", "The main window", "The Dock icon, or mme-gui",
+         "Every part reads and writes there, so they find each other's results.",
+         pip=(("mme gui", "Opens the main window: its button makes the folder. Any part run from a terminal makes it too."),)),
+    Step("hub", "start", "The main window", "The Dock icon, or a terminal",
          "One button per part, with the status of each and its results.",
          "Where every step starts; “‹ Back” in each window comes back here.",
          make=("gui", "app")),
@@ -85,7 +104,9 @@ STEPS: Tuple[Step, ...] = (
          make=("web", "web-dois", "web-cathode", "web-anode", "update")),
     Step("review", "build", "Review the candidates", "Web scraping › Candidates tab › ✓ Yes / ✗ No",
          "The papers proposed, best first: keep or drop them.",
-         "You decide what is downloaded; the program learns from your choices.", "web"),
+         "You decide what is downloaded; the program learns from your choices.", "web",
+         pip=(("mme web gui", "The Web scraping window: its Candidates tab. Without a window: mme web writes the list to "
+               "candidates.csv, in the job's folder of papers; write yes or no there, then run mme web --stage fetch."),)),
     Step("download", "build", "3 · Download", "Web scraping › 3 · Download (then “Get the rest with my browser…”)",
          "Downloads the legal copies: open access, and the publishers' services with your keys.",
          "Legal sources only; what has no free copy goes to a list for you to get by hand.", "web",
@@ -96,7 +117,9 @@ STEPS: Tuple[Step, ...] = (
          make=("web-extract",)),
     Step("verify", "use", "Check values by hand", "Local or Web window › Verify tab",
          "Marks extracted activation energies correct, corrected or wrong.",
-         "Optional, and worth it: the ranking and the ML datasets apply your checks.", "local"),
+         "Optional, and worth it: the ranking and the ML datasets apply your checks.", "local",
+         pip=(("mme local gui", "The Local extraction window: its Verify tab, for the values of your own PDFs."),
+              ("mme web gui", "The Web scraping window: its Verify tab, for the values of the papers from the web."))),
     Step("classify", "use", "③ Classification", "Main window › 3 · Classification › ▶ Classify everything",
          "Sorts the materials by crystal family and chemical family, then by property, mobile ion, type and origin.",
          "Compare like with like; it makes the families the ranking and the ML datasets use.", "classify",
@@ -118,19 +141,19 @@ STEPS: Tuple[Step, ...] = (
          "Precision, recall and F1 with 95 % intervals, from the papers you annotated.",
          "The accuracy figure of the article — measured again after each change of the program.", "web",
          make=("eval-score", "eval-agree")),
-    Step("benchmark", "measure", "Benchmark · gold standard", "Terminal: mme-eval benchmark · mme-eval gold",
+    Step("benchmark", "measure", "Benchmark · gold standard", "Terminal",
          "MME against a keyword baseline and other tools; the annotated papers as a public dataset.",
          "Shows it beats simpler methods, and gives others a reference set to cite.",
          make=("eval-benchmark", "eval-gold")),
-    Step("paper", "share", "Every table and figure", "Terminal: make paper",
+    Step("paper", "share", "Every table and figure", "Terminal, with the source code",
          "Makes the article's tables and figures again from the data, the environment recorded.",
          "Reproducibility: a reviewer runs one command and gets your numbers.",
          make=("paper",)),
-    Step("documents", "care", "Documents and versions", "Terminal, in the project's folder",
+    Step("documents", "care", "Documents and versions", "Terminal",
          "Writes the reference documents again, freezes the package versions, tidies up, says the version.",
          "After a change to the program: its documents and its environment stay exact.",
          make=("commands", "dictionary", "lock", "manual", "version", "clean", "help")),
-    Step("helps", "care", "The help of each command", "Terminal, in the project's folder",
+    Step("helps", "care", "The help of each command", "Terminal",
          "Prints every option of one command, as its --help does. The Manual shows the same, all together.",
          "To see what a command can do before running it.",
          make=("gui-help", "local-help", "local-gui-help", "web-help", "web-gui-help", "doi-help", "rank-help",
@@ -180,12 +203,19 @@ HERE: Dict[str, Tuple[str, ...]] = {
 }
 
 
-def fitted_font(text: str, width: int, size: int, smallest: int = 9) -> tuple:
-    """A bold font for `text` no wider than `width`: `size`, or smaller where this system's font is wider."""
+def fits(text: str, font: tuple, width: int) -> bool:
     from tkinter import font as tkfont
-    while size > smallest and tkfont.Font(font=("TkDefaultFont", size, "bold")).measure(text) > width:
+    return tkfont.Font(font=font).measure(text) <= width
+
+
+def fitted_font(text: str, width: int, size: int, family: str = "", smallest: int = 9) -> tuple:
+    """A font for `text` no wider than `width`: `size`, or smaller where this system's font is wider. Bold, or the
+    `family` given."""
+    def font(points: int) -> tuple:
+        return (family, points) if family else ("TkDefaultFont", points, "bold")
+    while size > smallest and not fits(text, font(size), width):
         size -= 1
-    return ("TkDefaultFont", size, "bold")
+    return font(size)
 
 
 def here_of(title: str) -> Tuple[str, ...]:
@@ -246,12 +276,15 @@ class FlowDiagram:
         self.text(x + 16, y + 46, step.where, anchor="w", fill=c["muted"], font=("TkDefaultFont", 10),
                   width=BOX_W - 24, tags=tag)
         from .manual import mono
-        if step.make:  # its main command, and how many more the panel shows
-            more = f"  +{len(step.make) - 1}" if len(step.make) > 1 else ""
-            self.text(x + 16, y + 80, f"make {step.make[0]}{more}", anchor="w", fill=c["garnet"], font=mono(10), tags=tag)
-        else:
-            self.text(x + 16, y + 80, "done in the window", anchor="w", fill=c["muted"],
-                      font=("TkDefaultFont", 10, "italic"), tags=tag)
+        # Its main command, and how many more the panel shows; where there is no room, without that number, then without
+        # its options (the panel has them).
+        family, room, command = mono(10)[0], BOX_W - 26, step.main_command
+        more = f"  +{len(step.installed) - 1}" if len(step.installed) > 1 else ""
+        for words in (command + more, command, command.split(" --")[0]):
+            font = fitted_font(words, room, 10, family)
+            if fits(words, font, room):
+                break
+        self.text(x + 16, y + 80, words, anchor="w", fill=c["garnet"], font=font, tags=tag)
         if here:
             pill_x = x + BOX_W - 88
             _rounded(cv, pill_x, y - 10, pill_x + 84, y + 10, 10, fill=c["garnet"], outline="", tags=tag)
@@ -326,8 +359,8 @@ class FlowDiagram:
 
 
 INTRO = ("The whole process, from scratch, top to bottom. Each step says the window and the button.\n\n"
-         "Click a step: what it does, why it matters, and the make commands that do it in a terminal, to copy. The "
-         "parts open from here.\n\n“You are here” marks the step of the window you came from.")
+         "Click a step: what it does, why it matters, and the commands that do it in a terminal, to copy: mme … once "
+         "the program is installed with pip, make … in the folder of the source code. The parts open from here.\n\n“You are here” marks the step of the window you came from.")
 PARTS = {"local": "Local extraction", "web": "Web scraping", "rank": "Ranking", "classify": "Classification",
          "ml": "ML datasets"}
 
@@ -415,33 +448,47 @@ class FlowView:
         self.chosen = key
 
     def _show_commands(self, step: Step) -> None:
-        """The make commands of the step, each with what it does and a button that copies it."""
-        import tkinter as tk
+        """The commands of the step, each with a button that copies it: those of the installed program, with what they
+        do, then the same with the source code."""
+        for child in self.commands.winfo_children():
+            child.destroy()
+        if step.installed:
+            self._head("In a terminal, from any folder", "The program installed with pip.")
+            for command, what in step.installed:
+                self._command(command, what)
+        if step.make:
+            self._head("With the source code", "In the project's folder, where the Makefile is."
+                       + ("" if step.installed else " This step needs it: it is not in the installed program."))
+            for target in step.make:
+                command = BY_TARGET[target]  # explained above already when the installed program has it
+                self._command(command.command, "" if command.installed else command.what)
+        self.commands.pack(anchor="w", fill="x", pady=(6, 0))
+
+    def _head(self, words: str, note: str) -> None:
         from tkinter import ttk
+
+        from LocalExtraction.gui.widgets import WrapLabel
+        ttk.Label(self.commands, text=words, style="Section.TLabel").pack(anchor="w", pady=(12, 0))
+        WrapLabel(self.commands, text=note, style="Muted.TLabel", wraplength=330).pack(anchor="w", fill="x")
+
+    def _command(self, words: str, what: str) -> None:
+        """One command: its line, “Copy”, and what it does under it."""
+        import tkinter as tk
 
         from LocalExtraction.gui.widgets import WrapLabel
 
         from .manual import mono
-        for child in self.commands.winfo_children():
-            child.destroy()
-        if not step.make:
-            return
         colours, box = self.colours, self.commands
-        ttk.Label(box, text="In a terminal, in the project's folder", style="Section.TLabel").pack(anchor="w",
-                                                                                                  pady=(0, 2))
-        for target in step.make:
-            command = BY_TARGET[target]
-            row = tk.Frame(box, background=colours["stripe"], padx=8, pady=5)
-            row.pack(fill="x", pady=(6, 0))
-            copy = tk.Label(row, text="Copy", cursor="hand2", font=("TkDefaultFont", 10, "underline"),
-                            background=colours["stripe"], foreground=colours["accent"])
-            copy.pack(side="right", anchor="n", padx=(8, 0))
-            tk.Label(row, text=command.command, font=mono(11), anchor="w", justify="left", wraplength=270,
-                     background=colours["stripe"], foreground=colours["ink"]).pack(side="left", fill="x", expand=True)
-            copy.bind("<Button-1>", lambda event, words=command.command, label=copy: self._copy(words, label))
-            WrapLabel(box, text=command.what, style="Muted.TLabel", wraplength=330).pack(anchor="w", fill="x",
-                                                                                         pady=(2, 0))
-        box.pack(anchor="w", fill="x", pady=(16, 0))
+        row = tk.Frame(box, background=colours["stripe"], padx=8, pady=5)
+        row.pack(fill="x", pady=(6, 0))
+        copy = tk.Label(row, text="Copy", cursor="hand2", font=("TkDefaultFont", 10, "underline"),
+                        background=colours["stripe"], foreground=colours["accent"])
+        copy.pack(side="right", anchor="n", padx=(8, 0))
+        tk.Label(row, text=words, font=mono(11), anchor="w", justify="left", wraplength=270,
+                 background=colours["stripe"], foreground=colours["ink"]).pack(side="left", fill="x", expand=True)
+        copy.bind("<Button-1>", lambda event: self._copy(words, copy))
+        if what:
+            WrapLabel(box, text=what, style="Muted.TLabel", wraplength=330).pack(anchor="w", fill="x", pady=(2, 0))
 
     def _copy(self, words: str, label) -> None:
         for row in self.commands.winfo_children():  # one says “Copied”: the last
