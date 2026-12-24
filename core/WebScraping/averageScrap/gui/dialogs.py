@@ -7,6 +7,7 @@ import os
 import re
 import tkinter as tk
 import webbrowser
+from pathlib import Path
 from tkinter import messagebox, ttk
 from typing import Callable, Dict, List, Optional, Sequence
 
@@ -298,10 +299,35 @@ class StartDialog(Dialog):
         self._on_cancel()
 
 
+# There when the person asked not to see the window below again.
+TIP_OFF = Path.home() / ".moukhlijmatextract" / "web_options_tip_off"
+
+
+def tip_wanted() -> bool:
+    """Whether the window that points to the Options is shown when the Web scraping window opens."""
+    try:
+        return not TIP_OFF.exists()
+    except OSError:
+        return True
+
+
+def want_tip(yes: bool) -> None:
+    """Remembers the choice, for this window and the next times."""
+    try:
+        if yes:
+            TIP_OFF.unlink(missing_ok=True)
+        else:
+            TIP_OFF.parent.mkdir(parents=True, exist_ok=True)
+            TIP_OFF.touch()
+    except OSError:
+        pass  # a read-only home: shown again next time, nothing worse
+
+
 class OptionsTip(Dialog):
-    """Shown each time the Web scraping window opens, once “Before you start” is answered: the Options button to press
+    """Shown when the Web scraping window opens, once “Before you start” is answered: the Options button to press
     first, what is behind it, and what is on now. “Open the Options” opens them; closed any other way, the window is
-    left as it is."""
+    left as it is. Shown each time, until “Don't show this message again” is ticked; however the window is then closed,
+    `on_never` is called. A box of the Options brings it back."""
 
     LINES = (("One after another", "Tick which steps start by themselves: fetch, search, download, extract."),
              ("Download at most", "Give a number for a first try. Left empty, every paper proposed is downloaded."),
@@ -310,11 +336,12 @@ class OptionsTip(Dialog):
              ("Results folder", "Where the values extracted from the papers are saved."),
              ("Tools", "Check setup says whether the services and your keys work. Delete outputs… starts over."))
 
-    def __init__(self, parent: tk.Misc, on_open: Callable[[], None], options_on: str = ""):
+    def __init__(self, parent: tk.Misc, on_open: Callable[[], None], options_on: str = "",
+                 on_never: Optional[Callable[[], None]] = None):
         super().__init__(parent, "Web scraping · the options")
         from LocalExtraction.gui import theme
         self.resizable(False, False)
-        self._on_open = on_open
+        self._on_open, self._on_never = on_open, on_never
         ttk.Label(self.body, text="Look at the Options first", font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
         ttk.Label(self.body, wraplength=540, justify="left",
                   text="Click the “Options ▾” button, at the right of the four steps, before you start. "
@@ -334,6 +361,9 @@ class OptionsTip(Dialog):
                        "the Options can be ticked or unticked at any time, even while a step runs.").pack(anchor="w", pady=(10, 0))
         buttons = ttk.Frame(self.body)
         buttons.pack(fill="x", pady=(14, 0))
+        self.never = tk.BooleanVar(self, value=False)
+        self.never_box = ttk.Checkbutton(buttons, text="Don't show this message again", variable=self.never)
+        self.never_box.pack(side="left")
         self.open_button = ttk.Button(buttons, text="Open the Options", style=theme.NEXT, command=self._open)
         self.open_button.pack(side="right")
         ttk.Button(buttons, text="Close", command=self.destroy).pack(side="right", padx=6)
@@ -350,6 +380,17 @@ class OptionsTip(Dialog):
         x = min(max(x, 0), max(self.winfo_screenwidth() - width, 0))
         y = min(max(y, 0), max(self.winfo_screenheight() - height, 0))
         self.geometry(f"+{x}+{y}")
+
+    def destroy(self) -> None:
+        """Closed by a button, Escape or its cross: the box counts each time."""
+        told, self._on_never = self._on_never, None  # once
+        try:
+            never = bool(self.never.get())
+        except tk.TclError:
+            never = False
+        super().destroy()
+        if never and told is not None:
+            told()
 
     def _open(self) -> None:
         self.destroy()

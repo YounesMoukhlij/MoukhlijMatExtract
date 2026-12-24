@@ -41,7 +41,7 @@ from ..ledger import (APPROVED, APPROVED_BY_SETTING, CLOSED, DOWNLOADED, EXTRACT
 from .. import by_hand
 from ..screening import REJECTED_BUT_KEPT
 from .check_dialog import CheckDialog
-from .dialogs import MissedDialog
+from .dialogs import MissedDialog, tip_wanted, want_tip
 from .job_dialog import JobDialog, open_job_settings, when_saved
 
 WARNING_COLOUR = "#d97706"  # the tile of the papers to get by hand
@@ -395,6 +395,11 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.delete_button = delete_outputs_button(tools, "web", before=self.close, after=self._outputs_deleted,
                                                    groups=self.output_groups)
         self.delete_button.pack(side="right")
+        # The window shown as this one opens, that points to the Options: turned off there, brought back here.
+        self.show_tip = tk.BooleanVar(value=tip_wanted())
+        self.show_tip.trace_add("write", lambda *_: want_tip(self.show_tip.get()))
+        ttk.Checkbutton(line(4, "Message"), text="Show “Look at the Options first” each time this window opens",
+                        variable=self.show_tip).pack(anchor="w")
         for setting in (self.fetch_then_search, self.search_then_download, self.then_extract, self.articles_filter):
             setting.trace_add("write", lambda *_: self._note_options())
 

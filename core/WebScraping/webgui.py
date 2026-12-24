@@ -47,9 +47,13 @@ def ask_before_start(win, app):
 
 
 def show_options_tip(win, app):
-    """After the question, each time the window opens: the window that points to the Options."""
-    from WebScraping.averageScrap.gui.dialogs import OptionsTip
-    tip = OptionsTip(win, on_open=app.panel.open_options, options_on=app.panel.options_note.get())
+    """After the question, each time the window opens: the window that points to the Options — until the person asks
+    not to see it again (None then)."""
+    from WebScraping.averageScrap.gui.dialogs import OptionsTip, tip_wanted
+    if not tip_wanted():
+        return None
+    tip = OptionsTip(win, on_open=app.panel.open_options, options_on=app.panel.options_note.get(),
+                     on_never=lambda: app.panel.show_tip.set(False))
     _hold(tip)
     return tip
 
