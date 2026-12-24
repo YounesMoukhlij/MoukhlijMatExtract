@@ -18,7 +18,7 @@ from typing import Any, Callable, Dict, Iterator, Optional
 
 from .. import runcontrol
 from ..exporter import StrictExporter, UnreadableTable
-from . import design, dialogs, theme
+from . import design, dialogs, logline, theme
 from .widgets import LogPane, Stopped
 
 _TICK_MS = 80          # how often the window looks at what the working threads sent it
@@ -41,10 +41,8 @@ class _ToWindow(logging.Handler):
             busy = bool(self._busy())
         except Exception:
             busy = False
-        message = record.getMessage()
-        if record.levelno >= logging.WARNING:
-            message = f"{record.levelname}: {message}"
-        self._post(self._write, self.format(record), message, busy)
+        small = record.levelno < logging.ERROR and record.name.split(".")[0] in logline.PDF_LIBRARIES
+        self._post(self._write, self.format(record), logline.PDF_DEFECT if small else record.levelname, busy)
 
 
 def fit_to_screen(root: tk.Misc, size):
@@ -76,7 +74,6 @@ class Window:
 
         self._build(title, subtitle, workers)
         handler = _ToWindow(self.post, self._logged, self._step_running)
-        handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", datefmt="%H:%M:%S"))
         logging.getLogger().setLevel(logging.INFO)
         logging.getLogger().addHandler(handler)
         self._handler = handler
@@ -135,13 +132,13 @@ class Window:
         running = getattr(self.panel, "running", None)
         return bool(running()) if running is not None else False
 
-    def _logged(self, line: str, message: str, busy: bool) -> None:
+    def _logged(self, message: str, level: str, busy: bool) -> None:
         """A line of the engine: in the log strip, and — written while a step ran — in the panel's Activity tab, so
         that the tab holds everything the step did (Fetch DOIs, the search, the download, the extraction)."""
-        self.log.write(line)
+        self.log.write(message, level)
         activity = getattr(self.panel, "activity", None)
         if busy and activity is not None:
-            activity.write(message)
+            activity.write(message, level)
 
     def about(self) -> None:
         """The “About & methods” window: the software, how to cite it, the method, the rules on sources, the

@@ -4,6 +4,7 @@
 from typing import Iterable, List, Union
 
 from ..models import ExtractedField, PaperData
+from . import logline
 
 # (category attribute on PaperData, property name) highlighted for every processed paper —
 # activation energy plus the other properties most commonly asked about across categories.
@@ -62,6 +63,20 @@ def summarize_paper(paper: PaperData) -> str:
     return "\n".join(lines)
 
 
+def paper_line(filename: str, paper: PaperData) -> logline.Line:
+    """The same in one line of the log: the file, its first materials, and the best value of each property found."""
+    formulas = [m.normalized_formula for m in paper.materials[:3]]
+    more = len(paper.materials) - len(formulas)
+    said = [", ".join(formulas) + (f" +{more}" if more else "") if formulas else "no material found"]
+    for cat_field, prop in _HIGHLIGHT_PROPERTIES:
+        candidates = (getattr(paper, cat_field, {}) or {}).get(prop, [])
+        if candidates:
+            best = next((c for c in candidates if c.material_formula != "NONE"), candidates[0])
+            others = f" (+{len(candidates) - 1})" if len(candidates) > 1 else ""
+            said.append(f"{prop.replace('_', ' ').lower()} {best.normalized_value}{others}")
+    return logline.Line(logline.DONE, filename, " · ".join(said))
+
+
 class Tally:
     """What `final_summary` says about the papers of a run, counted as each one is read. The papers themselves are
     not kept: a window that kept every paper of a long run held all of them in memory until the run ended (several
@@ -99,3 +114,13 @@ def final_summary(papers: Union[Tally, Iterable[PaperData]]) -> str:
         "===================================================",
     ]
     return "\n".join(lines)
+
+
+def final_line(papers: Tally) -> logline.Line:
+    """The summary in one line of the log."""
+    if not papers:
+        return logline.Line(logline.WARNING, "No paper could be read")
+    n = logline.number
+    return logline.Line(logline.DONE, f"Finished: {n(papers.papers)} paper{'' if papers.papers == 1 else 's'} read",
+                        f"{n(papers.materials)} materials · {n(papers.relations)} property relations · activation energy "
+                        f"in {n(papers.with_activation_energy)} of them ({n(papers.energy_values)} values)")
