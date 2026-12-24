@@ -107,7 +107,7 @@ STEPS: Tuple[Step, ...] = (
          "You decide what is downloaded; the program learns from your choices.", "web",
          pip=(("mme web gui", "The Web scraping window: its Candidates tab. Without a window: mme web writes the list to "
                "candidates.csv, in the job's folder of papers; write yes or no there, then run mme web --stage fetch."),)),
-    Step("download", "build", "3 · Download", "Web scraping › 3 · Download (then “Get the rest with my browser…”)",
+    Step("download", "build", "3 · Download", "Web scraping › 3 · Download (then Options › “Get the rest with my browser…”)",
          "Downloads the legal copies: open access, and the publishers' services with your keys.",
          "Legal sources only; what has no free copy goes to a list for you to get by hand.", "web",
          make=("web-fetch", "coverage")),
@@ -133,7 +133,7 @@ STEPS: Tuple[Step, ...] = (
          "Family → property → type → origin → filters → Generate: a clean dataset in “Ready for ML”.",
          "Comparable values, each measurement counted once, with a datasheet.", "ml",
          make=("ml-export", "ml-gui")),
-    Step("evaluate", "measure", "Evaluate…", "Local or Web window › Evaluate… › Make the Excel file",
+    Step("evaluate", "measure", "Evaluate…", "Local window, or Web window › Options: Evaluate… › Make the Excel file",
          "Draws papers at random and writes the workbook to annotate.",
          "A journal will ask how often the extraction is right: this is where it starts.", "web",
          make=("eval-sheet", "eval-reference")),

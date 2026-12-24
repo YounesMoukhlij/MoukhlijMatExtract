@@ -2,7 +2,7 @@
 """The web side in a window: search the open sources, review, download the legal copies, extract
 (the averageScrap window). Reached from the one project GUI (mme_gui) or on its own with
 `python -m WebScraping gui`. Each time it opens it first asks for the contact e-mail and points to the
-API keys; the window waits for the answer. tkinter is imported lazily so importing this module stays cheap."""
+API keys, then to the Options; the window waits for the answer. tkinter is imported lazily so importing this module stays cheap."""
 
 import os
 
@@ -38,21 +38,34 @@ def open_web(parent=None, job_path=None, output_dir=None, workers=4):
 
 def ask_before_start(win, app):
     """The question shown each time the window opens (the e-mail, the API keys). The window behind it
-    waits until it is answered; cancelling it closes the window."""
-    import tkinter as tk
+    waits until it is answered; cancelling it closes the window. Answered, the options are pointed to."""
     from WebScraping.averageScrap.gui.dialogs import StartDialog
-    question = StartDialog(win, on_continue=lambda: None, on_cancel=app.close,  # the keys file of the main folder
-                           checker=app.key_checker)
+    question = StartDialog(win, on_continue=lambda: show_options_tip(win, app), on_cancel=app.close,
+                           checker=app.key_checker)  # the keys file of the main folder
+    _hold(question)
+    return question
+
+
+def show_options_tip(win, app):
+    """After the question, each time the window opens: the window that points to the Options."""
+    from WebScraping.averageScrap.gui.dialogs import OptionsTip
+    tip = OptionsTip(win, on_open=app.panel.open_options, options_on=app.panel.options_note.get())
+    _hold(tip)
+    return tip
+
+
+def _hold(dialog) -> None:
+    """The window behind `dialog` waits until it is closed."""
+    import tkinter as tk
 
     def hold() -> None:  # a grab needs the dialog on screen: try again until it is
         try:
-            if question.winfo_exists():
-                question.grab_set()
+            if dialog.winfo_exists():
+                dialog.grab_set()
         except tk.TclError:
-            if question.winfo_exists():
-                question.after(100, hold)
-    question.after_idle(hold)
-    return question
+            if dialog.winfo_exists():
+                dialog.after(100, hold)
+    dialog.after_idle(hold)
 
 
 def main(argv=None, job_path=None, output_dir=None, workers=4) -> None:
