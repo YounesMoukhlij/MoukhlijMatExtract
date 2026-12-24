@@ -84,18 +84,30 @@ class WindowTests(unittest.TestCase):
         self.assertFalse(self.awake.on)
         self.assertFalse(switches[0].var.get())
 
-    def test_the_main_window_has_it_too(self):
-        from LocalExtraction.gui import design
+    def test_each_window_has_it_once_at_its_bottom(self):
+        from LocalExtraction.gui import app, design, dialogs
         from mme_gui import hub
         hub.build(self.root)
-        texts = [w.cget("text") for w in _descendants(self.root) if hasattr(w, "var")]
-        self.assertIn(design.KEEP_AWAKE_TEXT, texts)
+        local, dialog = tk.Toplevel(self.root), dialogs.Dialog(self.root, "A dialog", "600x400")
+        for window in (local, dialog):
+            window.attributes("-alpha", 0.0)
+        app.App(local)
+        self.root.update()
+        for window in (self.root, local, dialog):
+            with self.subTest(window=window.title()):
+                switches = [w for w in _descendants(window, below=False) if hasattr(w, "var")
+                            and str(w.cget("text")) == design.KEEP_AWAKE_TEXT]
+                self.assertEqual(len(switches), 1)
+                bottom = switches[0].winfo_rooty() + switches[0].winfo_height()
+                self.assertLess(window.winfo_rooty() + window.winfo_height() - bottom, 20)
 
 
-def _descendants(widget):
+def _descendants(widget, below=True):
+    """Every widget in `widget`; `below`: those of the windows opened from it too."""
     for child in widget.winfo_children():
-        yield child
-        yield from _descendants(child)
+        if below or not isinstance(child, tk.Toplevel):
+            yield child
+            yield from _descendants(child, below)
 
 
 if __name__ == "__main__":

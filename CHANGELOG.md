@@ -51,6 +51,8 @@ published.
 
 ### Changed
 
+- **“☕ Keep the computer awake” is in one place:** at the bottom of every window, the main window and the dialogs
+  included, and nowhere else.
 - **The website is a button, “Project Website ↗”**, after the words “See the documentation online:”, at the bottom of
   every window, in place of its long address.
 - **All the help is behind one button, “☰ Manual”.** Its window has three tabs: how to use the program and what it

@@ -53,7 +53,7 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(len(links), 1)
         self.assertEqual(links[0].cget("text"), design.WEBSITE_BUTTON)
         said = [str(w.cget("text")) for w in links[0].master.winfo_children()]
-        self.assertEqual(said, [design.WEBSITE_LABEL, design.WEBSITE_BUTTON])  # what it opens, beside it
+        self.assertEqual(said, [design.WEBSITE_BUTTON, design.WEBSITE_LABEL])  # what it opens, beside it
         with mock.patch("webbrowser.open") as browser:
             _click(links[0])
         browser.assert_called_once_with(about.WEBSITE)

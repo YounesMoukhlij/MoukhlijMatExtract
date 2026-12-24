@@ -312,6 +312,12 @@ def build(root):
                   "ranking and classification", kicker="Literature mining for solid electrolytes, cathodes and anodes")
     root._mme_band = band  # the announcement of the website opens under it
     root._mme_hub = True  # the windows opened from here say “Back to the main window”
+
+    def about() -> None:
+        from LocalExtraction.gui.about_window import open_about
+        open_about(root)
+    foot = design.footer(root, about=about)  # as in every window: “Keep the computer awake”, the website
+    foot.pack(side="bottom", fill="x")
     from LocalExtraction.gui.widgets import Scrolled
     body = Scrolled(root)  # a screen too short for it all: the rest is a scroll away, never cut off
     body.pack(fill="both", expand=True)
@@ -324,13 +330,7 @@ def build(root):
     from .manual import add_manual_button  # how to use it, the project's flow, every command
     root._mme_manual = add_manual_button(top, root)
     root._mme_manual.pack(side="right")
-
-    def about() -> None:
-        from LocalExtraction.gui.about_window import open_about
-        open_about(root)
     ttk.Button(top, text="About & methods", command=about).pack(side="right", padx=(0, 8))
-    # One switch for every window: a long search or download is not stopped by the computer going to sleep.
-    design.keep_awake_switch(top).pack(side="right", padx=(0, 14))
 
     ttk.Label(frame, style="Muted.TLabel",
               text="Pick a step. Each opens in its own window; the pipeline runs left to right — "
@@ -377,7 +377,7 @@ def build(root):
     from LocalExtraction.gui import layout
 
     def wanted() -> int:
-        return band.winfo_reqheight() + frame.winfo_reqheight() + 2
+        return band.winfo_reqheight() + frame.winfo_reqheight() + foot.winfo_reqheight() + 2
 
     root.update_idletasks()
     layout.place(root, (max(820, frame.winfo_reqwidth()), wanted()), (820, 560))
@@ -402,13 +402,12 @@ def build(root):
 
 
 def about_footer(parent):
-    """The bottom of the hub: what the project is, who made it, and where to find them."""
+    """The end of the hub's page: what the project is, who made it, and where to find them."""
     import tkinter as tk
     import webbrowser
     from tkinter import ttk
 
-    from LocalExtraction.about import (ABOUT_AUTHOR, ABOUT_PROJECT, CITE_TEXT, CONTACT_EMAIL, FULL_NAME,
-                                       LICENSE_NAME, REPOSITORY, version)
+    from LocalExtraction.about import ABOUT_AUTHOR, ABOUT_PROJECT, CITE_TEXT, CONTACT_EMAIL, REPOSITORY
 
     footer = ttk.Frame(parent)
     ttk.Separator(footer).pack(fill="x", pady=(0, 12))
@@ -428,11 +427,6 @@ def about_footer(parent):
     ttk.Label(footer, text=CITE_TEXT, foreground="#888888", font=("TkDefaultFont", 9)).pack(anchor="w", pady=(12, 0))
     line = ttk.Frame(footer)
     line.pack(fill="x", pady=(4, 0))
-    number = version()
-    ttk.Label(line, foreground="#888888", font=("TkDefaultFont", 9),
-              text=f"{FULL_NAME}{f' v{number}' if number else ''} · {LICENSE_NAME} · ").pack(side="left")
-    from LocalExtraction.gui.design import website_button
-    website_button(line).pack(side="right")
     links = (("GitHub ↗", REPOSITORY), (CONTACT_EMAIL, f"mailto:{CONTACT_EMAIL}"))
     for index, (label, target) in enumerate(links):
         if index:
