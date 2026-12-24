@@ -408,7 +408,7 @@ def about_footer(parent):
     from tkinter import ttk
 
     from LocalExtraction.about import (ABOUT_AUTHOR, ABOUT_PROJECT, CITE_TEXT, CONTACT_EMAIL, FULL_NAME,
-                                       LICENSE_NAME, REPOSITORY, WEBSITE, version)
+                                       LICENSE_NAME, REPOSITORY, version)
 
     footer = ttk.Frame(parent)
     ttk.Separator(footer).pack(fill="x", pady=(0, 12))
@@ -431,9 +431,9 @@ def about_footer(parent):
     number = version()
     ttk.Label(line, foreground="#888888", font=("TkDefaultFont", 9),
               text=f"{FULL_NAME}{f' v{number}' if number else ''} · {LICENSE_NAME} · ").pack(side="left")
-    from LocalExtraction.gui.design import website_address
-    links = ((f"Website: {website_address()} ↗", WEBSITE), ("GitHub ↗", REPOSITORY),
-             (CONTACT_EMAIL, f"mailto:{CONTACT_EMAIL}"))
+    from LocalExtraction.gui.design import website_button
+    website_button(line).pack(side="right")
+    links = (("GitHub ↗", REPOSITORY), (CONTACT_EMAIL, f"mailto:{CONTACT_EMAIL}"))
     for index, (label, target) in enumerate(links):
         if index:
             ttk.Label(line, text=" · ", foreground="#888888", font=("TkDefaultFont", 9)).pack(side="left")
@@ -450,7 +450,7 @@ ANNOUNCEMENT_SECONDS = 7
 
 def announce_website(root, seconds: int = ANNOUNCEMENT_SECONDS):
     """A card over the top of the main window, each time it opens: the project has a website, to learn how to use
-    the program and to get an overview of the project, with its link. It slides in, counts down the seconds left
+    the program and to get an overview of the project, with its button. It slides in, counts down the seconds left
     while a bar along its bottom shrinks with them, and closes by itself after `seconds` — or at once with its ✕.
     The pointer on it holds the countdown (time to read); leaving it lets the countdown go on. Drawn inside the
     window (not a window of its own): it never takes the focus nor outlives the hub. Returns the card; `card.close()`
@@ -495,11 +495,7 @@ def announce_website(root, seconds: int = ANNOUNCEMENT_SECONDS):
         anchor="w", pady=(6, 10))
     actions = tk.Frame(inner, background=paper)
     actions.pack(fill="x")
-    opener = tk.Label(actions, text="Open the website  ↗", background=accent, foreground="white", cursor="hand2",
-                      font=("TkDefaultFont", 11, "bold"), padx=12, pady=5)
-    opener.pack(side="left")
-    opener.bind("<Button-1>", lambda event: design.open_website())
-    design.website_link(actions, size=11, background=paper).pack(side="left", padx=(12, 0))
+    design.website_button(actions, size=11, label=False).pack(side="left")
     note = tk.Label(inner, background=paper, foreground=colours["muted"], font=("TkDefaultFont", 9))
     note.pack(anchor="w", pady=(10, 0))
 
@@ -516,7 +512,7 @@ def announce_website(root, seconds: int = ANNOUNCEMENT_SECONDS):
         if whole != state["shown"]:
             state["shown"] = whole
             note.configure(text=(f"Closes in {whole} s" if state["held"] is None else "Held while the pointer is here")
-                           + " · the link stays at the bottom of every window.")
+                           + " · the button stays at the bottom of every window.")
 
     def tick() -> None:
         if not card.winfo_exists():
@@ -557,8 +553,6 @@ def announce_website(root, seconds: int = ANNOUNCEMENT_SECONDS):
     cross.bind("<ButtonRelease-1>", lambda event: root.after_idle(close))
     cross.bind("<Enter>", lambda event: cross.configure(foreground=colours["ink"]))
     cross.bind("<Leave>", lambda event: cross.configure(foreground=colours["muted"]))
-    opener.bind("<Enter>", lambda event: opener.configure(background=garnet))
-    opener.bind("<Leave>", lambda event: opener.configure(background=accent))
     card.bind("<Enter>", hold, add="+")
     card.bind("<Leave>", release, add="+")
     card.close, card.cross, card.bar, card.note = close, cross, bar, note  # hooks for the tests

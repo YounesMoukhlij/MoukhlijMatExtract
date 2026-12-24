@@ -1,5 +1,5 @@
 # LocalExtraction/tests/test_website.py
-"""The project's website: its address is at the bottom of every window (the footer of the parts, a line under the
+"""The project's website: its button is at the bottom of every window (the footer of the parts, a line under the
 smaller windows), a click opens it, and the main window announces it for 7 seconds when it opens (or until its ✕)."""
 
 import time
@@ -31,9 +31,8 @@ def _website_links(widget):
 
 
 class AddressTests(unittest.TestCase):
-    def test_the_address_is_one_https_link_shown_without_its_scheme(self):
+    def test_the_address_is_one_https_link(self):
         self.assertTrue(about.WEBSITE.startswith("https://"))
-        self.assertEqual(design.website_address(), about.WEBSITE[len("https://"):].rstrip("/"))
 
     def test_opening_it_opens_the_browser_on_the_website(self):
         with mock.patch("webbrowser.open") as browser:
@@ -52,7 +51,9 @@ class WindowTests(unittest.TestCase):
         design.footer(self.root, about=lambda: None).pack(side="bottom", fill="x")
         links = _website_links(self.root)
         self.assertEqual(len(links), 1)
-        self.assertIn(design.website_address(), links[0].cget("text"))
+        self.assertEqual(links[0].cget("text"), design.WEBSITE_BUTTON)
+        said = [str(w.cget("text")) for w in links[0].master.winfo_children()]
+        self.assertEqual(said, [design.WEBSITE_LABEL, design.WEBSITE_BUTTON])  # what it opens, beside it
         with mock.patch("webbrowser.open") as browser:
             _click(links[0])
         browser.assert_called_once_with(about.WEBSITE)
@@ -165,9 +166,7 @@ class AnnouncementTests(unittest.TestCase):
         announce.assert_called_once_with(self.root)
 
     def test_the_main_window_footer_links_the_website(self):
-        links = [w for w in _descendants(self.root)
-                 if isinstance(w, tk.Label) and design.website_address() in str(w.cget("text"))]
-        self.assertTrue(links)
+        self.assertEqual(len(_website_links(self.root)), 1)
 
 
 if __name__ == "__main__":
