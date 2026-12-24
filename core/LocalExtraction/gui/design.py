@@ -5,7 +5,7 @@ commits to. The colours are theme.palette's, for the light or the dark appearanc
 
     header(root, "Web scraping", "search the literature, download the legal copies, extract them")
     footer(root)          # packed at the bottom before the window's body
-    website_line(window)  # the website's button at the bottom of a smaller window (a dialog, a table, a guide)
+    website_line(window)  # the website and “Keep the computer awake” at the bottom of a smaller window (a dialog, a table, a guide)
     stripes(treeview)     # every other row of a table shaded"""
 
 from __future__ import annotations
@@ -292,12 +292,12 @@ def website_button(parent: tk.Misc, size: int = 9, label: bool = True) -> tk.Fra
         from tkinter import ttk
         background = ttk.Style(parent).lookup("TFrame", "background") or parent.winfo_toplevel().cget("background")
     holder = tk.Frame(parent, background=background)
-    if label:
-        tk.Label(holder, text=WEBSITE_LABEL, background=background, foreground=colours["muted"],
-                 font=("TkDefaultFont", size)).pack(side="left", padx=(0, 6))
     button = tk.Label(holder, text=WEBSITE_BUTTON, background=colours["chip"], foreground="white", cursor="hand2",
                       font=("TkDefaultFont", size, "bold"), padx=size, pady=max(2, size // 3))
-    button.pack(side="left")
+    button.pack(side="right")
+    if label:  # packed after the button: in a narrow window, the words are what gets cut
+        tk.Label(holder, text=WEBSITE_LABEL, background=background, foreground=colours["muted"],
+                 font=("TkDefaultFont", size)).pack(side="left", padx=(0, 6))
     button.bind("<Button-1>", lambda event: open_website())
     button.bind("<Enter>", lambda event: button.configure(background=colours["garnet"]))
     button.bind("<Leave>", lambda event: button.configure(background=colours["chip"]))
@@ -307,7 +307,7 @@ def website_button(parent: tk.Misc, size: int = 9, label: bool = True) -> tk.Fra
 
 
 def website_line(window: tk.Misc) -> tk.Frame:
-    """The website's button at the bottom of a window that has no footer of its own (a dialog, a table of results,
+    """The website's button and “Keep the computer awake” at the bottom of a window that has no footer of its own (a dialog, a table of results,
     a guide). Packed at the bottom, before what the window holds already, so that it keeps its room however small
     the window is made. A window whose content is laid out with grid keeps it as it is (Tk mixes no two)."""
     colours = theme.palette(window)
@@ -315,6 +315,7 @@ def website_line(window: tk.Misc) -> tk.Frame:
     tk.Frame(bar, background=colours["line"], height=1).pack(side="top", fill="x")
     line = tk.Frame(bar, padx=12, pady=4)
     line.pack(fill="x")
+    keep_awake_switch(line).pack(side="right", padx=(12, 0))
     website_button(line).pack(side="left")
     if window.grid_slaves():
         bar.destroy()

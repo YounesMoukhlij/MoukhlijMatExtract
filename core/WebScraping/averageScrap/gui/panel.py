@@ -210,8 +210,6 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.stop_button = ttk.Button(steps, text="Stop", command=self.stop, state="disabled")
         self.stop_button.pack(side="left", padx=(6, 0))
         self.pause_button(steps).pack(side="left", padx=(6, 0))
-        # (“☕ Keep the computer awake” is in the window's footer, for long searches and downloads: a second one here
-        # took the room of “Delete outputs…”, squeezed to nothing at the window's smallest.)
         # The ledger is let go of while the dialog is open (it may be deleted), and opened again after.
         self.delete_button = delete_outputs_button(steps, "web", before=self.close, after=self._outputs_deleted,
                                                    groups=self.output_groups)

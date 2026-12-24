@@ -148,8 +148,6 @@ class EvaluationDialog(Dialog):
                           lambda: (f"evaluation-{self.scores.name}",
                                    lambda scores=self.scores: evaluation_charts(scores, DEFAULT_DIR / "benchmark")),
                           side="right")
-        from LocalExtraction.gui.design import keep_awake_switch  # drawing and scoring many papers takes time
-        keep_awake_switch(bottom).pack(side="left")
         self.status = tk.StringVar()
         WrapLabel(self.body, textvariable=self.status, foreground=_QUIET).pack(side="bottom", fill="x", pady=(8, 0))
         from LocalExtraction.gui.layout import Stack
