@@ -29,6 +29,14 @@ class ContentTests(unittest.TestCase):
                 self.assertIn(step.stage, flow.STAGE)
                 self.assertIn(step.opens, ("", "local", "web", "rank", "classify", "ml"))
 
+    def test_every_make_command_is_on_one_step(self):
+        from collections import Counter
+
+        from mme_gui.make_commands import BY_TARGET
+        shown = Counter(target for step in flow.STEPS for target in step.make)
+        self.assertEqual([target for target, times in shown.items() if times > 1], [])
+        self.assertEqual(set(shown), set(BY_TARGET))
+
     def test_the_windows_it_marks_are_steps(self):
         for title, keys in flow.HERE.items():
             for key in keys:
@@ -62,22 +70,23 @@ class WindowTests(unittest.TestCase):
         win = flow.open_flow(self.root, "Web scraping")
         win.attributes("-alpha", 0.0)
         self.root.update_idletasks()
-        canvas = win.diagram.canvas
+        canvas = win.view.canvas
         for key in flow.NODES:
             x1, y1, x2, y2 = canvas.bbox(f"s:{key}")
             self.assertTrue(any(top - 1 <= y1 and y2 <= bottom + 1 for _, top, bottom in flow.LANES), key)
             self.assertLessEqual(x2, flow.WIDTH - 12)
-        self.assertEqual(win.diagram.texts.count("You are here"), 6)
-        self.assertIn("2 · Search", win.diagram.texts)
+        self.assertEqual(win.view.diagram.texts.count("You are here"), 6)
+        self.assertIn("2 · Search", win.view.diagram.texts)
+        self.assertTrue(any(words.startswith("make web ") for words in win.view.diagram.texts))
 
     def test_a_step_says_where_and_opens_its_part(self):
         win = flow.open_flow(self.root, "Ranking the materials")
         win.attributes("-alpha", 0.0)
-        win.diagram.choose("classify", tell=True)  # as a click on the step does
-        self.assertEqual(win.chosen, "classify")
+        win.view.diagram.choose("classify", tell=True)  # as a click on the step does
+        self.assertEqual(win.view.chosen, "classify")
         from mme_gui import hub
         with mock.patch.object(hub, "_open") as opened:
-            win.show("classify")
+            win.view.show("classify")
 
             def find(widget):
                 for child in widget.winfo_children():
@@ -90,6 +99,24 @@ class WindowTests(unittest.TestCase):
             self.assertEqual(button.cget("text"), "Open Classification")
             button.invoke()
         self.assertIs(opened.call_args[0][1], hub.open_classify)
+
+    def test_a_step_gives_its_make_commands_to_copy(self):
+        win = flow.open_flow(self.root)
+        win.attributes("-alpha", 0.0)
+        view = win.view
+        view.show("rank")
+        labels = [w for row in view.commands.winfo_children() for w in row.winfo_children()]
+        said = [str(w.cget("text")) for w in labels]
+        self.assertEqual([t.split()[1] for t in said if t.startswith("make ")], list(flow.BY_KEY["rank"].make))
+        copy = [w for w in labels if w.cget("text") == "Copy"]
+        with mock.patch.object(view.canvas, "clipboard_clear"), \
+                mock.patch.object(view.canvas, "clipboard_append") as copied:  # never a person's own clipboard
+            view._copy("make rank", copy[0])
+            view._copy("make rank-gui", copy[1])
+        self.assertEqual(copied.call_args[0][0], "make rank-gui")
+        self.assertEqual([w.cget("text") for w in copy[:2]], ["Copy", "✓ Copied"])
+        view.show("review")  # done in the window: no command
+        self.assertEqual(view.commands.winfo_children(), [])
 
     def test_every_window_with_a_header_has_the_button_and_the_flow_window_none(self):
         import tkinter as tk

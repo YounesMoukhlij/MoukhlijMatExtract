@@ -1,8 +1,8 @@
 # mme_gui/hub.py
-"""The hub: one root window with a button per part, and a Requirements button at the top right that
-shows how to use the program and what it needs (Tesseract, the language model, …). Each part already exposes an
-App(root, ...) class that uses only root-safe calls, so every part opens on a fresh Toplevel of the
-hub — no second Tk(), nothing rebuilt. tkinter is imported lazily, as in every other part."""
+"""The hub: one root window with a button per part, and the Manual at the top right (how to use the program, the flow
+of the project, every command). Each part already exposes an App(root, ...) class that uses only root-safe calls, so
+every part opens on a fresh Toplevel of the hub — no second Tk(), nothing rebuilt. tkinter is imported lazily, as in
+every other part."""
 
 import logging
 import os
@@ -12,202 +12,10 @@ import time
 from pathlib import Path
 from typing import Callable
 
-# The Requirements button is red until the guide has been opened, then green — remembered between
-# sessions in the user's home folder (per user, whatever folder they work in).
-_MARKER = Path.home() / ".moukhlijmatextract" / "requirements_seen"
-_RED, _GREEN = "#c62828", "#2e7d32"
-
-# How to use the program and what it needs. "§ " heading, "• " bullet, "    - " sub-point,
-# "$ " a command to type, blank line a gap.
-MANUAL = """
-§ What this program does
-MoukhlijMatExtract reads scientific papers on solid-state electrolytes, pulls out their data
-(activation energies, conductivities, diffusion coefficients, …), ranks the materials and classifies
-them by structure. It has four parts; run them left to right.
-
-§ What you need before you start
-• Python 3.11 or newer (you already have it if this window is open).
-• Tesseract — lets it read scanned or image-only PDFs:
-    - macOS:    brew install tesseract
-    - Linux:    sudo apt install tesseract-ocr
-    - Windows:  installer at github.com/UB-Mannheim/tesseract/wiki
-• The language model, once:
-$ python -m spacy download en_core_web_sm
-• API keys — all free and all optional. Set them with the “API keys…” button of the Web scraping window.
-  Without any key the open sources still work; each key just opens more papers.
-
-§ How to use it — the four steps
-Steps 1 and 2 build the database; step 3 classifies it; steps 4 and 5 use the classes. Everything is saved in the folder
-MoukhlijMatExtract of your home folder (~/MoukhlijMatExtract), whatever folder you start from.
-
-• 1 · Local extraction — put your own PDFs in  ~/MoukhlijMatExtract/LocalExtraction/papers/ , then
-  open this part. It reads them into a database at  LocalExtraction/local_output/ .
-• 2 · Web scraping — find papers in the open sources (OpenAlex, arXiv, Crossref and twenty-two more):
-    - 1 · Fetch DOIs — collects the DOIs of the topic from every search source of the job and saves them.
-    - 2 · Search — searches with the saved keywords and the saved DOIs, and proposes the papers worth
-      reading; review them in the table.
-    - 3 · Download — fetches the legal open-access copy of each paper kept (Unpaywall, arXiv, PubMed
-      Central, …) into  WebScraping/papers/ .
-    - 4 · Extract — reads them into a database at  WebScraping/web_output/ .
-    - “Search settings…” changes what it looks for (searches, years, sources, words).
-• 3 · Classification — sorts the materials by crystal family (NASICON, garnet, …) and by structure
-  family (oxide, sulfide, halide, …), one folder per class in  Classification/by_property/ ; “By property”
-  then splits each family by property, mobile ion, transport component and origin. The extraction does not
-  know the family of every material: run it before ranking and the ML datasets, which take each material's
-  family from it (they say when it is missing or older than the databases).
-• 4 · Ranking — ranks the materials by activation energy (the lowest first) or by ionic conductivity
-  at room temperature (the highest first): Superionic, Performant, Acceptable or Rejected — one
-  ranking for each mobile ion (Li+, Na+, …) and each transport component (bulk, grain boundary,
-  total), never mixed. Each is written to its own folder in  SelectingTopMaterial/results/<ion>/
-  (results_ionic_conductivity/ by conductivity).
-• 5 · ML datasets — prepares datasets for machine learning, step by step: the family, the property,
-  the transport component, measured or computed, the filters, then “Generate the dataset for ML”.
-  They are written into  Ready for ML/ , one per mobile ion (…_Li, …_Na) or, if you choose so, one
-  with all the ions (…_all_ions): one row per material, every value with its sentence and page, what
-  was left out and why, and a datasheet.
-
-§ Checking the values
-• The Verify tab of windows 1 and 2 shows each value with its sentence, beside the page it was read from: say whether
-  it is correct (c), wrong (w), or correct it (e). The ranking follows your checks.
-• “AI opinion…” in that tab is optional and off: an AI model on this computer says whether it agrees with a value.
-  It needs the free program Ollama (ollama.com) and a model of 3 to 20 GB; the window says which ones this
-  computer can run. It never changes your data.
-
-§ Where your files go
-Everything lands in  ~/MoukhlijMatExtract , the main results folder:  LocalExtraction/ ,
-WebScraping/ ,  SelectingTopMaterial/results/  and  Classification/ . The button under the title
-makes it (“Create the main results folder”) and then opens it (“Open the main results folder”);
-opening a part makes it too. Every table names its articles (a title column).
-
-§ Seeing every result
-• “Results…”, next to each part here, opens every table of that part: the papers, the materials,
-  each transport quantity, every property, the methods, the rankings, the classes — searchable and
-  sortable, with every cell of the chosen row.
-
-§ When a step ends
-• A results card appears above the tables: done, with problems, or nothing new; the numbers; the main
-  findings with their articles; and buttons for the next step.
-• Pause holds a running step (what is under way finishes first); Resume goes on. Stop ends it;
-  the next run goes on where it stopped.
-• No internet? The step says so and waits for the connection to come back, then goes on by itself.
-• Work already done is skipped and said so (“Already extracted”, “Already ranked”, …): running a part
-  again only does what is new.
-• “Delete outputs…”, next to each part here and in each window, starts a part over. The files go to
-  the Trash; your own PDFs, the search settings and the API keys are never deleted.
-
-§ Good to know
-• This button is red until you have opened this guide, then it turns green. You can reopen it any time.
-• The blue “Manual” button beside it lists every command, with all its options, to run each part
-  from a terminal (mme-local, mme-web, mme-rank, …) — and the make shortcuts.
-• Web scraping fetches legal open-access copies only, and follows each site's robots.txt.
-• macOS: when the main window opens, it offers to add MoukhlijMatExtract to the Dock (one click to start it, with
-  its own name and icon). Declined? mme-gui --install-app makes the app, to open from Applications or drag to
-  the Dock.
-• “‹ Back to the main window”, at the top left of each window (⌘[ on macOS, Alt+← elsewhere), brings you
-  back here; while a step runs it asks first, and keeps what the step has finished.
-• The website shows how to use the program step by step and gives an overview of the project:
-  its address is at the bottom of every window, and a click opens it.
-"""
-
-
-from LocalExtraction.gui.single import once
-
-
-def requirements_seen() -> bool:
-    """True once the user has opened the Requirements guide at least once."""
-    try:
-        return _MARKER.exists()
-    except OSError:
-        return False
-
-
-def mark_requirements_seen() -> None:
-    try:
-        _MARKER.parent.mkdir(parents=True, exist_ok=True)
-        _MARKER.touch()
-    except OSError:
-        pass  # a read-only home must not stop the program
-
 
 def _toplevel(root):
     import tkinter as tk
     return tk.Toplevel(root)
-
-
-@once("requirements", "The Requirements guide")
-def open_requirements(parent) -> "object":
-    """The manual and the requirements, in a scrollable read-only window."""
-    import tkinter as tk
-    from tkinter import ttk
-
-    win = _toplevel(parent)
-    win.title("MoukhlijMatExtract · Requirements & how to use it")
-    from LocalExtraction.gui import layout
-    layout.place(win, (780, 640), (620, 460), parent=parent)
-    try:
-        win.transient(parent.winfo_toplevel())
-    except Exception:
-        pass
-    win.bind("<Escape>", lambda event: win.destroy())
-
-    body = ttk.Frame(win)
-    body.pack(fill="both", expand=True)
-    text = tk.Text(body, wrap="word", padx=18, pady=12, relief="flat", font=("TkDefaultFont", 11),
-                   cursor="arrow", background="white", foreground="#222222")
-    bar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-    text.configure(yscrollcommand=bar.set)
-    text.tag_configure("h", font=("TkDefaultFont", 14, "bold"), foreground="#143a5c", spacing1=14, spacing3=5)
-    text.tag_configure("bullet", lmargin1=18, lmargin2=34, spacing3=2)
-    text.tag_configure("sub", lmargin1=42, lmargin2=58, foreground="#444444", spacing3=2)
-    from .manual import mono
-    text.tag_configure("cmd", font=mono(11), foreground="#8a3b00", lmargin1=34, lmargin2=34, spacing1=2, spacing3=4)
-    for line in MANUAL.strip("\n").splitlines():
-        if line.startswith("§ "):
-            text.insert("end", line[2:] + "\n", "h")
-        elif line.startswith("$ "):
-            text.insert("end", line[2:] + "\n", "cmd")
-        elif line.startswith("    - "):
-            text.insert("end", "– " + line[6:] + "\n", "sub")
-        elif line.startswith("• "):
-            text.insert("end", "• " + line[2:] + "\n", "bullet")
-        else:
-            text.insert("end", line + "\n")
-    text.configure(state="disabled")
-    text.pack(side="left", fill="both", expand=True)
-    bar.pack(side="right", fill="y")
-
-    footer = ttk.Frame(win, padding=(12, 8))
-    footer.pack(fill="x")
-    from LocalExtraction.gui.design import back_button
-    back_button(footer, win).pack(side="right")
-    from LocalExtraction.gui.design import website_line
-    website_line(win)
-    return win
-
-
-def add_requirements_button(parent, root):
-    """A red “Requirements” button that turns green once the guide has been opened. Returns the
-    widget; `widget.open()` opens the guide (used by the window and by the tests)."""
-    import tkinter as tk
-
-    button = tk.Label(parent, cursor="hand2", font=("TkDefaultFont", 11, "bold"), fg="white",
-                      padx=12, pady=4, relief="raised", bd=1)
-
-    def refresh() -> None:
-        seen = requirements_seen()
-        button.configure(text="✓ Requirements" if seen else "⚠ Requirements", background=_GREEN if seen else _RED)
-
-    def open_guide(event=None) -> None:
-        open_requirements(root)
-        mark_requirements_seen()
-        refresh()
-
-    button.bind("<Button-1>", open_guide)
-    button.open = open_guide  # a hook for the tests
-    from LocalExtraction.gui.theme import label_hover
-    label_hover(button, lambda: _GREEN if requirements_seen() else _RED)
-    refresh()
-    return button
 
 
 # Each part opens once: asked again, the open window comes to the front and a message says so (single.py).
@@ -489,7 +297,7 @@ def part_status(part: str) -> str:
 
 
 def build(root):
-    """Builds the hub on `root`. Returns the Requirements button (the tests look at it)."""
+    """Builds the hub on `root`."""
     import tkinter as tk
     from tkinter import ttk
 
@@ -513,14 +321,9 @@ def build(root):
     top = ttk.Frame(frame)
     top.pack(fill="x")
     ttk.Label(top, text="The pipeline", style="Section.TLabel").pack(side="left")
-    requirements = add_requirements_button(top, root)
-    requirements.pack(side="right")
-    from .manual import add_manual_button  # every command and its options
+    from .manual import add_manual_button  # how to use it, the project's flow, every command
     root._mme_manual = add_manual_button(top, root)
-    root._mme_manual.pack(side="right", padx=(0, 8))
-    from .make_guide import add_make_button  # every make command, why to use it, and the project's flow
-    root._mme_make = add_make_button(top, root)
-    root._mme_make.pack(side="right", padx=(0, 8))
+    root._mme_manual.pack(side="right")
 
     def about() -> None:
         from LocalExtraction.gui.about_window import open_about
@@ -596,7 +399,6 @@ def build(root):
     root.bind("<Configure>", resized, add="+")
     for label in wrapping:
         label.bind("<Configure>", lambda event: root.after_idle(fit_height), add="+")
-    return requirements
 
 
 def about_footer(parent):

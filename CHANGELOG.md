@@ -51,6 +51,11 @@ published.
 
 ### Changed
 
+- **All the help is behind one button, “☰ Manual”.** Its window has three tabs: how to use the program and what it
+  needs; the flow of the project; every command with its options. The Requirements and Make commands buttons are gone
+  from the main window.
+- **The flow shows the commands.** Each step of the Process flow (the “⇄ Flow” button of every window, and the Manual)
+  names its `make` command; clicked, it explains each command of the step, with a link that copies it.
 - **Work already done is not repeated.** Fetch DOIs no longer looks up, at every run, the details of the DOIs that
   OpenAlex and Crossref had already answered for (a look-up that got no answer is still tried again); the search no
   longer asks for the abstracts of papers already downloaded.

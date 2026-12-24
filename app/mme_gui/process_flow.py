@@ -2,11 +2,13 @@
 """“Process flow”: the whole of MoukhlijMatExtract from scratch, as the windows show it — set up once, build the
 database (your own PDFs, or the literature from the web: Fetch DOIs → Search → review → Download → Extract), use it
 (check values by hand, rank, classify, ML datasets), measure the accuracy, share it. Each step names the window and
-the button; the step of the window it was opened from is marked “You are here”.
+the button, and the `make` commands that do the same in a terminal; the step of the window it was opened from is
+marked “You are here”.
 
 Every window with a header band has the floating “⇄ Flow” button (design.header calls `add_flow_button`): a click
 opens this window, a drag moves the button out of the way. A click on a step says what it is, why it matters and
-where to click; the steps of the five parts can be opened from there."""
+where to click, with its commands to copy; the steps of the five parts can be opened from there. The Manual has the same
+flow in a tab of its own (FlowView)."""
 
 from __future__ import annotations
 
@@ -15,11 +17,13 @@ from typing import Dict, List, Optional, Tuple
 
 from LocalExtraction.gui.single import once
 
-from .make_guide import COLUMN_X, BOX_W, WIDTH, _rounded, ink_on
+from .make_commands import BY_TARGET
 
-# (key, title, purpose, colour light, colour dark) — the stages of the Make commands window, in the same colours.
+COLUMN_X, BOX_W, WIDTH = (30, 245, 460, 675), 195, 900  # the four columns of boxes
+
+# (key, title, purpose, colour light, colour dark) — the stages of the make commands, in the same colours.
 STAGES = (
-    ("start", "1 · Start", "Once: install, read the requirements, create the main folder.", "#2a78d6", "#3987e5"),
+    ("start", "1 · Start", "Once: install, check it works, create the main folder.", "#2a78d6", "#3987e5"),
     ("build", "2 · Build the database", "Papers into tables: your own PDFs, or legal copies found on the web.",
      "#eb6834", "#d95926"),
     ("use", "3 · Use the database", "Check values by hand, rank the materials, classify them, datasets for ML.",
@@ -28,6 +32,8 @@ STAGES = (
      "#6250d6", "#9085e9"),
     ("share", "5 · Share and publish", "The dataset on Zenodo; every table and figure of the article.",
      "#e34948", "#e66767"),
+    ("care", "Look after the project", "Any time: the documents, the versions, tidying, the help of each command.",
+     "#6b7280", "#9ba3ad"),
 )
 STAGE = {key: (title, about, light, dark) for key, title, about, light, dark in STAGES}
 
@@ -41,88 +47,116 @@ class Step:
     what: str
     why: str
     opens: str = ""     # a part the window can open: local, web, rank, classify, ml
+    make: Tuple[str, ...] = ()  # its make commands (make_commands.py), the main one first
 
 
 STEPS: Tuple[Step, ...] = (
     Step("install", "start", "Install the program", "Terminal, once: make install",
          "Creates the program's environment and installs everything it needs (and the language model).",
-         "Done once per computer; make install-locked installs the exact versions used for published results."),
-    Step("requirements", "start", "Read the Requirements", "Main window › ⚠ Requirements",
-         "What the program needs (Tesseract for scanned PDFs, the language model) and how to use it.",
-         "Two minutes that save an hour: the button turns green once read."),
+         "Done once per computer; make install-locked installs the exact versions used for published results.",
+         make=("install", "install-locked")),
+    Step("check", "start", "Check it works", "Terminal, if you like: make demo",
+         "Runs the worked example: two open-access papers through every step, with the values expected.",
+         "Shows the whole pipeline in a minute, and that the installation gives the right values.",
+         make=("demo", "test", "hooks")),
     Step("folder", "start", "Create the main folder", "Main window › Create the main results folder",
          "Makes ~/MoukhlijMatExtract with its job files (configs/) and the documents.",
          "Every part reads and writes there, so they find each other's results."),
     Step("hub", "start", "The main window", "The Dock icon, or mme-gui",
          "One button per part, with the status of each and its results.",
-         "Where every step starts; “‹ Back” in each window comes back here."),
+         "Where every step starts; “‹ Back” in each window comes back here.",
+         make=("gui", "app")),
     Step("local", "build", "① Local extraction", "Main window › 1 · Local extraction",
          "Reads the PDFs you put in LocalExtraction/papers and extracts their materials and values.",
          "When you already have the papers: put them in the folder and press Start. Only new PDFs are read again.",
-         "local"),
+         "local",
+         make=("local", "local-gui", "local-rebuild", "local-cathode", "local-anode")),
     Step("job", "build", "Choose a job", "Web scraping › Job file · Search settings… · API keys…",
          "The job: the keywords, the years, the sources to search; your API keys for the publishers.",
-         "One job per topic (garnet, NASICON …), each with its own papers and its own database.", "web"),
+         "One job per topic (garnet, NASICON …), each with its own papers and its own database.", "web",
+         make=("web-check", "web-gui")),
     Step("dois", "build", "1 · Fetch DOIs", "Web scraping › 1 · Fetch DOIs",
          "Asks every search source of the job (OpenAlex, Crossref, OSTI, HAL, …) for the DOIs of its keywords.",
-         "Builds the list of papers to retrieve before anything is downloaded.", "web"),
+         "Builds the list of papers to retrieve before anything is downloaded.", "web",
+         make=("doi",)),
     Step("search", "build", "2 · Search", "Web scraping › 2 · Search",
          "Searches with the saved keywords and DOIs, completes each paper's record and abstract, scores it.",
-         "Finds the papers on the topic and proposes those worth downloading.", "web"),
+         "Finds the papers on the topic and proposes those worth downloading.", "web",
+         make=("web", "web-dois", "web-cathode", "web-anode", "update")),
     Step("review", "build", "Review the candidates", "Web scraping › Candidates tab › ✓ Yes / ✗ No",
          "The papers proposed, best first: keep or drop them.",
          "You decide what is downloaded; the program learns from your choices.", "web"),
     Step("download", "build", "3 · Download", "Web scraping › 3 · Download (then “Get the rest with my browser…”)",
          "Downloads the legal copies: open access, and the publishers' services with your keys.",
-         "Legal sources only; what has no free copy goes to a list for you to get by hand.", "web"),
+         "Legal sources only; what has no free copy goes to a list for you to get by hand.", "web",
+         make=("web-fetch", "coverage")),
     Step("extract", "build", "4 · Extract", "Web scraping › 4 · Extract",
          "Extracts the downloaded PDFs into the job's database (web_output_<job>).",
-         "The same extraction as for your own PDFs, page and sentence recorded for each value.", "web"),
+         "The same extraction as for your own PDFs, page and sentence recorded for each value.", "web",
+         make=("web-extract",)),
     Step("verify", "use", "Check values by hand", "Local or Web window › Verify tab",
          "Marks extracted activation energies correct, corrected or wrong.",
          "Optional, and worth it: the ranking and the ML datasets apply your checks.", "local"),
     Step("classify", "use", "③ Classification", "Main window › 3 · Classification › ▶ Classify everything",
          "Sorts the materials by crystal family and chemical family, then by property, mobile ion, type and origin.",
-         "Compare like with like; it makes the families the ranking and the ML datasets use.", "classify"),
+         "Compare like with like; it makes the families the ranking and the ML datasets use.", "classify",
+         make=("classify", "classify-gui")),
     Step("rank", "use", "④ Ranking", "Main window › 4 · Ranking › Rank",
          "Ranks the materials by activation energy or ionic conductivity, one ranking per mobile ion and transport "
          "component.",
-         "The best candidates in the database, with the evidence behind each rank.", "rank"),
+         "The best candidates in the database, with the evidence behind each rank.", "rank",
+         make=("rank", "rank-gui", "rank-cathode", "rank-anode")),
     Step("ml", "use", "⑤ ML datasets", "Main window › 5 · ML datasets",
          "Family → property → type → origin → filters → Generate: a clean dataset in “Ready for ML”.",
-         "Comparable values, each measurement counted once, with a datasheet.", "ml"),
+         "Comparable values, each measurement counted once, with a datasheet.", "ml",
+         make=("ml-export", "ml-gui")),
     Step("evaluate", "measure", "Evaluate…", "Local or Web window › Evaluate… › Make the Excel file",
          "Draws papers at random and writes the workbook to annotate.",
-         "A journal will ask how often the extraction is right: this is where it starts.", "web"),
+         "A journal will ask how often the extraction is right: this is where it starts.", "web",
+         make=("eval-sheet", "eval-reference")),
     Step("score", "measure", "Compute the scores", "Evaluate… › Compute the scores",
          "Precision, recall and F1 with 95 % intervals, from the papers you annotated.",
-         "The accuracy figure of the article — measured again after each change of the program.", "web"),
+         "The accuracy figure of the article — measured again after each change of the program.", "web",
+         make=("eval-score", "eval-agree")),
     Step("benchmark", "measure", "Benchmark · gold standard", "Terminal: mme-eval benchmark · mme-eval gold",
          "MME against a keyword baseline and other tools; the annotated papers as a public dataset.",
-         "Shows it beats simpler methods, and gives others a reference set to cite."),
+         "Shows it beats simpler methods, and gives others a reference set to cite.",
+         make=("eval-benchmark", "eval-gold")),
     Step("paper", "share", "Every table and figure", "Terminal: make paper",
          "Makes the article's tables and figures again from the data, the environment recorded.",
-         "Reproducibility: a reviewer runs one command and gets your numbers."),
+         "Reproducibility: a reviewer runs one command and gets your numbers.",
+         make=("paper",)),
+    Step("documents", "care", "Documents and versions", "Terminal, in the project's folder",
+         "Writes the reference documents again, freezes the package versions, tidies up, says the version.",
+         "After a change to the program: its documents and its environment stay exact.",
+         make=("commands", "dictionary", "lock", "manual", "version", "clean", "help")),
+    Step("helps", "care", "The help of each command", "Terminal, in the project's folder",
+         "Prints every option of one command, as its --help does. The Manual shows the same, all together.",
+         "To see what a command can do before running it.",
+         make=("gui-help", "local-help", "local-gui-help", "web-help", "web-gui-help", "doi-help", "rank-help",
+               "rank-gui-help", "classify-help", "classify-gui-help", "eval-help", "mme-help")),
 )
 BY_KEY: Dict[str, Step] = {s.key: s for s in STEPS}
 
-BOX_H = 76
+BOX_H = 96
 NODES: Dict[str, Tuple[int, int]] = {
-    "install": (0, 70), "requirements": (1, 70), "folder": (2, 70), "hub": (3, 70),
-    "local": (0, 290), "job": (1, 290), "dois": (2, 290), "search": (3, 290),
-    "review": (1, 410), "download": (2, 410), "extract": (3, 410),
-    "verify": (0, 660), "classify": (1, 660), "rank": (2, 660), "ml": (3, 660),
-    "evaluate": (0, 826), "score": (2, 826), "benchmark": (3, 826),
-    "paper": (2, 990),
+    "install": (0, 70), "check": (1, 70), "folder": (2, 70), "hub": (3, 70),
+    "local": (0, 310), "job": (1, 310), "dois": (2, 310), "search": (3, 310),
+    "review": (1, 450), "download": (2, 450), "extract": (3, 450),
+    "verify": (0, 740), "classify": (1, 740), "rank": (2, 740), "ml": (3, 740),
+    "evaluate": (0, 926), "score": (2, 926), "benchmark": (3, 926),
+    "paper": (2, 1112),
+    "documents": (0, 1298), "helps": (1, 1298),
 }
 PLACES: Dict[str, Tuple[int, int, int, str, str]] = {
-    "database": (0, 3, 535, "Your database",
+    "database": (0, 3, 592, "Your database",
                  "LocalExtraction/local_output · WebScraping/web_output_<job> — see it with “Results…”"),
-    "annotate": (1, 1, 826, "You annotate", "correct / partly / wrong, and the values missed"),
-    "article": (3, 3, 990, "The article", "every number reproducible"),
+    "annotate": (1, 1, 926, "You annotate", "correct / partly / wrong, and the values missed"),
+    "article": (3, 3, 1112, "The article", "every number reproducible"),
 }
+PLACE_H = 62
 EDGES: Tuple[Tuple[str, str], ...] = (
-    ("install", "requirements"), ("requirements", "folder"), ("folder", "hub"),
+    ("install", "check"), ("check", "folder"), ("folder", "hub"),
     ("hub", "local"), ("hub", "job"), ("job", "dois"), ("dois", "search"), ("search", "review"),
     ("review", "download"), ("download", "extract"),
     ("local", "database"), ("extract", "database"),
@@ -130,8 +164,9 @@ EDGES: Tuple[Tuple[str, str], ...] = (
     ("evaluate", "annotate"), ("annotate", "score"), ("score", "benchmark"),
     ("paper", "article"),
 )
-LANES = (("start", 22, 170), ("build", 188, 605), ("use", 623, 760), ("measure", 778, 922), ("share", 940, 1086))
-HEIGHT = 1100
+LANES = (("start", 22, 190), ("build", 208, 674), ("use", 692, 860), ("measure", 878, 1046), ("share", 1064, 1232),
+         ("care", 1250, 1418))
+HEIGHT = 1432
 
 # The window a flow is opened from (its header's title) → the steps it does: “You are here”.
 HERE: Dict[str, Tuple[str, ...]] = {
@@ -155,6 +190,21 @@ def fitted_font(text: str, width: int, size: int, smallest: int = 9) -> tuple:
 
 def here_of(title: str) -> Tuple[str, ...]:
     return HERE.get(title, ())
+
+
+def _rounded(canvas, x1, y1, x2, y2, r, **options):
+    points = (x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2, x2 - r, y2, x1 + r, y2, x1, y2,
+              x1, y2 - r, x1, y1 + r, x1, y1)
+    return canvas.create_polygon(points, smooth=True, splinesteps=12, **options)
+
+
+def ink_on(colour: str) -> str:
+    """White or near-black, whichever reads better on this background (WCAG contrast)."""
+    colour = colour.lstrip("#")
+    channels = [int(colour[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    light = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    return "#ffffff" if (1.05 / (light + 0.05)) >= ((light + 0.05) / 0.05) else "#0b0b0b"
 
 
 class FlowDiagram:
@@ -195,6 +245,13 @@ class FlowDiagram:
                   font=fitted_font(step.title, BOX_W - 26, 12))  # smaller where the system's font is wider (Windows)
         self.text(x + 16, y + 46, step.where, anchor="w", fill=c["muted"], font=("TkDefaultFont", 10),
                   width=BOX_W - 24, tags=tag)
+        from .manual import mono
+        if step.make:  # its main command, and how many more the panel shows
+            more = f"  +{len(step.make) - 1}" if len(step.make) > 1 else ""
+            self.text(x + 16, y + 80, f"make {step.make[0]}{more}", anchor="w", fill=c["garnet"], font=mono(10), tags=tag)
+        else:
+            self.text(x + 16, y + 80, "done in the window", anchor="w", fill=c["muted"],
+                      font=("TkDefaultFont", 10, "italic"), tags=tag)
         if here:
             pill_x = x + BOX_W - 88
             _rounded(cv, pill_x, y - 10, pill_x + 84, y + 10, 10, fill=c["garnet"], outline="", tags=tag)
@@ -208,7 +265,7 @@ class FlowDiagram:
     def place(self, key: str, first: int, last: int, y: float, title: str, line: str) -> None:
         cv, c = self.canvas, self.c
         x0, x1 = COLUMN_X[first], COLUMN_X[last] + BOX_W
-        height = BOX_H - 14
+        height = PLACE_H
         _rounded(cv, x0, y, x1, y + height, 12, fill=c["selected"], outline=c["accent"], width=1, dash=(4, 3))
         self.text(x0 + 16, y + 18, title, anchor="w", fill=c["ink"], font=("TkDefaultFont", 12, "bold"))
         self.text(x0 + 16, y + 40, line, anchor="w", fill=c["muted"], font=("TkDefaultFont", 10), width=x1 - x0 - 26)
@@ -219,8 +276,9 @@ class FlowDiagram:
         bx0, by0, bx1, by1 = self.anchors[b]
         line = {"fill": self.c["accent"], "width": 2, "arrow": "last", "arrowshape": (9, 11, 4)}
         cv = self.canvas
-        if abs(ay0 - by0) < 5:
-            cv.create_line(ax1, (ay0 + ay1) / 2, bx0, (by0 + by1) / 2, **line)
+        if abs(ay0 - by0) < 5:  # side by side: level, whatever the height of each
+            y = (ay0 + min(ay1, by1)) / 2
+            cv.create_line(ax1, y, bx0, y, **line)
             return
         if ax1 - ax0 > bx1 - bx0 + 10:
             x = (bx0 + bx1) / 2
@@ -250,8 +308,8 @@ class FlowDiagram:
             self.label(self.canvas.bbox(name)[2] + 18, top + 20, about, self.c["muted"], ("TkDefaultFont", 10))
             self.canvas.tag_raise(dot)
         quiet, italic = self.c["muted"], ("TkDefaultFont", 10, "italic")
-        self.label(COLUMN_X[0], 262, "Your own PDFs", quiet, italic)
-        self.label(COLUMN_X[1], 262, "or papers from the web (legal copies only)", quiet, italic)
+        self.label(COLUMN_X[0], 292, "Your own PDFs", quiet, italic)
+        self.label(COLUMN_X[1], 292, "or papers from the web (legal copies only)", quiet, italic)
         for key in self.items:
             self.canvas.tag_raise(f"s:{key}")
 
@@ -268,13 +326,142 @@ class FlowDiagram:
 
 
 INTRO = ("The whole process, from scratch, top to bottom. Each step says the window and the button.\n\n"
-         "Click a step: what it does, why it matters — and the parts open from here.\n\n"
-         "“You are here” marks the step of the window you came from.")
+         "Click a step: what it does, why it matters, and the make commands that do it in a terminal, to copy. The "
+         "parts open from here.\n\n“You are here” marks the step of the window you came from.")
+PARTS = {"local": "Local extraction", "web": "Web scraping", "rank": "Ranking", "classify": "Classification",
+         "ml": "ML datasets"}
+
+
+class FlowView:
+    """The diagram and, on its right, the panel that explains the step chosen — in `parent`, a frame of the Process
+    flow window or of the Manual. `diagram`, `here` and `chosen` say what it shows."""
+
+    def __init__(self, parent, here_title: str = ""):
+        import tkinter as tk
+        from tkinter import ttk
+
+        from LocalExtraction.gui import theme
+        from LocalExtraction.gui.widgets import Scrolled, WrapLabel
+        self.colours, self.dark = theme.palette(parent), theme.is_dark(parent)
+        self.chosen: Optional[str] = None
+        colours = self.colours
+        # The panel first: when the window narrows, the diagram gives way, not the words.
+        self.scrolled = scrolled = Scrolled(parent)
+        scrolled.configure(width=380)
+        scrolled.pack(side="right", fill="y")
+        self.panel = panel = ttk.Frame(scrolled.inner, padding=(18, 4, 10, 14))
+        panel.pack(fill="both", expand=True)
+        left = ttk.Frame(parent)
+        left.pack(side="left", fill="both", expand=True)
+        self.canvas = canvas = tk.Canvas(left, width=WIDTH, background=colours["card"], highlightthickness=0,
+                                         scrollregion=(0, 0, WIDTH, HEIGHT))
+        bar = ttk.Scrollbar(left, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=bar.set)
+        bar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+
+        self.badge = tk.Label(panel, text="How to read it", font=("TkDefaultFont", 10, "bold"), padx=8, pady=2,
+                              background=colours["accent"], foreground=ink_on(colours["accent"]))
+        self.badge.pack(anchor="w")
+        self.title = ttk.Label(panel, text="", font=("TkDefaultFont", 15, "bold"), wraplength=330, justify="left")
+        self.title.pack(anchor="w", pady=(10, 4))
+        self.intro = WrapLabel(panel, text=INTRO, wraplength=330)
+        self.intro.pack(anchor="w", fill="x")
+        self.sections = {key: (ttk.Label(panel, text=head, style="Section.TLabel"),
+                               WrapLabel(panel, text="", wraplength=330))
+                         for key, head in (("where", "Where"), ("what", "What it does"), ("why", "Why it matters"))}
+        self.open_button = ttk.Button(panel, text="", style="Next.TButton")
+        self.commands = ttk.Frame(panel)
+
+        def wheel(event) -> None:
+            step = -1 if (event.num == 4 or getattr(event, "delta", 0) > 0) else 1
+            canvas.yview_scroll(step * max(1, abs(getattr(event, "delta", 0)) // 120 or 1), "units")
+        turns = ("<MouseWheel>", "<Button-4>", "<Button-5>")
+        canvas.bind("<Enter>", lambda event: [canvas.bind_all(turn, wheel) for turn in turns])
+        canvas.bind("<Leave>", lambda event: [canvas.unbind_all(turn) for turn in turns])
+        self.set_here(here_title)
+
+    def set_here(self, title: str) -> None:
+        """The steps of the window `title` marked “You are here” (the diagram drawn again), and brought into view."""
+        self.here, self.chosen = here_of(title), None
+        self.canvas.delete("all")
+        self.diagram = FlowDiagram(self.canvas, self.colours, self.dark, self.show, self.here)
+        if self.here:  # the window it came from in view
+            self.canvas.yview_moveto(max(0.0, (NODES[self.here[0]][1] - 120) / HEIGHT))
+
+    def show(self, key: str) -> None:
+        """The step `key` explained in the panel."""
+        step = BY_KEY[key]
+        stage_title, _, light, darker = STAGE[step.stage]
+        colour = darker if self.dark else light
+        self.badge.configure(text=stage_title, background=colour, foreground=ink_on(colour))
+        self.title.configure(text=step.title + ("   · you are here" if key in self.here else ""))
+        self.intro.pack_forget()
+        for head, words in self.sections.values():
+            head.pack_forget()
+            words.pack_forget()
+        self.open_button.pack_forget()
+        self.commands.pack_forget()
+        for name, (head, words) in self.sections.items():
+            words.configure(text=getattr(step, name))
+            head.pack(anchor="w", pady=(10, 2))
+            words.pack(anchor="w", fill="x")
+        if step.opens:
+            self.open_button.configure(text=f"Open {PARTS[step.opens]}", command=lambda: self.open_part(step.opens))
+            self.open_button.pack(anchor="w", pady=(14, 0))
+        self._show_commands(step)
+        self.scrolled.canvas.yview_moveto(0)
+        self.diagram.choose(key)
+        self.chosen = key
+
+    def _show_commands(self, step: Step) -> None:
+        """The make commands of the step, each with what it does and a button that copies it."""
+        import tkinter as tk
+        from tkinter import ttk
+
+        from LocalExtraction.gui.widgets import WrapLabel
+
+        from .manual import mono
+        for child in self.commands.winfo_children():
+            child.destroy()
+        if not step.make:
+            return
+        colours, box = self.colours, self.commands
+        ttk.Label(box, text="In a terminal, in the project's folder", style="Section.TLabel").pack(anchor="w",
+                                                                                                  pady=(0, 2))
+        for target in step.make:
+            command = BY_TARGET[target]
+            row = tk.Frame(box, background=colours["stripe"], padx=8, pady=5)
+            row.pack(fill="x", pady=(6, 0))
+            copy = tk.Label(row, text="Copy", cursor="hand2", font=("TkDefaultFont", 10, "underline"),
+                            background=colours["stripe"], foreground=colours["accent"])
+            copy.pack(side="right", anchor="n", padx=(8, 0))
+            tk.Label(row, text=command.command, font=mono(11), anchor="w", justify="left", wraplength=270,
+                     background=colours["stripe"], foreground=colours["ink"]).pack(side="left", fill="x", expand=True)
+            copy.bind("<Button-1>", lambda event, words=command.command, label=copy: self._copy(words, label))
+            WrapLabel(box, text=command.what, style="Muted.TLabel", wraplength=330).pack(anchor="w", fill="x",
+                                                                                         pady=(2, 0))
+        box.pack(anchor="w", fill="x", pady=(16, 0))
+
+    def _copy(self, words: str, label) -> None:
+        for row in self.commands.winfo_children():  # one says “Copied”: the last
+            for child in row.winfo_children():
+                if str(child.cget("text")) == "✓ Copied":
+                    child.configure(text="Copy")
+        self.canvas.clipboard_clear()
+        self.canvas.clipboard_append(words)
+        label.configure(text="✓ Copied")
+
+    def open_part(self, part: str) -> None:
+        from . import hub
+        opener = {"local": hub.open_local, "web": hub.open_web, "rank": hub.open_rank,
+                  "classify": hub.open_classify, "ml": hub.open_ml}[part]
+        hub._open(self.canvas._root(), opener, what=PARTS[part])
 
 
 def _here_again(window, parent, here_title: str = "") -> None:
     """The flow already open, asked from another window: “You are here” moves to that window's steps."""
-    window.set_here(here_title)
+    window.view.set_here(here_title)
 
 
 @once("process-flow", "The Process flow", again=_here_again)
@@ -285,97 +472,23 @@ def open_flow(parent, here_title: str = "") -> "object":
     from tkinter import ttk
 
     from LocalExtraction.gui import design, layout, theme
-    from LocalExtraction.gui.widgets import WrapLabel
 
     win = tk.Toplevel(parent)
     win.title("MoukhlijMatExtract · Process flow")
-    layout.place(win, (1300, 880), (900, 560), parent=parent)
+    layout.place(win, (1320, 880), (900, 560), parent=parent)
     theme.apply(win)
-    colours, dark = theme.palette(win), theme.is_dark(win)
     design.header(win, "Process flow", "the whole of MoukhlijMatExtract, from scratch, window by window",
                   compact=True, flow=False)
+    footer = ttk.Frame(win, padding=(14, 8))
+    ttk.Label(footer, style="Muted.TLabel",
+              text="The “⇄ Flow” button of every window opens this; the Manual has it too.").pack(side="left")
+    design.back_button(footer, win).pack(side="right")
     body = ttk.Frame(win)
     body.pack(fill="both", expand=True, padx=14, pady=(10, 0))
-    left = ttk.Frame(body)
-    left.pack(side="left", fill="both", expand=True)
-    canvas = tk.Canvas(left, width=WIDTH, background=colours["card"], highlightthickness=0,
-                       scrollregion=(0, 0, WIDTH, HEIGHT))
-    bar = ttk.Scrollbar(left, orient="vertical", command=canvas.yview)
-    canvas.configure(yscrollcommand=bar.set)
-    bar.pack(side="right", fill="y")
-    canvas.pack(side="left", fill="both", expand=True)
-
-    panel = ttk.Frame(body, padding=(18, 4, 6, 14), width=340)
-    panel.pack(side="right", fill="y")
-    panel.pack_propagate(False)
-    badge = tk.Label(panel, text="How to read it", font=("TkDefaultFont", 10, "bold"), padx=8, pady=2,
-                     background=colours["accent"], foreground=ink_on(colours["accent"]))
-    badge.pack(anchor="w")
-    title = ttk.Label(panel, text="", font=("TkDefaultFont", 15, "bold"))
-    title.pack(anchor="w", pady=(10, 4))
-    intro = WrapLabel(panel, text=INTRO, wraplength=310)
-    intro.pack(anchor="w", fill="x")
-    sections = {key: (ttk.Label(panel, text=head, style="Section.TLabel"), WrapLabel(panel, text="", wraplength=310))
-                for key, head in (("where", "Where"), ("what", "What it does"), ("why", "Why it matters"))}
-    open_button = ttk.Button(panel, text="", style="Next.TButton")
-
-    here = here_of(here_title)
-    state = {"diagram": None, "here": here}
-
-    def show(key: str) -> None:
-        here, diagram = state["here"], state["diagram"]
-        step = BY_KEY[key]
-        stage_title, _, light, darker = STAGE[step.stage]
-        colour = darker if dark else light
-        badge.configure(text=stage_title, background=colour, foreground=ink_on(colour))
-        title.configure(text=step.title + ("   · you are here" if key in here else ""))
-        intro.pack_forget()
-        for head, words in sections.values():
-            head.pack_forget()
-            words.pack_forget()
-        open_button.pack_forget()
-        for name, (head, words) in sections.items():
-            words.configure(text=getattr(step, name))
-            head.pack(anchor="w", pady=(10, 2))
-            words.pack(anchor="w", fill="x")
-        if step.opens:
-            label = {"local": "Open Local extraction", "web": "Open Web scraping", "rank": "Open Ranking",
-                     "classify": "Open Classification", "ml": "Open ML datasets"}[step.opens]
-            open_button.configure(text=label, command=lambda: open_part(step.opens))
-            open_button.pack(anchor="w", pady=(16, 0))
-        diagram.choose(key)
-        win.chosen = key
-
-    def open_part(part: str) -> None:
-        from . import hub
-        opener = {"local": hub.open_local, "web": hub.open_web, "rank": hub.open_rank,
-                  "classify": hub.open_classify, "ml": hub.open_ml}[part]
-        hub._open(win._root(), opener, what=dict(local="Local extraction", web="Web scraping", rank="Ranking",
-                                                 classify="Classification", ml="ML datasets")[part])
-
-    def set_here(title_: str) -> None:
-        """The steps of the window `title_` marked “You are here” (the diagram drawn again), and brought into view."""
-        state["here"] = here_of(title_)
-        canvas.delete("all")
-        state["diagram"] = FlowDiagram(canvas, colours, dark, show, state["here"])
-        win.diagram, win.here, win.chosen = state["diagram"], state["here"], None
-        if state["here"]:  # the window it came from in view
-            canvas.yview_moveto(max(0.0, (NODES[state["here"][0]][1] - 120) / HEIGHT))
-
-    def wheel(event) -> None:
-        step = -1 if (event.num == 4 or getattr(event, "delta", 0) > 0) else 1
-        canvas.yview_scroll(step * max(1, abs(getattr(event, "delta", 0)) // 120 or 1), "units")
-    canvas.bind("<Enter>", lambda event: [canvas.bind_all(s, wheel) for s in ("<MouseWheel>", "<Button-4>", "<Button-5>")])
-    canvas.bind("<Leave>", lambda event: [canvas.unbind_all(s) for s in ("<MouseWheel>", "<Button-4>", "<Button-5>")])
-
-    footer = ttk.Frame(win, padding=(14, 8))
     footer.pack(fill="x")
-    ttk.Label(footer, style="Muted.TLabel", text="The “⇄ Flow” button of every window opens this.").pack(side="left")
-    design.back_button(footer, win).pack(side="right")
     design.website_line(win)
     win.bind("<Escape>", lambda event: design.go_back(win))
-    win.show, win.set_here = show, set_here
-    set_here(here_title)
+    win.view = FlowView(body, here_title)
     return win
 
 
