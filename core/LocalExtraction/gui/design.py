@@ -38,7 +38,7 @@ def app_icon(root: tk.Misc) -> None:
     except (tk.TclError, OSError):
         pass
     from .appname import set_app_name
-    set_app_name()  # “MoukhlijMatExtract” in the Dock, the app switcher and the menu bar of macOS, not “python”
+    set_app_name()  # “MME” (the app: “MoukhlijMatExtract”) in the Dock, the app switcher and the menu bar of macOS, not “python”
 
 
 def emblem(parent: tk.Misc, background: str, size: int = 42) -> tk.Canvas:

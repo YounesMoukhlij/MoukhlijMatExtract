@@ -6,6 +6,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from LocalExtraction.gui import appname
 from LocalExtraction.tests.test_gui import has_screen
@@ -30,7 +31,12 @@ class NameTests(unittest.TestCase):
                   " capture_output=True, text=True).stdout)\n"
                   "root.destroy()\n")
         run = subprocess.run([sys.executable, "-c", script], cwd=ROOT, capture_output=True, text=True, timeout=60)
-        self.assertIn('"MoukhlijMatExtract"', run.stdout, run.stderr)
+        self.assertIn('"MME"', run.stdout, run.stderr)
+
+    def test_the_mac_app_keeps_its_own_name(self):
+        self.assertEqual(appname.app_name(), "MME")
+        with mock.patch.object(sys, "executable", "/Applications/MoukhlijMatExtract.app/Contents/MacOS/python"):
+            self.assertEqual(appname.app_name(), "MoukhlijMatExtract")
 
 
 if __name__ == "__main__":

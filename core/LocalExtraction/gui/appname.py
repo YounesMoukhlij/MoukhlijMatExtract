@@ -1,6 +1,7 @@
 # LocalExtraction/gui/appname.py
 """The program's own name in the Dock, the app switcher (⌘-Tab) and the menu bar of macOS, in place of “python”:
-the program runs inside the Python interpreter, which macOS would otherwise name it after.
+the program runs inside the Python interpreter, which macOS would otherwise name it after. It is MME when started from a
+terminal (runname.py gives it that name from its start), MoukhlijMatExtract when opened from MoukhlijMatExtract.app.
 
 Two macOS calls, through ctypes (no extra package):
   - the name LaunchServices shows for this running app (_LSSetApplicationInformationItem, the call Chromium makes for
@@ -17,11 +18,18 @@ import ctypes.util
 import logging
 import sys
 
-NAME = "MoukhlijMatExtract"
+from .. import runname
+
+APP_NAME = "MoukhlijMatExtract"
 _LAUNCH_SERVICES = ("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/"
                     "LaunchServices")
 _UTF8 = 0x08000100
 _done = []
+
+
+def app_name() -> str:
+    """The name of the running program: the app's own, or MME."""
+    return APP_NAME if runname.in_app() else runname.NAME
 
 
 def _cf_string(cf, text: str):
@@ -66,13 +74,14 @@ def _launch_services_name(name: str) -> bool:
     return ls._LSSetApplicationInformationItem(-2, asn, key, _cf_string(cf, name), None) == 0  # -2: this session
 
 
-def set_app_name(name: str = NAME, platform: str = sys.platform) -> bool:
-    """Names the running program `name` in the Dock, the app switcher and the menu bar (macOS), once a window of Tk
+def set_app_name(name: str = "", platform: str = sys.platform) -> bool:
+    """Names the running program `name` (`app_name()` unless given) in the Dock, the app switcher and the menu bar (macOS), once a window of Tk
     exists (it is what makes the program an app). Returns whether it did."""
     if platform != "darwin":
         return False
     if _done:
         return True
+    name = name or app_name()
     try:
         _bundle_name(name)
         named = _launch_services_name(name)
