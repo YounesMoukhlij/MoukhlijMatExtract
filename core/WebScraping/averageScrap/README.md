@@ -146,12 +146,20 @@ extraction.
   with a legal copy known. A DOI not looked up yet (the search stopped first) is not scored on its bare
   title: the next search looks it up first. With no DOI saved, it says so and offers to search with the
   keywords only.
+- **After 1 · Fetch DOIs, search the articles** (a box under the buttons, off at first): the fetch goes on by
+  itself into 2 · Search. It is read when the fetch ends, so it can be ticked during it. A fetch stopped, or one
+  that failed, goes no further: to chain the two, give a number of DOIs rather than ending the fetch with Stop.
 - **After 2 · Search, download the papers proposed** (a box under the buttons): the search goes on by
   itself into 3 · Download, and — with **then extract them** — into 4 · Extract: one click from the
   search to the database. A search stopped, or one that failed, goes no further. **then extract them**
   also extracts the PDFs downloaded before and not extracted yet, not only what the download brought.
 - In the terminal, `mme-web` does both in one command when `search.collect_dois: true` (Fetch DOIs
   first); `mme-web --dois` checks the saved DOIs and downloads what is on topic, without a keyword search.
+
+Work already done is not done again: a DOI in the list is not added twice, nor its details looked up again once
+OpenAlex and Crossref have answered; a paper in the ledger is not looked up again; a paper downloaded or extracted is
+neither downloaded again nor asked an abstract for. A keyword a source answered in full is skipped for 30 days, then
+asked again, to find the papers published since (`--refresh`: now).
 
 ## The stages
 

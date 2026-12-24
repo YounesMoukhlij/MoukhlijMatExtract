@@ -219,6 +219,48 @@ class FileTests(unittest.TestCase):
             self.assertEqual(next(csv.DictReader(f))["title"], gd.NOT_LISTED)
 
 
+    def test_a_run_looks_up_only_the_details_never_looked_up(self):
+        rows = {}
+        gd.add_all(rows, [paper("whole"), paper("in-vain", details=False), paper("waiting", details=False)], "Stand-in", "k")
+        gd.save(rows, self.csv, unlooked={"10.1234/waiting"})  # in-vain was looked up already: OpenAlex has no more
+        with self.csv.with_suffix(".txt").open("a", encoding="utf-8") as f:
+            f.write("10.1234/by-hand\n")  # added by hand: never looked up
+        job = self.folder / "job.yaml"
+        job.write_text("search:\n  queries: [garnet]\n", encoding="utf-8")
+        for flags, wanted in (([], {"10.1234/waiting", "10.1234/by-hand"}),
+                              (["--refresh"], {"10.1234/in-vain", "10.1234/waiting", "10.1234/by-hand"})):
+            before = {path: path.read_bytes() for path in (self.csv, self.csv.with_suffix(".txt"))}
+            asked = []
+            with mock.patch.object(gd, "enter_project_home"), mock.patch.object(gd, "collect", return_value=0), \
+                    mock.patch.object(gd, "recheck", return_value=0), \
+                    mock.patch.object(gd, "fill_details", side_effect=lambda rows, only: asked.append(set(only))), \
+                    redirect_stdout(io.StringIO()):
+                gd.main(["--job", str(job), "--out", str(self.csv), *flags])
+            self.assertEqual(asked, [wanted], flags)
+            for path, content in before.items():  # each run starts from the same list
+                path.write_bytes(content)
+
+
+    def test_a_look_up_without_an_answer_is_still_to_do(self):
+        import requests
+
+        def refused(code):
+            response = requests.Response()
+            response.status_code = code
+            return requests.HTTPError(str(code), response=response)
+
+        def get(url, *args):
+            if "openalex" in url:
+                return mock.Mock(json=lambda: {"results": []})
+            raise refused(404 if "unknown" in url else 503)
+        rows = {}
+        gd.add_all(rows, [paper(name, details=False) for name in ("unknown", "busy", "over")], "Stand-in", "k")
+        with mock.patch.object(gd, "get", side_effect=get), mock.patch.object(gd, "CROSSREF_LOOKUPS", 2):
+            self.assertEqual(gd.fill_details(rows), {"10.1234/busy", "10.1234/over"})
+        with mock.patch.object(gd, "get", side_effect=requests.ConnectionError()):  # no network at all
+            self.assertEqual(gd.fill_details(rows), set(rows))
+
+
 class OpenSourcesTests(unittest.TestCase):
     def test_only_open_indexes_are_asked(self):
         self.assertEqual([name for name, _, _ in gd.SOURCES], ["OpenAlex", "Crossref", "Semantic Scholar", "arXiv"])

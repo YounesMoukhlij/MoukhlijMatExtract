@@ -336,6 +336,13 @@ class CompletionTests(KeyedTestCase):
         self.assertEqual(session.hits("core.ac.uk"), 0)       # found before it was CORE's turn
         self.assertEqual(abstracts.fill(self.ledger, finder), 0)  # nobody is asked twice
 
+    def test_no_abstract_is_asked_for_a_paper_already_downloaded(self):
+        for status in ("downloaded", "extracted"):
+            self.ledger.add(Candidate(key=f"10.1016/j.{status}", doi=f"10.1016/j.{status}", title="Garnet", status=status))
+        session = FakeSession([])
+        self.assertEqual(abstracts.fill(self.ledger, abstracts.AbstractFinder(client_for(session), ["openaire"])), 0)
+        self.assertEqual(session.calls, [])
+
     def test_a_service_that_refuses_is_left_alone_and_asked_again_next_run(self):
         for n in range(3):
             self.ledger.add(Candidate(key=f"10.1016/j.{n}", doi=f"10.1016/j.{n}", title="Garnet"))

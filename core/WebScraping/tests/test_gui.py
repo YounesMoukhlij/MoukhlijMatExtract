@@ -446,6 +446,38 @@ class WindowTests(WindowTest):
         self.assertEqual(asked[0].get("collect_dois"), False)  # the search fetches no DOI itself
         self.assertIn("2 saved DOIs", web.activity.contents())
 
+    def test_fetch_dois_goes_on_into_the_search_when_asked(self):
+        """The box is read when the fetch ends; a fetch stopped or failed goes no further."""
+        from WebScraping.Fetch_DOIs import get_dois
+        web = self.app.panel
+        self._slow_steps()
+        harvest = web._harvest()
+        self.assertFalse(web.fetch_then_search.get())  # off at first
+
+        def fetched(argv):
+            time.sleep(0.4)
+            return 0
+
+        def stopped(argv):
+            web.stop_event.set()
+            return 0
+
+        def ended():
+            return not web.running() and web.search_button.instate(["!disabled"])
+        for main, at_start, at_end, searches in ((fetched, False, True, 1), (fetched, True, False, 0),
+                                                 (stopped, True, True, 0), (SystemExit("no keywords"), True, True, 0)):
+            with mock.patch.object(get_dois, "main", side_effect=main), \
+                    mock.patch("WebScraping.averageScrap.gui.panel.simpledialog.askstring", return_value="2"), \
+                    mock.patch.object(harvest, "discover", return_value=0) as discover, \
+                    mock.patch.object(harvest, "screen", return_value=0):
+                web.fetch_then_search.set(at_start)
+                web.fetch_dois()
+                web.fetch_then_search.set(at_end)  # changed during the fetch
+                self.assertTrue(self.pump(until=ended))
+                self.pump(0.4)
+                self.assertTrue(self.pump(until=ended))
+                self.assertEqual(discover.call_count, searches, (main, at_start, at_end))
+
     def test_search_says_so_when_no_doi_is_saved(self):
         web = self.app.panel
         self.assertEqual(web.dois_note.get(), "no DOI saved yet")

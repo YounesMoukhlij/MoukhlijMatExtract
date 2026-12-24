@@ -225,9 +225,10 @@ def header(parent: tk.Misc, title: str, subtitle: str = "", kicker: str = KICKER
 
 
 def footer(parent: tk.Misc, about: Optional[Callable[[], None]] = None) -> tk.Frame:
-    """The line at the bottom of a window: the version and licence, what the program commits to, who made it, and
-    “About & methods” when given. Pack it (side bottom) before the window's body, so that it keeps its room."""
-    from ..about import AUTHOR, LICENSE_NAME, version
+    """The line at the bottom of a window: the version and licence, what the program commits to, and “About &
+    methods” when given (who made the program is said there, not here). Pack it (side bottom) before the window's
+    body, so that it keeps its room."""
+    from ..about import LICENSE_NAME, version
     colours = theme.palette(parent)
     bar = tk.Frame(parent)
     tk.Frame(bar, background=colours["line"], height=1).pack(side="top", fill="x")
@@ -240,8 +241,6 @@ def footer(parent: tk.Misc, about: Optional[Callable[[], None]] = None) -> tk.Fr
         link.pack(side="right")
         link.bind("<Button-1>", lambda event: about())
     website_link(line).pack(side="right", padx=(0, 12))
-    tk.Label(line, text=f"Created by {AUTHOR}", foreground=colours["muted"],
-             font=("TkDefaultFont", 9)).pack(side="right", padx=(0, 12))
     keep_awake_switch(line).pack(side="right", padx=(0, 16))
     number = version()
     text = f"MoukhlijMatExtract{f' v{number}' if number else ''} · {LICENSE_NAME} · {PROMISE}"

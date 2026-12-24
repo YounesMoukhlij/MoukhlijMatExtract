@@ -20,7 +20,7 @@ import requests
 
 from WebScraping.averageScrap import sources
 from WebScraping.averageScrap.http import HttpError, PoliteClient
-from WebScraping.averageScrap.ledger import NEW, REJECTED, SCREENED, Candidate, Ledger
+from WebScraping.averageScrap.ledger import DOWNLOADED, EXTRACTED, NEW, REJECTED, SCREENED, Candidate, Ledger
 from WebScraping.averageScrap.sources.openalex import OpenAlex
 
 _PATIENCE = 3  # answers in a row a service may fail (too many requests, an error, no answer) before it is left alone
@@ -132,11 +132,13 @@ class AbstractFinder:
 def fill(ledger: Ledger, finder: AbstractFinder, workers: int = 4,
          progress: Optional[Callable[[int, int, int], None]] = None,
          wanted: Callable[[], bool] = lambda: True) -> int:
-    """Asks for the abstract of every paper that has none. A paper screened on its title alone and
+    """Asks for the abstract of every paper that has none, except those downloaded already: the abstract serves to
+    choose what to download. A paper screened on its title alone and
     waiting or declined is screened again (it goes back to "new"). Returns how many abstracts were found.
     `wanted` turning false (the articles filter unticked meanwhile) ends the lookups: the papers not asked yet
     are left as they are, for a later run."""
-    todo = [c for c in ledger.all() if not c.abstract and c.doi and finder.pending(c)]
+    todo = [c for c in ledger.all() if not c.abstract and c.doi and c.status not in (DOWNLOADED, EXTRACTED)
+            and finder.pending(c)]
     if not todo:
         return 0
     logging.info(f"Abstracts: looking for the abstract of {len(todo)} paper(s) that came without one ...")
