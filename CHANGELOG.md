@@ -51,6 +51,11 @@ published.
 
 ### Changed
 
+- **“Check setup” is a window to read at a glance:** whether the setup is ready, how many services work, need a look or
+  wait for a key, then each of them under “The essentials”, “Finding the papers” and “Downloading the papers”, shown
+  the moment it answers. A key that is not set is no longer shown as a fault: its line has a button to where it is had.
+  “Check again”, “Copy the report”, and a box to show only what does not work. `mme-web --check` prints each line as it
+  comes.
 - **The “Activation energies” tab is gone** from the Local extraction and Web scraping windows: it repeated the Verify
   tab, which shows the same values beside their pages. One line above the tabs says what the results folder holds, with
   the “Results” menu (every table, the folder, the workbook, the rebuild). A finished extraction opens the Verify tab.

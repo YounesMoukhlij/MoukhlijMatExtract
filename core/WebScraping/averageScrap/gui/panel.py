@@ -40,7 +40,8 @@ from ..ledger import (APPROVED, APPROVED_BY_SETTING, CLOSED, DOWNLOADED, EXTRACT
                       Candidate, abstract_basis)
 from .. import by_hand
 from ..screening import REJECTED_BUT_KEPT
-from .dialogs import CheckDialog, MissedDialog
+from .check_dialog import CheckDialog
+from .dialogs import MissedDialog
 from .job_dialog import JobDialog, open_job_settings, when_saved
 
 WARNING_COLOUR = "#d97706"  # the tile of the papers to get by hand
@@ -675,7 +676,12 @@ class WebPanel(Pausable, ttk.LabelFrame):
         if self.job is None:
             messagebox.showinfo("MoukhlijMatExtract", "Choose a job file first: the check tries the sources it lists.", parent=self)
             return
-        CheckDialog(self, self.app.post, self.job, self.output.get())
+        from LocalExtraction.gui.single import existing, open_once
+        shown = existing("setup-check")  # one check at a time: asked again, its window comes back, …
+        if shown is not None and shown.job is not self.job:
+            shown.destroy()  # … unless it is the check of another job file
+        open_once("setup-check", "The check of the setup", self,
+                  lambda: CheckDialog(self, self.job, self.output.get(), getattr(self.app, "open_keys", None)))
 
     # ------------------------------------------------------------------
     # The candidates and their review

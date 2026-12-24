@@ -4,7 +4,8 @@ hard way. Every line says what it tried and what came back."""
 
 import os
 import xml.etree.ElementTree as ET
-from typing import List, Optional, Tuple
+from dataclasses import dataclass
+from typing import Iterator, List, Optional, Tuple
 
 import pandas as pd
 import requests
@@ -36,6 +37,39 @@ _PROBES = {
 }
 
 
+# What a check is about, in the order the window shows them.
+ESSENTIAL, SEARCH, COPIES = "The essentials", "Finding the papers", "Downloading the papers"
+GROUPS = (ESSENTIAL, SEARCH, COPIES)
+WORKS, PROBLEM, MISSING = "works", "problem", "missing"  # MISSING: a key that is not set, so its service is skipped
+
+
+# Access that is not simply a free key: The Lens comes with an institutional subscription (or a trial);
+# BASE answers registered networks. Their message says so instead of "a key is free".
+NOT_FREE = {"LENS_API_TOKEN", "BASE_ACCESS"}
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One thing that was tried. `text` is the whole sentence, as the terminal prints it: "what: what came back"."""
+    ok: bool
+    text: str
+    group: str
+    key: str = ""            # the setting (its name in .env) this service waits for, when it is not set
+    essential: bool = False  # nothing works without it
+
+    @property
+    def state(self) -> str:
+        return WORKS if self.ok else MISSING if self.key else PROBLEM
+
+    @property
+    def what(self) -> str:
+        return self.text.partition(": ")[0]
+
+    @property
+    def said(self) -> str:
+        return self.text.partition(": ")[2]
+
+
 def _probe_doi(papers_csv: str) -> str:
     """An Elsevier DOI from the papers already in the database: a paper the subscription is known to cover."""
     try:
@@ -45,77 +79,80 @@ def _probe_doi(papers_csv: str) -> str:
     return next((d for d in dois if d.lower().startswith("10.1016/")), "")
 
 
-def report(job: Job, client: PoliteClient, probe_doi: str = "", papers_csv: str = os.path.join("output", "papers.csv"),
-           elsevier: Optional[Elsevier] = None, wiley: Optional[Wiley] = None) -> List[Tuple[bool, str]]:
-    """What was tried and what came back, one (worked?, sentence) per line."""
-    lines: List[Tuple[bool, str]] = []
+def findings(job: Job, client: PoliteClient, probe_doi: str = "", papers_csv: str = os.path.join("output", "papers.csv"),
+             elsevier: Optional[Elsevier] = None, wiley: Optional[Wiley] = None) -> Iterator[Finding]:
+    """What was tried and what came back, each the moment it is known."""
 
     email = job.email()
-    lines.append((bool(email), "contact email: set" if email else
+    yield Finding(bool(email), "contact email: set" if email else
                   "contact email: NOT set. Unpaywall needs one and OpenAlex answers faster with one: "
-                  "set contact_email in the job file or MME_EMAIL"))
+                  "set contact_email in the job file or MME_EMAIL", ESSENTIAL, key="" if email else "MME_EMAIL")
 
     for label, url, params in (("OpenAlex", f"{OPENALEX}/works", {"per-page": 1}),
                                ("arXiv API", "https://export.arxiv.org/api/query", {"search_query": "all:electrolyte", "max_results": 1})):
         try:
             status = client.get(url, params=params).status_code
-            lines.append((status == 200, f"{label}: {'reachable' if status == 200 else f'HTTP {status}'}"))
+            yield Finding(status == 200, f"{label}: {'reachable' if status == 200 else f'HTTP {status}'}", ESSENTIAL,
+                          essential=label == "OpenAlex")
         except requests.RequestException as error:
-            lines.append((False, f"{label}: no answer ({type(error).__name__})"))
+            yield Finding(False, f"{label}: no answer ({type(error).__name__})", ESSENTIAL, essential=label == "OpenAlex")
 
     if email:
         try:
             status = client.get(f"https://api.unpaywall.org/v2/{_UNPAYWALL_TEST_DOI}", params={"email": email}).status_code
-            lines.append((status == 200, f"Unpaywall: {'works with your email' if status == 200 else f'HTTP {status}'}"))
+            yield Finding(status == 200, f"Unpaywall: {'works with your email' if status == 200 else f'HTTP {status}'}", COPIES)
         except requests.RequestException as error:
-            lines.append((False, f"Unpaywall: no answer ({type(error).__name__})"))
+            yield Finding(False, f"Unpaywall: no answer ({type(error).__name__})", COPIES)
     else:
-        lines.append((False, "Unpaywall: skipped (no contact email)"))
+        yield Finding(False, "Unpaywall: skipped (no contact email)", COPIES, key="MME_EMAIL")
 
     elsevier = elsevier or Elsevier.from_env()
     if elsevier is None:
-        lines.append((False, "Elsevier: ELSEVIER_API_KEY is not set, so Elsevier papers can only come from open copies. "
+        yield Finding(False, "Elsevier: ELSEVIER_API_KEY is not set, so Elsevier papers can only come from open copies. "
                              "Get a free key at https://dev.elsevier.com/ (while on your university's network), then put "
-                             "ELSEVIER_API_KEY=... in ~/MoukhlijMatExtract/.env"))
+                             "ELSEVIER_API_KEY=... in ~/MoukhlijMatExtract/.env", COPIES, key="ELSEVIER_API_KEY")
     else:
         doi = probe_doi or _probe_doi(papers_csv)
         if not doi:
-            lines.append((False, "Elsevier: key found, but there is no Elsevier DOI to test it with: pass --probe-doi 10.1016/..."))
+            yield Finding(False, "Elsevier: key found, but there is no Elsevier DOI to test it with: pass --probe-doi "
+                                 "10.1016/...", COPIES)
         else:
-            lines.append((True, "Elsevier: key found (+ institutional token: closed papers from any network)"
+            yield Finding(True, "Elsevier: key found (+ institutional token: closed papers from any network)"
                           if elsevier.insttoken else
                           "Elsevier: key found, no institutional token — closed Elsevier papers download only on your "
-                          "university's network (campus or VPN); the test below says whether this network is one"))
-            lines.extend((ok, f"Elsevier, {text}") for ok, text in elsevier.check(client, doi))
+                          "university's network (campus or VPN); the test below says whether this network is one", COPIES)
+            for ok, text in elsevier.check(client, doi):
+                yield Finding(ok, f"Elsevier, {text}", COPIES)
 
     if "wiley" in job.fetch.sources:
         wiley = wiley or Wiley.from_env()
         if wiley is None:
-            lines.append((False, "Wiley: WILEY_TDM_TOKEN is not set, so Wiley papers can only come from other copies. "
+            yield Finding(False, "Wiley: WILEY_TDM_TOKEN is not set, so Wiley papers can only come from other copies. "
                                  "A token is free: sign in at https://onlinelibrary.wiley.com/library-info/resources/"
-                                 "text-and-datamining, then put WILEY_TDM_TOKEN=... in ~/MoukhlijMatExtract/.env"))
+                                 "text-and-datamining, then put WILEY_TDM_TOKEN=... in ~/MoukhlijMatExtract/.env", COPIES,
+                          key="WILEY_TDM_TOKEN")
         else:
             ok, text = wiley.check(client, _WILEY_TEST_DOI)
-            lines.append((ok, f"Wiley: {text}"))
+            yield Finding(ok, f"Wiley: {text}", COPIES)
 
     if "springeroa" in job.fetch.sources:
         key = os.environ.get("SPRINGER_NATURE_OA_KEY", "").strip()
         if not key:
-            lines.append((False, "Springer Nature (open access): SPRINGER_NATURE_OA_KEY is not set, so open Springer, "
+            yield Finding(False, "Springer Nature (open access): SPRINGER_NATURE_OA_KEY is not set, so open Springer, "
                                  "Nature and BMC papers come only from other copies. The key is free: "
-                                 + KEY_SIGNUP["SPRINGER_NATURE_OA_KEY"]))
+                                 + KEY_SIGNUP["SPRINGER_NATURE_OA_KEY"], COPIES, key="SPRINGER_NATURE_OA_KEY")
         else:
             try:
                 response = client.get("https://api.springernature.com/openaccess/json", stream=True,
                                       params={"q": "keyword:battery", "p": 1, "api_key": key}, no_retry={429, 500, 502, 503})
                 status = response.status_code
                 response.close()
-                lines.append((status == 200, "Springer Nature (open access): " + (
+                yield Finding(status == 200, "Springer Nature (open access): " + (
                     "the Open Access API key works" if status == 200 else
                     f"HTTP {status} (the Open Access API key was refused — copy it again from API Management)"
-                    if status in (401, 403) else f"HTTP {status}")))
+                    if status in (401, 403) else f"HTTP {status}"), COPIES)
             except requests.RequestException as error:
-                lines.append((False, f"Springer Nature (open access): no answer ({type(error).__name__})"))
+                yield Finding(False, f"Springer Nature (open access): no answer ({type(error).__name__})", COPIES)
 
     for name in job.fetch.sources:
         if name not in _PROBES:
@@ -127,11 +164,11 @@ def report(job: Job, client: PoliteClient, probe_doi: str = "", papers_csv: str 
                                   headers={"Accept": "application/pdf"} if name == "aps" else None)
             status = response.status_code
             response.close()
-            lines.append((status == 200, f"{label}: {'reachable' if status == 200 else f'HTTP {status}'}"))
+            yield Finding(status == 200, f"{label}: {'reachable' if status == 200 else f'HTTP {status}'}", COPIES)
         except requests.RequestException as error:
-            lines.append((False, f"{label}: no answer ({type(error).__name__})"))
+            yield Finding(False, f"{label}: no answer ({type(error).__name__})", COPIES)
 
-    lines.extend(_search_services(job, client, probed=[n for n in job.fetch.sources if n in _PROBES]))
+    yield from _search_services(job, client, probed=[n for n in job.fetch.sources if n in _PROBES])
 
     folder = job.fetch.folder
     try:
@@ -139,43 +176,36 @@ def report(job: Job, client: PoliteClient, probe_doi: str = "", papers_csv: str 
         probe = os.path.join(folder, ".write-test")
         open(probe, "w").close()
         os.remove(probe)
-        lines.append((True, f"download folder {folder}: writable"))
+        yield Finding(True, f"download folder {folder}: writable", ESSENTIAL, essential=True)
     except OSError as error:
-        lines.append((False, f"download folder {folder}: {error}"))
-
-    return lines
+        yield Finding(False, f"download folder {folder}: {error}", ESSENTIAL, essential=True)
 
 
-# Access that is not simply a free key: The Lens comes with an institutional subscription (or a trial);
-# BASE answers registered networks. Their message says so instead of "a key is free".
-_NOT_FREE = {"LENS_API_TOKEN", "BASE_ACCESS"}
-
-
-def _search_services(job: Job, client: PoliteClient, probed: List[str]) -> List[Tuple[bool, str]]:
+def _search_services(job: Job, client: PoliteClient, probed: List[str]) -> Iterator[Finding]:
     """One search of one result per search or abstract service of the job (OpenAlex and arXiv are
     checked above): reachable, the key works — or the key is missing, and where it is had."""
     names = [*job.search.sources, *job.search.abstract_sources, *(n for n in job.fetch.sources if n in _SEARCH_SERVICES)]
-    lines: List[Tuple[bool, str]] = []
     for name in dict.fromkeys(names):
         if name in ("openalex", "arxiv") or name in probed:
             continue
         source = sources.make(name, client, job.email())
         if not source.available():
             signup = KEY_SIGNUP.get(source.key_name, "")
-            how = (f"A key is free: {signup}; then " if source.key_name not in _NOT_FREE else f"Access: {signup}; then ") \
+            how = (f"A key is free: {signup}; then " if source.key_name not in NOT_FREE else f"Access: {signup}; then ") \
                 if signup else "Then "
             value = "yes" if source.key_name == "BASE_ACCESS" else "..."
-            lines.append((False, f"{source.label}: {source.key_name} is not set, so it is skipped. "
-                                 + how + f"put {source.key_name}={value} in ~/MoukhlijMatExtract/.env"))
+            yield Finding(False, f"{source.label}: {source.key_name} is not set, so it is skipped. "
+                                 + how + f"put {source.key_name}={value} in ~/MoukhlijMatExtract/.env", SEARCH,
+                          key=source.key_name)
             continue
         works = "the key works" if source.key else "reachable"
-        lines.append(_try(source.label, works, lambda: next(iter(source.search("solid electrolyte", None, 1)), None)))
+        yield Finding(*_try(source.label, works, lambda: next(iter(source.search("solid electrolyte", None, 1)), None)),
+                      SEARCH)
         if name == "scopus" and "scopus" in job.search.abstract_sources:
             paper = Candidate(key=_SCOPUS_TEST_DOI, doi=_SCOPUS_TEST_DOI)
             ok, text = _try("Scopus abstracts", "yes", lambda: source.abstract(paper))
-            lines.append((ok, text + (" (only on your university's network, or with ELSEVIER_INSTTOKEN)"
-                                      if text.endswith(("HTTP 401", "HTTP 403")) else "")))
-    return lines
+            yield Finding(ok, text + (" (only on your university's network, or with ELSEVIER_INSTTOKEN)"
+                                      if text.endswith(("HTTP 401", "HTTP 403")) else ""), SEARCH)
 
 
 def _try(label: str, works: str, call) -> Tuple[bool, str]:
@@ -195,8 +225,8 @@ def _try(label: str, works: str, call) -> Tuple[bool, str]:
 def check(job: Job, client: PoliteClient, probe_doi: str = "", papers_csv: str = os.path.join("output", "papers.csv"),
           elsevier: Optional[Elsevier] = None, wiley: Optional[Wiley] = None) -> int:
     """Prints the report; the exit code says whether the essentials (the search, the folder) are there."""
-    lines = report(job, client, probe_doi, papers_csv, elsevier, wiley)
-    for ok, text in lines:
-        print(f"  [{'ok' if ok else '!!'}] {text}")
-    essential = [ok for ok, text in lines if text.startswith(("OpenAlex", "download folder"))]
-    return 0 if all(essential) else 1
+    ready = True
+    for found in findings(job, client, probe_doi, papers_csv, elsevier, wiley):
+        print(f"  [{'ok' if found.ok else '!!'}] {found.text}", flush=True)
+        ready = ready and (found.ok or not found.essential)
+    return 0 if ready else 1

@@ -102,7 +102,8 @@ where each key is had (see [Where papers are searched for](#where-papers-are-sea
     copies are looked for, the properties to keep — each number within its bounds, and saves it as a
     job file the terminal reads too, keeping its comments and `# headings`. What may not change (the
     folder of the PDFs, the job's name) is shown, not offered; **Reset to defaults** puts back the
-    shipped job. **Check setup** is `--check`.
+    shipped job. **Check setup** is `--check`, line by line as
+    each service answers: what works, what to look at, which services wait for a key and where it is had.
   - **Pause** holds the running step (what is under way finishes first) and **Resume** goes on.
     When the internet goes, the step says *No internet connection — waiting for it to come back* and
     goes on by itself once it is back, instead of taking every paper of the outage for failed.
