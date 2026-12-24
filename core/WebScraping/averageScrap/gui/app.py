@@ -27,7 +27,12 @@ class App(Window):
 
     def header_buttons(self, bar: ttk.Frame) -> None:
         from LocalExtraction.gui.csv_browser import results_buttons
-        ttk.Button(bar, text="API keys…", command=self._settings).pack(side="right")
+        # The keys that are set are checked as the window opens: a red badge counts those their service refused.
+        from .keys_button import KeyChecker, add_keys_button
+        self.key_checker = KeyChecker(self.root)
+        self.keys_button = add_keys_button(bar, self.key_checker, self._settings)
+        self.keys_button.pack(side="right")
+        self.key_checker.check_and_watch()
         ttk.Button(bar, text="Coverage…", command=self._coverage).pack(side="right", padx=(0, 6))
         results_buttons(bar, "2 · Web scraping", lambda: self.panel.output.get(), extra=lambda: self.panel.results_extra(),
                         statistics=self._statistics, tracking=self._tracking, summary=self._summary)
@@ -69,7 +74,8 @@ class App(Window):
     def _settings(self) -> None:
         from LocalExtraction.gui.single import open_once  # one API keys window: asked again, it comes back
         open_once("api-keys", "The API keys window", self.root,
-                  lambda: SettingsDialog(self.root, on_saved=self.panel.settings_changed))
+                  lambda: SettingsDialog(self.root, on_saved=self.panel.settings_changed,
+                                         checker=self.key_checker))
 
     def open_keys(self) -> None:
         """The "API keys…" window (the contact e-mail is its first card)."""

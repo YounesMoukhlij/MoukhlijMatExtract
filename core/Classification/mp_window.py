@@ -53,9 +53,9 @@ class MaterialsProjectWindow(Dialog):
     window is running something (a classification or a check)."""
 
     def __init__(self, parent: tk.Misc, folder: Callable[[], Path], start: Callable[[], bool],
-                 busy: Callable[[], bool]):
+                 busy: Callable[[], bool], checker=None):
         super().__init__(parent, f"MoukhlijMatExtract (MME) · {TITLE}", "980x640")
-        self._folder, self._start, self._busy = folder, start, busy
+        self._folder, self._start, self._busy, self._checker = folder, start, busy, checker
         self.running = False
         self._urls: dict[str, str] = {}
         body = self.body
@@ -67,7 +67,11 @@ class MaterialsProjectWindow(Dialog):
         self.open_button = ttk.Button(buttons, text=f"Open {mp.FILE}", command=self._open_file)
         self.open_button.pack(side="left", padx=(6, 0))
         ttk.Button(buttons, text="Your CIF files…", command=self._open_structures).pack(side="left", padx=(6, 0))
-        ttk.Button(buttons, text="API keys…", command=self.open_keys).pack(side="left", padx=(6, 0))
+        if checker is None:
+            ttk.Button(buttons, text="API keys…", command=self.open_keys).pack(side="left", padx=(6, 0))
+        else:  # with the red badge of the keys refused, as in the Classification window
+            from WebScraping.averageScrap.gui.keys_button import add_keys_button
+            add_keys_button(buttons, checker, self.open_keys).pack(side="left", padx=(6, 0))
         ttk.Button(buttons, text="Close", command=self.destroy).pack(side="right")
         progress = ttk.Frame(body)
         progress.pack(side="bottom", fill="x", pady=(8, 0))
@@ -174,7 +178,7 @@ class MaterialsProjectWindow(Dialog):
         """The API keys of Materials Project, MPDS and ICSD (the cards of the Web scraping window's “API keys…”, in
         the same ~/MoukhlijMatExtract/.env); saved, the list of the databases asked is said again."""
         from WebScraping.averageScrap.gui.dialogs import open_structure_keys
-        return open_structure_keys(self, on_saved=self.refresh)
+        return open_structure_keys(self, on_saved=self.refresh, checker=self._checker)
 
     def _open_structures(self) -> None:
         """The folder of your own CIF files, made with a note on what to put in it."""

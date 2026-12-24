@@ -19,6 +19,11 @@ from .job_dialog import JobDialog, open_job_settings  # noqa: F401  (the setting
 
 _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 _SET, _NOT_SET = "✓ set", "not set"
+# What the check of a key says on its card (keycheck.py): the words and their colour, by state.
+_VERDICTS = {"works": ("✓ Accepted by the service", "#1a7f37"), "refused": ("✕ Refused by the service", "#d32f2f"),
+             "limited": ("● Accepted, at its limit for now", "#b26a00"),
+             "not checked": ("● Not checked: the service did not answer", "#6b7280"),
+             "cannot be checked": ("● Set (this key has no quick check)", "#6b7280")}
 
 
 from LocalExtraction.gui.widgets import Scrolled as _Scrollable  # noqa: E402  (one scrolling area for every window)
@@ -31,11 +36,13 @@ class SettingsDialog(Dialog):
 
     def __init__(self, parent: tk.Misc, on_saved: Optional[Callable[[], None]] = None, path: Optional[str] = None,
                  groups: Optional[Sequence[KeyGroup]] = None, title: str = "API keys and contact e-mail",
-                 heading: str = "API keys, one card per organization", intro: str = ""):
+                 heading: str = "API keys, one card per organization", intro: str = "", checker=None):
         """`groups`: the cards shown (every organization by default; the Classification window shows those of the
-        crystal-structure databases), with their `title`, `heading` and `intro`."""
+        crystal-structure databases), with their `title`, `heading` and `intro`. `checker`: the check of the keys of
+        the window it opens from (keys_button.KeyChecker): each card then says whether its key is accepted."""
         super().__init__(parent, title, "880x760" if groups is None else "880x640")
-        self._on_saved, self._path = on_saved, path
+        self._on_saved, self._path, self._checker = on_saved, path, checker
+        self.verdicts: Dict[str, ttk.Label] = {}  # .env variable -> what the check of its key says
         stored = read_env(path)
         self._secret = {name: secret for name, _, secret in ENV_SETTINGS}
         self._vars: Dict[str, tk.StringVar] = {}
@@ -51,6 +58,8 @@ class SettingsDialog(Dialog):
         cards.pack(fill="both", expand=True)
         for group in (KEY_GROUPS if groups is None else groups):
             self._card(cards.inner, group, stored)
+        if checker is not None:
+            self._check_line(cards)
         bottom = ttk.Frame(self.body)
         bottom.pack(fill="x", pady=(10, 0))
         self._show = tk.BooleanVar(value=False)
@@ -96,14 +105,18 @@ class SettingsDialog(Dialog):
         boxes = ttk.Frame(card)
         boxes.pack(fill="x")
         for row, (name, label) in enumerate(group.fields):
-            ttk.Label(boxes, text=label).grid(row=row, column=0, sticky="w", padx=(0, 10), pady=2)
+            ttk.Label(boxes, text=label).grid(row=2 * row, column=0, sticky="w", padx=(0, 10), pady=2)
             var = tk.StringVar(value=stored.get(name) or os.environ.get(name, ""))
             secret = self._secret.get(name, True)
             entry = ttk.Entry(boxes, textvariable=var, show="•" if secret else "")
-            entry.grid(row=row, column=1, sticky="ew", pady=2)
+            entry.grid(row=2 * row, column=1, sticky="ew", pady=2)
             if secret:
                 self._secret_entries.append(entry)
             self._vars[name] = var
+            if self._checker is not None:
+                self.verdicts[name] = ttk.Label(boxes, wraplength=560, justify="left", font=("TkDefaultFont", 10))
+                self.verdicts[name].grid(row=2 * row + 1, column=1, sticky="w")
+                self.verdicts[name].grid_remove()  # shown once there is something to say (_show_check)
         boxes.columnconfigure(1, weight=1)
         # The organization counts as set once its first box (its key) is filled.
         first = self._vars[group.fields[0][0]]
@@ -124,6 +137,51 @@ class SettingsDialog(Dialog):
             ttk.Label(row, text=f"{where}" + (f" — {how}" if how else ""), foreground="#8c8c8c", wraplength=600,
                       justify="left", font=("TkDefaultFont", 10)).pack(side="left", padx=8)
 
+    def _check_line(self, cards: tk.Misc) -> None:
+        """Above the cards: how many keys their service refused, and which; “Check again”."""
+        line = ttk.Frame(self.body)
+        line.pack(fill="x", pady=(0, 8), before=cards)
+        self.again = ttk.Button(line, text="Check again", command=self._checker.start)
+        self.again.pack(side="right", padx=(10, 0))
+        self.checked = ttk.Label(line, font=("TkDefaultFont", 12, "bold"), wraplength=680, justify="left")
+        self.checked.pack(side="left", fill="x", expand=True)
+        unlisten = self._checker.listen(self._show_check)
+        self.bind("<Destroy>", lambda event: event.widget is self and unlisten(), add="+")
+        self._show_check()
+
+    def _show_check(self) -> None:
+        """What the check of the keys found, on the line above the cards and on each card."""
+        checker = self._checker
+        self.again.configure(state="disabled" if checker.running else "normal")
+        results = {status.name: status for status in checker.results or []}
+        bad = [results[name].label for name in self.verdicts if name in results and results[name].state == "refused"]
+        if checker.running:
+            text, colour = "Checking the keys …", "#6b7280"
+        elif checker.error is not None:
+            text, colour = f"The keys could not be checked: {checker.error}", "#b26a00"
+        elif checker.results is None:
+            text, colour = "The keys were not checked yet.", "#6b7280"
+        elif bad:
+            text = f"{len(bad)} key{'s' if len(bad) != 1 else ''} refused, to replace: {', '.join(bad)}"
+            colour = "#d32f2f"
+        else:
+            works = sum(results[name].state == "works" for name in self.verdicts if name in results)
+            text = f"No key refused · {works} accepted" if results else "No key is set."
+            colour = "#1a7f37" if results else "#6b7280"
+        self.checked.configure(text=text, foreground=colour)
+        for name, label in self.verdicts.items():
+            status = results.get(name)
+            if status is None:
+                label.configure(text="")
+                label.grid_remove()
+                continue
+            words, colour = _VERDICTS.get(status.state, (status.state, "#6b7280"))
+            if status.state == "refused":
+                words += (f" ({status.detail}): it has expired, been revoked or is mistyped. Paste a new one above, "
+                          "then press Save.")
+            label.configure(text=words, foreground=colour)
+            label.grid()
+
     def _toggle(self) -> None:
         for entry in self._secret_entries:
             entry.configure(show="" if self._show.get() else "•")
@@ -141,17 +199,20 @@ class SettingsDialog(Dialog):
             return
         if self._on_saved is not None:
             self._on_saved()
+        if self._checker is not None:
+            self._checker.start(automatic=True)  # the new keys: the badge and the cards follow
         self.destroy()
 
 
-def open_structure_keys(parent: tk.Misc, on_saved: Optional[Callable[[], None]] = None) -> "SettingsDialog":
+def open_structure_keys(parent: tk.Misc, on_saved: Optional[Callable[[], None]] = None,
+                        checker=None) -> "SettingsDialog":
     """The API keys of the crystal-structure databases — Materials Project, MPDS (Pearson's Crystal Data), ICSD — as
     the Classification window opens them: the same cards and the same ~/MoukhlijMatExtract/.env as “API keys…” of the
     Web scraping window, whose other keys are kept."""
     from ..job import STRUCTURE_KEY_GROUPS
     from LocalExtraction.gui.single import open_once
     return open_once("structure-keys", "The API keys of the structure databases", parent, lambda: SettingsDialog(
-        parent, on_saved=on_saved, groups=STRUCTURE_KEY_GROUPS, title="API keys of the structure databases",
+        parent, on_saved=on_saved, checker=checker, groups=STRUCTURE_KEY_GROUPS, title="API keys of the structure databases",
         heading="The structure databases of the Materials Project check",
         intro="Materials Project is free: its key is all the check needs. MPDS and ICSD are paid: with the key or "
               "the login of your subscription, the check also asks them for the materials Materials Project leaves "
@@ -165,9 +226,9 @@ class StartDialog(Dialog):
     closing it any other way calls on_cancel."""
 
     def __init__(self, parent: tk.Misc, on_continue: Callable[[], None], on_cancel: Callable[[], None],
-                 path: Optional[str] = None):
+                 path: Optional[str] = None, checker=None):
         super().__init__(parent, "Web scraping · before you start")
-        self._on_continue, self._on_cancel, self._path = on_continue, on_cancel, path
+        self._on_continue, self._on_cancel, self._path, self._checker = on_continue, on_cancel, path, checker
         self.protocol("WM_DELETE_WINDOW", self._cancel)
         self.bind("<Escape>", lambda event: self._cancel())
         self._stored = read_env(path).get("MME_EMAIL", "")
@@ -188,7 +249,11 @@ class StartDialog(Dialog):
         keys = self._section("API keys — optional",
                              "Every key opens more papers, and nearly all are free; the search works without them. "
                              "Check which ones you have and add them.")
-        ttk.Button(keys, text="API keys…", command=self._keys).pack(anchor="w", pady=(6, 0))
+        if checker is None:
+            ttk.Button(keys, text="API keys…", command=self._keys).pack(anchor="w", pady=(6, 0))
+        else:  # with the red badge of the window behind, which this question covers
+            from .keys_button import add_keys_button
+            add_keys_button(keys, checker, self._keys).pack(anchor="w", pady=(6, 0))
 
         buttons = ttk.Frame(self.body)
         buttons.pack(fill="x", pady=(14, 0))
@@ -209,7 +274,8 @@ class StartDialog(Dialog):
                 self._stored = email
                 self.email.set(email)
         from LocalExtraction.gui.single import open_once  # the same API keys window as the Web scraping one's
-        open_once("api-keys", "The API keys window", self, lambda: SettingsDialog(self, on_saved=saved, path=self._path))
+        open_once("api-keys", "The API keys window", self,
+                  lambda: SettingsDialog(self, on_saved=saved, path=self._path, checker=self._checker))
 
     def _continue(self) -> None:
         email = self.email.get().strip()

@@ -41,7 +41,8 @@ def ask_before_start(win, app):
     waits until it is answered; cancelling it closes the window."""
     import tkinter as tk
     from WebScraping.averageScrap.gui.dialogs import StartDialog
-    question = StartDialog(win, on_continue=lambda: None, on_cancel=app.close)  # the keys file of the main folder
+    question = StartDialog(win, on_continue=lambda: None, on_cancel=app.close,  # the keys file of the main folder
+                           checker=app.key_checker)
 
     def hold() -> None:  # a grab needs the dialog on screen: try again until it is
         try:
