@@ -252,7 +252,14 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self._pipeline_at = 0.0  # when it was last counted (a running step counts it at most every few seconds)
         options = ttk.Frame(host)
         options.pack(fill="x", pady=(6, 0))
-        # 2 · Search can go on by itself into 3 · Download, and 3 · Download into 4 · Extract.
+        # 1 · Fetch DOIs can go on by itself into 2 · Search, 2 · Search into 3 · Download, and 3 · Download into
+        # 4 · Extract. The first box has a line of its own: the options' line is full.
+        self.fetch_then_search = tk.BooleanVar(value=False)
+        # Read when 1 · Fetch DOIs ends: ticked or unticked during the fetch, it holds.
+        self.fetch_then_search_box = ttk.Checkbutton(
+            host, text="After 1 · Fetch DOIs, search the articles (2 · Search)", variable=self.fetch_then_search)
+        self.fetch_then_search_box.pack(anchor="w", pady=(6, 0), before=options)
+        self._search_next = False  # the fetch that just ended goes on into the search
         self.search_then_download = tk.BooleanVar(value=False)
         # Read when 2 · Search ends: ticked or unticked during the search, it holds.
         self.search_then_download_box = ttk.Checkbutton(options, text="After 2 · Search, download the papers proposed",
@@ -874,6 +881,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
             theme.unmark(button)
         self._buttons()
         self.show_candidates(papers=papers)
+        search_next, self._search_next = self._search_next and not self.stop_event.is_set(), False
+        if search_next:
+            self.after(50, lambda: self.search(chained=True))
         if getattr(self, "_download_next", False):
             self._download_next = False
             self.after(50, lambda: self.download(chained=True))
@@ -889,13 +899,14 @@ class WebPanel(Pausable, ttk.LabelFrame):
             busy.stopping(self, lambda: self.running() and self._thread is thread)
 
     # 2 · Search -----------------------------------------------------------
-    def search(self) -> None:
-        """2 · Search: the keywords saved in the job, and the DOIs "1 · Fetch DOIs" saved — it fetches none."""
+    def search(self, chained: bool = False) -> None:
+        """2 · Search: the keywords saved in the job, and the DOIs "1 · Fetch DOIs" saved — it fetches none. Pressed,
+        or by itself after 1 · Fetch DOIs (`chained`: the box "After 1 · Fetch DOIs, search the articles")."""
         if self.job is None or self.running() or not self._home_ok("The search"):
             return
         s = self.job.search
         saved = _count_lines(self._doi_txt())
-        if not saved:
+        if not saved and not chained:  # (chained: nobody may be there to answer; the keywords are searched)
             go_on = messagebox.askyesno(
                 "No DOIs saved yet",
                 f"The DOI list is empty ({self._doi_csv()}): no DOI has been fetched yet.\n\n"
@@ -1179,7 +1190,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
     def _fetch_dois_work(self, harvest: Harvest, count: Optional[int], job_path: str) -> None:
         import contextlib
         from WebScraping.Fetch_DOIs import get_dois
-        before = _count_lines(self._doi_txt())
+        before, failed = _count_lines(self._doi_txt()), False
         argv = (["--count", str(count)] if count else []) + ["--out", self._doi_csv()]
         if job_path and os.path.exists(job_path):
             argv += ["--job", job_path]
@@ -1188,9 +1199,10 @@ class WebPanel(Pausable, ttk.LabelFrame):
                 get_dois.main(argv)
             except SystemExit as error:  # the command's own way to say it cannot run
                 if error.code not in (None, 0):
+                    failed = True
                     print(f"Fetch DOIs could not run: {error.code}")
         total = _count_lines(self._doi_txt())
-        self.app.post(self._dois_fetched, total - before, total, count)
+        self.app.post(self._dois_fetched, total - before, total, count, failed)
 
     def _doi_line(self, line: str) -> None:
         self.app.post(self.activity.write, line)
@@ -1214,14 +1226,19 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.show_status(f"Fetch DOIs — search {done_n:,} of {total_n:,} · new DOIs so far: {so_far}"
                          + self._pace.left("dois", done_n, total_n))
 
-    def _dois_fetched(self, new: int, total: int, asked: Optional[int]) -> None:
+    def _dois_fetched(self, new: int, total: int, asked: Optional[int], failed: bool = False) -> None:
         stopped = self.stop_event.is_set()
+        # The box as it is now; the search starts once the buttons are back (_finished).
+        self._search_next = self.fetch_then_search.get() and not stopped and not failed
+        if self._search_next:
+            self.activity.write("--- Then the articles are searched (2 · Search).")
         self._show_dois_note()
         status = WARNING if stopped else "done" if new else NOTHING
         self.card.show(Card(
             "Fetch DOIs stopped" if stopped else "DOIs fetched", status,
             f"{number(new)} new DOI(s) saved" + (f" (you asked for {number(asked)})" if asked else "")
-            + f"; {number(total)} DOIs saved in all, in {self._doi_csv()}. Press “2 · Search”: it searches with them "
+            + f"; {number(total)} DOIs saved in all, in {self._doi_csv()}. "
+            + ("“2 · Search” starts now" if self._search_next else "Press “2 · Search”") + ": it searches with them "
               "and the saved keywords, and checks each DOI like the keyword results (OpenAlex record, abstract, "
               "topic score).",
             [Stat(number(new), "new DOIs", GOOD if new else GREY), Stat(number(total), "DOIs saved")],

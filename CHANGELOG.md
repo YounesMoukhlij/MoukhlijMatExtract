@@ -17,8 +17,17 @@ published.
   every download source) instead of overwriting them with older settings.
 - Development status: Beta.
 
+### Added
+
+- **“After 1 · Fetch DOIs, search the articles”**, a box of the Web scraping window: the fetch goes on by itself into
+  2 · Search. Ticked or unticked during the fetch, it holds; a fetch stopped or failed goes no further.
+
 ### Changed
 
+- **Work already done is not repeated.** Fetch DOIs no longer looks up, at every run, the details of the DOIs that
+  OpenAlex and Crossref had already answered for (a look-up that got no answer is still tried again); the search no
+  longer asks for the abstracts of papers already downloaded.
+- **“Created by” is no longer at the bottom of every window**: the author is named in About.
 - **The program wears its own logo.** The drawings of `brand/` are the icon of the windows and of the Mac app, the
   mark at the top of every window, and the logo of the README.
 - **The small “please wait” window is larger and says more:** the program's name and mark, the name of the step under

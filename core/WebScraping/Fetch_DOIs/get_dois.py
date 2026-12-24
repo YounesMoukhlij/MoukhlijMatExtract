@@ -68,6 +68,7 @@ PER_SOURCE = 100       # results asked from each source per keyword, if the job 
 EXTRA_PER_SOURCE = 50  # results asked per source for a keyword made of topic + property words
 EXTRA_MIN_SHARE = 5    # new DOIs one such keyword may add at least (fewer keywords, faster runs)
 LOOKUP_EVERY = 50      # extra keywords between two look-ups of the details the sources left out
+CROSSREF_LOOKUPS = 200  # DOIs asked of Crossref, one by one, in one look-up of the missing details
 SEARCH_KEPT_DAYS = 30  # a keyword a source answered in full is not asked again for this many days (--refresh: now)
 
 # The words extra keywords are made of when the job file lists none (screen.topic_words / property_words).
@@ -433,9 +434,11 @@ def add_all(rows, records, source, keyword, room=None):
 
 def fill_details(rows, only=None):
     """Look up by DOI the titles, years, authors and venues no source gave — of the DOIs in `only`,
-    or of every DOI of the list."""
+    or of every DOI of the list. Returns the DOIs still to look up: a service did not answer for them,
+    or they came after the CROSSREF_LOOKUPS one call asks. (A service that does not know a DOI answered.)"""
     dois = rows if only is None else [doi for doi in only if doi in rows]
     missing = [doi for doi in dois if missing_details(rows[doi])]
+    left = set()
     for i in range(0, len(missing), 50):
         batch = [doi for doi in missing[i:i + 50] if "|" not in doi and "," not in doi]
         try:
@@ -443,26 +446,34 @@ def fill_details(rows, only=None):
                 "filter": "doi:" + "|".join(batch), "per-page": 50,
                 "select": OPENALEX_FIELDS, **openalex_auth()}).json()["results"]
         except requests.RequestException:
+            left.update(batch)
             continue
         for work in works:
             rec = openalex_record(work, "")
             if rec["doi"] in rows:
                 fill(rows[rec["doi"]], rec, "OpenAlex (by DOI)")
 
-    for doi in [d for d in missing if not all(rows[d][f] for f in DETAILS)][:200]:
+    unknown = [doi for doi in missing if missing_details(rows[doi])]
+    left.update(unknown[CROSSREF_LOOKUPS:])
+    for doi in unknown[:CROSSREF_LOOKUPS]:
         try:
             item = get(f"https://api.crossref.org/works/{quote(doi)}", mailto()).json()["message"]
-        except requests.RequestException:
-            continue  # e.g. arXiv's own DOIs are not in Crossref
+        except requests.RequestException as error:
+            if getattr(error.response, "status_code", None) != 404:  # 404: e.g. arXiv's own DOIs are not in Crossref
+                left.add(doi)
+            continue
         fill(rows[doi], crossref_record(item, ""), "Crossref (by DOI)")
+    return {doi for doi in left if missing_details(rows[doi])}
 
 
 def load(path, unlooked=None):
     """The list earlier runs saved: the CSV, and the bare DOIs of the text file next to it — a DOI in
     either one is already in the list, so it is never added twice nor dropped when the list is saved
     again (a DOI only in the text file, e.g. added by hand, gets a row of its own). One row per DOI,
-    whatever its case. A detail marked "not listed" or "not looked up yet" is emptied, to be looked
-    up again this run; the DOIs marked "not looked up yet" go into `unlooked`."""
+    whatever its case. A detail marked "not listed" or "not looked up yet" is emptied (a source that
+    finds the DOI again may fill it); the DOIs marked "not looked up yet", and those only in the text
+    file, go into `unlooked`: their look-up has not run. A DOI looked up already, even in vain, is not
+    looked up again (unless --refresh)."""
     rows = {}
     if path.exists():
         with path.open(newline="", encoding="utf-8-sig") as file:
@@ -477,7 +488,7 @@ def load(path, unlooked=None):
                     if row[field] == NOT_LOOKED_UP and unlooked is not None:
                         unlooked.add(row["doi"])
                     if row[field] in (NOT_LISTED, NOT_LOOKED_UP):
-                        row[field] = ""  # try again this run
+                        row[field] = ""  # filled if a source gives it; looked up again only if never looked up
                 if row["doi"] in rows:  # the same DOI twice (another case): one row with what both say
                     kept = rows[row["doi"]]
                     for column in SETS:
@@ -493,6 +504,8 @@ def load(path, unlooked=None):
             if doi and doi not in rows:
                 rows[doi] = new_row(doi)
                 rows[doi]["found_by"].add(f"{text.name} (not in {path.name})")
+                if unlooked is not None:
+                    unlooked.add(doi)  # added by hand: never looked up
     return rows
 
 
@@ -861,7 +874,9 @@ def main(argv=None):
     print(f"The list holds {before} DOIs ({args.out.name} and {args.out.with_suffix('.txt').name}); a DOI already in it is "
           "skipped, only new ones are added.")
     known = set(rows)
-    retry = {doi for doi, row in rows.items() if missing_details(row)}  # details to look up this run
+    # Details to look up this run: of the DOIs never looked up. One looked up before and not listed by OpenAlex or
+    # Crossref is not asked again every run (--refresh: every DOI that lacks a detail).
+    retry = {doi for doi, row in rows.items() if missing_details(row) and (args.refresh or doi in unlooked)}
 
     def checkpoint(phase=None, number=0, total=0, lookup=False):
         """Takes in the DOIs added since the last call, looks up the details the sources left out
@@ -873,9 +888,10 @@ def main(argv=None):
         lookup = lookup or (phase == "base" and number == total) or (phase == "extra" and number % LOOKUP_EVERY == 0)
         if lookup and retry:
             print(f"\nLooking up the missing titles, years, authors and venues of {len(retry)} DOIs ...")
-            fill_details(rows, only=retry)
-            retry.clear()
-            unlooked.clear()
+            left = fill_details(rows, only=retry) or set()  # not answered: asked again later, and by the next run
+            for waiting in (retry, unlooked):
+                waiting.clear()
+                waiting.update(left)
         save(rows, args.out, unlooked)
         save_searched(searched, searched_file)
 
