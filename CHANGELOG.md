@@ -51,6 +51,8 @@ published.
 
 ### Changed
 
+- **The website is a button, “Project Website ↗”**, after the words “See the documentation online:”, at the bottom of
+  every window, in place of its long address.
 - **All the help is behind one button, “☰ Manual”.** Its window has three tabs: how to use the program and what it
   needs; the flow of the project; every command with its options. The Requirements and Make commands buttons are gone
   from the main window.

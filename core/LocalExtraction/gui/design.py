@@ -5,7 +5,7 @@ commits to. The colours are theme.palette's, for the light or the dark appearanc
 
     header(root, "Web scraping", "search the literature, download the legal copies, extract them")
     footer(root)          # packed at the bottom before the window's body
-    website_line(window)  # the website's address at the bottom of a smaller window (a dialog, a table, a guide)
+    website_line(window)  # the website's button at the bottom of a smaller window (a dialog, a table, a guide)
     stripes(treeview)     # every other row of a table shaded"""
 
 from __future__ import annotations
@@ -240,7 +240,7 @@ def footer(parent: tk.Misc, about: Optional[Callable[[], None]] = None) -> tk.Fr
                         font=("TkDefaultFont", 9, "underline"))
         link.pack(side="right")
         link.bind("<Button-1>", lambda event: about())
-    website_link(line).pack(side="right", padx=(0, 12))
+    website_button(line).pack(side="right", padx=(0, 12))
     keep_awake_switch(line).pack(side="right", padx=(0, 16))
     number = version()
     text = f"MoukhlijMatExtract{f' v{number}' if number else ''} · {LICENSE_NAME} · {PROMISE}"
@@ -271,12 +271,6 @@ def keep_awake_switch(parent: tk.Misc):
     return switch
 
 
-def website_address() -> str:
-    """The website as people read it: its address without https://."""
-    from ..about import WEBSITE
-    return WEBSITE.split("://", 1)[-1].rstrip("/")
-
-
 def open_website() -> None:
     """The website in the default browser."""
     import webbrowser
@@ -284,29 +278,44 @@ def open_website() -> None:
     webbrowser.open(WEBSITE)
 
 
-def website_link(parent: tk.Misc, size: int = 9, background: Optional[str] = None) -> tk.Label:
-    """The website's address as a link: a click opens it in the browser. Not packed."""
+WEBSITE_BUTTON = "Project Website  ↗"
+WEBSITE_LABEL = "See the documentation online:"
+
+
+def website_button(parent: tk.Misc, size: int = 9, label: bool = True) -> tk.Frame:
+    """“See the documentation online: [Project Website ↗]”: a click on the button opens the website in the browser.
+    `label`: with the words before the button. Not packed; the frame carries `.button`."""
     colours = theme.palette(parent)
-    options = {"background": background} if background else {}
-    link = tk.Label(parent, text=f"Website: {website_address()} ↗", foreground=colours["accent"], cursor="hand2",
-                    font=("TkDefaultFont", size, "underline"), **options)
-    link.bind("<Button-1>", lambda event: open_website())
-    link.website = True  # what the tests look for
-    return link
+    try:
+        background = parent.cget("background")
+    except tk.TclError:  # a ttk frame has no colour of its own to ask for
+        from tkinter import ttk
+        background = ttk.Style(parent).lookup("TFrame", "background") or parent.winfo_toplevel().cget("background")
+    holder = tk.Frame(parent, background=background)
+    if label:
+        tk.Label(holder, text=WEBSITE_LABEL, background=background, foreground=colours["muted"],
+                 font=("TkDefaultFont", size)).pack(side="left", padx=(0, 6))
+    button = tk.Label(holder, text=WEBSITE_BUTTON, background=colours["chip"], foreground="white", cursor="hand2",
+                      font=("TkDefaultFont", size, "bold"), padx=size, pady=max(2, size // 3))
+    button.pack(side="left")
+    button.bind("<Button-1>", lambda event: open_website())
+    button.bind("<Enter>", lambda event: button.configure(background=colours["garnet"]))
+    button.bind("<Leave>", lambda event: button.configure(background=colours["chip"]))
+    button.website = True  # what the tests look for
+    holder.button = button
+    return holder
 
 
 def website_line(window: tk.Misc) -> tk.Frame:
-    """The website's address at the bottom of a window that has no footer of its own (a dialog, a table of results,
+    """The website's button at the bottom of a window that has no footer of its own (a dialog, a table of results,
     a guide). Packed at the bottom, before what the window holds already, so that it keeps its room however small
     the window is made. A window whose content is laid out with grid keeps it as it is (Tk mixes no two)."""
     colours = theme.palette(window)
     bar = tk.Frame(window)
     tk.Frame(bar, background=colours["line"], height=1).pack(side="top", fill="x")
-    line = tk.Frame(bar, padx=12, pady=3)
+    line = tk.Frame(bar, padx=12, pady=4)
     line.pack(fill="x")
-    tk.Label(line, text="How to use it, and an overview of the project:", foreground=colours["muted"],
-             font=("TkDefaultFont", 9)).pack(side="left")
-    website_link(line).pack(side="left", padx=(4, 0))
+    website_button(line).pack(side="left")
     if window.grid_slaves():
         bar.destroy()
         return bar

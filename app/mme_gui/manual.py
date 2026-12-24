@@ -171,7 +171,7 @@ opening a part makes it too. Every table names its articles (a title column).
 • “‹ Back to the main window”, at the top left of each window (⌘[ on macOS, Alt+← elsewhere), brings you
   back here; while a step runs it asks first, and keeps what the step has finished.
 • The website shows how to use the program step by step and gives an overview of the project:
-  its address is at the bottom of every window, and a click opens it.
+  the “Project Website” button at the bottom of every window opens it.
 """
 
 # The commands, in the same marks.
