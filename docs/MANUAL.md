@@ -426,7 +426,7 @@ removes one.
 
   The σT or σ of the axis is kept as the paper plots it: the two give energies a few hundredths of an eV apart. The
   values are in `Verification/<database>.digitized.csv` and count as checked (*Correct*). The ranking reads them only
-  where the paper prints no value for that material; the ML datasets and the Activation energies tab do not show them.
+  where the paper prints no value for that material; the ML datasets and the count of the results do not show them.
 - **AI opinion… (optional, off until you turn it on):** an AI model rereads the sentence of a value and says whether it
   agrees with the extraction: is the number the right quantity, and of the right material?
   1. Install [Ollama](https://ollama.com) (free) and start it. The program does not install it.

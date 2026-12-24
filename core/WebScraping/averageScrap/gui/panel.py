@@ -22,7 +22,7 @@ from LocalExtraction.gui.dialogs import DetailsDialog
 from LocalExtraction.gui.delete_pdfs import BUTTON_TEXT as DELETE_TEXT, offer_deletion
 from LocalExtraction.gui.outcomes import extraction_outcome, snapshot
 from LocalExtraction.gui.result_card import BAD, FAILED as CARD_FAILED, GOOD, GREY, NOTHING, WARNING, Outcome as Card, ResultCard, Stat, number
-from LocalExtraction.gui.results import EnergiesView, pending_pdfs
+from LocalExtraction.gui.results import ResultsLine, pending_pdfs
 from LocalExtraction.gui.summary import Tally, final_summary, summarize_paper
 from LocalExtraction.gui import busy, theme
 from LocalExtraction.gui.progress import (Tracker, details_button, show_fraction, show_stop_note, stop_note,
@@ -305,6 +305,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self._notice_label = WrapLabel(host, textvariable=self.notice, foreground=WARNING_COLOUR)
         self._notice_after = progress
         self.stop_note = stop_note(host)  # while a step runs: what stopping now keeps
+        self.results = ResultsLine(host, app, self.output.get)  # what the results folder holds, and its files
+        self.results.pack(fill="x", pady=(0, 6))
 
         self.book = ttk.Notebook(self)
         self.card = ResultCard(host)  # what the last step did, above the tabs
@@ -345,8 +347,6 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.downloads = DownloadsView(self.book, lambda: self.job.fetch.folder if getattr(self, "job", None) else None,
                                        self._papers_to_get, self._tried_so_far)
         self.book.add(self.downloads, text="Downloads")
-        self.energies = EnergiesView(self.book, app, self.output.get)
-        self.book.add(self.energies, text="Activation energies")
         from LocalExtraction.gui.verify import verify_tab  # a person checks each value against its page
         self.verify = verify_tab(self.book, self.output.get,
                                  lambda: [self.job.fetch.folder] if self.job is not None else [])
@@ -385,7 +385,12 @@ class WebPanel(Pausable, ttk.LabelFrame):
         return self._working
 
     def show_results(self) -> None:
-        self.energies.show()
+        self.results.show()
+
+    def open_verify(self) -> None:
+        """The Verify tab, with the values the database holds now."""
+        from LocalExtraction.gui.verify import open_verify
+        open_verify(self.book, self.verify)
 
     def load_job(self) -> None:
         """Reads the job file again and shows what its ledger already holds."""
@@ -1521,7 +1526,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
     def _extraction_finished(self, total: int, output: str = "", before=None) -> None:
         self.activity.write(final_summary(self._papers) if total else "Nothing new to extract.")
         if self._papers:
-            self.book.select(self.energies)
+            self.open_verify()  # the values just read, each against its page
         if before is None:
             return
         downloads = getattr(self, "_downloads", None)
@@ -1533,9 +1538,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.card.show(extraction_outcome(
             output, before, failed=getattr(self, "_failed", 0), stopped=stopped, started=self._started, prefix=prefix,
             pdfs_pending=pending_pdfs(self.job.fetch.folder, output) if stopped and self.job else None,
-            actions=[("Show the activation energies", lambda: self.book.select(self.energies)),
-                     ("Check the values (Verify)", lambda: self.book.select(self.verify)),
-                     ("Browse every table", self.energies.browse),
+            actions=[("Check the values (Verify)", self.open_verify),
+                     ("Browse every table", self.results.browse),
                      ("Open the workbook", lambda: open_path(workbook) if os.path.exists(workbook) else None),
                      ("Open the results folder", lambda: open_path(output)),
                      (DELETE_TEXT, lambda folder=self.job.fetch.folder if self.job else "":

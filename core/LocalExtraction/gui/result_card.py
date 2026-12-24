@@ -8,7 +8,7 @@
     │articles│ │  Ea    │ │   σ    │ │materials│
     └────────┘ └────────┘ └────────┘ └────────┘
     • Lowest activation energy: Li6PS5Cl — 0.19 eV (Article title)
-    [ Open the workbook ]  [ Show the activation energies ]  [ Open the folder ]
+    [ Open the workbook ]  [ Check the values (Verify) ]  [ Open the folder ]
 
 A window makes one card (`ResultCard`), placed where it should appear; `show(Outcome)` fills it and
 makes it appear, `hide()` takes it away (a new run hides it). The tiles wrap when the window narrows."""

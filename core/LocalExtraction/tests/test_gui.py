@@ -146,10 +146,10 @@ class WindowTest(unittest.TestCase):
         self.loaded()
 
     def loaded(self) -> None:
-        """Waits for the window's activation energies, read on a thread of their own."""
-        energies = getattr(getattr(self.app, "panel", None), "energies", None)
-        if energies is not None:
-            self.assertTrue(energies.wait_loaded())
+        """Waits for the window's count of its results, read on a thread of its own."""
+        results = getattr(getattr(self.app, "panel", None), "results", None)
+        if results is not None:
+            self.assertTrue(results.wait_loaded())
             self.pump(0.05)
 
     def prepare(self) -> None:
@@ -194,19 +194,21 @@ class WindowTests(WindowTest):
         return App(root, input_dir=self.pdfs, output_dir=self.output, workers=2)
 
     # ------------------------------------------------------------------
-    def test_the_values_show_what_a_reader_needs_to_judge_them(self):
-        """Kind of energy, the extraction's flag, the hand check and the Arrhenius check, beside each value; the
-        counts in the line above; the card of a run goes on to the Verify tab."""
+    def test_the_values_are_judged_in_the_verify_tab_only(self):
+        """No tab of the energies beside Verify, which shows them with what a reader needs; the line above the tabs
+        counts them, and its menu leads to the tables, the files and the rebuild."""
         panel = self.app.panel
-        energies = panel.energies
-        for column in ("energy_kind", "needs_check", "checked", "arrhenius", "mobile_ion", "confidence"):
-            self.assertIn(column, energies.table.columns)
-        self.assertIn("to look at · 0 checked by hand · 0 disputed by the Arrhenius check", energies.count.get())
-        row = dict(zip(energies.table.columns, energies.table.tree.item("0", "values")))
-        self.assertEqual(row["checked"], "–")
+        self.assertEqual([panel.book.tab(tab, "text") for tab in panel.book.tabs()], ["Verify", "Activity"])
+        self.assertIn("to look at · 0 checked by hand · 0 disputed by the Arrhenius check", panel.results.count.get())
+        for column in ("kind", "page", "check", "arrhenius"):
+            self.assertIn(column, panel.verify.table.columns)
+        menu = panel.results.menu
+        self.assertEqual([menu.entrycget(i, "label") for i in range(menu.index("end") + 1)
+                          if menu.type(i) == "command"],
+                         ["Browse every table…", "Open the folder", "Open the workbook (Excel)", "Count again", "Rebuild…"])
         panel.show_outcome()
-        self.assertIn("Check the values (Verify)", [label for label, _ in panel.card.outcome.actions])
-        self.assertIn("Verify", [panel.book.tab(tab, "text") for tab in panel.book.tabs()])
+        actions = [label for label, _ in panel.card.outcome.actions]
+        self.assertEqual(actions[:2], ["Check the values (Verify)", "Browse every table"])
 
     def test_the_window_opens_with_the_way_to_check_the_values_already_there(self):
         """No run needed: a folder that holds papers shows its card at once, its Verify button opening the tab
@@ -238,26 +240,25 @@ class WindowTests(WindowTest):
         self.loaded()
         self.assertFalse(panel.card.winfo_manager())
 
-    def test_the_activation_energies_are_read_while_the_window_answers(self):
-        """Read on a thread of their own: show() returns at once, "Reading …" meanwhile, the newer reading shown."""
+    def test_the_results_are_counted_while_the_window_answers(self):
+        """Read on a thread of its own: show() returns at once, "Reading …" meanwhile, the newer reading shown."""
         from LocalExtraction.gui import results
-        energies, slow = self.app.panel.energies, results._read_energies
+        line, slow = self.app.panel.results, results._count
 
         def read(folder):
             time.sleep(0.5)
             return slow(folder)
         after = []
-        with mock.patch.object(results, "_read_energies", read):
+        with mock.patch.object(results, "_count", read):
             began = time.monotonic()
-            energies.show(then=lambda: after.append("old"))
+            line.show(then=lambda: after.append("old"))
             self.assertLess(time.monotonic() - began, 0.3)  # the window was not held
-            self.assertIn("Reading", energies.count.get())
-            energies.show(then=lambda: after.append("new"))  # asked again meanwhile: this one is shown
+            self.assertIn("Reading", line.count.get())
+            line.show(then=lambda: after.append("new"))  # asked again meanwhile: this one is shown
             self.loaded()
             self.pump(0.7)  # the older reading ends too, and is dropped
         self.assertEqual(after, ["new"])
-        self.assertEqual(len(energies.table), 2)
-        self.assertIn("1 article read, 2 activation energies", energies.count.get())
+        self.assertIn("1 article read, 2 activation energies", line.count.get())
 
     def test_clear_the_log_empties_the_activity_and_the_log_strip(self):
         panel = self.app.panel
@@ -272,12 +273,8 @@ class WindowTests(WindowTest):
         self.assertIn("after", panel.activity.contents())
 
     def test_the_window_shows_its_folder_of_results(self):
-        energies = self.app.panel.energies
-        self.assertEqual(len(energies.table), 2)
-        self.assertIn("local_output: 1 article read, 2 activation energies from 1 of them", energies.count.get())
-        # The part of the paper each value was read from, and the page, are in the table.
-        row = dict(zip(energies.table.columns, energies.table.tree.item("0", "values")))
-        self.assertEqual((row["extracted_from"], str(row["page"])), ("Text", "1"))
+        self.assertIn("local_output: 1 article read, 2 activation energies from 1 of them",
+                      self.app.panel.results.count.get())
 
     def test_an_older_database_too_different_can_only_be_moved_aside(self):
         output = self.output
@@ -285,7 +282,7 @@ class WindowTests(WindowTest):
         pd.read_csv(papers).drop(columns="metadata_basis").to_csv(papers, index=False)  # what an earlier version wrote
         self.app.database_changed()
         self.loaded()
-        self.assertIn("earlier version", self.app.panel.energies.count.get())
+        self.assertIn("earlier version", self.app.panel.results.count.get())
         self.choice = None  # Cancel
         self.assertFalse(self.app.ready_to_extract(output))
         self.assertEqual(self.choices[-1][1], ["new"])  # adding to it is not offered
@@ -297,7 +294,7 @@ class WindowTests(WindowTest):
         self.assertEqual(len(kept), 1)
         self.assertIn("papers.csv", os.listdir(os.path.join(output, kept[0])))  # moved, not deleted
         self.loaded()
-        self.assertIn("Nothing extracted into", self.app.panel.energies.count.get())
+        self.assertIn("Nothing extracted into", self.app.panel.results.count.get())
 
     def test_an_older_database_can_take_the_new_articles(self):
         output = self.output
