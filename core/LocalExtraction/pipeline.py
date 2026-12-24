@@ -154,7 +154,7 @@ class NaLiXPipeline:
                 continue
             sha = file_sha256(path)
             if sha in by_content:
-                why = "" if namesakes or by_content[sha] == filename else f"the same file as {by_content[sha]}"
+                why = "" if namesakes or by_content[sha] == filename else f"{filestatus.SAME_FILE}{by_content[sha]}"
                 self._already(filename, why)
                 if why and self.status is not None:
                     self.status.copy(filename, path, why)

@@ -9,7 +9,7 @@ from typing import Callable, List, Optional, Set, Tuple
 
 import pandas as pd
 
-from .. import database
+from .. import database, filestatus
 from .result_card import BAD, DONE, FAILED, NOTHING, WARNING, Outcome, Stat, number
 
 _TRANSPORT = (("activation_energy", "activation_energy_eV", "activation energies", "eV"),
@@ -93,7 +93,17 @@ def extraction_outcome(output_dir: str, before: Set[str], *, failed: int = 0, st
         status, title = WARNING, "Extraction stopped"
         detail = "The articles read before the stop are saved; the next run reads the rest."
     elif failed and not new:
-        status, title, detail = FAILED, "Extraction failed", f"{number(failed)} PDF(s) could not be read: see the log."
+        bad = filestatus.not_read(output_dir, started or 0.0)
+        named = ", ".join(row["file"] for row in bad[:3]) + (" …" if len(bad) > 3 else "")
+        if bad and every and all(row["result"] == filestatus.DAMAGED for row in bad):
+            status, title = WARNING, "Nothing new to extract"
+            one = len(bad) == 1
+            detail = (f"The other PDFs are already in the database ({number(len(every))} articles). {number(len(bad))} "
+                      f"PDF{' is' if one else 's are'} damaged or incomplete: {named}. Delete "
+                      f"{'it' if one else 'them'}: the next download gets {'it' if one else 'them'} again.")
+        else:
+            status, title = FAILED, "Extraction failed"
+            detail = f"{number(failed)} PDF(s) could not be read{f' ({named})' if named else ''}: see the log."
     elif failed:
         status, title = WARNING, "Extraction finished, with problems"
         detail = f"{number(failed)} PDF(s) could not be read (see the log); the others are in the database."

@@ -32,12 +32,13 @@ class Orders:
 
 class WheelTests(unittest.TestCase):
     def test_it_is_in_the_middle_of_the_window_also_on_a_screen_on_the_left(self):
-        self.assertEqual(busy_window.place([100, 50, 470, 284]), "270x84+200+150")
-        self.assertEqual(busy_window.place([-1000, 0, 470, 284]), "270x84+-900+100")
+        self.assertEqual(busy_window.place([100, 50, 620, 350]), "420x150+200+150")
+        self.assertEqual(busy_window.place([-1000, 0, 620, 350]), "420x150+-900+100")
 
     def test_a_long_text_is_shortened(self):
         self.assertEqual(busy_window.shorten("Refresh"), "Refresh")
-        self.assertEqual(len(busy_window.shorten("x" * 90)), 34)
+        self.assertEqual(len(busy_window.shorten("x" * 200)), 90)
+        self.assertEqual((busy_window.lasted(42), busy_window.lasted(125)), ("42 s", "2 min 05 s"))
 
     @unittest.skipUnless(has_screen(), "no screen")
     def test_its_process_takes_orders_and_ends_with_its_input(self):
@@ -60,7 +61,13 @@ class WheelTests(unittest.TestCase):
             colours.add(window.wheel.itemcget(window.dots[0], "fill"))
             time.sleep(0.01)
         self.assertGreater(len(colours), 2)
-        self.assertIn("Refresh", window.line.cget("text"))
+        self.assertEqual((window.name.cget("text"), window.title.cget("text")), ("MoukhlijMatExtract (MME)", "Refresh"))
+        self.assertIn("Please wait", window.line.cget("text"))
+        self.assertEqual(len(window.mark.find_all()), 5)  # the program's mark
+        window.show([0, 0, 900, 600], "Reading the ionic conductivities of a very large database of garnets and NASICONs")
+        root.update()
+        self.assertGreaterEqual(window.window.winfo_height(), window.window.winfo_reqheight())  # nothing is cut
+        self.assertGreaterEqual(window.window.winfo_width(), busy_window.WIDTH)
         window.hide()
         end = time.monotonic() + 10
         while window.window.winfo_viewable() and time.monotonic() < end:

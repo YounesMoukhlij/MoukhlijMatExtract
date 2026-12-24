@@ -8,14 +8,14 @@ the users of the data and for reviewers. The recall of § 1 can be measured agai
 
 `mme-eval reference` looks for every entry of two curated databases of lithium solid electrolytes among
 the ionic conductivities MoukhlijMatExtract extracts from the same papers (their legal open copies only).
-Measured on 2026-11-08 with version 1.1.0:
+Measured on 2026-11-08 with the development version of that date, before 1.0.0:
 
 | Database | Papers read | Their entries | Material found | Material and value (0.1 decade) | … within 2 % |
 |---|---:|---:|---:|---:|---:|
 | OBELiX (Therrien et al., 2025) | 27 | 64 | 35.9 % | 12.5 % | 9.4 % |
 | Liverpool Ionics Dataset (Hargreaves et al., 2023) | 11 | 48 | 50.0 % | 6.2 % | 2.1 % |
 
-Before the fixes of this version (composition series, σ-subscript headers, S/m units) the same papers gave
+Before the fixes of that version (composition series, σ-subscript headers, S/m units) the same papers gave
 28.1 % / 7.8 % / 4.7 % (OBELiX) and 47.9 % / 4.2 % / 0.0 % (Liverpool).
 
 These recall figures are low for four reasons, most of them out of reach of any extractor that reads text:

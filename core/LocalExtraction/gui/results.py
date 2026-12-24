@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Callable, Optional
 
 import pandas as pd
 
-from .. import database
+from .. import database, filestatus
 from ..exporter import StrictExporter
 from . import busy
 from .dialogs import DetailsDialog
@@ -41,6 +41,9 @@ def pending_pdfs(folder: str, output_dir: str) -> int:
         return 0
     papers = database.table(output_dir, "papers")
     new = pdfs - set(papers["filename"]) if "filename" in papers else pdfs
+    if new and "filename" in papers:  # a copy of a paper of the database, under another name, is not read again
+        ids = set(papers["paper_id"]) if "paper_id" in papers else set()
+        new -= filestatus.copies(output_dir, folder, set(papers["filename"]) | ids)
     from ..fulltext import checked_by_hand, to_read  # the papers read again from their publisher's XML
     wanted = [c for c in ("filename", "paper_id", "extracted_with") if c in papers]
     return len(new | set(to_read(folder, papers[wanted].to_dict("records") if len(papers) else [],

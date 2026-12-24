@@ -50,6 +50,13 @@ class WindowTests(WindowTest):
         ledger.write_review(os.path.join(self.web_folder, "candidates.csv"))
         ledger.close()
 
+    def setUp(self):
+        # The papers of these tests are made up: Europe PMC is not asked for their XML (test_fulltext_xml.py tests that).
+        no_xml = mock.patch("WebScraping.averageScrap.harvest.fulltext_xml.fetch", return_value=0)
+        no_xml.start()
+        self.addCleanup(no_xml.stop)
+        super().setUp()
+
     def make_app(self, root):
         from WebScraping.averageScrap.gui.app import App
         return App(root, job_path=self.job_path, output_dir=self.web_output, workers=2)

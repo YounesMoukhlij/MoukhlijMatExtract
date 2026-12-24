@@ -4,6 +4,7 @@ of Tk's blank one. It ships inside the package."""
 
 import tomllib
 import unittest
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from unittest import mock
 
@@ -26,6 +27,23 @@ class IconFileTests(unittest.TestCase):
     def test_the_package_ships_it(self):
         data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["setuptools"]["package-data"]
         self.assertIn("gui/assets/*.png", data.get("LocalExtraction", []))
+
+
+class MarkTests(unittest.TestCase):
+    @unittest.skipUnless((ROOT / "brand").is_dir(), "the drawings are not in an installed copy")
+    def test_the_mark_of_the_windows_is_the_one_of_the_brand_folder(self):
+        import re
+        from LocalExtraction.gui import brand
+        spec = spec_from_file_location("make_icon", ROOT / "scripts" / "make_icon.py")
+        make_icon = module_from_spec(spec)
+        spec.loader.exec_module(make_icon)
+        for name, on_dark in (("mme-mark.svg", 0), ("mme-mark-on-dark.svg", 1)):
+            drawing = (ROOT / "brand" / name).read_text(encoding="utf-8")
+            paths = re.findall(r'<path fill="([^"]+)" d="([^"]+)"', drawing)
+            self.assertEqual([(fill, tuple(n for p in make_icon.points(d) for n in p)) for fill, d in paths],
+                             [(part[1 + on_dark], part[0]) for part in brand.PARTS])
+            circle = re.search(r'<circle cx="(\d+)" cy="(\d+)" r="(\d+)" fill="([^"]+)"', drawing).groups()
+            self.assertEqual(circle, (*map(str, brand.DOT[:3]), brand.DOT[3 + on_dark]))
 
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")

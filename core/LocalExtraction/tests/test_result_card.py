@@ -7,10 +7,13 @@ import csv
 import os
 import shutil
 import tempfile
+import time
 import unittest
 
+from LocalExtraction import filestatus
 from LocalExtraction.gui.outcomes import extraction_outcome, snapshot
 from LocalExtraction.gui.result_card import DONE, FAILED, NOTHING, WARNING, Outcome, Stat, took
+from LocalExtraction.parser import DamagedPDF
 
 try:
     import tkinter as tk
@@ -67,6 +70,37 @@ class OutcomeTests(Database):
         stopped = extraction_outcome(self.folder, before, stopped=True, pdfs_pending=4)
         self.assertEqual((stopped.status, stopped.title), (WARNING, "Extraction stopped"))
         self.assertIn("4 PDF(s) are left to read", stopped.detail)
+
+    def test_a_damaged_pdf_and_nothing_new_is_no_failed_extraction(self):
+        before = snapshot(self.folder)
+        status = filestatus.ExtractionStatus(self.folder, self.folder)
+        status.failed("cut.pdf", os.path.join(self.folder, "cut.pdf"), DamagedPDF("cannot find page 15"))
+        status.save()
+        outcome = extraction_outcome(self.folder, before, failed=1, started=time.time() - 5)
+        self.assertEqual((outcome.status, outcome.title), (WARNING, "Nothing new to extract"))
+        self.assertIn("1 PDF is damaged or incomplete: cut.pdf. Delete it", outcome.detail)
+        status.failed("odd.pdf", os.path.join(self.folder, "odd.pdf"), ValueError("no"))  # not the file's fault
+        status.save()
+        outcome = extraction_outcome(self.folder, before, failed=2, started=time.time() - 5)
+        self.assertEqual((outcome.status, outcome.title), (FAILED, "Extraction failed"))
+        self.assertIn("odd.pdf", outcome.detail)
+
+    def test_a_copy_of_a_paper_of_the_database_is_not_left_to_read(self):
+        from LocalExtraction.gui.results import pending_pdfs
+        pdfs = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, pdfs, True)
+        for name in ("old.pdf", "copy.pdf", "orphan.pdf", "new.pdf"):
+            with open(os.path.join(pdfs, name), "w", encoding="utf-8") as f:
+                f.write(name)
+        self.assertEqual(pending_pdfs(pdfs, self.folder), 3)  # no run has looked at them yet
+        status = filestatus.ExtractionStatus(self.folder, pdfs)
+        status.copy("copy.pdf", os.path.join(pdfs, "copy.pdf"), "the same file as old.pdf")
+        status.copy("orphan.pdf", os.path.join(pdfs, "orphan.pdf"), "the same file as gone.pdf")  # its paper is no longer there
+        status.save()
+        self.assertEqual(pending_pdfs(pdfs, self.folder), 2)
+        later = time.time() + 60
+        os.utime(os.path.join(pdfs, "copy.pdf"), (later, later))  # another file put in its place
+        self.assertEqual(pending_pdfs(pdfs, self.folder), 3)
 
     def test_durations(self):
         self.assertEqual((took(42), took(194), took(7300)), ("42 s", "3 min 14 s", "2 h 01 min"))

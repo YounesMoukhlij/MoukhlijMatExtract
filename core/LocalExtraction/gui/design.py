@@ -15,9 +15,9 @@ import tkinter as tk
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import theme
+from . import brand, theme
 
-# The program's icon (scripts/make_icon.py draws it): the emblem below on the navy of the header band.
+# The program's icon: brand/mme-icon.svg, drawn by scripts/make_icon.py.
 ICON = Path(__file__).resolve().parent / "assets" / "mme_icon.png"
 
 KICKER = "MoukhlijMatExtract (MME)"
@@ -42,26 +42,10 @@ def app_icon(root: tk.Misc) -> None:
 
 
 def emblem(parent: tk.Misc, background: str, size: int = 42) -> tk.Canvas:
-    """A small crystal: a unit cell drawn in perspective, its atoms on the corners and one in the middle."""
-    colours = theme.palette(parent)
+    """The program's mark (brand.py), in its colours for a light or a dark background."""
     canvas = tk.Canvas(parent, width=size, height=size, background=background, highlightthickness=0, borderwidth=0)
-    s = size / 42
-    front = [(6, 14), (26, 14), (26, 34), (6, 34)]
-    back = [(16, 6), (36, 6), (36, 26), (16, 26)]
-    scaled = lambda points: [(x * s, y * s) for x, y in points]  # noqa: E731
-    front, back = scaled(front), scaled(back)
-    line = colours["band_muted"]
-    for a, b in zip(back, back[1:] + back[:1]):
-        canvas.create_line(*a, *b, fill=line, width=1)
-    for a, b in zip(front, back):
-        canvas.create_line(*a, *b, fill=line, width=1)
-    for a, b in zip(front, front[1:] + front[:1]):
-        canvas.create_line(*a, *b, fill="white", width=1.5)
-    r = 2.6 * s
-    for x, y in back + front:
-        canvas.create_oval(x - r, y - r, x + r, y + r, fill=colours["band_muted"], outline="")
-    cx, cy = 21 * s, 20 * s
-    canvas.create_oval(cx - 4 * s, cy - 4 * s, cx + 4 * s, cy + 4 * s, fill=colours["garnet"], outline="white")
+    red, green, blue = canvas.winfo_rgb(background)
+    brand.draw(canvas, size, dark=(0.299 * red + 0.587 * green + 0.114 * blue) / 65535 < 0.5)
     return canvas
 
 
