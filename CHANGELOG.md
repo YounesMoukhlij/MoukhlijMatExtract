@@ -63,6 +63,12 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 ### Added
 
+- **An AI second opinion on the values, in the Verify tab (optional, off).** A model that runs on this computer (Ollama)
+  rereads the sentence of a value and says whether it agrees: "agrees", "disagrees" or "can't tell", beside the value.
+  "AI opinion…" shows five models, Qwen3.5 2B, 4B, 9B and 27B and Gemma 4 31B, with what this computer has the memory
+  for, and counts how often the model chosen was right on the values checked by hand. It changes no value, check or
+  ranking; nothing is sent out, installed or downloaded without being asked. The answers are kept in `AI opinions/`,
+  with the model, its version and the question.
 - **The top candidates first, in the Verify tab.** “Values: behind the top candidates” lists the activation energies the
   best-ranked materials rest on, in the order of the ranking: the first 10, 20, 50 or 100 of one ion and transport
   component, or of all. “Rank again” ranks with the checks made since. Nothing is written: the ranking is made in the

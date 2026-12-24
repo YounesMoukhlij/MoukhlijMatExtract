@@ -13,6 +13,8 @@ Which values: every one, the clean set (the paper's own, measured, unflagged, �
 activation energy and a clean conductivity in one paper, or those far from what the other papers report for the same
 material (LocalExtraction.compare; "Compare papers…" shows them side by side), or those behind the best-ranked materials
 (LocalExtraction.candidates), in the order of the ranking; of every crystal family or of one (3 · Classification).
+Turned on ("AI opinion…"), an AI model of this computer says of each value whether it agrees (LocalExtraction.opinion):
+an opinion beside the value, never a check.
 Among every value, the most worth checking come first: those the Arrhenius cross-check disputes, those the extraction
 flagged (needs_check), then the best ones — those that would lead a ranking. The two other sets go paper by paper.
 Keys: c correct, w wrong, e correct it, u undo, arrows to move. The checks are kept in
@@ -33,7 +35,7 @@ from tkinter import messagebox, ttk
 from typing import Callable, Dict, Optional, Sequence
 from urllib.parse import quote
 
-from .. import candidates, database, digitize
+from .. import candidates, database, digitize, opinion, runcontrol
 from ..arrhenius import INCONSISTENT, NOT_CHECKABLE, cross_check
 from ..compare import Comparison, Place
 from ..verification import (CORRECT, CORRECTED, ELECTRONIC, ENERGY, IONIC, PROPERTIES, WRONG, Property, Verifications,
@@ -44,12 +46,13 @@ from .widgets import Table, WrapLabel, open_path
 EVERY, CLEAN, PAIRS = "every value", "the clean set", "Ea and σ of one material"
 FAR = "far from other papers"
 TOP = "behind the top candidates"
+AI_DISAGREES = "the AI disagrees"
 EVERY_RANKING = "every ion and component"
 EVERY_FAMILY = "every family"
 SHOW = ("To check", "Not checked", "Checked", "Marked wrong", "All")
 _COLUMNS = (("mark", "", 26), ("material", "material", 170), ("value", "value", 74), ("temperature", "temperature", 126), ("kind", "kind", 100),
             ("component", "component", 92), ("origin", "origin", 92), ("attribution", "result of", 76),
-            ("page", "page", 44), ("check", "checked", 80), ("arrhenius", "Arrhenius", 96), ("title", "article", 240),
+            ("page", "page", 44), ("check", "checked", 80), ("ai", "AI", 74), ("arrhenius", "Arrhenius", 96), ("title", "article", 240),
             ("rank", "rank", 44))  # shown first, for the top candidates only
 _MARK = {CORRECT: "✓", CORRECTED: "✎", WRONG: "✗"}
 _WRONG, _CHECKED, _DISPUTED, _FAR = "#b3261e", "#1a7f37", "#d97706", "#a05bd6"  # the colours of the list's rows
@@ -95,6 +98,10 @@ class VerifyView(ttk.Frame):
         self._ranking_problem = ""
         self._comparer = None  # the comparison window, when it is open
         self._digitizer = None  # the plot digitizer, when it is open
+        self.ai = opinion.Settings.load(self._home)  # the AI second opinion: off unless turned on
+        self.opinions: Optional[opinion.Opinions] = None
+        self._asking: Optional[_Asking] = None  # the values being asked about
+        self._ai_window = None
         colours = theme.palette(self)
 
         # Every choice on one line: a second one took its height from the list in the smallest window. In a narrow one
@@ -127,8 +134,12 @@ class VerifyView(ttk.Frame):
         search.bind("<KeyRelease>", lambda event: self.fill())
         self.progress = tk.StringVar(value="")
         # On its own line, across the tab: beside the filters it wrapped into a column that pushed the list out.
-        self._progress_line = WrapLabel(self, textvariable=self.progress, foreground=colours["muted"])
+        self._progress_line = ttk.Frame(self)
         self._progress_line.pack(fill="x", pady=(0, 2))
+        self.ai_button = ttk.Button(self._progress_line, text="AI opinion…", command=self.ai_settings)
+        self.ai_button.pack(side="right")
+        WrapLabel(self._progress_line, textvariable=self.progress, foreground=colours["muted"]).pack(
+            side="left", fill="x", expand=True)
         # Which ranking, and how many of its materials: only for the top candidates (_top_line).
         self.top_line = ttk.Frame(self)
         self.ranking_var, self.first_var = tk.StringVar(), tk.StringVar(value="20")
@@ -144,6 +155,13 @@ class VerifyView(ttk.Frame):
             box.bind("<<ComboboxSelected>>", lambda event: self.fill())
         self.rank_button = ttk.Button(self.top_line, text="Rank again", command=self.rank_again)
         self.rank_button.pack(side="left", padx=(8, 0))
+        # The AI second opinion: only when it is turned on (_ai_line).
+        self.ai_line = ttk.Frame(self)
+        self.ask_button = ttk.Button(self.ai_line, text="Ask the AI", command=self.ask_ai)
+        self.ask_button.pack(side="left", padx=(0, 8))
+        self.ai_said = tk.StringVar()
+        WrapLabel(self.ai_line, textvariable=self.ai_said, foreground=colours["muted"]).pack(side="left", fill="x", expand=True)
+        self.bind("<Destroy>", lambda event: self.stop_asking() if event.widget is self else None, add="+")
         # What the colours of the list say: one line across the tab, not lines under the list (which needs the room).
         legend = self._legend_line = ttk.Frame(self)
         legend.pack(fill="x", pady=(0, 4))
@@ -343,17 +361,18 @@ class VerifyView(ttk.Frame):
         store = Verifications.of(folder, self._home, prop)
         followed = store.follow(rows.values())
         return {"rows": rows, "pairs": paired, "store": store, "followed": followed,
-                "comparison": Comparison(rows, store.get, prop),
+                "comparison": Comparison(rows, store.get, prop), "opinions": opinion.Opinions.of(folder, self._home, prop),
                 "checks": cross_check(folder) if prop is ENERGY else {}}
 
     def _apply(self, prop: Property, read: dict) -> None:
         """The values read, into the list and its boxes (the main thread)."""
         self.prop, self.rows, self._pairs = prop, read["rows"], read["pairs"]
         self.store, self._followed, self.checks = read["store"], read["followed"], read["checks"]
-        self.comparison = read["comparison"]
-        self.boxes["set"].configure(values=
-            (EVERY, TOP, FAR, CLEAN, PAIRS) if prop is ENERGY else (EVERY, FAR, CLEAN, PAIRS) if prop is IONIC
-            else (EVERY, FAR, CLEAN))
+        self.comparison, self.opinions = read["comparison"], read["opinions"]
+        if self._asking is not None and self._asking.opinions.path == self.opinions.path:
+            self.opinions = self._asking.opinions  # still being answered: the same ones
+        self.ai = opinion.Settings.load(self._home)
+        self._sets()
         if prop is not ENERGY and self.set_var.get() == TOP:  # the ranking reads the checks of activation energies only
             self.set_var.set(EVERY)
         if prop not in (ENERGY, IONIC) and self.set_var.get() == PAIRS:
@@ -367,6 +386,14 @@ class VerifyView(ttk.Frame):
         self.legend_disputed.configure(text=self._disputed_text(prop))
         self.fill()
         self._tell_comparer()
+
+    def _sets(self) -> None:
+        """The sets of values of this property to choose from."""
+        sets = (EVERY, TOP, FAR, CLEAN, PAIRS) if self.prop is ENERGY else (EVERY, FAR, CLEAN, PAIRS) if self.prop is IONIC \
+            else (EVERY, FAR, CLEAN)
+        self.boxes["set"].configure(values=(*sets, AI_DISAGREES) if self.ai.enabled else sets)
+        if not self.ai.enabled and self.set_var.get() == AI_DISAGREES:
+            self.set_var.set(EVERY)
 
     def _families(self, folder: Path) -> Callable[[Dict[str, str]], str]:
         """The crystal family of a value's material: the classification's, else the one the extraction knows."""
@@ -404,6 +431,9 @@ class VerifyView(ttk.Frame):
         elif which == FAR:
             if self.comparison is None or not self.comparison.far(row_id(row, self.prop)):
                 return False
+        elif which == AI_DISAGREES:
+            if self.opinions is None or self.opinions.get(row_id(row, self.prop)) != opinion.DISAGREES:
+                return False
         elif which != EVERY and not is_clean(row, self.prop) or which == PAIRS and pair(row) not in self._pairs:
             return False
         if family != EVERY_FAMILY and row.get("family") != family:
@@ -421,7 +451,10 @@ class VerifyView(ttk.Frame):
             self.top_line.pack(fill="x", pady=(0, 4), after=self._progress_line)
         elif not top and self.top_line.winfo_manager():
             self.top_line.pack_forget()
-        shown = [c for c in self.table.columns if c != "rank" and (self.prop is ENERGY or c not in ("kind", "arrhenius"))]
+        shown = [c for c in self.table.columns if c != "rank" and (self.prop is ENERGY or c not in ("kind", "arrhenius"))
+                 and c != "ai"]
+        if self.ai.enabled:
+            shown.insert(shown.index("value") + 1, "ai")  # beside the value, in sight in a narrow window
         if top:
             shown.insert(1, "rank")
         if tuple(self.table.tree.cget("displaycolumns")) != tuple(shown):
@@ -483,6 +516,114 @@ class VerifyView(ttk.Frame):
             time.sleep(0.01)
         return self._ranking is None
 
+    # ------------------------------------------------------------------ the AI second opinion
+    def ai_settings(self) -> None:
+        """The window of the option: the models this computer can run, and on or off."""
+        from .opinion import OpinionWindow
+        if self._ai_window is None or not self._ai_window.winfo_exists():
+            self._ai_window = OpinionWindow(self, self._ai_changed, self._ai_scored, self._home)
+        self._ai_window.lift()
+
+    def _ai_scored(self, tag: str) -> str:
+        if self.store is None or self.opinions is None:
+            return ""
+        return opinion.score(self.store, self.opinions, list(self.rows), tag).said()
+
+    def _ai_changed(self) -> None:
+        self.ai = opinion.Settings.load(self._home)
+        if not self.ai.enabled:
+            self.stop_asking()
+        self._sets()
+        self.fill()
+
+    def _ai_line(self) -> None:
+        """The line of the AI, there only while the option is on."""
+        if self.ai.enabled and not self.ai_line.winfo_manager():
+            self.ai_line.pack(fill="x", pady=(0, 4), after=self._progress_line)
+        elif not self.ai.enabled and self.ai_line.winfo_manager():
+            self.ai_line.pack_forget()
+        if self.ai.enabled and self._asking is None:
+            self._ai_tell()
+
+    def _to_ask(self) -> list:
+        """The values of the list the model has no opinion on yet, in the order of the list."""
+        if self.opinions is None:
+            return []
+        return [key for key in self.table.tree.get_children()
+                if key in self.rows and self.rows[key].get("extracted_from") != digitize.SOURCE
+                and not self.opinions.by(key, self.ai.model)]
+
+    def _ai_tell(self, why: str = "") -> None:
+        left = len(self._to_ask())
+        self.ask_button.configure(text="Ask the AI", state="normal" if left else "disabled")
+        counts = Counter(filter(None, (self.opinions.get(key) for key in self._scope))) if self.opinions is not None else {}
+        said = ["Stopped" if why == "stopped" else f"Stopped: {why}"] if why else []
+        said.append(f"{self.ai.name}: {left:,} of the values listed to ask about" if left
+                    else f"{self.ai.name}: nothing left to ask about in this list")
+        if counts:
+            said.append(f"{counts[opinion.AGREES]:,} agree, {counts[opinion.DISAGREES]:,} disagree, "
+                        f"{counts[opinion.UNSURE]:,} can't tell")
+        self.ai_said.set(" · ".join(said) + " · an opinion, not a check")
+
+    def ask_ai(self) -> None:
+        """Asks the model about the values listed, one by one, on a thread of its own; pressed again, it stops."""
+        if self._asking is not None:
+            self.stop_asking()
+            return
+        keys = self._to_ask()
+        if not keys or not self._loaded.is_set():
+            return
+        asking = self._asking = _Asking(self.opinions, len(keys))
+        rows, folder, home = [dict(self.rows[key]) for key in keys], self.folder(), self._home
+
+        def run() -> None:
+            try:
+                asking.ended = opinion.ask_all(rows, asking.opinions, folder, asking.stop, asking.answered.append, home)
+            except Exception as error:  # pylint: disable=broad-except  # said in the tab, not lost on a thread
+                asking.ended = str(error) or type(error).__name__
+        threading.Thread(target=run, name="ai-opinions", daemon=True).start()
+        self.ask_button.configure(text="Stop")
+        self.ai_said.set(f"{self.ai.name}: starting, 0 of {asking.total:,} …")
+        self.after(200, lambda: self._ai_follow(asking))
+
+    def _ai_follow(self, asking: "_Asking") -> None:
+        """The answers as they come, into the list."""
+        try:
+            if asking is not self._asking or not self.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        ended = asking.ended  # read first: the answers given before it are all shown
+        here = self.opinions is asking.opinions
+        while asking.shown < len(asking.answered):
+            key = asking.answered[asking.shown]
+            asking.shown += 1
+            if here and key in self.rows and self.table.tree.exists(key):
+                self.table.update_row(self._row(key))
+                if key == self.current():
+                    self._selected(page=False)
+        if ended is None:
+            self.ai_said.set(asking.said(opinion.Settings.load(self._home).name))
+            self.after(300, lambda: self._ai_follow(asking))
+            return
+        self._asking = None
+        if here and self.set_var.get() == AI_DISAGREES:
+            self.fill()
+        self._ai_tell(ended)
+
+    def stop_asking(self) -> None:
+        if self._asking is not None:
+            self._asking.stop.set()
+
+    def wait_asked(self, timeout: float = 30.0) -> bool:
+        """Turns the window's loop until the model has answered (for the tests)."""
+        end = time.monotonic() + timeout
+        while self._asking is not None and time.monotonic() < end:
+            self.update()
+            time.sleep(0.01)
+        return self._asking is None
+
+    # ------------------------------------------------------------------
     def fill(self) -> None:
         self._top_line()
         self._scope = [key for key, row in self.rows.items() if self._in_scope(row)]
@@ -507,6 +648,7 @@ class VerifyView(ttk.Frame):
             chosen.sort(key=priority)
         self.table.fill([self._row(key) for key in chosen])
         self._tell()
+        self._ai_line()
         if chosen and not self.table.selected():
             self.table.tree.selection_set(chosen[0])
             self.table.tree.focus(chosen[0])
@@ -553,7 +695,8 @@ class VerifyView(ttk.Frame):
         flag = "!" if str(row.get("needs_check", "")).lower().startswith("yes") else ""
         return (key, [_MARK.get(state, flag), row.get("material_formula", ""), row.get(self.prop.column, ""),
                       row.get("temperature", ""), row.get("energy_kind", ""), row.get("transport_component", ""), row.get("data_origin", ""),
-                      row.get("attribution", ""), row.get("page", ""), state or "–", arrhenius, row.get("title", ""),
+                      row.get("attribution", ""), row.get("page", ""), state or "–",
+                      self.opinions.get(key) if self.opinions is not None else "", arrhenius, row.get("title", ""),
                       self._behind[key][1].rank if key in self._behind else ""],
                 tags)
 
@@ -565,7 +708,8 @@ class VerifyView(ttk.Frame):
         for button in self.buttons:
             button.configure(state="normal" if on else "disabled")
 
-    def _selected(self) -> None:
+    def _selected(self, page: bool = True) -> None:
+        """The value chosen: its details, and its page (`page`: not drawn again when only the details changed)."""
         key = self.current()
         self._buttons(key is not None)
         online = key is not None and self.pdf(key) is None and self._doi(key)
@@ -602,6 +746,12 @@ class VerifyView(ttk.Frame):
         place = self.comparison.place(key) if self.comparison is not None else None
         if place is not None:
             self.details.insert("end", f"Other papers: {self.place_text(place)}\n", "far" if place.far else "muted")
+        said = self.opinions.record(key) if self.ai.enabled and self.opinions is not None else None
+        if said is not None:
+            by = opinion.BY_TAG[said["model"]].name if said["model"] in opinion.BY_TAG else said["model"]
+            self.details.insert("end", f"AI ({by}): {said['opinion']} — quantity: {said['says_quantity']}; material: "
+                                       f"{said['says_material']}. An opinion, not a check.\n",
+                                "warn" if said["opinion"] == opinion.DISAGREES else "muted")
         if verdict is not None:
             fixed = ", ".join(f"{f} → {v}" for f, v in verdict.corrections.items())
             self.details.insert("end", f"Checked: {verdict.verdict}{' (' + fixed + ')' if fixed else ''}"
@@ -620,7 +770,8 @@ class VerifyView(ttk.Frame):
                 self.details.tag_add("number", at, f"{at}+{len(form)}c")
                 break
         self.details.configure(state="disabled")
-        self._draw_page(key)
+        if page:
+            self._draw_page(key)
 
     def place_text(self, place: Place) -> str:
         """A value among the others, in words."""
@@ -831,6 +982,28 @@ class VerifyView(ttk.Frame):
             messagebox.showinfo("Verify", "The PDF of this paper is not in its folder.", parent=self)
             return
         open_path(str(path))
+
+
+class _Asking:
+    """The values an AI model is being asked about."""
+
+    def __init__(self, opinions: opinion.Opinions, total: int):
+        self.opinions, self.total = opinions, total
+        self.stop = runcontrol.RunControl()
+        self.answered: list = []             # the ids, as they are answered (the thread adds, the window reads)
+        self.shown = 0
+        self.ended: Optional[str] = None     # why it ended ("": every value was asked)
+        self.began = time.monotonic()
+
+    def said(self, model: str) -> str:
+        done = len(self.answered)
+        text = f"{model}: {done:,} of {self.total:,} answered"
+        if self.stop.is_set():
+            return text + " · stopping …"
+        if done >= 3:
+            left = (time.monotonic() - self.began) / done * (self.total - done)
+            text += f" · about {left / 3600:.1f} h left" if left > 5400 else f" · about {max(1, round(left / 60))} min left"
+        return text + " · every answer is kept as it comes"
 
 
 class CorrectionDialog(tk.Toplevel):

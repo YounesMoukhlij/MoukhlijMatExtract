@@ -66,6 +66,13 @@ MoukhlijMatExtract of your home folder (~/MoukhlijMatExtract), whatever folder y
   with all the ions (…_all_ions): one row per material, every value with its sentence and page, what
   was left out and why, and a datasheet.
 
+§ Checking the values
+• The Verify tab of windows 1 and 2 shows each value with its sentence, beside the page it was read from: say whether
+  it is correct (c), wrong (w), or correct it (e). The ranking follows your checks.
+• “AI opinion…” in that tab is optional and off: an AI model on this computer says whether it agrees with a value.
+  It needs the free program Ollama (ollama.com) and a model of 3 to 20 GB; the window says which ones this
+  computer can run. It never changes your data.
+
 § Where your files go
 Everything lands in  ~/MoukhlijMatExtract , the main results folder:  LocalExtraction/ ,
 WebScraping/ ,  SelectingTopMaterial/results/  and  Classification/ . The button under the title

@@ -418,6 +418,26 @@ removes one.
   The σT or σ of the axis is kept as the paper plots it: the two give energies a few hundredths of an eV apart. The
   values are in `Verification/<database>.digitized.csv` and count as checked (*Correct*). The ranking reads them only
   where the paper prints no value for that material; the ML datasets and the Activation energies tab do not show them.
+- **AI opinion… (optional, off until you turn it on):** an AI model rereads the sentence of a value and says whether it
+  agrees with the extraction: is the number the right quantity, and of the right material?
+  1. Install [Ollama](https://ollama.com) (free) and start it. The program does not install it.
+  2. **AI opinion…** lists five models, Qwen3.5 2B, 4B, 9B and 27B and Gemma 4 31B, and says which this computer has
+     the memory for; the ones too large for it are shown but cannot be chosen. **Download** asks first (3 to 20 GB).
+  3. Choose a model and tick **Use the AI second opinion in the Verify tab**.
+  4. **Ask the AI** goes through the values listed, in their order; the same button stops it. Choose a short list first,
+     such as *behind the top candidates*: a value can take several seconds. It stops when another
+     step of the program starts, to leave it the memory; ask again afterwards.
+  - *What it answers:* **agrees**, **disagrees** or **can't tell**, in the **AI** column and the details of the value.
+    *Values: the AI disagrees* lists those to look at first.
+  - *What it reads:* the sentence and title kept in the database (for a table: its caption, row and column), and the
+    materials to choose from. It is not told which one the extraction chose. A material named elsewhere in the paper is
+    often "can't tell".
+  - It never changes a value, a check, the ranking or the datasets. The model runs on this computer: no text of a paper
+    is sent out.
+  - *How far to trust it:* the window counts how often the model was right on the values you checked by hand. Check at
+    least 50 before relying on it; small models make more mistakes.
+  - *Where it is kept:* `~/MoukhlijMatExtract/AI opinions/`, with the model, its exact version and the question asked:
+    what a journal asks to be told in the methods.
 - **After a new extraction:** a value is known by its paper, page, sentence, number and material. One you found correct
   that is now read with another temperature, label or material keeps what you said, as a correction. When it is not
   sure which value a check was of, or it was marked wrong as another material, the value is to check again and the tab
