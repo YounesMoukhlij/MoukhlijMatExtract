@@ -740,6 +740,10 @@ class WindowTests(WindowTest):
         web = self.app.panel
         self.pump(0.2)
         self.assertFalse(web.progress.winfo_ismapped() or web._details_button.winfo_ismapped())
+        self.assertTrue(web.status_label.winfo_ismapped())  # what the ledger holds, said as the window opens
+        web.status.set("")
+        self.pump(0.1)
+        self.assertLess(web._progress_row.winfo_height(), 5)  # nothing to say: no empty line
         self.assertFalse(web._search_flow.winfo_ismapped())
         go_on = threading.Event()
         web._run(go_on.wait)
@@ -1157,6 +1161,8 @@ class SmallestWindowTests(WindowTest):
     def test_nothing_scrolls_until_the_options_are_opened_and_then_they_fit(self):
         panel = self.app.panel
         self.pump(0.5)
+        if self.root.winfo_height() < 760:
+            self.skipTest("a small screen: SmallScreenTests")
         self.assertFalse(panel.stack.upper.scrolls())
         panel.options_button.invoke()
         self.pump(0.5)
@@ -1186,6 +1192,35 @@ class SmallestWindowTests(WindowTest):
         for button in view.buttons:  # whole: not cut at the bottom of the tab
             self.assertLessEqual(button.winfo_rooty() + button.winfo_height(), view.winfo_rooty() + view.winfo_height(),
                                  button.cget("text"))
+
+
+@unittest.skipUnless(has_screen(), "the window needs a screen")
+class SmallScreenTests(SmallestWindowTests):
+    """The same window on a 1024 × 768 screen, whatever the screen of this computer is."""
+
+    def setUp(self):
+        room = mock.patch("LocalExtraction.gui.layout.usable", return_value=(983, 675))
+        room.start()
+        self.addCleanup(room.stop)
+        super().setUp()
+
+    def test_nothing_scrolls_until_the_options_are_opened_and_then_they_fit(self):
+        """There, the controls may scroll a little: what matters stays in view, and the options get room."""
+        from LocalExtraction.tests.test_layout import seen
+        panel = self.app.panel
+        self.pump(0.5)
+        self.assertLessEqual(self.root.winfo_height(), 675)
+        for widget in (panel.fetch_dois_button, panel.search_button, panel.download_button, panel.extract_button,
+                       panel.stop_button, panel.options_button, panel.must_see, panel._options_line, panel._dois_label):
+            self.assertTrue(seen(widget), widget)
+        folded = panel.stack.upper.winfo_height()
+        self.assertLessEqual(panel.stack.host.winfo_reqheight() - folded, 30)  # a line hidden at the most
+        panel.options_button.invoke()
+        self.pump(0.5)
+        self.assertGreater(panel.stack.upper.winfo_height(), 1.5 * folded)
+        panel.options_button.invoke()
+        self.pump(0.5)
+        self.assertAlmostEqual(panel.stack.upper.winfo_height(), folded, delta=3)  # the list has its room back
 
 
 if __name__ == "__main__":

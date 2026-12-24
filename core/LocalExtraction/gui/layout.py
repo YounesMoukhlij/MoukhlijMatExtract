@@ -82,7 +82,7 @@ class Stack:
 
     def __init__(self, parent: tk.Misc, keep: float = 0.4):
         from .widgets import Scrolled
-        self.keep = keep
+        self.keep, self.short_keep = keep, self.SHORT_KEEP  # a window may ask for less while it shows more controls
         self.split = ttk.PanedWindow(parent, orient="vertical")
         self.split.pack(fill="both", expand=True)
         self.upper = Scrolled(self.split)
@@ -109,7 +109,7 @@ class Stack:
             if total <= 1:
                 return
             self._state.update(need=need, total=total)
-            keep = max(self.keep, self.SHORT_KEEP) if total < self.SHORT else self.keep
+            keep = max(self.keep, self.short_keep) if total < self.SHORT else self.keep
             wanted = max(min(need, int(total * (1 - keep))), 40)
             if abs(self.split.sashpos(0) - wanted) > 1:
                 self.split.sashpos(0, wanted)
