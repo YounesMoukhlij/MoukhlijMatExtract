@@ -14,6 +14,7 @@ import webbrowser
 from tkinter import messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple
 
+from mme_home import JOB_FOLDERS
 from LocalExtraction import outputs, runcontrol
 from LocalExtraction.outputs import Group
 from LocalExtraction.gui.delete_outputs import delete_outputs_button
@@ -174,7 +175,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         row = ttk.Frame(host)
         row.pack(fill="x")
         self.job_file = FolderRow(row, "Job file:", job_path, pick="file", file_types=[("Job file", "*.yaml *.yml")],
-                                  on_change=self.load_job, label_width=15)
+                                  on_change=self.load_job, label_width=15, folders=JOB_FOLDERS)
         self.job_file.pack(side="left", fill="x", expand=True)
         self.edit_button = ttk.Button(row, text="Search settings…", command=self._edit_job)
         self.edit_button.pack(side="left", padx=(6, 0))
@@ -395,7 +396,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.close()
         self.job, path = None, self.job_file.get()
         if not path:
-            self._no_job("Choose a job file: it says what to search for (configs/sse.yaml is an example), or press Search settings… "
+            self._no_job("Choose a job file: it says what to search for (configs/electrolyte/sse.yaml is an example), or press Search settings… "
                          "to write one.")
             return
         try:

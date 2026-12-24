@@ -71,9 +71,10 @@ def _job_folders(home: Path) -> List[str]:
     """The PDF folder of each job file of the main folder's configs/ (relative ones read from the main folder). Only
     fetch.folder is read: a job file whose other settings do not pass (being edited) still names its folder."""
     import yaml
+    from mme_home import job_files
     from WebScraping.averageScrap.job import DEFAULT_FOLDER
     folders = []
-    for path in sorted(glob.glob(str(home / "configs" / "*.yaml"))):
+    for path in job_files(home / "configs"):
         try:
             with open(path, encoding="utf-8") as f:
                 raw = yaml.safe_load(f) or {}

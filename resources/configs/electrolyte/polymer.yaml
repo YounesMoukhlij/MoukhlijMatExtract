@@ -1,0 +1,525 @@
+# Polymer electrolytes (solvent-free, gel, single-ion, block copolymer)
+#
+# Solid and gel polymer electrolytes: polyethers (PEO), polycarbonates, polysiloxanes, PVDF-HFP, PAN and PMMA
+# gels, polymer-in-salt and salt-in-polymer systems, single-ion conducting polymers, cross-linked and block
+# copolymer electrolytes.
+#
+# Kind: material class (polymer electrolytes).
+#   Prototype: polyethers (PEO), polycarbonates, polysiloxanes, PVDF-HFP and PAN gels, single-ion
+#   polymers, block copolymers.
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor).
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/electrolyte/polymer.yaml          # extracts into WebScraping/web_output_polymer
+#   mme-rank --domain electrolyte --source WebScraping/web_output_polymer --kind arrhenius
+
+name: polymer
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # Polymer electrolytes: transport
+    - "PEO LiTFSI ionic conductivity"
+    - "PEO segmental motion lithium transport"
+    - "polymer electrolyte Vogel-Tammann-Fulcher conductivity"
+    - "polymer electrolyte lithium transference number"
+    - "polymer-in-salt electrolyte conductivity"
+    - "single-ion conducting polymer electrolyte conductivity"
+    - "block copolymer electrolyte morphology conductivity"
+    - "cross-linked polymer electrolyte conductivity"
+    - "polycarbonate electrolyte lithium transport"
+    - "polysiloxane electrolyte conductivity"
+    - "gel polymer electrolyte PVDF-HFP conductivity"
+    - "polymer electrolyte crystallinity conductivity"
+    - "polymer electrolyte electrochemical stability high voltage"
+    - "sodium polymer electrolyte conductivity"
+
+    # solid polymer electrolyte: every transport measurement and method
+    - "solid polymer electrolyte ionic conductivity"
+    - "solid polymer electrolyte activation energy"
+    - "solid polymer electrolyte lithium ion diffusion"
+    - "solid polymer electrolyte sodium ion diffusion"
+    - "solid polymer electrolyte lithium migration barrier"
+    - "solid polymer electrolyte sodium migration barrier"
+    - "solid polymer electrolyte ion transport mechanism"
+    - "solid polymer electrolyte grain boundary conductivity"
+    - "solid polymer electrolyte bulk ionic conductivity"
+    - "solid polymer electrolyte impedance spectroscopy"
+    - "solid polymer electrolyte temperature dependent conductivity"
+    - "solid polymer electrolyte diffusion coefficient"
+    - "solid polymer electrolyte doping ionic conductivity"
+    - "solid polymer electrolyte electronic conductivity"
+    - "solid polymer electrolyte electrochemical stability window"
+    - "solid polymer electrolyte interfacial resistance"
+    - "solid polymer electrolyte molecular dynamics lithium diffusion"
+    - "solid polymer electrolyte molecular dynamics sodium diffusion"
+    - "solid polymer electrolyte density functional theory migration"
+    - "solid polymer electrolyte NMR lithium dynamics"
+    - "solid polymer electrolyte NMR sodium dynamics"
+    - "solid polymer electrolyte synthesis ionic conductivity"
+    - "solid polymer electrolyte fast ion conductor"
+    - "solid polymer electrolyte superionic conductor"
+
+    # PEO electrolyte: every transport measurement and method
+    - "PEO electrolyte ionic conductivity"
+    - "PEO electrolyte activation energy"
+    - "PEO electrolyte lithium ion diffusion"
+    - "PEO electrolyte sodium ion diffusion"
+    - "PEO electrolyte lithium migration barrier"
+    - "PEO electrolyte sodium migration barrier"
+    - "PEO electrolyte ion transport mechanism"
+    - "PEO electrolyte grain boundary conductivity"
+    - "PEO electrolyte bulk ionic conductivity"
+    - "PEO electrolyte impedance spectroscopy"
+    - "PEO electrolyte temperature dependent conductivity"
+    - "PEO electrolyte diffusion coefficient"
+    - "PEO electrolyte doping ionic conductivity"
+    - "PEO electrolyte electronic conductivity"
+    - "PEO electrolyte electrochemical stability window"
+    - "PEO electrolyte interfacial resistance"
+    - "PEO electrolyte molecular dynamics lithium diffusion"
+    - "PEO electrolyte molecular dynamics sodium diffusion"
+    - "PEO electrolyte density functional theory migration"
+    - "PEO electrolyte NMR lithium dynamics"
+    - "PEO electrolyte NMR sodium dynamics"
+    - "PEO electrolyte synthesis ionic conductivity"
+    - "PEO electrolyte fast ion conductor"
+    - "PEO electrolyte superionic conductor"
+
+    # poly(ethylene oxide) electrolyte: every transport measurement and method
+    - "poly(ethylene oxide) electrolyte ionic conductivity"
+    - "poly(ethylene oxide) electrolyte activation energy"
+    - "poly(ethylene oxide) electrolyte lithium ion diffusion"
+    - "poly(ethylene oxide) electrolyte sodium ion diffusion"
+    - "poly(ethylene oxide) electrolyte lithium migration barrier"
+    - "poly(ethylene oxide) electrolyte sodium migration barrier"
+    - "poly(ethylene oxide) electrolyte ion transport mechanism"
+    - "poly(ethylene oxide) electrolyte grain boundary conductivity"
+    - "poly(ethylene oxide) electrolyte bulk ionic conductivity"
+    - "poly(ethylene oxide) electrolyte impedance spectroscopy"
+    - "poly(ethylene oxide) electrolyte temperature dependent conductivity"
+    - "poly(ethylene oxide) electrolyte diffusion coefficient"
+    - "poly(ethylene oxide) electrolyte doping ionic conductivity"
+    - "poly(ethylene oxide) electrolyte electronic conductivity"
+    - "poly(ethylene oxide) electrolyte electrochemical stability window"
+    - "poly(ethylene oxide) electrolyte interfacial resistance"
+    - "poly(ethylene oxide) electrolyte molecular dynamics lithium diffusion"
+    - "poly(ethylene oxide) electrolyte molecular dynamics sodium diffusion"
+    - "poly(ethylene oxide) electrolyte density functional theory migration"
+    - "poly(ethylene oxide) electrolyte NMR lithium dynamics"
+    - "poly(ethylene oxide) electrolyte NMR sodium dynamics"
+    - "poly(ethylene oxide) electrolyte synthesis ionic conductivity"
+    - "poly(ethylene oxide) electrolyte fast ion conductor"
+    - "poly(ethylene oxide) electrolyte superionic conductor"
+
+    # gel polymer electrolyte: every transport measurement and method
+    - "gel polymer electrolyte ionic conductivity"
+    - "gel polymer electrolyte activation energy"
+    - "gel polymer electrolyte lithium ion diffusion"
+    - "gel polymer electrolyte sodium ion diffusion"
+    - "gel polymer electrolyte lithium migration barrier"
+    - "gel polymer electrolyte sodium migration barrier"
+    - "gel polymer electrolyte ion transport mechanism"
+    - "gel polymer electrolyte grain boundary conductivity"
+    - "gel polymer electrolyte bulk ionic conductivity"
+    - "gel polymer electrolyte impedance spectroscopy"
+    - "gel polymer electrolyte temperature dependent conductivity"
+    - "gel polymer electrolyte diffusion coefficient"
+    - "gel polymer electrolyte doping ionic conductivity"
+    - "gel polymer electrolyte electronic conductivity"
+    - "gel polymer electrolyte electrochemical stability window"
+    - "gel polymer electrolyte interfacial resistance"
+    - "gel polymer electrolyte molecular dynamics lithium diffusion"
+    - "gel polymer electrolyte molecular dynamics sodium diffusion"
+    - "gel polymer electrolyte density functional theory migration"
+    - "gel polymer electrolyte NMR lithium dynamics"
+    - "gel polymer electrolyte NMR sodium dynamics"
+    - "gel polymer electrolyte synthesis ionic conductivity"
+    - "gel polymer electrolyte fast ion conductor"
+    - "gel polymer electrolyte superionic conductor"
+
+    # single-ion conducting polymer: every transport measurement and method
+    - "single-ion conducting polymer ionic conductivity"
+    - "single-ion conducting polymer activation energy"
+    - "single-ion conducting polymer lithium ion diffusion"
+    - "single-ion conducting polymer sodium ion diffusion"
+    - "single-ion conducting polymer lithium migration barrier"
+    - "single-ion conducting polymer sodium migration barrier"
+    - "single-ion conducting polymer ion transport mechanism"
+    - "single-ion conducting polymer grain boundary conductivity"
+    - "single-ion conducting polymer bulk ionic conductivity"
+    - "single-ion conducting polymer impedance spectroscopy"
+    - "single-ion conducting polymer temperature dependent conductivity"
+    - "single-ion conducting polymer diffusion coefficient"
+    - "single-ion conducting polymer doping ionic conductivity"
+    - "single-ion conducting polymer electronic conductivity"
+    - "single-ion conducting polymer electrochemical stability window"
+    - "single-ion conducting polymer interfacial resistance"
+    - "single-ion conducting polymer molecular dynamics lithium diffusion"
+    - "single-ion conducting polymer molecular dynamics sodium diffusion"
+    - "single-ion conducting polymer density functional theory migration"
+    - "single-ion conducting polymer NMR lithium dynamics"
+    - "single-ion conducting polymer NMR sodium dynamics"
+    - "single-ion conducting polymer synthesis ionic conductivity"
+    - "single-ion conducting polymer fast ion conductor"
+    - "single-ion conducting polymer superionic conductor"
+
+    # solid polymer electrolyte: transport mechanisms
+    - "solid polymer electrolyte concerted migration"
+    - "solid polymer electrolyte vacancy mechanism"
+    - "solid polymer electrolyte interstitial mechanism"
+    - "solid polymer electrolyte interstitialcy mechanism"
+    - "solid polymer electrolyte paddle-wheel mechanism"
+    - "solid polymer electrolyte correlated ion hopping"
+    - "solid polymer electrolyte percolation conduction pathway"
+    - "solid polymer electrolyte bottleneck size migration"
+    - "solid polymer electrolyte anion framework lithium diffusion"
+
+    # More compositions, each with its transport
+    - "PEO-LiTFSI ionic conductivity"
+    - "PEO-LiTFSI activation energy"
+    - "PEO-LiFSI ionic conductivity"
+    - "PEO-LiFSI activation energy"
+    - "PEO-LiClO4 ionic conductivity"
+    - "PEO-LiClO4 activation energy"
+    - "PEO-LiBOB ionic conductivity"
+    - "PEO-LiBOB activation energy"
+    - "PEO-LiDFOB ionic conductivity"
+    - "PEO-LiDFOB activation energy"
+    - "PEO-LiPF6 ionic conductivity"
+    - "PEO-LiPF6 activation energy"
+    - "PEO-NaTFSI ionic conductivity"
+    - "PEO-NaTFSI activation energy"
+    - "PEO-NaClO4 ionic conductivity"
+    - "PEO-NaClO4 activation energy"
+    - "PEO-KTFSI ionic conductivity"
+    - "PEO-KTFSI activation energy"
+    - "PEO-Mg(TFSI)2 ionic conductivity"
+    - "PEO-Mg(TFSI)2 activation energy"
+    - "PVDF-HFP LiTFSI ionic conductivity"
+    - "PVDF-HFP LiTFSI activation energy"
+    - "PVDF LiFSI ionic conductivity"
+    - "PVDF LiFSI activation energy"
+    - "PAN LiClO4 ionic conductivity"
+    - "PAN LiClO4 activation energy"
+    - "PMMA LiClO4 ionic conductivity"
+    - "PMMA LiClO4 activation energy"
+    - "PVA lithium salt ionic conductivity"
+    - "PVA lithium salt activation energy"
+    - "poly(ethylene carbonate) LiTFSI ionic conductivity"
+    - "poly(ethylene carbonate) LiTFSI activation energy"
+    - "poly(propylene carbonate) LiTFSI ionic conductivity"
+    - "poly(propylene carbonate) LiTFSI activation energy"
+    - "poly(trimethylene carbonate) LiTFSI ionic conductivity"
+    - "poly(trimethylene carbonate) LiTFSI activation energy"
+    - "poly(caprolactone) LiTFSI ionic conductivity"
+    - "poly(caprolactone) LiTFSI activation energy"
+    - "poly(vinylene carbonate) electrolyte ionic conductivity"
+    - "poly(vinylene carbonate) electrolyte activation energy"
+    - "poly(1,3-dioxolane) electrolyte ionic conductivity"
+    - "poly(1,3-dioxolane) electrolyte activation energy"
+    - "polytetrahydrofuran electrolyte ionic conductivity"
+    - "polytetrahydrofuran electrolyte activation energy"
+    - "poly(ionic liquid) electrolyte ionic conductivity"
+    - "poly(ionic liquid) electrolyte activation energy"
+    - "polysiloxane electrolyte ionic conductivity"
+    - "polysiloxane electrolyte activation energy"
+    - "polyphosphazene electrolyte ionic conductivity"
+    - "polyphosphazene electrolyte activation energy"
+    - "polyacrylonitrile electrolyte ionic conductivity"
+    - "polyacrylonitrile electrolyte activation energy"
+    - "polyurethane electrolyte ionic conductivity"
+    - "polyurethane electrolyte activation energy"
+    - "polyimide electrolyte ionic conductivity"
+    - "polyimide electrolyte activation energy"
+    - "cellulose electrolyte ionic conductivity"
+    - "cellulose electrolyte activation energy"
+    - "chitosan electrolyte ionic conductivity"
+    - "chitosan electrolyte activation energy"
+    - "starch electrolyte ionic conductivity"
+    - "starch electrolyte activation energy"
+    - "PEGDA electrolyte ionic conductivity"
+    - "PEGDA electrolyte activation energy"
+    - "PEGMEA electrolyte ionic conductivity"
+    - "PEGMEA electrolyte activation energy"
+    - "polyrotaxane electrolyte ionic conductivity"
+    - "polyrotaxane electrolyte activation energy"
+    - "lignin electrolyte ionic conductivity"
+    - "lignin electrolyte activation energy"
+    - "perfluoropolyether electrolyte ionic conductivity"
+    - "perfluoropolyether electrolyte activation energy"
+    - "poly(vinylidene fluoride-trifluoroethylene-chlorotrifluoroethylene) electrolyte ionic conductivity"
+    - "poly(vinylidene fluoride-trifluoroethylene-chlorotrifluoroethylene) electrolyte activation energy"
+    - "Nafion lithium ionic conductivity"
+    - "Nafion lithium activation energy"
+    - "polyborane electrolyte ionic conductivity"
+    - "polyborane electrolyte activation energy"
+    - "polyzwitterion electrolyte ionic conductivity"
+    - "polyzwitterion electrolyte activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "in situ polymerized solid polymer electrolyte conductivity"
+    - "deep eutectic polymer electrolyte conductivity"
+    - "polymer electrolyte segmental motion VFT activation energy"
+    - "polymer electrolyte Vogel-Fulcher-Tammann conductivity"
+    - "polymer electrolyte glass transition ion transport"
+    - "polymer electrolyte high voltage oxidation stability"
+    - "polymer electrolyte crosslinked network conductivity"
+    - "polymer electrolyte plasticizer succinonitrile conductivity"
+    - "polymer electrolyte coarse-grained molecular dynamics"
+    - "polymer electrolyte machine learning conductivity prediction"
+    - "polymer electrolyte sodium battery conductivity"
+    - "polymer electrolyte potassium battery conductivity"
+    - "polymer electrolyte zinc battery conductivity"
+    - "polymer electrolyte magnesium conductivity"
+    - "dielectric constant polymer electrolyte ion dissociation"
+    - "PVDF electrolyte residual solvent DMF conductivity"
+    - "fluorinated polymer electrolyte conductivity"
+    - "polymer electrolyte room temperature ionic conductivity"
+    - "polymer electrolyte hydrogen bond lithium transport"
+    - "polymer electrolyte lithium dendrite mechanical modulus"
+    - "liquid crystal polymer electrolyte conductivity"
+    - "polymer electrolyte electrospun membrane conductivity"
+    - "polymer electrolyte UV curing conductivity"
+    - "polymer electrolyte low temperature conductivity"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"polymer electrolyte\" \"ionic conductivity\""
+    - "\"Arrhenius\" \"polymer electrolyte\" \"ionic conductivity\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_polymer.csv
+  collect_dois: true
+screen:
+  topic_words:
+    # Polymer electrolyte aliases
+    - "solid polymer electrolyte"
+    - "polymer electrolyte"
+    - "gel polymer electrolyte"
+    - "dry polymer electrolyte"
+    - "solvent-free polymer electrolyte"
+    - "polymer-in-salt"
+    - "salt-in-polymer"
+    - "single-ion conducting polymer"
+    - "single-ion polymer electrolyte"
+    - "single-ion conductor"
+    - "block copolymer electrolyte"
+    - "cross-linked polymer electrolyte"
+    - "polymer network electrolyte"
+    - "polycarbonate electrolyte"
+    - "polysiloxane electrolyte"
+    - "polyether electrolyte"
+
+    # Polymers
+    - "PEO-based"
+    - "PEO electrolyte"
+    - "poly(ethylene oxide)"
+    - "polyethylene oxide"
+    - "poly(propylene carbonate)"
+    - "poly(ethylene carbonate)"
+    - "poly(trimethylene carbonate)"
+    - "PVDF-HFP"
+    - "PVDF–HFP"
+    - "poly(vinylidene fluoride-co-hexafluoropropylene)"
+    - "polyacrylonitrile"
+    - "poly(methyl methacrylate)"
+    - "PS-b-PEO"
+    - "PS-b–PEO"
+    - "SEO block copolymer"
+    - "polycaprolactone electrolyte"
+
+  property_words:
+    # Activation energy and migration barriers
+    - "activation energy"
+    - "activation energies"
+    - "activation enthalpy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "migration enthalpy"
+    - "hopping barrier"
+    - "hopping energy"
+    - "diffusion barrier"
+    - "energy barrier"
+    - "energy barriers"
+    - "ionic migration energy"
+    - "transport activation energy"
+    - "apparent activation energy"
+    - "Arrhenius activation energy"
+    - "Ea"
+    - "E_a"
+    - "Em"
+
+    # Ionic conductivity and ion transport
+    - "ionic conductivity"
+    - "ionic conductivities"
+    - "total ionic conductivity"
+    - "bulk ionic conductivity"
+    - "grain boundary conductivity"
+    - "grain interior conductivity"
+    - "specific conductivity"
+    - "Li-ion conductivity"
+    - "lithium ion conductivity"
+    - "Na-ion conductivity"
+    - "sodium ion conductivity"
+    - "ionic transport"
+    - "ion transport"
+    - "ionic conduction"
+    - "superionic conduction"
+    - "conductivity enhancement"
+    - "conductivity temperature dependence"
+    - "ionic mobility"
+
+    # Diffusion
+    - "diffusion coefficient"
+    - "diffusion coefficients"
+    - "diffusion constant"
+    - "self-diffusion"
+    - "self diffusion"
+    - "tracer diffusion"
+    - "chemical diffusion"
+    - "collective diffusion"
+    - "lithium diffusivity"
+    - "sodium diffusivity"
+    - "mean squared displacement"
+    - "mean square displacement"
+    - "MSD"
+    - "diffusion pathway"
+    - "diffusion kinetics"
+    - "atomic mobility"
+    - "ionic diffusivity"
+    - "ionic diffusion"
+
+    # Electronic transport
+    - "electronic conductivity"
+    - "electronic conductivities"
+    - "electron transport"
+    - "electronic transport"
+    - "electronic resistivity"
+    - "electron mobility"
+    - "polaron hopping"
+    - "electronic leakage"
+
+    # Experimental measurements and impedance
+    - "electrochemical impedance spectroscopy"
+    - "impedance spectroscopy"
+    - "impedance analysis"
+    - "Nyquist plot"
+    - "Arrhenius plot"
+    - "temperature dependent conductivity"
+    - "temperature-dependent conductivity"
+    - "AC impedance"
+    - "DC polarization"
+    - "ionic transference number"
+    - "transference number"
+    - "bulk resistance"
+    - "grain boundary resistance"
+    - "total resistance"
+    - "electrical resistivity"
+
+    # Computational transport descriptors
+    - "nudged elastic band"
+    - "NEB calculation"
+    - "migration pathway"
+    - "migration pathways"
+    - "potential energy surface"
+    - "free energy barrier"
+    - "free energy landscape"
+    - "diffusion trajectory"
+    - "ionic hopping"
+    - "hopping frequency"
+    - "attempt frequency"
+    - "pre-exponential factor"
+    - "Nernst-Einstein relation"
+    - "Einstein relation"
+
+    # Additional battery-relevant properties
+    - "electrochemical stability window"
+    - "critical current density"
+    - "interfacial resistance"
+    - "interfacial impedance"
+    - "space charge layer"
+
+    # Transport mechanisms and the older names of fast ion conduction
+    - "concerted migration"
+    - "vacancy mechanism"
+    - "interstitial mechanism"
+    - "interstitialcy"
+    - "paddle-wheel"
+    - "correlated migration"
+    - "correlated hopping"
+    - "percolation pathway"
+    - "bottleneck size"
+    - "fast ion conductor"
+    - "fast-ion conductor"
+    - "superionic conductor"
+    - "superionic conductivity"
+    - "solid ionic conductor"
+    - "solid-state ionics"
+
+    # Polymer transport
+    - "Vogel-Tammann-Fulcher"
+    - "VTF"
+    - "segmental motion"
+    - "segmental relaxation"
+    - "glass transition temperature"
+    - "free volume"
+    - "pseudo-activation energy"
+
+  exclude_words:
+    - "drug delivery"
+    - "drug release"
+    - "tissue engineering"
+    - "wound dressing"
+    - "biomedical"
+    - "cell viability"
+    - "plasma electrolytic oxidation"
+    - "corrosion"
+    - "membrane distillation"
+    - "food packaging"
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too: the repositories and the publishers' services are asked,
+  # and what none of them has goes to to_download_by_hand.csv (with its link).
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_polymer
+  sources: [elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 4
+  max_pdf_mb: 60
+
+extract:
+  properties: [Activation_Energy, Ionic_Conductivity, Diffusion_Coefficient, Electronic_Conductivity,
+               Ionic_Radius]
+  require_material: true
+  # Materials of another kind (electrodes, interphase salts) are flagged; the ranking leaves them out.
+  domain: electrolyte

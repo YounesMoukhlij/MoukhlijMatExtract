@@ -191,7 +191,7 @@ class FolderButtonTests(unittest.TestCase):
             self.button(row).invoke()
         told.assert_called_once()
         self.assertTrue((self.home / "LocalExtraction" / "papers").is_dir())
-        self.assertTrue((self.home / "configs" / "garnet_nasicon.yaml").is_file())  # the job files with it
+        self.assertTrue((self.home / "configs" / "electrolyte" / "garnet_nasicon.yaml").is_file())  # the job files with it
         if docs_here.HERE:  # … and the documents (docs/ is kept out of git: none to copy without it)
             self.assertTrue((self.home / "docs" / "MANUAL.md").is_file())
         self.assertTrue((self.home / "Classification").is_dir())
@@ -211,7 +211,7 @@ class FolderButtonTests(unittest.TestCase):
         with mock.patch("tkinter.messagebox.askyesno", return_value=True):
             hub._open(self.root, opened.append, what="Web scraping")
         self.assertEqual(len(opened), 1)
-        self.assertTrue((self.home / "configs" / "garnet_nasicon.yaml").is_file())
+        self.assertTrue((self.home / "configs" / "electrolyte" / "garnet_nasicon.yaml").is_file())
         if docs_here.HERE:  # docs/ is kept out of git: no document to copy without it
             self.assertTrue((self.home / "docs" / "MANUAL.md").is_file())
 
@@ -228,8 +228,8 @@ class FolderButtonTests(unittest.TestCase):
         status = [w for w in row.winfo_children() if w.winfo_class() == "TLabel"][0]
         self.assertTrue(status.cget("text").startswith(f"✓ {jobs} job files in configs/"))
 
-        (self.home / "configs" / "halide.yaml").unlink()
-        (self.home / "configs" / "garnet.yaml").write_text("name: mine\n", encoding="utf-8")
+        (self.home / "configs" / "electrolyte" / "halide.yaml").unlink()
+        (self.home / "configs" / "electrolyte" / "garnet.yaml").write_text("name: mine\n", encoding="utf-8")
         row.refresh()
         self.assertIn(f"1 of the {jobs} job files are missing", status.cget("text"))
         self.assertTrue(status.cget("text").startswith("⚠"))
@@ -238,8 +238,8 @@ class FolderButtonTests(unittest.TestCase):
         with mock.patch("tkinter.messagebox.showinfo") as told:
             restore.invoke()
         self.assertIn("halide.yaml", told.call_args[0][1] if len(told.call_args[0]) > 1 else told.call_args[1]["message"])
-        self.assertTrue((self.home / "configs" / "halide.yaml").is_file())
-        self.assertEqual((self.home / "configs" / "garnet.yaml").read_text(encoding="utf-8"), "name: mine\n")
+        self.assertTrue((self.home / "configs" / "electrolyte" / "halide.yaml").is_file())
+        self.assertEqual((self.home / "configs" / "electrolyte" / "garnet.yaml").read_text(encoding="utf-8"), "name: mine\n")
         self.assertEqual(mme_home.status(self.home)["configs"], [])
 
     def test_the_main_window_warns_at_its_start_when_the_folder_is_missing(self):
@@ -248,7 +248,7 @@ class FolderButtonTests(unittest.TestCase):
                 mock.patch("tkinter.messagebox.showinfo"):
             hub.warn_if_missing(self.root)
         self.assertIn("does not exist", asked.call_args[0][1])
-        self.assertTrue((self.home / "configs" / "sse.yaml").is_file())
+        self.assertTrue((self.home / "configs" / "electrolyte" / "sse.yaml").is_file())
         with mock.patch("tkinter.messagebox.askyesno") as asked:
             hub.warn_if_missing(self.root)  # nothing missing: nothing asked
         asked.assert_not_called()

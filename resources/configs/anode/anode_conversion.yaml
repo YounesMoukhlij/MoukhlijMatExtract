@@ -1,0 +1,405 @@
+# Conversion anodes (transition-metal oxides, sulfides, selenides, phosphides)
+#
+# Iron, cobalt, manganese, nickel, copper, molybdenum and tin oxides, sulfides, selenides and phosphides, for Li, Na and K.
+#
+# Structure: corundum Fe2O3, spinel Co3O4, rutile SnO2, layered MoS2.
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). anode.yaml searches
+# all anode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/anode/anode_conversion.yaml          # extracts into WebScraping/web_output_anode_conversion
+#   mme-rank --domain anode --source WebScraping/web_output_anode_conversion --kind arrhenius
+
+name: anode_conversion
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "Fe2O3 anode lithium diffusion coefficient"
+    - "Fe3O4 anode lithium diffusion"
+    - "Co3O4 anode lithium diffusion coefficient"
+    - "MnO anode lithium diffusion"
+    - "NiO anode lithium diffusion"
+    - "CuO anode lithium diffusion"
+    - "SnO2 anode lithium diffusion coefficient"
+    - "MoO2 anode lithium diffusion"
+    - "ZnFe2O4 anode lithium diffusion"
+    - "high-entropy oxide anode lithium diffusion"
+    - "MoS2 anode sodium diffusion barrier"
+    - "SnS2 anode sodium diffusion"
+    - "FeS2 anode sodium diffusion"
+    - "CoS2 anode sodium diffusion"
+    - "Sb2S3 anode sodium diffusion"
+    - "MoSe2 anode potassium diffusion"
+    - "SnSe anode sodium diffusion"
+    - "CoP anode lithium diffusion"
+    - "Sn4P3 anode sodium diffusion"
+    - "heterostructure anode built-in electric field ion diffusion barrier"
+
+    # conversion anode: transport and kinetics
+    - "conversion anode ion diffusion coefficient"
+    - "conversion anode ion diffusion activation energy"
+    - "conversion anode ion migration barrier"
+    - "conversion anode GITT diffusion coefficient"
+    - "conversion anode electrochemical impedance activation energy"
+    - "conversion anode electronic conductivity"
+    - "conversion anode ionic conductivity"
+    - "conversion anode rate capability diffusion kinetics"
+    - "conversion anode first principles ion migration"
+    - "conversion anode molecular dynamics ion diffusion"
+    - "conversion anode NMR ion dynamics"
+    - "conversion anode doping ion diffusion"
+
+    # transition metal oxide anode: transport and kinetics
+    - "transition metal oxide anode ion diffusion coefficient"
+    - "transition metal oxide anode ion diffusion activation energy"
+    - "transition metal oxide anode ion migration barrier"
+    - "transition metal oxide anode GITT diffusion coefficient"
+    - "transition metal oxide anode electrochemical impedance activation energy"
+    - "transition metal oxide anode electronic conductivity"
+    - "transition metal oxide anode ionic conductivity"
+    - "transition metal oxide anode rate capability diffusion kinetics"
+    - "transition metal oxide anode first principles ion migration"
+    - "transition metal oxide anode molecular dynamics ion diffusion"
+    - "transition metal oxide anode NMR ion dynamics"
+    - "transition metal oxide anode doping ion diffusion"
+
+    # metal sulfide anode: transport and kinetics
+    - "metal sulfide anode ion diffusion coefficient"
+    - "metal sulfide anode ion diffusion activation energy"
+    - "metal sulfide anode ion migration barrier"
+    - "metal sulfide anode GITT diffusion coefficient"
+    - "metal sulfide anode electrochemical impedance activation energy"
+    - "metal sulfide anode electronic conductivity"
+    - "metal sulfide anode ionic conductivity"
+    - "metal sulfide anode rate capability diffusion kinetics"
+    - "metal sulfide anode first principles ion migration"
+    - "metal sulfide anode molecular dynamics ion diffusion"
+    - "metal sulfide anode NMR ion dynamics"
+    - "metal sulfide anode doping ion diffusion"
+
+    # More compositions, each with its transport
+    - "Fe2O3 anode ion diffusion"
+    - "Fe2O3 anode activation energy"
+    - "Fe3O4 anode ion diffusion"
+    - "Fe3O4 anode activation energy"
+    - "FeO anode ion diffusion"
+    - "FeO anode activation energy"
+    - "Co3O4 anode ion diffusion"
+    - "Co3O4 anode activation energy"
+    - "CoO anode ion diffusion"
+    - "CoO anode activation energy"
+    - "NiO anode ion diffusion"
+    - "NiO anode activation energy"
+    - "CuO anode ion diffusion"
+    - "CuO anode activation energy"
+    - "Cu2O anode ion diffusion"
+    - "Cu2O anode activation energy"
+    - "MnO anode ion diffusion"
+    - "MnO anode activation energy"
+    - "Mn3O4 anode ion diffusion"
+    - "Mn3O4 anode activation energy"
+    - "MnO2 anode ion diffusion"
+    - "MnO2 anode activation energy"
+    - "Cr2O3 anode ion diffusion"
+    - "Cr2O3 anode activation energy"
+    - "SnO2 anode ion diffusion"
+    - "SnO2 anode activation energy"
+    - "SnO anode ion diffusion"
+    - "SnO anode activation energy"
+    - "ZnO anode ion diffusion"
+    - "ZnO anode activation energy"
+    - "GeO2 anode ion diffusion"
+    - "GeO2 anode activation energy"
+    - "Sb2O3 anode ion diffusion"
+    - "Sb2O3 anode activation energy"
+    - "Bi2O3 anode ion diffusion"
+    - "Bi2O3 anode activation energy"
+    - "MoO2 anode ion diffusion"
+    - "MoO2 anode activation energy"
+    - "MoO3 anode ion diffusion"
+    - "MoO3 anode activation energy"
+    - "WO3 anode ion diffusion"
+    - "WO3 anode activation energy"
+    - "V2O3 anode ion diffusion"
+    - "V2O3 anode activation energy"
+    - "ZnFe2O4 anode ion diffusion"
+    - "ZnFe2O4 anode activation energy"
+    - "CoFe2O4 anode ion diffusion"
+    - "CoFe2O4 anode activation energy"
+    - "NiFe2O4 anode ion diffusion"
+    - "NiFe2O4 anode activation energy"
+    - "MnFe2O4 anode ion diffusion"
+    - "MnFe2O4 anode activation energy"
+    - "NiCo2O4 anode ion diffusion"
+    - "NiCo2O4 anode activation energy"
+    - "ZnCo2O4 anode ion diffusion"
+    - "ZnCo2O4 anode activation energy"
+    - "MnCo2O4 anode ion diffusion"
+    - "MnCo2O4 anode activation energy"
+    - "Zn2SnO4 anode ion diffusion"
+    - "Zn2SnO4 anode activation energy"
+    - "FeS2 anode ion diffusion"
+    - "FeS2 anode activation energy"
+    - "FeS anode ion diffusion"
+    - "FeS anode activation energy"
+    - "CoS2 anode ion diffusion"
+    - "CoS2 anode activation energy"
+    - "Co9S8 anode ion diffusion"
+    - "Co9S8 anode activation energy"
+    - "NiS2 anode ion diffusion"
+    - "NiS2 anode activation energy"
+    - "Ni3S2 anode ion diffusion"
+    - "Ni3S2 anode activation energy"
+    - "CuS anode ion diffusion"
+    - "CuS anode activation energy"
+    - "Cu2S anode ion diffusion"
+    - "Cu2S anode activation energy"
+    - "MnS anode ion diffusion"
+    - "MnS anode activation energy"
+    - "ZnS anode ion diffusion"
+    - "ZnS anode activation energy"
+    - "MoS2 anode ion diffusion"
+    - "MoS2 anode activation energy"
+    - "WS2 anode ion diffusion"
+    - "WS2 anode activation energy"
+    - "SnS2 anode ion diffusion"
+    - "SnS2 anode activation energy"
+    - "SnS anode ion diffusion"
+    - "SnS anode activation energy"
+    - "Sb2S3 anode ion diffusion"
+    - "Sb2S3 anode activation energy"
+    - "Bi2S3 anode ion diffusion"
+    - "Bi2S3 anode activation energy"
+    - "VS4 anode ion diffusion"
+    - "VS4 anode activation energy"
+    - "VS2 anode ion diffusion"
+    - "VS2 anode activation energy"
+    - "NbS2 anode ion diffusion"
+    - "NbS2 anode activation energy"
+    - "ReS2 anode ion diffusion"
+    - "ReS2 anode activation energy"
+    - "TiS2 anode ion diffusion"
+    - "TiS2 anode activation energy"
+    - "FeSe2 anode ion diffusion"
+    - "FeSe2 anode activation energy"
+    - "CoSe2 anode ion diffusion"
+    - "CoSe2 anode activation energy"
+    - "NiSe2 anode ion diffusion"
+    - "NiSe2 anode activation energy"
+    - "MoSe2 anode ion diffusion"
+    - "MoSe2 anode activation energy"
+    - "SnSe anode ion diffusion"
+    - "SnSe anode activation energy"
+    - "SnSe2 anode ion diffusion"
+    - "SnSe2 anode activation energy"
+    - "Sb2Se3 anode ion diffusion"
+    - "Sb2Se3 anode activation energy"
+    - "Bi2Se3 anode ion diffusion"
+    - "Bi2Se3 anode activation energy"
+    - "ZnSe anode ion diffusion"
+    - "ZnSe anode activation energy"
+    - "CuSe anode ion diffusion"
+    - "CuSe anode activation energy"
+    - "VSe2 anode ion diffusion"
+    - "VSe2 anode activation energy"
+    - "WSe2 anode ion diffusion"
+    - "WSe2 anode activation energy"
+    - "FeTe2 anode ion diffusion"
+    - "FeTe2 anode activation energy"
+    - "CoTe2 anode ion diffusion"
+    - "CoTe2 anode activation energy"
+    - "Bi2Te3 anode ion diffusion"
+    - "Bi2Te3 anode activation energy"
+    - "Sb2Te3 anode ion diffusion"
+    - "Sb2Te3 anode activation energy"
+    - "MoTe2 anode ion diffusion"
+    - "MoTe2 anode activation energy"
+    - "CoP anode ion diffusion"
+    - "CoP anode activation energy"
+    - "FeP anode ion diffusion"
+    - "FeP anode activation energy"
+    - "Ni2P anode ion diffusion"
+    - "Ni2P anode activation energy"
+    - "Cu3P anode ion diffusion"
+    - "Cu3P anode activation energy"
+    - "MoP anode ion diffusion"
+    - "MoP anode activation energy"
+    - "SnP anode ion diffusion"
+    - "SnP anode activation energy"
+    - "Sn4P3 anode ion diffusion"
+    - "Sn4P3 anode activation energy"
+    - "GeP5 anode ion diffusion"
+    - "GeP5 anode activation energy"
+    - "SiP2 anode ion diffusion"
+    - "SiP2 anode activation energy"
+    - "Fe2N anode ion diffusion"
+    - "Fe2N anode activation energy"
+    - "VN anode ion diffusion"
+    - "VN anode activation energy"
+    - "Mo2N anode ion diffusion"
+    - "Mo2N anode activation energy"
+    - "Fe3C anode ion diffusion"
+    - "Fe3C anode activation energy"
+    - "MgH2 anode ion diffusion"
+    - "MgH2 anode activation energy"
+    - "FeC2O4 anode ion diffusion"
+    - "FeC2O4 anode activation energy"
+    - "CoCO3 anode ion diffusion"
+    - "CoCO3 anode activation energy"
+    - "Co3V2O8 anode ion diffusion"
+    - "Co3V2O8 anode activation energy"
+    - "Fe2(MoO4)3 anode ion diffusion"
+    - "Fe2(MoO4)3 anode activation energy"
+    - "BiOCl anode ion diffusion"
+    - "BiOCl anode activation energy"
+    - "CuCo2S4 anode ion diffusion"
+    - "CuCo2S4 anode activation energy"
+    - "NiCo2S4 anode ion diffusion"
+    - "NiCo2S4 anode activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "high-entropy sulfide anode sodium diffusion"
+    - "(MgCoNiCuZn)O high-entropy anode lithium"
+    - "spinel high-entropy oxide anode lithium"
+    - "conversion anode heterostructure ion diffusion barrier"
+    - "conversion anode built-in electric field sodium diffusion"
+    - "conversion anode sulfur selenium vacancy diffusion"
+    - "conversion anode carbon composite kinetics"
+    - "conversion anode GITT sodium diffusion coefficient"
+    - "conversion anode potassium diffusion coefficient"
+    - "conversion anode pseudocapacitance kinetics"
+    - "conversion anode first principles lithium migration"
+    - "metal sulfide anode migration barrier sodium"
+    - "metal selenide anode potassium migration barrier"
+    - "metal phosphide anode lithium diffusion"
+    - "metal nitride anode lithium diffusion"
+    - "metal hydride anode solid-state lithium"
+    - "metal-organic framework derived anode lithium diffusion"
+    - "expanded interlayer MoS2 sodium diffusion"
+    - "1T phase MoS2 lithium migration barrier"
+    - "conversion anode low temperature sodium"
+    - "conversion anode voltage hysteresis kinetics"
+    - "conversion anode solid-state battery sulfide"
+    - "bimetallic sulfide anode sodium diffusion"
+    - "conversion alloying anode sodium diffusion"
+    - "single-atom doped anode ion diffusion barrier"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"conversion anode\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"conversion anode\""
+    - "\"activation energy\" \"metal oxide anode\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"metal oxide anode\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_anode_conversion.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "conversion anode"
+    - "conversion-type anode"
+    - "conversion reaction anode"
+    - "transition metal oxide anode"
+    - "metal oxide anode"
+    - "metal sulfide anode"
+    - "metal selenide anode"
+    - "metal phosphide anode"
+    - "iron oxide anode"
+    - "cobalt oxide anode"
+    - "manganese oxide anode"
+    - "tin oxide anode"
+    - "molybdenum disulfide anode"
+    - "high-entropy oxide anode"
+    - "Fe2O3 anode"
+    - "Fe3O4 anode"
+    - "Co3O4 anode"
+    - "SnO2 anode"
+    - "MoS2 anode"
+    - "SnS2 anode"
+    - "Sb2S3 anode"
+    - "MoSe2 anode"
+    - "Sn4P3"
+    - "heterostructure anode"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "reversible capacity"
+    - "capacity retention"
+    - "Coulombic efficiency"
+    - "rate performance"
+    - "voltage"
+
+  # Remove papers of other fields. "cathode" is not excluded: an anode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "hydrogen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_anode_conversion
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity, efficiency and voltage
+  # go to properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Coulombic_Efficiency, Voltage, Rate_Capability]
+  require_material: true
+  # Values of materials that are no anode (solid electrolytes, interphase salts, molecules) are flagged, and the
+  # ranking leaves them out. Alloys, carbons, titanates and conversion oxides are anodes here.
+  domain: anode

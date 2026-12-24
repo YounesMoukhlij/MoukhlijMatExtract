@@ -8,7 +8,7 @@ papers, fetch the ones you can legally read, and extract from them with the pipe
 
 | | |
 |---|---|
-| **Input** | the job file `configs/sse.yaml` (what to search for) and the web |
+| **Input** | the job file `configs/electrolyte/sse.yaml` (what to search for) and the web |
 | **Output** | the PDFs in `WebScraping/papers/`, and the database `WebScraping/web_output/` — the same files as [LocalExtraction's](../../LocalExtraction/README.md#output) |
 | **Read by** | [SelectingTopMaterial](../../SelectingTopMaterial/README.md) and [Crystal and Structure Classification](../../Classification/README.md) |
 
@@ -48,7 +48,7 @@ table), and `python -m WebScraping --stage fetch` goes on from there.
 
 | Option | What it does |
 |---|---|
-| `--job FILE` | The job file: what to search for, which papers to keep, what to extract (default: `configs/sse.yaml`) |
+| `--job FILE` | The job file: what to search for, which papers to keep, what to extract (default: `configs/electrolyte/sse.yaml`) |
 | `--output DIR`, `-o` | Where the database goes (default: the job's own — `WebScraping/web_output` for the PDF folder `WebScraping/papers`, `WebScraping/web_output_NAME` for `WebScraping/papers_NAME`) |
 | `--stage discover\|fetch\|extract` | The first stage to run (default: `discover`, i.e. all of them) |
 | `--limit N` | Fetch at most N papers in this run |
@@ -142,8 +142,9 @@ extraction.
 
 - **1 · Fetch DOIs** (or `mme-dois`) asks every search source of the job (`search.sources`: OpenAlex,
   Crossref, Semantic Scholar, arXiv, Europe PMC, OSTI.GOV, HAL, CiNii Research, …; one whose key is not set is
-  left out, with a line saying so) the keywords — the sources of a keyword at the same time; a source that
-  refuses sits out ten minutes and the watcher asks it again — then more keywords made of the topic and
+  left out, with a line saying so) the keywords — the sources of a keyword at the same time; a source
+  slower than the others catches up on its own while the search goes on, and one that refuses sits out ten
+  minutes, the watcher asking again what it refused — then more keywords made of the topic and
   property words, and saves only the DOIs, in
   `search.doi_list` (`WebScraping/Fetch_DOIs/dois.csv`) — a wide net (tens of thousands of DOIs, many
   off topic). The window shows how many are saved, and when they were fetched.
@@ -192,7 +193,7 @@ asked again, to find the papers published since (`--refresh`: now).
    expected to be had: `open`, through a publisher's API (`elsevier`, `wiley`), or `closed` — no
    open copy is known to the search. A closed paper is not proposed, unless the job sets
    `screen.propose_closed`: then the fetch stage asks the repositories for the authors' manuscript.
-3. **Review** — only when the job sets `review: true` (`configs/sse.yaml` does not:
+3. **Review** — only when the job sets `review: true` (`configs/electrolyte/sse.yaml` does not:
    the proposals are approved and fetched straight away). Set `decision` to `yes` or `no` (empty =
    still waiting) and save. The file may be saved by Excel with `;` between columns or in
    Windows-1252: both are read.
@@ -238,7 +239,7 @@ asked again, to find the papers published since (`--refresh`: now).
 
 ## The job file
 
-`configs/sse.yaml` is a ready-made example for solid-state electrolytes. The job files are in
+`configs/electrolyte/sse.yaml` is a ready-made example for solid-state electrolytes. The job files are in
 `~/MoukhlijMatExtract/configs/` (`resources/configs/` in the source code). Every key is optional
 except `search`; a key the loader does not know is an error (a misspelled `min_score` would
 otherwise quietly keep its default).

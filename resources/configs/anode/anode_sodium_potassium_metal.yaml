@@ -1,0 +1,276 @@
+# Sodium and potassium metal anodes
+#
+# Sodium and potassium metal, their alloys (Na-K), anode-free sodium cells, and their interphases.
+#
+# Structure: body-centred cubic, Im-3m.
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). anode.yaml searches
+# all anode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/anode/anode_sodium_potassium_metal.yaml          # extracts into WebScraping/web_output_anode_sodium_potassium_metal
+#   mme-rank --domain anode --source WebScraping/web_output_anode_sodium_potassium_metal --kind arrhenius
+
+name: anode_sodium_potassium_metal
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "sodium self-diffusion activation energy"
+    - "sodium vacancy diffusion sodium metal"
+    - "sodium metal NASICON interface resistance"
+    - "sodium metal beta-alumina interface resistance"
+    - "sodium metal void formation solid electrolyte"
+    - "sodium metal creep activation energy"
+    - "anode-free sodium battery sodium deposition"
+    - "NaF sodium diffusion barrier SEI"
+    - "sodium SEI ionic conductivity activation energy"
+    - "NaK liquid alloy anode"
+    - "sodium nucleation overpotential current collector"
+    - "sodium halide interphase sodium diffusion barrier"
+    - "potassium self-diffusion"
+    - "potassium dendrite surface diffusion barrier"
+    - "KF potassium diffusion SEI"
+    - "sodium alloy interlayer sodium diffusion"
+
+    # sodium metal anode: transport and kinetics
+    - "sodium metal anode self-diffusion activation energy"
+    - "sodium metal anode surface diffusion barrier"
+    - "sodium metal anode adatom diffusion first principles"
+    - "sodium metal anode interphase ion transport"
+    - "sodium metal anode artificial interphase ionic conductivity"
+    - "sodium metal anode charge transfer activation energy"
+    - "sodium metal anode desolvation activation energy"
+    - "sodium metal anode electrochemical impedance temperature dependence"
+    - "sodium metal anode exchange current density"
+    - "sodium metal anode dendrite growth ion diffusion"
+    - "sodium metal anode molecular dynamics ion diffusion"
+    - "sodium metal anode solid electrolyte interface resistance"
+
+    # potassium metal anode: transport and kinetics
+    - "potassium metal anode self-diffusion activation energy"
+    - "potassium metal anode surface diffusion barrier"
+    - "potassium metal anode adatom diffusion first principles"
+    - "potassium metal anode interphase ion transport"
+    - "potassium metal anode artificial interphase ionic conductivity"
+    - "potassium metal anode charge transfer activation energy"
+    - "potassium metal anode desolvation activation energy"
+    - "potassium metal anode electrochemical impedance temperature dependence"
+    - "potassium metal anode exchange current density"
+    - "potassium metal anode dendrite growth ion diffusion"
+    - "potassium metal anode molecular dynamics ion diffusion"
+    - "potassium metal anode solid electrolyte interface resistance"
+
+    # More compositions, each with its transport
+    - "Na metal bcc ion diffusion"
+    - "Na metal bcc activation energy"
+    - "K metal bcc ion diffusion"
+    - "K metal bcc activation energy"
+    - "NaF interphase ion diffusion"
+    - "NaF interphase activation energy"
+    - "Na2O interphase ion diffusion"
+    - "Na2O interphase activation energy"
+    - "Na2CO3 interphase ion diffusion"
+    - "Na2CO3 interphase activation energy"
+    - "Na3N interphase ion diffusion"
+    - "Na3N interphase activation energy"
+    - "Na2S interphase ion diffusion"
+    - "Na2S interphase activation energy"
+    - "Na3P interphase ion diffusion"
+    - "Na3P interphase activation energy"
+    - "NaCl interphase ion diffusion"
+    - "NaCl interphase activation energy"
+    - "NaBr interphase ion diffusion"
+    - "NaBr interphase activation energy"
+    - "NaI interphase ion diffusion"
+    - "NaI interphase activation energy"
+    - "NaH interphase ion diffusion"
+    - "NaH interphase activation energy"
+    - "NaOH interphase ion diffusion"
+    - "NaOH interphase activation energy"
+    - "Na3PO4 interphase ion diffusion"
+    - "Na3PO4 interphase activation energy"
+    - "Na2Se interphase ion diffusion"
+    - "Na2Se interphase activation energy"
+    - "KF interphase ion diffusion"
+    - "KF interphase activation energy"
+    - "K2O interphase ion diffusion"
+    - "K2O interphase activation energy"
+    - "K2CO3 interphase ion diffusion"
+    - "K2CO3 interphase activation energy"
+    - "K2S interphase ion diffusion"
+    - "K2S interphase activation energy"
+    - "KBr interphase ion diffusion"
+    - "KBr interphase activation energy"
+    - "Na-K alloy ion diffusion"
+    - "Na-K alloy activation energy"
+    - "Na-Sn alloy ion diffusion"
+    - "Na-Sn alloy activation energy"
+    - "Na15Sn4 ion diffusion"
+    - "Na15Sn4 activation energy"
+    - "Na-In alloy ion diffusion"
+    - "Na-In alloy activation energy"
+    - "Na-Bi alloy ion diffusion"
+    - "Na-Bi alloy activation energy"
+    - "Na3Bi ion diffusion"
+    - "Na3Bi activation energy"
+    - "Na-Sb alloy ion diffusion"
+    - "Na-Sb alloy activation energy"
+    - "Na3Sb ion diffusion"
+    - "Na3Sb activation energy"
+    - "Na-Hg alloy ion diffusion"
+    - "Na-Hg alloy activation energy"
+    - "Na-Zn alloy ion diffusion"
+    - "Na-Zn alloy activation energy"
+    - "K-Bi alloy ion diffusion"
+    - "K-Bi alloy activation energy"
+    - "K-Sn alloy ion diffusion"
+    - "K-Sn alloy activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "sodium metal self-diffusion coefficient"
+    - "sodium metal vacancy migration barrier"
+    - "sodium metal adatom surface diffusion barrier"
+    - "sodium metal grain boundary diffusion"
+    - "sodium metal creep solid electrolyte interface"
+    - "sodium metal machine learning potential"
+    - "sodium metal SEI sodium diffusion"
+    - "sodium metal SEI ionic conductivity activation energy"
+    - "sodium metal SEI component migration barrier"
+    - "sodium metal artificial interphase sodium transport"
+    - "sodium metal desolvation activation energy"
+    - "sodium metal ether electrolyte interphase kinetics"
+    - "sodium metal exchange current density"
+    - "sodium metal nucleation overpotential"
+    - "sodium metal sulfide electrolyte interphase"
+    - "sodium metal halide electrolyte interphase"
+    - "sodium metal borohydride closo-borate interface"
+    - "sodium metal polymer electrolyte interphase"
+    - "anode-free sodium battery kinetics"
+    - "sodium metal dendrite critical current density"
+    - "sodium metal host sodiophilic diffusion barrier"
+    - "sodium metal low temperature interphase"
+    - "sodium metal void formation stripping pressure"
+    - "potassium metal self-diffusion"
+    - "potassium metal SEI potassium transport"
+    - "potassium metal surface diffusion barrier"
+    - "potassium metal artificial interphase"
+    - "potassium metal dendrite interphase kinetics"
+    - "potassium metal host potassiophilic"
+    - "liquid sodium-potassium alloy anode solid electrolyte"
+    - "sodium metal cryo-EM SEI"
+    - "alkali metal anode interphase transport comparison"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"sodium metal anode\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"sodium metal anode\""
+    - "\"activation energy\" \"potassium metal anode\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"potassium metal anode\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_anode_sodium_potassium_metal.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "sodium metal"
+    - "Na metal"
+    - "metallic sodium"
+    - "sodium anode"
+    - "Na anode"
+    - "sodium metal battery"
+    - "sodium electrode"
+    - "sodium dendrite"
+    - "Na dendrite"
+    - "sodium deposition"
+    - "sodium plating"
+    - "sodium self-diffusion"
+    - "anode-free sodium"
+    - "potassium metal"
+    - "K metal"
+    - "potassium metal battery"
+    - "potassium anode"
+    - "potassium dendrite"
+    - "sodium-potassium alloy"
+    - "Na-K alloy"
+    - "NaK alloy"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "reversible capacity"
+    - "capacity retention"
+    - "Coulombic efficiency"
+    - "rate performance"
+    - "voltage"
+
+  # Remove papers of other fields. "cathode" is not excluded: an anode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "hydrogen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_anode_sodium_potassium_metal
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity, efficiency and voltage
+  # go to properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Coulombic_Efficiency, Voltage, Rate_Capability]
+  require_material: true
+  # Values of materials that are no anode (solid electrolytes, interphase salts, molecules) are flagged, and the
+  # ranking leaves them out. Alloys, carbons, titanates and conversion oxides are anodes here.
+  domain: anode

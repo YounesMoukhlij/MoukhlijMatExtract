@@ -1,5 +1,5 @@
 # WebScraping/averageScrap/gui/job_dialog.py
-"""The settings of the web search (the job file, configs/sse.yaml) as a form.
+"""The settings of the web search (the job file, configs/electrolyte/sse.yaml) as a form.
 
 Only what a person may change is offered, each within its bounds (job.LIMITS):
   - the searches, the years, the sources, how many results each source gives;
@@ -66,7 +66,7 @@ def _tell_saved(path: str) -> None:
 
 
 def shipped_job() -> Tuple[Job, Dict[str, List[str]], Dict[str, List[str]]]:
-    """The settings MoukhlijMatExtract comes with (configs/sse.yaml), with their comments."""
+    """The settings MoukhlijMatExtract comes with (configs/electrolyte/sse.yaml), with their comments."""
     from mme_home import CONFIGS, folder
     from ..about import SHIPPED_JOB
     real = folder(CONFIGS) / SHIPPED_JOB
@@ -77,7 +77,7 @@ def shipped_job() -> Tuple[Job, Dict[str, List[str]], Dict[str, List[str]]]:
 @once("job-settings", "The search settings")
 def open_job_settings(parent: tk.Misc, path: Optional[str] = None,
                       on_saved: Optional[Callable[[str], None]] = None) -> Optional["JobDialog"]:
-    """The form for a job file (default: configs/sse.yaml, made from the shipped one if missing).
+    """The form for a job file (default: configs/electrolyte/sse.yaml, made from the shipped one if missing).
     A file that cannot be read is offered to be started over from the default settings."""
     from ..about import DEFAULT_JOB, ensure_default_job
     from ..job import load_env

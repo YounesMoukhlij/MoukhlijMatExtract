@@ -1,0 +1,258 @@
+# Lithium metal anodes and their interphases
+#
+# Lithium metal, anode-free cells, lithium self- and surface diffusion, and the solid electrolyte interphase (LiF, Li2CO3, Li2O).
+#
+# Structure: body-centred cubic, Im-3m.
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). anode.yaml searches
+# all anode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/anode/anode_lithium_metal.yaml          # extracts into WebScraping/web_output_anode_lithium_metal
+#   mme-rank --domain anode --source WebScraping/web_output_anode_lithium_metal --kind arrhenius
+
+name: anode_lithium_metal
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "lithium self-diffusion coefficient"
+    - "lithium vacancy diffusion lithium metal"
+    - "lithium adatom diffusion Li(001) Li(110)"
+    - "lithium metal creep activation energy"
+    - "lithium metal void formation solid electrolyte"
+    - "lithium metal garnet interface resistance"
+    - "lithium metal sulfide electrolyte interphase growth"
+    - "anode-free lithium battery lithium deposition kinetics"
+    - "SEI lithium ion conductivity activation energy"
+    - "LiF lithium diffusion barrier SEI"
+    - "Li2CO3 lithium diffusion barrier SEI"
+    - "Li2O lithium diffusion SEI"
+    - "Li3N interphase lithium metal ionic conductivity"
+    - "LiF Li2CO3 grain boundary lithium diffusion"
+    - "lithium alloy interlayer lithium diffusion"
+    - "lithium nucleation overpotential current collector"
+    - "lithium stripping activation energy"
+
+    # lithium metal anode: transport and kinetics
+    - "lithium metal anode self-diffusion activation energy"
+    - "lithium metal anode surface diffusion barrier"
+    - "lithium metal anode adatom diffusion first principles"
+    - "lithium metal anode interphase lithium ion transport"
+    - "lithium metal anode artificial interphase ionic conductivity"
+    - "lithium metal anode charge transfer activation energy"
+    - "lithium metal anode desolvation activation energy"
+    - "lithium metal anode electrochemical impedance temperature dependence"
+    - "lithium metal anode exchange current density"
+    - "lithium metal anode dendrite growth lithium diffusion"
+    - "lithium metal anode molecular dynamics lithium diffusion"
+    - "lithium metal anode solid electrolyte interface resistance"
+
+    # lithium metal: transport and kinetics
+    - "lithium metal self-diffusion activation energy"
+    - "lithium metal surface diffusion barrier"
+    - "lithium metal adatom diffusion first principles"
+    - "lithium metal interphase lithium ion transport"
+    - "lithium metal artificial interphase ionic conductivity"
+    - "lithium metal charge transfer activation energy"
+    - "lithium metal desolvation activation energy"
+    - "lithium metal electrochemical impedance temperature dependence"
+    - "lithium metal exchange current density"
+    - "lithium metal dendrite growth lithium diffusion"
+    - "lithium metal molecular dynamics lithium diffusion"
+    - "lithium metal solid electrolyte interface resistance"
+
+    # More compositions, each with its transport
+    - "Li metal bcc lithium diffusion"
+    - "Li metal bcc activation energy"
+    - "Li2O interphase lithium diffusion"
+    - "Li2O interphase activation energy"
+    - "LiF interphase lithium diffusion"
+    - "LiF interphase activation energy"
+    - "Li2CO3 interphase lithium diffusion"
+    - "Li2CO3 interphase activation energy"
+    - "Li3N interphase lithium diffusion"
+    - "Li3N interphase activation energy"
+    - "Li2S interphase lithium diffusion"
+    - "Li2S interphase activation energy"
+    - "LiOH interphase lithium diffusion"
+    - "LiOH interphase activation energy"
+    - "Li3P interphase lithium diffusion"
+    - "Li3P interphase activation energy"
+    - "LiCl interphase lithium diffusion"
+    - "LiCl interphase activation energy"
+    - "LiBr interphase lithium diffusion"
+    - "LiBr interphase activation energy"
+    - "LiI interphase lithium diffusion"
+    - "LiI interphase activation energy"
+    - "LiH interphase lithium diffusion"
+    - "LiH interphase activation energy"
+    - "Li2Se interphase lithium diffusion"
+    - "Li2Se interphase activation energy"
+    - "Li3PO4 interphase lithium diffusion"
+    - "Li3PO4 interphase activation energy"
+    - "lithium ethylene dicarbonate lithium diffusion"
+    - "lithium ethylene dicarbonate activation energy"
+    - "LiNO3 additive SEI lithium diffusion"
+    - "LiNO3 additive SEI activation energy"
+    - "Li-Mg alloy lithium diffusion"
+    - "Li-Mg alloy activation energy"
+    - "Li-Al alloy lithium diffusion"
+    - "Li-Al alloy activation energy"
+    - "Li-Zn alloy lithium diffusion"
+    - "Li-Zn alloy activation energy"
+    - "Li-Ag alloy lithium diffusion"
+    - "Li-Ag alloy activation energy"
+    - "Li-In alloy lithium diffusion"
+    - "Li-In alloy activation energy"
+    - "LiF/Li2O interface lithium diffusion"
+    - "LiF/Li2O interface activation energy"
+    - "LiF/Li2CO3 interface lithium diffusion"
+    - "LiF/Li2CO3 interface activation energy"
+    - "LiF/Li3N lithium diffusion"
+    - "LiF/Li3N activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "lithium metal self-diffusion coefficient"
+    - "lithium metal vacancy migration barrier"
+    - "lithium metal adatom surface diffusion barrier"
+    - "lithium metal grain boundary diffusion"
+    - "lithium metal machine learning potential diffusion"
+    - "lithium metal NMR self-diffusion"
+    - "lithium metal SEI ionic conductivity"
+    - "lithium metal SEI lithium diffusion activation energy"
+    - "lithium metal SEI grain boundary lithium transport"
+    - "SEI component lithium migration barrier"
+    - "SEI lithium knock-off mechanism"
+    - "artificial SEI lithium ion conductivity"
+    - "lithium metal charge transfer kinetics exchange current density"
+    - "lithium metal plating nucleation overpotential"
+    - "lithium metal stripping void solid electrolyte"
+    - "lithium metal pressure solid electrolyte interface diffusion"
+    - "lithium metal garnet interface wetting interlayer"
+    - "lithium metal sulfide electrolyte interphase lithium transport"
+    - "lithium metal halide electrolyte interphase"
+    - "lithium metal polymer electrolyte interphase transport"
+    - "anode-free lithium battery interlayer lithium diffusion"
+    - "anode-free solid-state battery silver carbon"
+    - "lithium dendrite growth lithium diffusion"
+    - "lithium host 3D current collector diffusion barrier"
+    - "lithiophilic coating lithium diffusion barrier"
+    - "lithium metal localized high concentration electrolyte SEI impedance"
+    - "lithium metal low temperature interphase kinetics"
+    - "lithium metal cryo-EM SEI transport"
+    - "lithium metal reactive molecular dynamics SEI"
+    - "lithium metal fluorinated interphase diffusion"
+    - "lithium metal high-entropy electrolyte interphase kinetics"
+    - "lithium metal corrosion calendar ageing SEI growth diffusion"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"lithium metal anode\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"lithium metal anode\""
+    - "\"activation energy\" \"solid electrolyte interphase\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"solid electrolyte interphase\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_anode_lithium_metal.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "lithium metal"
+    - "Li metal"
+    - "metallic lithium"
+    - "lithium metal anode"
+    - "Li metal anode"
+    - "lithium anode"
+    - "Li anode"
+    - "lithium electrode"
+    - "anode-free"
+    - "lithium self-diffusion"
+    - "lithium dendrite"
+    - "Li dendrite"
+    - "lithium deposition"
+    - "lithium plating"
+    - "lithium stripping"
+    - "solid electrolyte interphase"
+    - "artificial SEI"
+    - "lithium metal battery"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "reversible capacity"
+    - "capacity retention"
+    - "Coulombic efficiency"
+    - "rate performance"
+    - "voltage"
+
+  # Remove papers of other fields. "cathode" is not excluded: an anode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "hydrogen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_anode_lithium_metal
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity, efficiency and voltage
+  # go to properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Coulombic_Efficiency, Voltage, Rate_Capability]
+  require_material: true
+  # Values of materials that are no anode (solid electrolytes, interphase salts, molecules) are flagged, and the
+  # ranking leaves them out. Alloys, carbons, titanates and conversion oxides are anodes here.
+  domain: anode

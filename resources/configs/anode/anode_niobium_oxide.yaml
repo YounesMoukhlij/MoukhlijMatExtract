@@ -1,0 +1,366 @@
+# Niobium oxide and Wadsley-Roth anodes
+#
+# Nb2O5, TiNb2O7, Ti2Nb10O29, niobium tungsten oxides (Nb16W5O55, Nb18W16O93) and other fast-charging shear-structure oxides.
+#
+# Structure: Wadsley-Roth (crystallographic shear) and bronze structures.
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). anode.yaml searches
+# all anode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/anode/anode_niobium_oxide.yaml          # extracts into WebScraping/web_output_anode_niobium_oxide
+#   mme-rank --domain anode --source WebScraping/web_output_anode_niobium_oxide --kind arrhenius
+
+name: anode_niobium_oxide
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "T-Nb2O5 lithium migration barrier"
+    - "orthorhombic Nb2O5 lithium diffusion"
+    - "H-Nb2O5 lithium diffusion"
+    - "Ti2Nb10O29 lithium diffusion"
+    - "TiNb24O62 lithium diffusion"
+    - "Nb16W5O55 lithium diffusion"
+    - "Nb18W16O93 lithium diffusion"
+    - "Nb12WO33 lithium diffusion"
+    - "MoNb12O33 lithium diffusion"
+    - "PNb9O25 lithium diffusion"
+    - "crystallographic shear structure lithium diffusion"
+    - "niobium oxide intercalation pseudocapacitance lithium"
+    - "niobium oxide fast charging anode kinetics"
+    - "Nb2O5 sodium diffusion"
+
+    # Nb2O5 anode: transport and kinetics
+    - "Nb2O5 anode lithium diffusion coefficient"
+    - "Nb2O5 anode lithium diffusion activation energy"
+    - "Nb2O5 anode lithium migration barrier"
+    - "Nb2O5 anode GITT diffusion coefficient"
+    - "Nb2O5 anode electrochemical impedance activation energy"
+    - "Nb2O5 anode electronic conductivity"
+    - "Nb2O5 anode ionic conductivity"
+    - "Nb2O5 anode rate capability diffusion kinetics"
+    - "Nb2O5 anode first principles lithium migration"
+    - "Nb2O5 anode molecular dynamics lithium diffusion"
+    - "Nb2O5 anode NMR lithium dynamics"
+    - "Nb2O5 anode doping lithium diffusion"
+
+    # TiNb2O7: transport and kinetics
+    - "TiNb2O7 lithium diffusion coefficient"
+    - "TiNb2O7 lithium diffusion activation energy"
+    - "TiNb2O7 lithium migration barrier"
+    - "TiNb2O7 GITT diffusion coefficient"
+    - "TiNb2O7 electrochemical impedance activation energy"
+    - "TiNb2O7 electronic conductivity"
+    - "TiNb2O7 ionic conductivity"
+    - "TiNb2O7 rate capability diffusion kinetics"
+    - "TiNb2O7 first principles lithium migration"
+    - "TiNb2O7 molecular dynamics lithium diffusion"
+    - "TiNb2O7 NMR lithium dynamics"
+    - "TiNb2O7 doping lithium diffusion"
+
+    # Wadsley-Roth anode: transport and kinetics
+    - "Wadsley-Roth anode lithium diffusion coefficient"
+    - "Wadsley-Roth anode lithium diffusion activation energy"
+    - "Wadsley-Roth anode lithium migration barrier"
+    - "Wadsley-Roth anode GITT diffusion coefficient"
+    - "Wadsley-Roth anode electrochemical impedance activation energy"
+    - "Wadsley-Roth anode electronic conductivity"
+    - "Wadsley-Roth anode ionic conductivity"
+    - "Wadsley-Roth anode rate capability diffusion kinetics"
+    - "Wadsley-Roth anode first principles lithium migration"
+    - "Wadsley-Roth anode molecular dynamics lithium diffusion"
+    - "Wadsley-Roth anode NMR lithium dynamics"
+    - "Wadsley-Roth anode doping lithium diffusion"
+
+    # niobium tungsten oxide: transport and kinetics
+    - "niobium tungsten oxide lithium diffusion coefficient"
+    - "niobium tungsten oxide lithium diffusion activation energy"
+    - "niobium tungsten oxide lithium migration barrier"
+    - "niobium tungsten oxide GITT diffusion coefficient"
+    - "niobium tungsten oxide electrochemical impedance activation energy"
+    - "niobium tungsten oxide electronic conductivity"
+    - "niobium tungsten oxide ionic conductivity"
+    - "niobium tungsten oxide rate capability diffusion kinetics"
+    - "niobium tungsten oxide first principles lithium migration"
+    - "niobium tungsten oxide molecular dynamics lithium diffusion"
+    - "niobium tungsten oxide NMR lithium dynamics"
+    - "niobium tungsten oxide doping lithium diffusion"
+
+    # More compositions, each with its transport
+    - "Nb2O5 lithium diffusion"
+    - "Nb2O5 activation energy"
+    - "T-Nb2O5 lithium diffusion"
+    - "T-Nb2O5 activation energy"
+    - "TT-Nb2O5 lithium diffusion"
+    - "TT-Nb2O5 activation energy"
+    - "H-Nb2O5 activation energy"
+    - "B-Nb2O5 lithium diffusion"
+    - "B-Nb2O5 activation energy"
+    - "M-Nb2O5 lithium diffusion"
+    - "M-Nb2O5 activation energy"
+    - "R-Nb2O5 lithium diffusion"
+    - "R-Nb2O5 activation energy"
+    - "amorphous Nb2O5 lithium diffusion"
+    - "amorphous Nb2O5 activation energy"
+    - "TiNb2O7 lithium diffusion"
+    - "TiNb2O7 activation energy"
+    - "Ti2Nb10O29 activation energy"
+    - "TiNb6O17 lithium diffusion"
+    - "TiNb6O17 activation energy"
+    - "TiNb24O62 activation energy"
+    - "Nb12O29 lithium diffusion"
+    - "Nb12O29 activation energy"
+    - "Nb16W5O55 activation energy"
+    - "Nb18W16O93 activation energy"
+    - "Nb14W3O44 lithium diffusion"
+    - "Nb14W3O44 activation energy"
+    - "Nb18W8O69 lithium diffusion"
+    - "Nb18W8O69 activation energy"
+    - "Nb12WO33 activation energy"
+    - "Nb4W7O31 lithium diffusion"
+    - "Nb4W7O31 activation energy"
+    - "MoNb12O33 activation energy"
+    - "PNb9O25 activation energy"
+    - "VNb9O25 lithium diffusion"
+    - "VNb9O25 activation energy"
+    - "WNb12O33 lithium diffusion"
+    - "WNb12O33 activation energy"
+    - "W3Nb14O44 lithium diffusion"
+    - "W3Nb14O44 activation energy"
+    - "W5Nb16O55 lithium diffusion"
+    - "W5Nb16O55 activation energy"
+    - "AlNb11O29 lithium diffusion"
+    - "AlNb11O29 activation energy"
+    - "GaNb11O29 lithium diffusion"
+    - "GaNb11O29 activation energy"
+    - "FeNb11O29 lithium diffusion"
+    - "FeNb11O29 activation energy"
+    - "CrNb11O29 lithium diffusion"
+    - "CrNb11O29 activation energy"
+    - "Al0.5Nb24.5O62 lithium diffusion"
+    - "Al0.5Nb24.5O62 activation energy"
+    - "GeNb18O47 lithium diffusion"
+    - "GeNb18O47 activation energy"
+    - "ZrNb14O37 lithium diffusion"
+    - "ZrNb14O37 activation energy"
+    - "HfNb24O62 lithium diffusion"
+    - "HfNb24O62 activation energy"
+    - "Zn2Nb34O87 lithium diffusion"
+    - "Zn2Nb34O87 activation energy"
+    - "Cu2Nb34O87 lithium diffusion"
+    - "Cu2Nb34O87 activation energy"
+    - "Mg2Nb34O87 lithium diffusion"
+    - "Mg2Nb34O87 activation energy"
+    - "Ni2Nb34O87 lithium diffusion"
+    - "Ni2Nb34O87 activation energy"
+    - "CuNb2O6 lithium diffusion"
+    - "CuNb2O6 activation energy"
+    - "NiNb2O6 lithium diffusion"
+    - "NiNb2O6 activation energy"
+    - "CoNb2O6 lithium diffusion"
+    - "CoNb2O6 activation energy"
+    - "ZnNb2O6 lithium diffusion"
+    - "ZnNb2O6 activation energy"
+    - "CeNb3O9 lithium diffusion"
+    - "CeNb3O9 activation energy"
+    - "LiNbO3 anode lithium diffusion"
+    - "LiNbO3 anode activation energy"
+    - "LiNb3O8 lithium diffusion"
+    - "LiNb3O8 activation energy"
+    - "KNb3O8 lithium diffusion"
+    - "KNb3O8 activation energy"
+    - "K2Nb8O21 lithium diffusion"
+    - "K2Nb8O21 activation energy"
+    - "NaNbO3 anode lithium diffusion"
+    - "NaNbO3 anode activation energy"
+    - "AgNb13O33 lithium diffusion"
+    - "AgNb13O33 activation energy"
+    - "NbO2 anode lithium diffusion"
+    - "NbO2 anode activation energy"
+    - "Li3VO4 lithium diffusion"
+    - "Li3VO4 activation energy"
+    - "LiVO2 lithium diffusion"
+    - "LiVO2 activation energy"
+    - "Li3V2O5 lithium diffusion"
+    - "Li3V2O5 activation energy"
+    - "WO3 anode lithium diffusion"
+    - "WO3 anode activation energy"
+    - "MoO2 anode lithium diffusion"
+    - "MoO2 anode activation energy"
+    - "MoO3 anode lithium diffusion"
+    - "MoO3 anode activation energy"
+    - "ReO3 lithium lithium diffusion"
+    - "ReO3 lithium activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "Wadsley-Roth shear phase lithium diffusion"
+    - "Wadsley-Roth niobate lithium migration barrier"
+    - "Wadsley-Roth block size lithium diffusion"
+    - "crystallographic shear structure lithium NMR"
+    - "tungsten bronze niobium oxide lithium diffusion"
+    - "niobium tungsten oxide lithium diffusion pulsed field gradient"
+    - "high-entropy niobium oxide anode"
+    - "niobium oxide anode doping lithium diffusion"
+    - "niobium oxide anode oxygen vacancy lithium diffusion"
+    - "niobium oxide anode electronic conductivity"
+    - "niobium oxide thin film vertical channel lithium"
+    - "niobium oxide sodium diffusion"
+    - "niobium oxide potassium magnesium insertion"
+    - "titanium niobium oxide GITT diffusion coefficient"
+    - "titanium niobium oxide single crystal lithium"
+    - "titanium niobium oxide carbon coating kinetics"
+    - "titanium niobium oxide solid-state battery"
+    - "niobate anode low temperature kinetics"
+    - "niobate anode fast charging lithium diffusion"
+    - "niobate anode molecular dynamics lithium"
+    - "lithium vanadate anode lithium diffusion"
+    - "disordered rocksalt anode Li3V2O5 lithium diffusion"
+    - "vanadium oxide anode lithium migration barrier"
+    - "tungsten oxide anode lithium diffusion"
+    - "molybdenum oxide anode lithium diffusion"
+    - "ReO3-type anode lithium diffusion"
+    - "pseudocapacitive intercalation niobium oxide"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"Nb2O5\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"Nb2O5\""
+    - "\"activation energy\" \"TiNb2O7\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"TiNb2O7\""
+    - "\"activation energy\" \"Wadsley-Roth\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"Wadsley-Roth\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_anode_niobium_oxide.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "Nb2O5"
+    - "T-Nb2O5"
+    - "H-Nb2O5"
+    - "TiNb2O7"
+    - "Ti2Nb10O29"
+    - "TiNb24O62"
+    - "Nb16W5O55"
+    - "Nb18W16O93"
+    - "Nb12WO33"
+    - "Nb14W3O44"
+    - "MoNb12O33"
+    - "PNb9O25"
+    - "Wadsley-Roth"
+    - "crystallographic shear"
+    - "shear structure"
+    - "niobium oxide"
+    - "niobium pentoxide"
+    - "niobium-based oxide"
+    - "titanium niobium oxide"
+    - "titanium niobate"
+    - "niobium tungsten oxide"
+    - "TiNb6O17"
+    - "Nb18W8O69"
+    - "Nb4W7O31"
+    - "VNb9O25"
+    - "WNb12O33"
+    - "W3Nb14O44"
+    - "W5Nb16O55"
+    - "AlNb11O29"
+    - "GaNb11O29"
+    - "FeNb11O29"
+    - "CrNb11O29"
+    - "Al0.5Nb24.5O62"
+    - "GeNb18O47"
+    - "ZrNb14O37"
+    - "HfNb24O62"
+    - "Zn2Nb34O87"
+    - "Cu2Nb34O87"
+    - "Mg2Nb34O87"
+    - "Ni2Nb34O87"
+    - "CeNb3O9"
+    - "LiNb3O8"
+    - "KNb3O8"
+    - "K2Nb8O21"
+    - "AgNb13O33"
+    - "Li3VO4"
+    - "LiVO2"
+    - "Li3V2O5"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "reversible capacity"
+    - "capacity retention"
+    - "Coulombic efficiency"
+    - "rate performance"
+    - "voltage"
+
+  # Remove papers of other fields. "cathode" is not excluded: an anode paper reports its full cell.
+  exclude_words:
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "hydrogen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_anode_niobium_oxide
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity, efficiency and voltage
+  # go to properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Coulombic_Efficiency, Voltage, Rate_Capability]
+  require_material: true
+  # Values of materials that are no anode (solid electrolytes, interphase salts, molecules) are flagged, and the
+  # ranking leaves them out. Alloys, carbons, titanates and conversion oxides are anodes here.
+  domain: anode

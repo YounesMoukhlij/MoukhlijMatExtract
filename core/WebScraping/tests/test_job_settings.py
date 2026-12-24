@@ -1,5 +1,5 @@
 # WebScraping/tests/test_job_settings.py
-"""The "Search settings…" form of the web search (configs/sse.yaml): it saves what a person may
+"""The "Search settings…" form of the web search (configs/electrolyte/sse.yaml): it saves what a person may
 change, within bounds, keeps the comments and the "# headings" of the file, never offers what is
 fixed (the folder of the PDFs), and can put back the shipped settings. Offline, in a folder made here."""
 
@@ -18,7 +18,7 @@ except ImportError:  # pragma: no cover
     tk = None
 
 SHIPPED = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "resources", "configs",
-                       "sse.yaml")
+                       "electrolyte", "sse.yaml")
 
 
 def comment_lines(text: str):
@@ -269,11 +269,11 @@ class DomainJobTests(unittest.TestCase):
     """Electrolytes, cathodes and anodes: one job file each, shipped with the package."""
 
     def test_each_shipped_job_names_its_domain_and_its_own_folders(self):
-        here = os.path.dirname(SHIPPED)
+        here = os.path.dirname(os.path.dirname(SHIPPED))
         seen = {}
         for name, domain in (("sse.yaml", "electrolyte"), ("cathode.yaml", "cathode"), ("anode.yaml", "anode")):
             with self.subTest(name=name):
-                job = load_job(os.path.join(here, name))
+                job = load_job(os.path.join(here, domain, name))
                 self.assertEqual(job.extract.domain, domain)
                 self.assertGreater(len(job.search.queries), 40)
                 seen[domain] = (job.fetch.folder, job.search.doi_list)
@@ -293,22 +293,25 @@ class DomainJobTests(unittest.TestCase):
         from WebScraping.averageScrap.about import ensure_default_job
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, True)
-        ensure_default_job(os.path.join(folder, "configs", "sse.yaml"))
-        from WebScraping.averageScrap.about import FAMILY_JOBS
-        self.assertEqual(sorted(os.listdir(os.path.join(folder, "configs"))),
-                         sorted(["anode.yaml", "cathode.yaml", "sse.yaml", *(f"{f}.yaml" for f in FAMILY_JOBS)]))
-        self.assertEqual(load_job(os.path.join(folder, "configs", "cathode.yaml")).extract.domain, "cathode")
+        ensure_default_job(os.path.join(folder, "configs", "electrolyte", "sse.yaml"))
+        from WebScraping.averageScrap.about import ANODE_JOBS, CATHODE_JOBS, FAMILY_JOBS
+        made = {domain: sorted(os.listdir(os.path.join(folder, "configs", domain)))
+                for domain in os.listdir(os.path.join(folder, "configs"))}
+        self.assertEqual(made, {"electrolyte": sorted(f"{name}.yaml" for name in ("sse", *FAMILY_JOBS)),
+                                "cathode": sorted(f"{name}.yaml" for name in ("cathode", *CATHODE_JOBS)),
+                                "anode": sorted(f"{name}.yaml" for name in ("anode", *ANODE_JOBS))})
+        self.assertEqual(load_job(os.path.join(folder, "configs", "cathode", "cathode.yaml")).extract.domain, "cathode")
 
     def test_a_shipped_job_named_before_it_exists_is_made_from_the_package(self):
-        """A fresh install: `mme-web run --job configs/halide.yaml` (or Fetch DOIs, or the window) finds the job the
+        """A fresh install: `mme-web run --job configs/electrolyte/halide.yaml` (or Fetch DOIs, or the window) finds the job the
         package ships, copied into configs/ with all the others; a job that is not shipped is not invented."""
         from WebScraping.averageScrap.about import starter_job
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, True)
-        path = os.path.join(folder, "configs", "halide.yaml")
+        path = os.path.join(folder, "configs", "electrolyte", "halide.yaml")
         self.assertEqual(starter_job(path), path)
         self.assertEqual(load_job(path).name, "halide")
-        self.assertTrue(os.path.exists(os.path.join(folder, "configs", "sse.yaml")))  # the others with it
+        self.assertTrue(os.path.exists(os.path.join(folder, "configs", "electrolyte", "sse.yaml")))  # the others with it
         from WebScraping.averageScrap import cli
         fresh = os.path.join(folder, "fresh")
         seen = []
@@ -321,8 +324,12 @@ class DomainJobTests(unittest.TestCase):
             elsewhere = tempfile.mkdtemp()
             self.addCleanup(shutil.rmtree, elsewhere, True)
             os.chdir(elsewhere)  # started from a folder with no configs/ of its own, as a fresh user is
-            cli.main(["run", "--job", os.path.join("configs", "lgps.yaml")])
-        self.assertEqual(seen, [(os.path.join("configs", "lgps.yaml"), os.path.join("WebScraping", "web_output_lgps"))])
+            cli.main(["run", "--job", os.path.join("configs", "electrolyte", "lgps.yaml")])
+        self.assertEqual(seen, [(os.path.join("configs", "electrolyte", "lgps.yaml"), os.path.join("WebScraping", "web_output_lgps"))])
+        # Named without its folder, as before the three folders: found in it.
+        self.assertEqual(starter_job(os.path.join(folder, "configs", "halide.yaml")), path)
+        self.assertEqual(starter_job(os.path.join(elsewhere, "halide.yaml")), os.path.join(elsewhere, "halide.yaml"))
+        self.assertEqual(os.listdir(elsewhere), [])  # not a configs/ folder: nothing made there
         mine = os.path.join(folder, "configs", "my_own.yaml")
         self.assertEqual(starter_job(mine), mine)
         self.assertFalse(os.path.exists(mine))
@@ -337,7 +344,7 @@ class DomainJobTests(unittest.TestCase):
         self.addCleanup(os.chdir, here)
         with mock.patch.object(about, "PROJECT_HOME", __import__("pathlib").Path(home)):
             hub.home_ready()
-        self.assertIn("garnet_nasicon.yaml", os.listdir(os.path.join(home, "configs")))
+        self.assertIn("garnet_nasicon.yaml", os.listdir(os.path.join(home, "configs", "electrolyte")))
 
     def test_each_family_of_electrolytes_has_its_own_job(self):
         """One job per family (garnet, NASICON, LISICON, …), each with its own DOI list, PDF folder and database, its
@@ -364,7 +371,7 @@ class DomainJobTests(unittest.TestCase):
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, True)
         path = os.path.join(folder, "cathode.yaml")
-        shutil.copyfile(os.path.join(os.path.dirname(SHIPPED), "cathode.yaml"), path)
+        shutil.copyfile(os.path.join(os.path.dirname(os.path.dirname(SHIPPED)), "cathode", "cathode.yaml"), path)
         headings, notes = read_comments(path)
         text = dump_job(load_job(path), headings, notes)
         with open(path, "w", encoding="utf-8") as f:

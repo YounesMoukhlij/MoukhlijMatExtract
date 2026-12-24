@@ -7,6 +7,8 @@ import io
 import csv
 import os
 import tempfile
+import threading
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -364,7 +366,6 @@ class ParallelSourceTests(unittest.TestCase):
         gd._STOP.clear()
 
     def test_the_sources_of_a_keyword_are_asked_at_the_same_time(self):
-        import threading
         both = threading.Barrier(2, timeout=5)  # asked one after the other, the first would wait in vain
 
         def stand_in(name):
@@ -401,6 +402,115 @@ class ParallelSourceTests(unittest.TestCase):
         self.assertEqual(asked, ["k1"])  # asked once, then left out while it rests
         self.assertEqual([keyword for _, _, keyword, _ in used["refused"]], ["k1", "k2", "k3"])  # all for the watcher
         self.assertIn("sitting out", out.getvalue())
+
+    def test_a_slow_source_does_not_hold_up_the_others_and_its_answers_are_all_added(self):
+        fast_done, order = threading.Event(), []
+
+        def fast(keyword, limit, years):
+            order.append(keyword)
+            if keyword == "k3":
+                fast_done.set()
+            return [paper(f"fast-{keyword}")]
+
+        def slow(keyword, limit, years):
+            self.assertTrue(fast_done.wait(10))  # its first answer comes only once the fast one had every keyword
+            return [paper(f"slow-{keyword}")]
+        rows, used, searched, out = {}, {}, {}, io.StringIO()
+        with redirect_stdout(out), mock.patch.object(gd, "PATIENCE", 0.05):
+            added = gd.collect(rows, ["k1", "k2", "k3"], [("Slow", slow), ("Fast", fast)], 100, None, used=used,
+                               searched=searched)
+        self.assertEqual((added, order), (6, ["k1", "k2", "k3"]))
+        self.assertEqual(len(searched), 6)  # each search remembered as done
+        self.assertEqual((used["base"], used["answered"]), (3, 6))
+        self.assertIn("Waiting for the slower sources", out.getvalue())
+        self.assertEqual(set(rows["10.1234/slow-k2"]["keywords"]), {"k2"})  # under its own keyword, however late
+
+    def test_a_late_answer_never_goes_over_the_count(self):
+        def slow(keyword, limit, years):
+            time.sleep(0.3)
+            return [paper(f"slow-{keyword}-{n}") for n in range(5)]
+        rows = {}
+        with redirect_stdout(io.StringIO()), mock.patch.object(gd, "PATIENCE", 0.05):
+            added = gd.collect(rows, ["k1", "k2"], [("Slow", slow), ("Fast", source({"k1": ["a"], "k2": []}))], 100, None,
+                               count=3)
+        self.assertEqual((added, len(rows)), (3, 3))
+
+    def test_the_extra_keywords_wait_for_the_slower_sources_when_a_count_is_asked(self):
+        def slow(keyword, limit, years):
+            time.sleep(0.3)
+            return [paper(f"slow-{keyword}-{n}") for n in range(5)]
+        used = {}
+        with redirect_stdout(io.StringIO()), mock.patch.object(gd, "PATIENCE", 0.05):
+            added = gd.collect({}, ["k1"], [("Slow", slow), ("Fast", source({"k1": [], "e1": []}))], 100, None, count=5,
+                               extra=["e1"], used=used)
+        self.assertEqual((added, used.get("extra", 0)), (5, 0))  # the slow source had enough: no extra keyword
+
+    def test_a_source_that_refused_goes_on_with_its_line_after_its_rest(self):
+        import requests
+        asked = []
+
+        def once_down(keyword, limit, years):
+            asked.append(keyword)
+            if len(asked) == 1:
+                raise requests.Timeout("read timed out")
+            return [paper(f"back-{keyword}")]
+
+        def other(keyword, limit, years):
+            time.sleep(0.15)
+            return []
+        used = {}
+        with redirect_stdout(io.StringIO()), mock.patch.object(gd, "REFUSED_REST", 0.2):
+            added = gd.collect({}, ["k1", "k2", "k3", "k4"], [("Down", once_down), ("Up", other)], 100, None, used=used)
+        self.assertEqual((asked, added), (["k1", "k2", "k3", "k4"], 3))
+        self.assertEqual([keyword for _, _, keyword, _ in used["refused"]], ["k1"])  # only the refused one is left
+
+    def test_a_source_that_keeps_refusing_is_left_to_the_watcher(self):
+        import requests
+        asked = []
+
+        def down(keyword, limit, years):
+            asked.append(keyword)
+            raise requests.Timeout("read timed out")
+        keywords, used = [f"k{n}" for n in range(6)], {}
+        with redirect_stdout(io.StringIO()), mock.patch.object(gd, "REFUSED_REST", 0):
+            gd.collect({}, keywords, [("Down", down)], 100, None, used=used)
+        self.assertEqual(asked, keywords[:gd.REFUSALS_IN_A_ROW])
+        self.assertEqual(sorted(k for _, _, k, _ in used["refused"]), keywords)
+        asked.clear()
+        with redirect_stdout(io.StringIO()), mock.patch.object(gd.runcontrol, "sleep"):
+            gd.recheck({}, used, {}, None)
+        self.assertEqual(len(asked), 4 * gd.REFUSALS_IN_A_ROW)  # a few a round, not its whole line each time
+        self.assertEqual(len(used["refused"]), 6)
+
+    def test_stop_in_the_window_ends_the_search_and_its_threads(self):
+        control, ended = gd.runcontrol.RunControl(), []
+
+        def endless(keyword, limit, years):
+            try:
+                gd.runcontrol.sleep(30)
+            finally:
+                ended.append(keyword)
+        began = time.monotonic()
+        with gd.runcontrol.bound(control), redirect_stdout(io.StringIO()):
+            threading.Timer(0.3, control.set).start()
+            with self.assertRaises(gd.runcontrol.StepStopped):
+                gd.collect({}, ["k1", "k2"], [("Endless", endless)], 100, None)
+        time.sleep(0.5)
+        self.assertLess(time.monotonic() - began, 10)
+        self.assertEqual(ended, ["k1"])
+
+    def test_the_threads_left_when_the_count_is_reached_end_without_stopping_the_step(self):
+        control, ended = gd.runcontrol.RunControl(), threading.Event()
+
+        def endless(keyword, limit, years):
+            try:
+                gd.runcontrol.sleep(30)
+            finally:
+                ended.set()
+        with gd.runcontrol.bound(control), redirect_stdout(io.StringIO()), mock.patch.object(gd, "PATIENCE", 0.05):
+            added = gd.collect({}, ["k1"], [("Endless", endless), ("Fast", source({"k1": ["a"]}))], 100, None, count=1)
+        self.assertTrue(ended.wait(5))
+        self.assertEqual((added, control.is_set()), (1, False))
 
 
 class RestTests(unittest.TestCase):

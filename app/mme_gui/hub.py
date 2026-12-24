@@ -324,8 +324,11 @@ def restore(root) -> bool:
         messagebox.showerror("MoukhlijMatExtract", f"The folder could not be made:\n{error}", parent=root)
         return False
     if not existed:
-        written = list((PROJECT_HOME / mme_home.CONFIGS).glob("*.yaml")) + list((PROJECT_HOME / mme_home.DOCS).glob("*.md"))
-    jobs = sorted(p.name for p in written if p.suffix == ".yaml")
+        written = [Path(p) for p in mme_home.job_files(PROJECT_HOME / mme_home.CONFIGS)] + list((PROJECT_HOME / mme_home.DOCS).glob("*.md"))
+    made = [p for p in written if p.suffix == ".yaml"]
+    # By folder: "  electrolyte/ — argyrodite.yaml, garnet.yaml, …"
+    jobs = "\n".join(f"  {name}/ — {', '.join(sorted(p.name for p in made if p.parent.name == name))}"
+                     for name in mme_home.JOB_FOLDERS if any(p.parent.name == name for p in made))
     documents = sorted(p.name for p in written if p.suffix == ".md")
     shown = _shown_home()
     if not existed:
@@ -333,11 +336,11 @@ def restore(root) -> bool:
                    "LocalExtraction/papers — put your own PDFs here\nLocalExtraction/local_output\n"
                    "WebScraping/papers, web_output\nSelectingTopMaterial/results\n"
                    "Classification\n"
-                   f"configs — the {len(jobs)} job files of the web search: {', '.join(jobs)}\n"
+                   f"configs — the {len(made)} job files of the web search:\n{jobs}\n"
                    f"docs — the {len(documents)} documents: {', '.join(documents)}")
     elif written:
         message = (f"Made again in {shown}:\n\n"
-                   + (f"configs/ — {len(jobs)} job file(s): {', '.join(jobs)}\n" if jobs else "")
+                   + (f"configs/ — {len(made)} job file(s):\n{jobs}\n" if made else "")
                    + (f"docs/ — {len(documents)} document(s): {', '.join(documents)}\n" if documents else "")
                    + "\nThe job files you edited were kept as they are.")
     else:

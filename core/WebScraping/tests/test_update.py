@@ -78,6 +78,9 @@ class UpdateTests(unittest.TestCase):
     def test_update_brings_up_to_date_every_job_run_before(self):
         write_job("garnet")
         write_job("halide")  # never run: left alone
+        os.makedirs(os.path.join("configs", "cathode"))  # a job file in one of the three folders is found too
+        os.replace(write_job("cathode_lco"), os.path.join("configs", "cathode", "cathode_lco.yaml"))
+        searched_on("cathode_lco", "2025-03-02")
         searched_on("garnet", "2025-03-02")
         runs = []
         with mock.patch.object(cli, "run_web", side_effect=lambda args: runs.append(
@@ -85,7 +88,9 @@ class UpdateTests(unittest.TestCase):
                 mock.patch.object(cli, "print_banner"), redirect_stdout(io.StringIO()) as out:
             self.assertEqual(cli.main(["update"]), 0)
         self.assertEqual(runs, [(os.path.join("configs", "garnet.yaml"),
-                                 os.path.join("WebScraping", "web_output_garnet"), True)])
+                                 os.path.join("WebScraping", "web_output_garnet"), True),
+                                (os.path.join("configs", "cathode", "cathode_lco.yaml"),
+                                 os.path.join("WebScraping", "web_output_cathode_lco"), True)])
         self.assertIn("halide: never run — left alone", out.getvalue())
 
 

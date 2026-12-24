@@ -132,8 +132,8 @@ help:
 	@echo "  make web-extract    only extract what is downloaded                              (STAGE=extract; REBUILD=1 ...)"
 	@echo "  make web-dois       the saved DOIs only: checked, then those on topic downloaded and extracted   (DOIS=<list.csv>)"
 	@echo "  make web-gui        the window                    JOB= OUTPUT= WORKERS= VERBOSE=1"
-	@echo "  make web-cathode    the whole run for cathodes: configs/cathode.yaml -> WebScraping/web_output_cathode (every web option)"
-	@echo "  make web-anode      the whole run for anodes:   configs/anode.yaml -> WebScraping/web_output_anode (every web option)"
+	@echo "  make web-cathode    the whole run for cathodes: configs/cathode/cathode.yaml -> WebScraping/web_output_cathode (every web option)"
+	@echo "  make web-anode      the whole run for anodes:   configs/anode/anode.yaml -> WebScraping/web_output_anode (every web option)"
 	@echo ""
 	@echo "3 · Classification (python -m Classification)"
 	@echo "  make classify       classify the materials by structure     SOURCE='<folder> <folder>' OUT=<folder> FORCE=1 MATERIALS_PROJECT=1"
@@ -287,10 +287,10 @@ coverage:
 	$(PYTHON) -m WebScraping coverage $(call opt,OUTPUT,--output) $(call switch,VERBOSE,--verbose)
 
 web-cathode:
-	$(PYTHON) -m WebScraping run --job configs/cathode.yaml --output WebScraping/web_output_cathode $(WEB_OPTS)
+	$(PYTHON) -m WebScraping run --job configs/cathode/cathode.yaml --output WebScraping/web_output_cathode $(WEB_OPTS)
 
 web-anode:
-	$(PYTHON) -m WebScraping run --job configs/anode.yaml --output WebScraping/web_output_anode $(WEB_OPTS)
+	$(PYTHON) -m WebScraping run --job configs/anode/anode.yaml --output WebScraping/web_output_anode $(WEB_OPTS)
 
 # ---- 4 · Ranking ------------------------------------------------------------------------------------
 rank:

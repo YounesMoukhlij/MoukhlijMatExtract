@@ -1,0 +1,239 @@
+# Lithium cobalt oxide cathodes (LiCoO2)
+#
+# LiCoO2 (LCO), layered and thin-film, its doped, coated and high-voltage forms.
+#
+# Structure: layered, R-3m (O3).
+#
+# This copy is yours to edit (“Search settings…” in the Web scraping window, or a text editor). cathode.yaml searches
+# all cathode materials at once.
+#
+# Run (each job keeps its own DOI list, PDF folder and database):
+#   mme-web run --job configs/cathode/cathode_lco.yaml          # extracts into WebScraping/web_output_cathode_lco
+#   mme-rank --domain cathode --source WebScraping/web_output_cathode_lco --kind arrhenius
+
+name: cathode_lco
+
+# Empty: the e-mail entered in the window ("API keys…", saved as MME_EMAIL in ~/MoukhlijMatExtract/.env) is used.
+contact_email: ""
+
+search:
+  queries:
+    # The materials and what is asked of them
+    - "LiCoO2 thin film lithium diffusion"
+    - "LiCoO2 single crystal lithium diffusion"
+    - "LiCoO2 epitaxial film ion transport"
+    - "LiCoO2 divacancy lithium hopping"
+    - "LiCoO2 grain boundary lithium diffusion"
+    - "high-voltage LiCoO2 lithium diffusion"
+    - "LiCoO2 O3 to H1-3 phase transition diffusion"
+    - "LiCoO2 insulator metal transition conductivity"
+    - "LiCoO2 muon spin relaxation lithium diffusion"
+    - "LiCoO2 PITT chemical diffusion coefficient"
+    - "LiCoO2 solid electrolyte interface resistance activation energy"
+    - "LiCoO2 surface coating lithium diffusion"
+    - "Mg-doped LiCoO2 conductivity"
+    - "Al-doped LiCoO2 lithium diffusion"
+    - "LiCoO2 solid-state battery composite cathode"
+
+    # LiCoO2: transport and kinetics
+    - "LiCoO2 lithium diffusion coefficient"
+    - "LiCoO2 lithium diffusion activation energy"
+    - "LiCoO2 lithium migration barrier"
+    - "LiCoO2 GITT diffusion coefficient"
+    - "LiCoO2 electrochemical impedance activation energy"
+    - "LiCoO2 electronic conductivity"
+    - "LiCoO2 ionic conductivity"
+    - "LiCoO2 rate capability diffusion kinetics"
+    - "LiCoO2 first principles lithium migration"
+    - "LiCoO2 molecular dynamics lithium diffusion"
+    - "LiCoO2 NMR lithium dynamics"
+    - "LiCoO2 doping lithium diffusion"
+
+    # lithium cobalt oxide cathode: transport and kinetics
+    - "lithium cobalt oxide cathode lithium diffusion coefficient"
+    - "lithium cobalt oxide cathode lithium diffusion activation energy"
+    - "lithium cobalt oxide cathode lithium migration barrier"
+    - "lithium cobalt oxide cathode GITT diffusion coefficient"
+    - "lithium cobalt oxide cathode electrochemical impedance activation energy"
+    - "lithium cobalt oxide cathode electronic conductivity"
+    - "lithium cobalt oxide cathode ionic conductivity"
+    - "lithium cobalt oxide cathode rate capability diffusion kinetics"
+    - "lithium cobalt oxide cathode first principles lithium migration"
+    - "lithium cobalt oxide cathode molecular dynamics lithium diffusion"
+    - "lithium cobalt oxide cathode NMR lithium dynamics"
+    - "lithium cobalt oxide cathode doping lithium diffusion"
+
+    # LixCoO2: transport and kinetics
+    - "LixCoO2 lithium diffusion coefficient"
+    - "LixCoO2 lithium diffusion activation energy"
+    - "LixCoO2 lithium migration barrier"
+    - "LixCoO2 GITT diffusion coefficient"
+    - "LixCoO2 electrochemical impedance activation energy"
+    - "LixCoO2 electronic conductivity"
+    - "LixCoO2 ionic conductivity"
+    - "LixCoO2 rate capability diffusion kinetics"
+    - "LixCoO2 first principles lithium migration"
+    - "LixCoO2 molecular dynamics lithium diffusion"
+    - "LixCoO2 NMR lithium dynamics"
+    - "LixCoO2 doping lithium diffusion"
+
+    # More compositions, each with its transport
+    - "LiCoO2 lithium diffusion"
+    - "LiCoO2 activation energy"
+    - "Li0.5CoO2 lithium diffusion"
+    - "Li0.5CoO2 activation energy"
+    - "O2-LiCoO2 lithium diffusion"
+    - "O2-LiCoO2 activation energy"
+    - "LT-LiCoO2 lithium diffusion"
+    - "LT-LiCoO2 activation energy"
+    - "LiCo1-xAlxO2 lithium diffusion"
+    - "LiCo1-xAlxO2 activation energy"
+    - "LiCoO2 thin film activation energy"
+    - "LiCoO2 single crystal activation energy"
+    - "LiCoO2 epitaxial film lithium diffusion"
+    - "LiCoO2 epitaxial film activation energy"
+    - "Al-doped LiCoO2 activation energy"
+    - "Mg-doped LiCoO2 lithium diffusion"
+    - "Mg-doped LiCoO2 activation energy"
+    - "Ti-doped LiCoO2 lithium diffusion"
+    - "Ti-doped LiCoO2 activation energy"
+    - "La-doped LiCoO2 lithium diffusion"
+    - "La-doped LiCoO2 activation energy"
+    - "Ni-doped LiCoO2 lithium diffusion"
+    - "Ni-doped LiCoO2 activation energy"
+    - "F-doped LiCoO2 lithium diffusion"
+    - "F-doped LiCoO2 activation energy"
+    - "LiCoO2 nanoparticle lithium diffusion"
+    - "LiCoO2 nanoparticle activation energy"
+
+    # More on the family: recent materials, methods and interfaces
+    - "LiCoO2 4.6 V lithium diffusion"
+    - "LiCoO2 O3 H1-3 phase transition kinetics"
+    - "LiCoO2 monovacancy divacancy lithium migration"
+    - "LiCoO2 conductive AFM grain boundary lithium diffusion"
+    - "LiCoO2 grain orientation lithium transport"
+    - "LiCoO2 PITT diffusion coefficient"
+    - "LiCoO2 insulator metal transition electronic conductivity"
+    - "LiCoO2 strain effect lithium diffusion"
+    - "LiCoO2 LiPON interface resistance"
+    - "LiCoO2 sulfide electrolyte LiNbO3 coating resistance"
+    - "LiCoO2 LLZO interface resistance"
+    - "LiCoO2 coating Al2O3 lithium transport"
+    - "LiCoO2 fast charging kinetics"
+    - "LiCoO2 low temperature kinetics"
+    - "LiCoO2 charge transfer activation energy"
+    - "LiCoO2 desolvation interface activation energy"
+    - "LiCoO2 surface reconstruction lithium diffusion"
+    - "LiCoO2 machine learning molecular dynamics"
+    - "LiCoO2 tracer diffusion coefficient lithium isotope"
+    - "LiCoO2 thermal expansion ionic conductivity"
+    - "LiCoO2 Seebeck electronic transport"
+    - "recycled regenerated LiCoO2 lithium diffusion coefficient"
+    - "LiCoO2 neutron quasielastic lithium"
+
+  years: [2014, 2026]
+
+  sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
+            scopus, ads, ieee, wos, zenodo, datacite, plos, ntrs, figshare, osf, lareferencia, thesesfr, lens, base,
+            dimensions, osti, hal, cinii]
+
+  max_per_query: 200
+  include_preprints: true
+
+  # Full-text searches on OpenAlex: every paper whose FULL TEXT holds all the quoted phrases of a line — the
+  # papers that report the data even when their abstract does not say so (needs the free OPENALEX_API_KEY
+  # for more than one page). The screening counts the phrases as the property words found.
+  fulltext_queries:
+    - "\"activation energy\" \"LiCoO2\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"LiCoO2\""
+    - "\"activation energy\" \"lithium cobalt oxide\" \"diffusion coefficient\""
+    - "\"migration barrier\" \"lithium cobalt oxide\""
+  fulltext_max: 100000
+  fulltext_open_only: false
+
+  abstract_sources: [openaire, crossref, europepmc, semanticscholar, springernature, scopus, core, ads, ieee, plos]
+
+  # DOI list collected for this job only.
+  doi_list: WebScraping/Fetch_DOIs/dois_cathode_lco.csv
+  collect_dois: true
+
+screen:
+  topic_words:
+    - "LiCoO2"
+    - "LixCoO2"
+    - "Li1-xCoO2"
+    - "Li0.5CoO2"
+    - "CoO2"
+    - "lithium cobalt oxide"
+    - "lithium cobaltate"
+    - "lithium cobaltite"
+    - "lithium cobalt dioxide"
+    - "LCO"
+    - "LCO cathode"
+    - "high-voltage LCO"
+    - "LiCo1-xAlxO2"
+    - "LiCo1-xMgxO2"
+    - "LiCo1-xNixO2"
+
+  property_words:
+    - "activation energy"
+    - "activation barrier"
+    - "migration barrier"
+    - "migration energy"
+    - "energy barrier"
+    - "diffusion barrier"
+    - "diffusion coefficient"
+    - "diffusivity"
+    - "chemical diffusion coefficient"
+    - "ionic conductivity"
+    - "electronic conductivity"
+    - "GITT"
+    - "PITT"
+    - "impedance"
+    - "Arrhenius"
+    - "nudged elastic band"
+    - "NEB"
+    - "specific capacity"
+    - "discharge capacity"
+    - "capacity retention"
+    - "rate performance"
+    - "voltage"
+    - "redox potential"
+
+  # Remove papers of other fields. "anode" is not excluded: a cathode paper reports its full cell.
+  exclude_words:
+    - "supercapacitor"
+    - "photocatalyst"
+    - "solar cell"
+    - "fuel cell"
+    - "SOFC"
+    - "water splitting"
+    - "electrolyzer"
+    - "electrocatalyst"
+    - "oxygen evolution reaction"
+    - "thermoelectric"
+    - "piezoelectric"
+    - "dielectric capacitor"
+    - "corrosion"
+
+  min_score: 2
+  # Papers no free copy is known for are kept too; what no source has goes to to_download_by_hand.csv.
+  propose_closed: true
+  review: false
+
+fetch:
+  folder: WebScraping/papers_cathode_lco
+  sources: [ elsevier, wiley, springeroa, aps, openalex, unpaywall, publisher, arxiv, pmc, osti, hal, zenodo, datacite,
+            semanticscholar, ads, openaire, core, crossref, preprint, wayback]
+  workers: 3
+  max_pdf_mb: 60
+
+extract:
+  # The transport quantities get their own tables (activation_energy.csv, ...); the capacity and voltage go to
+  # properties.csv.
+  properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
+               Specific_Capacity, Capacity_Retention, Voltage, Redox_Potential, Rate_Capability]
+  require_material: true
+  # Values of materials that are no cathode (solid electrolytes, interphase salts, alloys, lithiated carbon) are
+  # flagged, and the ranking leaves them out.
+  domain: cathode

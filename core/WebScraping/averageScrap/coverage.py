@@ -12,7 +12,6 @@ import logging
 import os
 import sqlite3
 from collections import Counter, defaultdict
-from glob import glob
 from typing import Dict, Iterator, List, Optional, Tuple
 
 from .ledger import CLOSED, DOWNLOADED, EXTRACTED, FAILED, NEW
@@ -28,7 +27,8 @@ def _jobs(configs: str = "configs") -> Iterator[Tuple[str, str, str]]:
     """(job name, PDF folder, results folder) of each job file that can be read."""
     from .about import output_for
     from .job import load_job
-    for path in sorted(glob(os.path.join(configs, "*.yaml"))):
+    from mme_home import job_files
+    for path in job_files(configs):
         try:
             job = load_job(path)
         except (OSError, ValueError) as error:

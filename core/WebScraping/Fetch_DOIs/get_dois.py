@@ -4,7 +4,7 @@ searches with the DOIs saved (each checked like the keyword results: OpenAlex re
 and "3 · Download" looks for the legal open-access copy of each (Unpaywall, PubMed Central, arXiv, …).
 
 The keywords are the search queries of the project's job file,
-configs/sse.yaml (the one WebScraping searches with), unless others are given
+configs/electrolyte/sse.yaml (the one WebScraping searches with), unless others are given
 on the command line. The job's years, max_per_query, sources and
 contact_email are used too.
 
@@ -13,7 +13,10 @@ search.sources lists (Europe PMC, OpenAIRE, CORE, DataCite, OSTI.GOV, HAL, CiNii
 the program's own clients (WebScraping/averageScrap/sources/); one that needs a key you have not set is
 skipped, with a line saying so. All are asked through the interfaces they offer to programs, the sources
 of a keyword at the same time. Every run adds its new DOIs to the
-list already saved (one row per DOI), and the list is saved after each keyword.
+list already saved (one row per DOI), and the list is saved as the search goes on.
+
+Speed: each source has its own line of keywords, asked one at a time at its own pace. A keyword waits a few
+seconds for its sources, not for the slowest one: that one catches up on its own while the others go on.
 
 How many: --count N adds N new DOIs (1 or more) and stops. Without it there is no
 limit: the search goes on until you stop it (Ctrl-C here, Stop in the window) —
@@ -45,7 +48,8 @@ import signal
 import sys
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from collections import deque
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import xml.etree.ElementTree as ET
@@ -60,13 +64,14 @@ if not __package__:  # run as a script (python core/WebScraping/Fetch_DOIs/get_d
 
 from LocalExtraction import runcontrol  # noqa: E402
 from WebScraping.averageScrap import ratelimit  # noqa: E402  (a host's pace shared by every process of the program)
+from WebScraping.averageScrap.sources.common import mentions_most  # noqa: E402
 from LocalExtraction.about import PROJECT_HOME, command_name, enter_project_home, found_here, version_text  # noqa: E402
 
 HERE = Path(__file__).resolve().parent            # WebScraping/Fetch_DOIs (where the code lives)
 # The DOI list and the job file live in ~/MoukhlijMatExtract — not where the package is installed —
 # next to the rest of the project's data (and where the scraper looks).
 OUTPUT = PROJECT_HOME / "WebScraping" / "Fetch_DOIs" / "dois.csv"
-JOB_FILE = PROJECT_HOME / "configs" / "sse.yaml"
+JOB_FILE = PROJECT_HOME / "configs" / "electrolyte" / "sse.yaml"
 # The API keys: ~/MoukhlijMatExtract/.env, the file of the API keys window and of every other part, read first; the
 # file an earlier version kept beside the package only adds what that one lacks (an old key there must not win).
 ENV_FILE = HERE.parent / "averageScrap" / ".env"
@@ -77,6 +82,10 @@ EXTRA_MIN_SHARE = 5    # new DOIs one such keyword may add at least (fewer keywo
 LOOKUP_EVERY = 50      # extra keywords between two look-ups of the details the sources left out
 CROSSREF_LOOKUPS = 200  # DOIs asked of Crossref, one by one, in one look-up of the missing details
 REFUSED_REST = 600     # seconds a source sits out after refusing or not answering (its own retries spent)
+REFUSALS_IN_A_ROW = 3  # after so many, the source is left out for SOURCE_AWAY: its searches go to the watcher
+SOURCE_AWAY = 3600     # seconds such a source is left out before it is tried again
+PATIENCE = 15          # seconds a keyword waits for a source once another has answered; a slower one catches up on its own
+SAVE_SHARE = 20        # the list is saved again after this many times what a save takes (a long list: not every keyword)
 SEARCH_KEPT_DAYS = 30  # a keyword a source answered in full is not asked again for this many days (--refresh: now)
 
 # The words extra keywords are made of when the job file lists none (screen.topic_words / property_words).
@@ -324,13 +333,6 @@ def crossref_record(item, basis):
         # Preprints and theses have no journal: name the server or university.
         venue = f"{KINDS[item['type']]}, {item.get('publisher', 'publisher not given')}"
     return record(item.get("DOI"), first(item.get("title")), year, authors, venue, basis)
-
-
-def mentions_most(keyword, text):
-    """True when two thirds of the keyword's words (3+ letters) are in the text."""
-    words = set(re.findall(r"\w{3,}", keyword.lower()))
-    text = text.lower()
-    return sum(word in text for word in words) >= math.ceil(len(words) * 2 / 3)
 
 
 # ---------------- sources ----------------
@@ -786,97 +788,239 @@ def collect(rows, keywords, sources, limit, years, count=None, extra=(), after_k
     `searched` (optional) remembers which source answered which keyword in full: one already answered
     is skipped (unless `refresh`), and each one answered in full now is added to it.
 
-    The sources of a keyword are asked at the same time (each is another server, with its own pace), so a keyword
-    takes as long as its slowest source, not the sum of them; their answers are then added in the order of
-    `sources`, as before. The threads work for the step that runs the search: Pause holds them, Stop ends them.
-    A source that refused or did not answer (its retries spent) sits out REFUSED_REST seconds: the keywords of
-    that time are left to the watcher for it, so that one source down does not hold up every keyword."""
+    The sources of a keyword are asked at the same time (each is another server, with its own pace), and their
+    answers are added in the order of `sources`. A keyword does not wait for its slowest source: once one source has
+    answered, the others have PATIENCE seconds more; one that needs longer goes on with its own line of keywords
+    (_Lane) while the search moves on, and its answers are added when they come. So a run takes as long as its slowest
+    source needs for its own searches, not the sum over the keywords of whichever was slowest. The threads work for
+    the step that runs the search: Pause holds them, Stop ends them.
+    A source that refused or did not answer (its retries spent) sits out REFUSED_REST seconds, then goes on with its
+    line; after REFUSALS_IN_A_ROW, or when it says its limit is used up, its searches are left to the watcher."""
     used = used if used is not None else {}
-    control = runcontrol.current()
-    own_control = None
-    if not isinstance(control, runcontrol.RunControl):  # a run from the terminal: Ctrl-C must end the threads too
-        own_control = control = runcontrol.RunControl()
+    control = _SearchControl(runcontrol.current())
     pool = ThreadPoolExecutor(max_workers=max(1, len(sources)), thread_name_prefix="get_dois")
     try:
-        return _collect(pool, control, rows, keywords, sources, limit, years, count, extra, after_keyword, used,
-                        searched, refresh)
+        return _Collection(pool, control, rows, sources, years, count, after_keyword, used, searched,
+                           refresh).run(keywords, limit, extra)
     finally:
-        if own_control is not None:
-            own_control.set()  # threads still asking (the search was stopped) stop waiting and asking
+        control.set()  # threads still asking (the search was stopped, or has its count) stop waiting and asking
         pool.shutdown(wait=False, cancel_futures=True)
 
 
-def _collect(pool, control, rows, keywords, sources, limit, years, count, extra, after_keyword, used, searched,
-             refresh):
-    added = 0
-    resting = {}  # source -> time.monotonic() until which it sits out
-    for phase, words, depth in (("base", list(keywords), limit),
-                                ("extra", list(extra), min(limit, EXTRA_PER_SOURCE))):
-        if not words or (count is not None and added >= count):
-            continue
-        if phase == "extra":
-            print(f"\nThe {len(keywords)} keywords gave {added} new DOIs"
-                  + (f" of the {count} asked for" if count is not None else "")
-                  + f"; going on with {len(words)} more keywords, made of topic and property words.")
-        for number, keyword in enumerate(words, 1):
-            if count is not None and added >= count:
+class _SearchControl(runcontrol.RunControl):
+    """The control of a search's threads: paused and stopped with the step that runs it, if any, and ended with the
+    search itself (Ctrl-C in a terminal, or the count reached) without stopping that step."""
+
+    def __init__(self, step=None):
+        super().__init__()
+        self._step = step if isinstance(step, runcontrol.RunControl) else None
+
+    def is_set(self):
+        return super().is_set() or (self._step is not None and self._step.is_set())
+
+    def hold(self):
+        return super().hold() if self._step is None else self._step.hold()
+
+    def look(self, force=False):
+        if self._step is not None:
+            self._step.look(force)
+
+
+class _Ask:
+    """One keyword to ask of one source."""
+
+    def __init__(self, name, search, key, keyword, depth):
+        self.name, self.search, self.key, self.keyword, self.depth = name, search, key, keyword, depth
+        self.behind = False  # its source was still on earlier keywords (or resting) when this one came
+        self.answer = None   # the answer to come (a Future), once asked
+        self.error = None
+        self.done = False
+
+
+class _Lane:
+    """The line of one source: its searches, asked one at a time in the order of the keywords."""
+
+    def __init__(self):
+        self.waiting, self.running = deque(), None
+        self.rest_until = self.away_until = 0.0  # time.monotonic()
+        self.refusals = 0  # in a row
+
+    @property
+    def behind(self):
+        return self.running is not None or bool(self.waiting) or time.monotonic() < self.rest_until
+
+
+class _Collection:
+    """One run of `collect`: the lines of the sources, and the list their answers go to. Everything here but the
+    searches themselves runs in the thread that called `collect`."""
+
+    def __init__(self, pool, control, rows, sources, years, count, after_keyword, used, searched, refresh):
+        self.pool, self.control, self.rows, self.sources, self.years = pool, control, rows, sources, years
+        self.count, self.after_keyword, self.used, self.searched = count, after_keyword, used, searched
+        self.refresh = refresh
+        self.lanes = {}  # source -> _Lane
+        self.added = 0
+
+    @property
+    def enough(self):
+        return self.count is not None and self.added >= self.count
+
+    def run(self, keywords, limit, extra):
+        phases = [("base", list(keywords), limit), ("extra", list(extra), min(limit, EXTRA_PER_SOURCE))]
+        for phase, words, depth in phases:
+            if not words or self.enough:
+                continue
+            if phase == "extra":
+                if self.count is not None:  # are the extra keywords needed? The slower sources may have the rest
+                    self.catch_up()
+                    if self.enough:
+                        break
+                print(f"\nThe {len(keywords)} keywords gave {self.added} new DOIs"
+                      + (f" of the {self.count} asked for" if self.count is not None else " so far")
+                      + f"; going on with {len(words)} more keywords, made of topic and property words.")
+            for number, keyword in enumerate(words, 1):
+                if self.enough:
+                    break
+                room = None
+                if self.count is not None:
+                    share = math.ceil((self.count - self.added) / (len(words) - number + 1))
+                    room = min(self.count - self.added, max(share, EXTRA_MIN_SHARE if phase == "extra" else 1))
+                so_far = f"{self.added} of {self.count}" if self.count is not None else str(self.added)
+                print(f"\n=== [{'' if phase == 'base' else 'extra '}{number}/{len(words)}] {keyword}"
+                      f"   (new DOIs so far: {so_far})")
+                self.keyword(keyword, depth, room)
+                self.used[phase] = self.used.get(phase, 0) + 1
+                if self.after_keyword is not None:
+                    self.after_keyword(phase, number, len(words))
+        self.catch_up()
+        return self.added
+
+    def keyword(self, keyword, depth, room):
+        """Asks every source the keyword, and adds what comes within PATIENCE."""
+        asks = []  # in the order of `sources`
+        for name, search in list(self.sources):
+            key = search_key(name, keyword, self.years)
+            when = None if self.refresh else already_searched(self.searched, key, depth)
+            if when:
+                print(f"  {name}: already fetched on {when} — skipped")
+                self.used["skipped"] = self.used.get("skipped", 0) + 1
+                continue
+            self.used["asked"] = self.used.get("asked", 0) + 1
+            self.used.setdefault("keywords", set()).add(keyword)
+            ask, lane = _Ask(name, search, key, keyword, depth), self.lanes.setdefault(name, _Lane())
+            if time.monotonic() < lane.away_until:
+                self.leave_to_watcher(ask)
+                continue
+            ask.behind = lane.behind
+            lane.waiting.append(ask)
+            asks.append(ask)
+        answered, began = [], time.monotonic()
+        while True:
+            for ask in self.step():
+                if ask in asks:
+                    answered.append(ask)
+                else:
+                    self.take(ask, None if self.count is None else self.count - self.added, late=True)
+            missing = [ask for ask in asks if not ask.done]
+            if not missing or (len(missing) < len(asks) and (
+                    all(ask.behind for ask in missing) or time.monotonic() - began >= PATIENCE)):
                 break
-            room = None
-            if count is not None:
-                share = math.ceil((count - added) / (len(words) - number + 1))
-                room = min(count - added, max(share, EXTRA_MIN_SHARE if phase == "extra" else 1))
-            so_far = f"{added} of {count}" if count is not None else str(added)
-            print(f"\n=== [{'' if phase == 'base' else 'extra '}{number}/{len(words)}] {keyword}"
-                  f"   (new DOIs so far: {so_far})")
-            asked = depth
-            asking = []  # (name, search, key, answer to come), in the order of `sources`
-            for name, search in list(sources):
-                key = search_key(name, keyword, years)
-                when = None if refresh else already_searched(searched, key, asked)
-                if when:
-                    print(f"  {name}: already fetched on {when} — skipped")
-                    used["skipped"] = used.get("skipped", 0) + 1
-                    continue
-                used["asked"] = used.get("asked", 0) + 1
-                used.setdefault("keywords", set()).add(keyword)
-                left = resting.get(name, 0.0) - time.monotonic()
-                if left > 0:
-                    used.setdefault("refused", []).append((name, search, keyword, asked))
-                    print(f"  {name}: sitting out after a refusal ({_until(left)} more) — the watcher asks again later")
-                    continue
-                asking.append((name, search, key,
-                               pool.submit(runcontrol.task(control, search, keyword, asked, years))))
-            for name, search, key, answer in asking:
-                complete = True
-                try:
-                    found = answer.result()
-                except Exception as exc:  # one failing source must not stop the others
-                    if refused_now(exc):
-                        used.setdefault("refused", []).append((name, search, keyword, asked))
-                        resting[name] = time.monotonic() + REFUSED_REST
-                        print(f"  {name}: refused ({exc.__class__.__name__}: {exc}) — the watcher asks again later; "
-                              f"it sits out {_until(REFUSED_REST)}")
-                    else:
-                        print(f"  {name}: failed ({exc.__class__.__name__}: {exc})")
-                    continue
-                used["answered"] = used.get("answered", 0) + 1
-                used["given"] = used.get("given", 0) + len(found)
-                given = {rec["doi"] for rec in found if rec["doi"]}
-                fresh = {doi for doi in given if doi not in rows}
-                new = add_all(rows, found, name, keyword, room)
-                added += new
-                known = len(given) - len(fresh)
-                print(f"  {name}: {len(found)} DOIs ({new} new"
-                      + (f", {known} already in the list — skipped" if known else "") + ")")
-                if searched is not None and complete and new == len(fresh):  # every DOI it gave is in
-                    searched[key] = {"depth": asked, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-                if room is not None:
-                    # this keyword's share is in: the sources still to add only mark the DOIs already in the list
-                    room = max(0, room - new)
-            used[phase] = used.get(phase, 0) + 1
-            if after_keyword is not None:
-                after_keyword(phase, number, len(words))
-    return added
+            self.pause_a_moment()
+        for ask in sorted(answered, key=asks.index):
+            new = self.take(ask, room)
+            if room is not None:
+                # this keyword's share is in: the sources still to add only mark the DOIs already in the list
+                room = max(0, room - new)
+        for ask in missing:
+            if not ask.behind:
+                print(f"  {ask.name}: slower than the others — the search goes on, its DOIs are added as they come")
+
+    def step(self):
+        """Sends each free source the next search of its line; returns the searches that ended."""
+        ended = []
+        for lane in self.lanes.values():
+            ask = lane.running
+            if ask is not None and ask.answer.done():
+                lane.running, ask.done, ask.error = None, True, ask.answer.exception()
+                if ask.error is not None and not isinstance(ask.error, Exception):
+                    raise ask.error  # Stop
+                ended.append(ask)
+                if ask.error is None or not refused_now(ask.error):
+                    lane.refusals = 0
+                else:
+                    lane.refusals += 1
+                    lane.rest_until = time.monotonic() + REFUSED_REST
+                    if lane.refusals >= REFUSALS_IN_A_ROW or isinstance(ask.error, SourceResting):
+                        lane.refusals, lane.away_until = 0, time.monotonic() + SOURCE_AWAY
+                        self.leave_line(lane)
+            if lane.running is None and lane.waiting and time.monotonic() >= lane.rest_until:
+                ask = lane.waiting.popleft()
+                ask.answer = self.pool.submit(runcontrol.task(self.control, ask.search, ask.keyword, ask.depth, self.years))
+                lane.running = ask
+        return ended
+
+    def pause_a_moment(self):
+        """Waits for the next answer (0.2 s at most, so that Pause and Stop are heard)."""
+        runcontrol.check()
+        running = [lane.running.answer for lane in self.lanes.values() if lane.running is not None]
+        if running:
+            wait(running, timeout=0.2, return_when=FIRST_COMPLETED)
+        else:
+            time.sleep(0.2)
+
+    def leave_to_watcher(self, ask):
+        ask.done = True
+        self.used.setdefault("refused", []).append((ask.name, ask.search, ask.keyword, ask.depth))
+
+    def leave_line(self, lane):
+        """Leaves the searches waiting for a source to the watcher."""
+        while lane.waiting:
+            self.leave_to_watcher(lane.waiting.popleft())
+
+    def take(self, ask, room, late=False):
+        """Adds the answer of a search to the list; returns how many new DOIs it gave."""
+        name = f"{ask.name} · {ask.keyword}" if late else ask.name
+        if ask.error is not None:  # one failing source must not stop the others
+            if refused_now(ask.error):
+                self.leave_to_watcher(ask)
+                lane = self.lanes[ask.name]
+                rest = max(lane.rest_until, lane.away_until) - time.monotonic()
+                print(f"  {name}: refused ({ask.error.__class__.__name__}: {ask.error}) — the watcher asks again later"
+                      + (f"; sitting out for {_until(rest)}" if rest > 0 else ""))
+            else:
+                print(f"  {name}: failed ({ask.error.__class__.__name__}: {ask.error})")
+            return 0
+        found = ask.answer.result()
+        self.used["answered"] = self.used.get("answered", 0) + 1
+        self.used["given"] = self.used.get("given", 0) + len(found)
+        given = {rec["doi"] for rec in found if rec["doi"]}
+        fresh = {doi for doi in given if doi not in self.rows}
+        new = add_all(self.rows, found, ask.name, ask.keyword, room)
+        self.added += new
+        known = len(given) - len(fresh)
+        print(f"  {name}: {len(found)} DOIs ({new} new"
+              + (f", {known} already in the list — skipped" if known else "") + ")")
+        if self.searched is not None and new == len(fresh):  # every DOI it gave is in
+            self.searched[ask.key] = {"depth": ask.depth, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        return new
+
+    def catch_up(self):
+        """Waits for the slower sources to end their lines (or until the count is reached). When the only searches
+        left are of sources that sit out, they are left to the watcher."""
+        waiting = {name: len(lane.waiting) + (lane.running is not None) for name, lane in self.lanes.items()}
+        left = [f"{name} ({number})" for name, number in waiting.items() if number]
+        if left and not self.enough:
+            print(f"\nWaiting for the slower sources to end their searches: {', '.join(left)} ...")
+        while not self.enough:
+            for ask in self.step():
+                self.take(ask, None if self.count is None else self.count - self.added, late=True)
+                if self.after_keyword is not None:
+                    self.after_keyword("late", 0, 0)
+            if not any(lane.running for lane in self.lanes.values()):
+                for lane in self.lanes.values():
+                    self.leave_line(lane)
+                return
+            self.pause_a_moment()
 
 
 def refused_now(exc):
@@ -906,15 +1050,21 @@ def recheck(rows, used, searched, years, count=None, added=0, after_round=None):
               "Ctrl-C / Stop leaves them for the next run.")
         runcontrol.sleep(minutes * 60)
         used["refused"] = []
+        refusals = {}  # source -> how many in a row: a source still down is not asked its whole line again
         for name, search, keyword, asked in waiting:
+            if refusals.get(name, 0) >= REFUSALS_IN_A_ROW:
+                used["refused"].append((name, search, keyword, asked))
+                continue
             used["asked"] = used.get("asked", 0) + 1
             try:
                 found = search(keyword, asked, years)
             except Exception as exc:
                 if refused_now(exc):
                     used["refused"].append((name, search, keyword, asked))
+                    refusals[name] = refusals.get(name, 0) + 1
                 print(f"  {name} · {keyword}: refused again ({exc.__class__.__name__})")
                 continue
+            refusals[name] = 0
             used["answered"] = used.get("answered", 0) + 1
             used["later"] = used.get("later", 0) + 1
             used["given"] = used.get("given", 0) + len(found)
@@ -968,7 +1118,7 @@ def main(argv=None):
                              "no limit: the search goes on until you stop it (Ctrl-C); what was found is kept")
     parser.add_argument("--job", type=Path, default=JOB_FILE,
                         help="job file whose queries, years, sources and max_per_query are used "
-                             "(default: configs/sse.yaml)")
+                             "(default: configs/electrolyte/sse.yaml)")
     parser.add_argument("--max", type=int,
                         help=f"results asked from each source per keyword "
                              f"(default: the job's max_per_query, else {PER_SOURCE})")
@@ -987,7 +1137,7 @@ def main(argv=None):
     # A job the package ships, not made yet (a fresh folder): made from the shipped one, with the others.
     from WebScraping.averageScrap.about import starter_job
     if not args.job.exists() and (args.job != JOB_FILE or not args.keywords):
-        starter_job(str(args.job))
+        args.job = Path(starter_job(str(args.job)))
     if not args.job.exists() and args.job != JOB_FILE:
         sys.exit(f"There is no job file {args.job}")
     job = load_job(args.job)
@@ -1042,7 +1192,8 @@ def main(argv=None):
 
     def checkpoint(phase=None, number=0, total=0, lookup=False):
         """Takes in the DOIs added since the last call, looks up the details the sources left out
-        (after the base keywords, every LOOKUP_EVERY extra keywords, and at the end), and saves."""
+        (after the base keywords, every LOOKUP_EVERY extra keywords, and at the end), and saves — between two
+        keywords only when the last save is SAVE_SHARE times its own length ago."""
         fresh = rows.keys() - known
         known.update(fresh)
         unlooked.update(fresh)
@@ -1054,9 +1205,14 @@ def main(argv=None):
             for waiting in (retry, unlooked):
                 waiting.clear()
                 waiting.update(left)
-        save(rows, args.out, unlooked)
-        save_searched(searched, searched_file)
+        began = time.monotonic()
+        if phase is None or lookup or began >= next_save[0]:
+            save(rows, args.out, unlooked)
+            save_searched(searched, searched_file)
+            ended = time.monotonic()
+            next_save[0] = ended + SAVE_SHARE * (ended - began)
 
+    next_save = [0.0]  # time.monotonic() from which a keyword saves the list again
     searched_file = searched_path(args.out)
     searched = load_searched(searched_file)
     used = {}
