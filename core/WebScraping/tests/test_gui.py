@@ -149,12 +149,14 @@ class WindowTests(WindowTest):
         web._working = False
 
     def test_the_window_shows_its_folder_of_results(self):
-        energies = self.app.panel.energies
-        self.assertEqual(len(energies.table), 1)
-        self.assertIn("web_output: 1 article read, 1 activation energies from 1 of them", energies.count.get())
-        row = dict(zip(energies.table.columns, energies.table.tree.item("0", "values")))
-        self.assertEqual((row["material_formula"], str(row["activation_energy_eV"]), row["extracted_from"], str(row["page"])),
-                         ("Li7La3Zr2O12", "0.41", "Text", "1"))
+        web = self.app.panel
+        self.assertIn("web_output: 1 article read, 1 activation energies from 1 of them", web.results.count.get())
+        self.assertEqual([web.book.tab(tab, "text") for tab in web.book.tabs()],
+                         ["Candidates", "Downloads", "Verify", "Activity"])
+        web.open_verify()
+        self.assertTrue(web.verify.wait_loaded())
+        row, = web.verify.rows.values()
+        self.assertEqual((row["material_formula"], str(row["activation_energy_eV"])), ("Li7La3Zr2O12", "0.41"))
 
     def test_the_candidates_are_shown_and_filtered(self):
         web = self.app.panel

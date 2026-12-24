@@ -1055,4 +1055,13 @@ def verify_tab(book: ttk.Notebook, output_dir: Callable[[], str], pdf_folders: C
     return view
 
 
-__all__ = ["VerifyView", "CorrectionDialog", "verify_tab"]
+def open_verify(book: ttk.Notebook, view: VerifyView) -> None:
+    """Brings the Verify tab to the front with the values the database holds now (it reads them when it is shown; read
+    again here when it is the tab shown already)."""
+    if book.select() == str(view):
+        view.show()
+    else:
+        book.select(view)
+
+
+__all__ = ["VerifyView", "CorrectionDialog", "open_verify", "verify_tab"]

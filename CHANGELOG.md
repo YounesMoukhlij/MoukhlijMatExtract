@@ -51,6 +51,9 @@ published.
 
 ### Changed
 
+- **The “Activation energies” tab is gone** from the Local extraction and Web scraping windows: it repeated the Verify
+  tab, which shows the same values beside their pages. One line above the tabs says what the results folder holds, with
+  the “Results” menu (every table, the folder, the workbook, the rebuild). A finished extraction opens the Verify tab.
 - **“☕ Keep the computer awake” is in one place:** at the bottom of every window, the main window and the dialogs
   included, and nowhere else.
 - **The website is a button, “Project Website ↗”**, after the words “See the documentation online:”, at the bottom of

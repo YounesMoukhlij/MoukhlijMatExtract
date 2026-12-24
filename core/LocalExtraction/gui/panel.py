@@ -1,6 +1,6 @@
 # LocalExtraction/gui/panel.py
 """The articles on this computer. A folder of PDFs is read with LocalExtraction.cli.run_extraction —
-what `python -m LocalExtraction` runs — and its activation energies are shown as they land in the database."""
+what `python -m LocalExtraction` runs — and its values are checked against their pages in the Verify tab."""
 
 import logging
 import os
@@ -20,7 +20,7 @@ from .delete_outputs import delete_outputs_button
 from .outcomes import extraction_outcome, snapshot
 from .delete_pdfs import BUTTON_TEXT as DELETE_TEXT, offer_deletion
 from .result_card import DONE, Outcome, ResultCard, Stat, number
-from .results import EnergiesView, pending_pdfs
+from .results import ResultsLine, pending_pdfs
 from .summary import Tally, final_summary, summarize_paper
 from . import busy, theme
 from .widgets import LogPane, Pausable, Stopped, WrapLabel, open_path
@@ -87,14 +87,13 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         self.status_label.pack(side="left", fill="x", expand=True, padx=8)
         self._buttons_row = buttons
         self.stop_note = stop_note(host)  # while it extracts: what stopping now keeps
-        ttk.Frame(host, height=6).pack(fill="x")
+        self.results = ResultsLine(host, app, lambda: self.output_dir)  # what the results folder holds, and its files
+        self.results.pack(fill="x", pady=(8, 6))
 
         self.book = ttk.Notebook(self)
         self.card = ResultCard(host)  # what the last run did, above the tables
         self._run_shown = False  # the card shows what a run did, not only what the folder holds
         self.stack.below(self.book, cards=[self.card])
-        self.energies = EnergiesView(self.book, app, lambda: self.output_dir)
-        self.book.add(self.energies, text="Activation energies")
         from .verify import verify_tab  # a person checks each value against its page
         self.verify = verify_tab(self.book, lambda: self.output_dir, lambda: [self.input_dir])
         self.activity = LogPane(self.book, height=14, clearable=True, also_clear=lambda: self.app.log.clear())
@@ -109,12 +108,12 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         def holdings() -> None:  # once the folder is read: its card, unless a run's card or a run is there
             if not self.running() and not self._run_shown:
                 self.show_holdings()
-        self.energies.show(then=holdings)
+        self.results.show(then=holdings)
 
     def show_holdings(self) -> None:
         """The card of what the results folder already holds, with the same ways on as after a run (checking
         the values among them): shown when the window opens, so they need no run first; none when it is empty."""
-        summary = self.energies.summary
+        summary = self.results.summary
         articles = summary.get("articles", 0)
         if not articles:
             self.card.hide()
@@ -240,7 +239,7 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         self.status.set("Stopped." if self.stop_event.is_set() else "Idle.")
         self.app.database_changed()
         if self._papers:
-            self.book.select(self.energies)
+            self.open_verify()
         self.show_outcome()
 
     def show_outcome(self) -> None:
@@ -257,21 +256,17 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         """The ways on from the card: to the values, the files, the log."""
         output = self.output_dir
         workbook = os.path.join(output, "database.xlsx")
-        return [("Show the activation energies", lambda: self.book.select(self.energies)),
-                ("Check the values (Verify)", self.open_verify),
-                ("Browse every table", self.energies.browse),
+        return [("Check the values (Verify)", self.open_verify),
+                ("Browse every table", self.results.browse),
                 ("Open the workbook", lambda: open_path(workbook) if os.path.exists(workbook) else None),
                 ("Open the results folder", lambda: open_path(output)),
                 ("Show the log", lambda: self.book.select(self.activity)),
                 (DELETE_TEXT, lambda: offer_deletion(self, output, self.input_dir))]
 
     def open_verify(self) -> None:
-        """The Verify tab, with the values the database holds now (it reads them when shown; read again here
-        when it is the tab shown already)."""
-        if self.book.select() == str(self.verify):
-            self.verify.show()
-        else:
-            self.book.select(self.verify)
+        """The Verify tab, with the values the database holds now."""
+        from .verify import open_verify
+        open_verify(self.book, self.verify)
 
     def close(self) -> None:
         """Nothing is held open between two extractions."""
