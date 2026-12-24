@@ -1,6 +1,6 @@
 # WebScraping/keycheck.py
-"""Are the API keys still good? Checked each time the program starts (the main window, mme-web, mme-dois): one small
-request per key that is set, all at once, a few seconds in all. A key the service refuses (HTTP 401 or 403) has
+"""Are the API keys still good? Checked each time the Web scraping or the Classification window opens, and at the
+start of mme-web and mme-dois: one small request per key that is set, all at once, a few seconds in all. A key the service refuses (HTTP 401 or 403) has
 expired, been revoked or is mistyped: it is said, with where a new one is had. Nothing else is said aloud: a service
 that does not answer, or answers with an error of its own, is "not checked", not a bad key.
 
@@ -10,7 +10,7 @@ MME_SKIP_KEY_CHECK=1 turns it off (no network, a key with a daily allowance kept
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
-from typing import Callable, Dict, List, NamedTuple, Optional
+from typing import Callable, Dict, List, NamedTuple, Optional, Sequence
 
 import requests
 
@@ -112,10 +112,12 @@ def _ask(name: str, key: str, session: requests.Session, timeout: float,
 
 
 def check(environ: Optional[Dict[str, str]] = None, session: Optional[requests.Session] = None,
-          timeout: float = TIMEOUT) -> List[KeyStatus]:
-    """The state of every key that is set, in the order of the API keys window. Keys not set are not listed."""
+          timeout: float = TIMEOUT, names: Optional[Sequence[str]] = None) -> List[KeyStatus]:
+    """The state of every key that is set, in the order of the API keys window (`names`: of these alone). Keys not set
+    are not listed."""
     environ = os.environ if environ is None else environ
-    names = [name for name, _, _ in ENV_SETTINGS if (environ.get(name) or "").strip()]
+    names = [name for name, _, _ in ENV_SETTINGS
+             if (environ.get(name) or "").strip() and (names is None or name in names)]
     session = session or requests.Session()
     session.headers.setdefault("User-Agent", "MoukhlijMatExtract key check")
     results: Dict[str, KeyStatus] = {}

@@ -34,10 +34,12 @@ published.
   accepted manuscript, and national-laboratory reports), `hal` (HAL, the French national open archive) and `cinii`
   (CiNii Research, Japan; an optional free application ID, `CINII_APPID`). New jobs search them; an existing job file
   uses them once they are added to its `search.sources`.
-- **The API keys are checked each time the program starts** (the main window, `mme-web`, `mme-dois`): one small request
+- **The API keys are checked each time they are about to be used** (`mme-web`, `mme-dois`, the Web scraping window, and
+  the key of Materials Project in the Classification window): one small request
   per key that is set, all at once, about two seconds. A key its service refuses — expired, revoked, mistyped, or a
-  subscription that ended — is said with where a new one is had. In the main window, a new
-  **API keys** button carries a red badge with the number of keys refused; clicked, it checks again and lists every key.
+  subscription that ended — is said with where a new one is had. In the two windows, the
+  **API keys…** button carries a red badge with the number of keys refused; clicked, it opens the keys, each card saying
+  what its service answered.
   A key saved from any window is checked again by itself.
   A service that does not answer is "not checked", never a bad key. Elsevier's key is checked with its institutional
   token when one is set, as the program uses it. `MME_SKIP_KEY_CHECK=1` turns the check off.

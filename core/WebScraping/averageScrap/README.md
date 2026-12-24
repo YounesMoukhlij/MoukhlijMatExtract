@@ -35,10 +35,11 @@ python -m WebScraping --check            # test the setup (network, keys, folder
 python -m WebScraping gui                # the same steps in a window
 ```
 
-At each start (`mme-web`, `mme-dois`, the main window) the API keys that are set are checked — one small request
-each, about two seconds: a key its service refuses (expired, revoked, mistyped, a subscription ended) is said, with
-where a new one is had. In the main window, a red badge on the **API keys** button counts the refused keys; a click
-checks again and lists every key. `MME_SKIP_KEY_CHECK=1` turns the automatic check off.
+At each start (`mme-web`, `mme-dois`, the Web scraping window) the API keys that are set are checked — one small
+request each, about two seconds: a key its service refuses (expired, revoked, mistyped, a subscription ended) is said, with
+where a new one is had. In the Web scraping window, a red badge on **API keys…** counts the refused keys; a click opens
+the keys, each with what its service answered, and **Check again**. The Classification window does the same for the key
+of Materials Project. `MME_SKIP_KEY_CHECK=1` turns the automatic check off.
 
 One command runs every stage: it searches, keeps the papers whose title and abstract score
 (`screen.min_score`), downloads them and extracts them into `WebScraping/web_output/`. To look at

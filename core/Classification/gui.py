@@ -295,7 +295,14 @@ class App:
         self.mp_button = ttk.Button(views, text=MP_BUTTON, command=self.open_materials_project)
         self.mp_button.pack(side="left", padx=(6, 0))
         # The keys of the structure databases the check asks: Materials Project (free), MPDS and ICSD (paid).
-        ttk.Button(views, text="API keys…", command=self.open_keys).pack(side="left", padx=(6, 0))
+        # Checked as the window opens: a red badge counts the keys refused.
+        from WebScraping.averageScrap.gui.keys_button import KeyChecker, add_keys_button
+        from WebScraping.averageScrap.job import STRUCTURE_KEY_GROUPS
+        self.key_checker = KeyChecker(self.root, names=[name for group in STRUCTURE_KEY_GROUPS
+                                                        for name, _ in group.fields])
+        self.keys_button = add_keys_button(views, self.key_checker, self.open_keys)
+        self.keys_button.pack(side="left", padx=(6, 0))
+        self.key_checker.check_and_watch()
         outputs.register("classify", self.busy, "a classification is running")
 
         line = ttk.Frame(top)
@@ -468,7 +475,8 @@ class App:
         """The API keys of Materials Project, MPDS and ICSD, the databases of the Materials Project check."""
         from WebScraping.averageScrap.gui.dialogs import open_structure_keys
         window = self.mp_window()
-        return open_structure_keys(self.root, on_saved=window.refresh if window is not None else None)
+        return open_structure_keys(self.root, on_saved=window.refresh if window is not None else None,
+                                   checker=self.key_checker)
 
     def mp_window(self):
         """The window of the Materials Project check, if it is open."""
@@ -485,7 +493,8 @@ class App:
         if window is None:
             from .mp_window import MaterialsProjectWindow
             window = self._mp_window = MaterialsProjectWindow(self.root, lambda: _folder(self.out.get()),
-                                                              self.check_materials_project, self.busy)
+                                                              self.check_materials_project, self.busy,
+                                                              checker=self.key_checker)
         else:
             window.deiconify()
             window.lift()

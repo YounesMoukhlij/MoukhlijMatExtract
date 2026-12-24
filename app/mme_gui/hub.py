@@ -515,9 +515,6 @@ def build(root):
     ttk.Label(top, text="The pipeline", style="Section.TLabel").pack(side="left")
     requirements = add_requirements_button(top, root)
     requirements.pack(side="right")
-    from .keys_button import add_keys_button  # the API keys, checked: a red badge counts those refused
-    root._mme_keys = add_keys_button(top, root)
-    root._mme_keys.pack(side="right", padx=(0, 8))
     from .manual import add_manual_button  # every command and its options
     root._mme_manual = add_manual_button(top, root)
     root._mme_manual.pack(side="right", padx=(0, 8))
@@ -876,7 +873,6 @@ def main(argv=None) -> None:
     build(root)
     root.after(300, lambda: announce_website(root))  # the website: how to use it, an overview (7 s, or its ✕)
     root.after(600, lambda: warn_if_missing(root))  # the folder or its job files missing: said, and offered to be made
-    root._mme_keys.check()  # the API keys checked in the background: a red badge counts those refused
     from . import dock  # macOS: not in the Dock yet? offered, once the other questions are answered
     if dock.should_offer():
         dock.offer(root, delay_ms=2500)
