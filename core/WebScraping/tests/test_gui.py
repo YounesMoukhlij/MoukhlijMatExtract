@@ -774,6 +774,10 @@ class WindowTests(WindowTest):
         self.assertEqual(web.options_note.get(), "Options on: extract after the download · articles filter (slow)")
         self.assertTrue(web._options_line.winfo_ismapped())
         self.assertEqual(web.options_button.cget("text"), "Options “Must see” ▾")
+        from tkinter import ttk
+        style = str(web.options_button.cget("style"))
+        self.assertEqual([str(ttk.Style(self.root).lookup(style, part)) for part in ("background", "foreground")],
+                         ["#8c1d40", "white"])  # dark red, in light and in dark
         # Folded or not, a setting holds, and the line follows it at once.
         web.limit_var.set("50")
         web.fetch_then_search.set(True)
