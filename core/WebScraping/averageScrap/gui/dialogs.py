@@ -323,6 +323,9 @@ def want_tip(yes: bool) -> None:
         pass  # a read-only home: shown again next time, nothing worse
 
 
+OPTIONS_TEXT = "Options “Must see” ▾"  # the button of the window that opens them, while they are folded away
+
+
 class OptionsTip(Dialog):
     """Shown when the Web scraping window opens, once “Before you start” is answered: the Options button to press
     first, what is behind it, and what is on now. “Open the Options” opens them; closed any other way, the window is
@@ -338,13 +341,13 @@ class OptionsTip(Dialog):
 
     def __init__(self, parent: tk.Misc, on_open: Callable[[], None], options_on: str = "",
                  on_never: Optional[Callable[[], None]] = None):
-        super().__init__(parent, "Web scraping · the options")
+        super().__init__(parent, "Web scraping · the options", keep_awake=False)
         from LocalExtraction.gui import theme
         self.resizable(False, False)
         self._on_open, self._on_never = on_open, on_never
         ttk.Label(self.body, text="Look at the Options first", font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
         ttk.Label(self.body, wraplength=540, justify="left",
-                  text="Click the “Options ▾” button, at the right of the four steps, before you start. "
+                  text=f"Click the button {OPTIONS_TEXT}, at the right of the four steps, before you start. "
                        "This is what you set there:").pack(anchor="w", pady=(4, 0))
         table = ttk.Frame(self.body)
         table.pack(fill="x", pady=(10, 0))

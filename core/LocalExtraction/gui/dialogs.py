@@ -9,9 +9,10 @@ from typing import Callable, Optional, Sequence, Tuple
 
 
 class Dialog(tk.Toplevel):
-    """A window that belongs to the main one and closes with Escape."""
+    """A window that belongs to the main one and closes with Escape. `keep_awake`: whether its bottom line has the
+    “Keep the computer awake” switch."""
 
-    def __init__(self, parent: tk.Misc, title: str, size: str = ""):
+    def __init__(self, parent: tk.Misc, title: str, size: str = "", keep_awake: bool = True):
         super().__init__(parent)
         self.title(title)
         if size:  # fitted to the screen, over the window it belongs to
@@ -22,7 +23,7 @@ class Dialog(tk.Toplevel):
         self.body = ttk.Frame(self, padding=12)
         self.body.pack(fill="both", expand=True)
         from .design import website_line
-        website_line(self)  # the website, at the bottom of every dialog
+        website_line(self, keep_awake)  # the website, at the bottom of every dialog
 
 
 class DetailsDialog(Dialog):

@@ -116,7 +116,7 @@ MoukhlijMatExtract of your home folder (~/MoukhlijMatExtract), whatever folder y
       Central, …) into  WebScraping/papers/ .
     - 4 · Extract — reads them into a database at  WebScraping/web_output/ .
     - “Search settings…” changes what it looks for (searches, years, sources, words).
-    - “Options ▾” opens the rest: the steps made to follow one another, how many papers to download, the
+    - The button Options “Must see” ▾ opens the rest: the steps made to follow one another, how many papers to download, the
       results folder, Check setup, Delete outputs…. Look at them before you start: a small window says so
       each time, until you tick “Don't show this message again”. A line says which options are on.
 • 3 · Classification — sorts the materials by crystal family (NASICON, garnet, …) and by structure

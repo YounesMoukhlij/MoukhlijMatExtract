@@ -773,9 +773,7 @@ class WindowTests(WindowTest):
         self.assertFalse(any(button.winfo_ismapped() for button in tools))
         self.assertEqual(web.options_note.get(), "Options on: extract after the download · articles filter (slow)")
         self.assertTrue(web._options_line.winfo_ismapped())
-        self.assertTrue(web.must_see.winfo_ismapped())  # “Must see”, just left of the button
-        self.assertIn("Must see", web.must_see.cget("text"))
-        self.assertLess(0, web.options_button.winfo_rootx() - web.must_see.winfo_rootx() - web.must_see.winfo_width())
+        self.assertEqual(web.options_button.cget("text"), "Options “Must see” ▾")
         # Folded or not, a setting holds, and the line follows it at once.
         web.limit_var.set("50")
         web.fetch_then_search.set(True)
@@ -789,15 +787,13 @@ class WindowTests(WindowTest):
         self.pump(0.3)
         self.assertEqual(web.options_button.cget("text"), "Options ▴")
         self.assertTrue(all(button.winfo_ismapped() for button in tools))
-        self.assertFalse(web._options_line.winfo_ismapped() or web.must_see.winfo_ismapped())  # seen: not said
+        self.assertFalse(web._options_line.winfo_ismapped())  # seen: not said
         web.open_options()  # open already: nothing changes
         self.assertTrue(web.options.winfo_manager())
         web.options_button.invoke()
         self.pump(0.3)
-        self.assertEqual(web.options_button.cget("text"), "Options ▾")
+        self.assertEqual(web.options_button.cget("text"), "Options “Must see” ▾")
         self.assertFalse(web.options.winfo_ismapped())
-        web.must_see.event_generate("<ButtonRelease-1>")  # clicked, it opens them too
-        self.assertTrue(web.options.winfo_manager())
 
     def test_the_progress_and_the_steps_of_a_search_show_once_there_is_something_to_follow(self):
         web = self.app.panel
@@ -1236,8 +1232,9 @@ class SmallestWindowTests(WindowTest):
         self.root.geometry(f"{width}x{height}")
         self.pump(0.5)
         self.assertFalse(panel.stack.upper.scrolls())  # folded: whole in the smallest window too
-        self.assertGreaterEqual(panel.must_see.winfo_width(), panel.must_see.winfo_reqwidth())
-        self.assertGreater(panel.must_see.winfo_rootx(), panel.stop_button.winfo_rootx() + panel.stop_button.winfo_width())
+        self.assertGreaterEqual(panel.options_button.winfo_width(), panel.options_button.winfo_reqwidth())
+        self.assertGreater(panel.options_button.winfo_rootx(),
+                           panel.stop_button.winfo_rootx() + panel.stop_button.winfo_width())
 
     def test_the_values_to_check_and_their_buttons_stay_in_view(self):
         width, height = self.root.minsize()
@@ -1274,7 +1271,7 @@ class SmallScreenTests(SmallestWindowTests):
         self.pump(0.5)
         self.assertLessEqual(self.root.winfo_height(), 675)
         for widget in (panel.fetch_dois_button, panel.search_button, panel.download_button, panel.extract_button,
-                       panel.stop_button, panel.options_button, panel.must_see, panel._options_line, panel._dois_label):
+                       panel.stop_button, panel.options_button, panel._options_line, panel._dois_label):
             self.assertTrue(seen(widget), widget)
         folded = panel.stack.upper.winfo_height()
         self.assertLessEqual(panel.stack.host.winfo_reqheight() - folded, 30)  # a line hidden at the most

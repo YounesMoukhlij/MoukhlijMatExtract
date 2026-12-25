@@ -170,6 +170,9 @@ class StartTests(unittest.TestCase):
             panel = window.app.panel
             self.assertEqual(str(tip.grab_current()), str(tip), time_opened)  # the window behind it waits
             self.assertEqual(tip.now.cget("text"), panel.options_note.get())  # what is on now
+            from LocalExtraction.gui import design
+            from LocalExtraction.tests.test_keep_awake import _descendants
+            self.assertNotIn(design.KEEP_AWAKE_TEXT, [str(w.cget("text")) for w in _descendants(tip) if hasattr(w, "var")])
             middle = window.winfo_rootx() + window.winfo_width() / 2
             self.assertAlmostEqual(tip.winfo_rootx() + tip.winfo_width() / 2, middle, delta=40)
             if opens:
