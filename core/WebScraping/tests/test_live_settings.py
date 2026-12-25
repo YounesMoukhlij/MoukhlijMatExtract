@@ -11,7 +11,9 @@ from unittest import mock
 from LocalExtraction import runcontrol
 from WebScraping.averageScrap.fetch import Downloader, Outcome
 from WebScraping.averageScrap.harvest import Harvest
-from WebScraping.averageScrap.job import ExtractConfig, FetchConfig, Job, ScreenConfig, SearchConfig, dump_job
+from WebScraping.averageScrap.http import HttpError
+from WebScraping.averageScrap.job import (ENV_SETTINGS, ExtractConfig, FetchConfig, Job, KeysWatch, ScreenConfig,
+                                          SearchConfig, dump_job, save_env)
 from WebScraping.averageScrap.ledger import APPROVED, CLOSED, DOWNLOADED, FAILED, NO, REJECTED, YES, Candidate
 from WebScraping.tests.test_web import FakeSession, client_for
 
@@ -153,6 +155,82 @@ class LiveSettingsTests(unittest.TestCase):
         most[0] = 5
         self.assertEqual(downloader.max_bytes, 5 * 1024 * 1024)
         self.assertEqual(Downloader(self.root, client_for(FakeSession()), mock.Mock(), 7).max_bytes, 7 * 1024 * 1024)
+
+    # -- the API keys --------------------------------------------------------
+    def keys_file(self, **keys):
+        """The .env file of these tests; the harvest is made again to follow it."""
+        path = os.path.join(self.root, "keys.env")
+        for patch in (mock.patch("WebScraping.averageScrap.job.ENV_PATH", path),
+                      mock.patch.dict(os.environ, {name: "" for name, _, _ in ENV_SETTINGS})):
+            patch.start()
+            self.addCleanup(patch.stop)
+        save_env(keys, path)
+        self.harvest._keys = KeysWatch()
+        return path
+
+    def test_a_key_saved_during_a_download_holds_from_the_next_paper(self):
+        path = self.keys_file(CORE_API_KEY="old")
+        self.job.fetch.sources[:] = ["wiley", "core"]
+        for name in ("a", "b"):
+            self.paper(name)
+        seen = []
+
+        def look(candidate, downloader):
+            seen.append((downloader.resolver.wiley is not None, downloader.resolver._core_key))
+            if len(seen) == 1:
+                self.harvest.blocks.refused("api.wiley.com")
+                with open(path, "w", encoding="utf-8") as f:  # as another window, or an editor, saves it
+                    f.write("WILEY_TDM_TOKEN=token\nCORE_API_KEY=new\n")
+                self.control.look(force=True)
+            return Outcome(candidate.key, DOWNLOADED, file="x.pdf")
+        with self.assertLogs(level="INFO") as logs:
+            self.download(lambda *asked: None, outcome=look)
+        self.assertEqual(seen[0], (False, {"Authorization": "Bearer old"}))
+        self.assertEqual(seen[1], (True, {"Authorization": "Bearer new"}))
+        said = "\n".join(logs.output)
+        self.assertIn("WILEY_TDM_TOKEN (set)", said)
+        self.assertNotIn("token\n", said)
+
+    def test_a_key_removed_during_a_step_is_used_no_more(self):
+        path = self.keys_file(WILEY_TDM_TOKEN="token")
+        self.job.fetch.sources[:] = ["wiley"]
+        self.harvest.follow_keys()
+        save_env({"WILEY_TDM_TOKEN": "again"}, path)
+        self.harvest.follow_keys()
+        self.assertEqual(self.harvest.wiley.token, "again")
+        save_env({"WILEY_TDM_TOKEN": ""}, path)
+        self.harvest.follow_keys()
+        self.assertIsNone(self.harvest.wiley)
+
+    def test_a_search_source_is_asked_what_it_missed_once_its_key_is_set_or_replaced(self):
+        path = self.keys_file(IEEE_API_KEY="refused")
+        self.job.search.sources[:] = ["scopus", "ieee", "openalex"]  # scopus: no key; ieee: a key it refuses
+        asked, control, harvest = [], self.control, self.harvest
+
+        class Source:
+            def __init__(self, name):
+                self.name, self.key_name = name, {"scopus": "ELSEVIER_API_KEY", "ieee": "IEEE_API_KEY"}.get(name, "")
+                self.key = os.environ.get(self.key_name, "")
+
+            def available(self):
+                return bool(self.key) or not self.key_name
+
+            def search(self, query, years, limit, preprints):
+                asked.append((self.name, query))
+                if self.key == "refused":
+                    raise HttpError("https://x", 401, "no")
+                if (self.name, query) == ("openalex", "q2"):
+                    save_env({"IEEE_API_KEY": "good", "ELSEVIER_API_KEY": "good"}, path)
+                    control.look(force=True)
+                yield from ()
+        with mock.patch("WebScraping.averageScrap.harvest.sources.make", lambda name, *a, **k: Source(name)), \
+                runcontrol.bound(control):
+            forget = harvest.follow(self.job_path, control)
+            harvest._search_all(refresh=False)
+            forget()
+        for name in ("scopus", "ieee"):
+            self.assertEqual([q for n, q in asked if n == name][-3:], ["q1", "q2", "q3"])
+        self.assertEqual([q for n, q in asked if n == "openalex"], ["q1", "q2", "q3"])  # answered: once each
 
     # -- a download under way ------------------------------------------------
     def paper(self, name, status=APPROVED, **more):

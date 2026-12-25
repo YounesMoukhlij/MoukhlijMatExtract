@@ -892,6 +892,26 @@ class SettingsChangedDuringARun(unittest.TestCase):
         self.assertEqual(len(pauses), 1)  # not the rest of the 2, 5, 10 and 15 minutes
         self.assertEqual([keyword for _, keyword, _, _ in self.asked], ["k1", "k1", "k2"])
 
+    def test_a_key_replaced_asks_again_the_source_that_had_refused_it(self):
+        self.save(["k1", "k2", "k3"], sources=["ieee", "openalex"])
+        path = self.folder / "keys.env"
+        refused = gd.requests.HTTPError("no", response=mock.Mock(status_code=403, text=""))
+
+        def on_search(name, keyword):
+            if name == "ieee" and os.environ["IEEE_API_KEY"] == "old":
+                raise refused
+            if (name, keyword) == ("openalex", "k2") and os.environ["IEEE_API_KEY"] == "old":
+                path.write_text("IEEE_API_KEY=new\n", encoding="utf-8")
+        path.write_text("IEEE_API_KEY=old\n", encoding="utf-8")
+        with mock.patch("WebScraping.averageScrap.job.ENV_PATH", str(path)), \
+                mock.patch.dict(os.environ, {"IEEE_API_KEY": "old"}):
+            said = self.fetch(on_search)
+        of_ieee = [keyword for name, keyword, _, _ in self.asked if name == "ieee"]
+        self.assertEqual(sorted(of_ieee), ["k1", "k1", "k2", "k3"])  # refused once, then asked everything
+        self.assertIn("API keys (IEEE_API_KEY)", said)
+        self.assertNotIn("missed", said)
+        self.assertEqual(len([one for one in self.asked if one[0] == "openalex"]), 3)
+
     def test_the_number_of_dois_asked_for_holds_over_a_change(self):
         self.save(["k1", "k2", "k3", "k4"], sources=["a"])
         self.fetch(self.once("a", "k1", lambda: self.save(["k1", "k2", "k3", "k4", "k5"], sources=["a"])), "--count", "3")

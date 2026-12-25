@@ -7,7 +7,7 @@ import difflib
 import json
 import os
 from dataclasses import dataclass, field, fields
-from typing import Any, Dict, List, NamedTuple, Optional, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Set, Tuple
 
 import yaml
 
@@ -380,6 +380,42 @@ def read_env(path: Optional[str] = None) -> Dict[str, str]:
                 if found and name.strip() and not name.lstrip().startswith("#"):
                     values[name.strip()] = value.strip().strip("\"'")
     return values
+
+
+class KeysWatch:
+    """The API keys and the contact address (ENV_SETTINGS), looked at again while a step runs. Calling it takes in what
+    was saved in the .env file since the last call — by the API keys window, or by hand — and returns the names of the
+    variables that changed. A key set in the shell still wins over the file, as in load_env."""
+
+    def __init__(self, path: Optional[str] = None):
+        self._path = path or ENV_PATH
+        self._stamp, self._stored, self._seen = self._stamp_now(), read_env(self._path), self._values()
+
+    def _stamp_now(self) -> Optional[Tuple[int, int]]:
+        try:
+            info = os.stat(self._path)
+        except OSError:
+            return None
+        return info.st_mtime_ns, info.st_size
+
+    @staticmethod
+    def _values() -> Dict[str, str]:
+        return {name: os.environ.get(name, "").strip() for name, _, _ in ENV_SETTINGS}
+
+    def __call__(self) -> Set[str]:
+        stamp = self._stamp_now()
+        if stamp is not None and stamp != self._stamp:
+            before, self._stored, self._stamp = self._stored, read_env(self._path), stamp
+            for name, _, _ in ENV_SETTINGS:
+                old, new = before.get(name, ""), self._stored.get(name, "")
+                if new == old or os.environ.get(name, "").strip() != old:
+                    continue
+                if new:
+                    os.environ[name] = new
+                else:
+                    os.environ.pop(name, None)
+        seen, self._seen = self._seen, self._values()
+        return {name for name, value in self._seen.items() if value != seen[name]}
 
 
 def save_env(values: Dict[str, str], path: Optional[str] = None) -> None:

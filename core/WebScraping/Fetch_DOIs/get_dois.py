@@ -156,7 +156,7 @@ def load_job(path):
     }
 
 
-from WebScraping.averageScrap.job import load_env as _load_main_env  # noqa: E402
+from WebScraping.averageScrap.job import KeysWatch, load_env as _load_main_env  # noqa: E402
 _load_main_env()
 load_env(ENV_FILE)
 EMAIL = ""
@@ -1377,6 +1377,7 @@ class RunSettings:
         self._watch = FileWatch(str(args.job), lambda path: load_job(Path(path)), self._saved, "settings of the job")
         self.job = load_job(args.job)
         self.skipped = []
+        self._keys = KeysWatch()  # an API key saved during the run holds for it too
 
     def take(self):
         """The settings of the run, from the job read last."""
@@ -1429,7 +1430,20 @@ class RunSettings:
                 self._watch()
             except ValueError as error:
                 print(f"\nThe settings were saved, but {error}: the search goes on with those it has.")
+            self._look_at_keys()
         return bool(self._news)
+
+    def _look_at_keys(self):
+        """A key set or replaced: the sources it opens are asked, those that had refused the old one too."""
+        from WebScraping.averageScrap import sources as program
+        wanted = self.job.get("sources") or [key for _, key, _ in SOURCES]
+        used = {getattr(program.CLASSES.get(name), "key_name", "") for name in wanted} | {"MME_EMAIL"}
+        used |= {"OPENALEX_API_KEY"} if "openalex" in wanted else set()
+        used |= {"ELSEVIER_INSTTOKEN"} if "scopus" in wanted else set()
+        changed = sorted(self._keys() & used)
+        if changed:
+            self.take()
+            self._news = ", ".join(filter(None, [self._news, f"API keys ({', '.join(changed)})"]))
 
     def follow(self):
         """Says what changed; the search goes on with it."""

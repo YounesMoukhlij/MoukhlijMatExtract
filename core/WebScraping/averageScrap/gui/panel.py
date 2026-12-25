@@ -677,7 +677,11 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self.harvest = None
 
     def settings_changed(self) -> None:
-        """New keys or a new contact address: the next step has to be made with them."""
+        """New keys or a new contact address: the next step is made with them, and the step under way follows them from
+        its next checkpoint (Harvest.follow_keys)."""
+        if self.running():
+            self.status.set("API keys saved — the step under way follows them from its next checkpoint.")
+            return
         self.load_job()
 
     def _edit_job(self) -> None:

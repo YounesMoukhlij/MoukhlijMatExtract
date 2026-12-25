@@ -24,7 +24,7 @@ from WebScraping.averageScrap.elsevier import Elsevier
 from WebScraping.averageScrap.fetch import HAND_LIST, NOT_ENTITLED_MARK, Downloader, Outcome, SiteBlocks, _host
 from WebScraping.averageScrap.http import HttpError, PoliteClient
 from WebScraping.averageScrap.ids import arxiv_id, candidate_key, normalize_doi
-from WebScraping.averageScrap.job import KEY_SIGNUP, LIMITS, Job
+from WebScraping.averageScrap.job import KEY_SIGNUP, LIMITS, Job, KeysWatch
 from WebScraping.averageScrap.ledger import (DOI_LIST, APPROVED, APPROVED_BY_SETTING, CLOSED, DOWNLOADED, EXTRACTED, FAILED, NEW, REJECTED,
                                              SCREENED, SEARCH_KEPT_DAYS, YES,
                                              Candidate, Ledger)
@@ -101,6 +101,9 @@ REOPEN_BATCH = 50
 # The longest the papers tried again at the end may take, per round: at most this many seconds of spacing. The rest stay
 # on the watch list for the next download, which tries them first. (900 papers 30 s apart is 7.5 hours a round.)
 LATER_ROUND_SECONDS = 30 * 60
+# The sites a download asks with a key: asked again when the key they refused is replaced.
+_KEY_HOSTS = {"ELSEVIER_API_KEY": ("api.elsevier.com",), "ELSEVIER_INSTTOKEN": ("api.elsevier.com",),
+              "WILEY_TDM_TOKEN": ("api.wiley.com",), "OPENALEX_API_KEY": (_host(openalex_files.FILES),)}
 # Lookups that only add to what the others find: their "not now" alone does not hold a paper for the rounds at the
 # end. Semantic Scholar gives an arXiv version or a repository copy, which the other services mostly know already
 # (2 of 30 papers it had refused in a run had a green copy, none an arXiv version), and it refuses often (HTTP 429).
@@ -206,6 +209,8 @@ class Harvest:
         self.on_progress: Callable[[str, int, int, str, int], None] = lambda *args: None
         self._keyword_tally: Optional[List[int]] = None  # [done, total, new] while the keywords are searched
         self._keys_refused: set = set()  # the search sources that refused their key this run (HTTP 401/403)
+        self._made: Dict[str, object] = {}  # the search sources of this run, each made once (None: its key is missing)
+        self._keys = KeysWatch()  # the API keys saved during a step (follow_keys)
 
     # ------------------------------------------------------------------
     # Settings changed during a step (LocalExtraction/livesettings.py)
@@ -239,17 +244,70 @@ class Harvest:
     def follow(self, path: str, control: Optional[threading.Event],
                adjust: Optional[Callable[[Job], None]] = None) -> Callable[[], None]:
         """While the step that `control` controls runs, the job file at `path` is followed: saved again, its settings
-        hold for the step (apply_settings). `adjust(job)`: what the window sets on top of the file (its own ticks).
-        Returns the function that stops following it."""
+        hold for the step (apply_settings), and so do the API keys saved meanwhile (follow_keys). `adjust(job)`: what the
+        window sets on top of the file (its own ticks). Returns the function that stops following them."""
         from WebScraping.averageScrap.job import load_job
-        if not path or not isinstance(control, runcontrol.RunControl):
+        if not isinstance(control, runcontrol.RunControl):
             return lambda: None
+        self.follow_keys()  # those saved since the last step
+        forget_keys = control.watch(self.follow_keys)
+        if not path:
+            return forget_keys
 
         def apply(new: Job) -> None:
             if adjust is not None:
                 adjust(new)
             self.apply_settings(new)
-        return control.watch(livesettings.FileWatch(path, load_job, apply, "settings of the job"))
+        forget_job = control.watch(livesettings.FileWatch(path, load_job, apply, "settings of the job"))
+        return lambda: (forget_keys(), forget_job()) and None
+
+    def follow_keys(self) -> None:
+        """The API keys and the contact address saved during a step hold for it: a publisher whose key was added or
+        replaced is asked from the next paper, a search source left out for want of its key, or that refused it, is asked
+        its searches. Only the names of the keys are ever said."""
+        changed = self._keys()
+        if not changed:
+            return
+        on, contact = self.job.fetch.sources, self.job.email()
+        if changed & {"ELSEVIER_API_KEY", "ELSEVIER_INSTTOKEN"}:
+            self.elsevier = Elsevier.from_env() if "elsevier" in on else None
+        if "WILEY_TDM_TOKEN" in changed:
+            self.wiley = Wiley.from_env() if "wiley" in on else None
+        self._follow_contact()
+        if self._resolver is not None:
+            self._resolver.elsevier, self._resolver.wiley = self.elsevier, self.wiley
+            self._resolver.follow_keys(contact, changed)
+        if self.blocks is not None:
+            for name in changed:
+                for host in _KEY_HOSTS.get(name, ()):
+                    self.blocks.let_in(host)
+        self._ask_again({name for name, source in sources.CLASSES.items()
+                         if getattr(source, "key_name", "") in changed or (name == "scopus" and "ELSEVIER_INSTTOKEN" in changed)
+                         or (name == "openalex" and "OPENALEX_API_KEY" in changed)})
+        said = [f"{name} ({'set' if os.environ.get(name) else 'removed'})" for name in sorted(changed)]
+        logging.info(f"API keys changed — followed from now on: {', '.join(said)}.")
+        if self.on_settings is not None:
+            try:
+                self.on_settings([f"API keys: {', '.join(said)}"])
+            except Exception as error:  # what tells it must not stop the step
+                logging.debug(f"on_settings raised: {error}")
+
+    def _follow_contact(self) -> None:
+        """The contact address as it is now, for every request that sends it."""
+        if self.client is not None and hasattr(self.client, "set_contact"):
+            self.client.set_contact(self.job.email())
+
+    def _ask_again(self, names: set) -> None:
+        """These search sources are made again (their key changed), and asked what they have not answered: also what they
+        had refused, or been given up on for refusing."""
+        if not names:
+            return
+        for name in names:
+            self._made.pop(name, None)
+        self._keys_refused -= names
+        self._searched = {(name, query) for name, query in self._searched if name not in names
+                          or self.ledger.searched(self._search_key(name, query), self.job.search.max_per_query)}
+        self.watcher.forget(SEARCH, lambda row: row["service"] not in names)
 
     def _follow_sources(self) -> None:
         """The Elsevier and Wiley sources turned on or off: made, or let go (the download under way asks them, or not,
@@ -259,8 +317,10 @@ class Harvest:
             self.elsevier = Elsevier.from_env() if "elsevier" in on else None
         if ("wiley" in on) != (self.wiley is not None):
             self.wiley = Wiley.from_env() if "wiley" in on else None
+        self._follow_contact()  # (contact_email)
         if getattr(self, "_resolver", None) is not None:
             self._resolver.elsevier, self._resolver.wiley = self.elsevier, self.wiley
+            self._resolver.follow_keys(self.job.email(), ())
         if getattr(self, "_pipeline", None) is not None:
             self._pipeline.set_options(self.job.extract.properties or None, self.job.extract.require_material)
 
@@ -474,20 +534,36 @@ class Harvest:
         self._keys_refused = set()
         # What waits from an earlier run and no longer belongs to the job is forgotten.
         self.watcher.forget(SEARCH, lambda row: row["item"] in s.queries and row["service"] in s.sources)
-        added = 0
-        made: Dict[str, object] = {}  # each source made once (one whose key is missing says so once)
+        self._made = {}
         self._searched = set()
+        added = self._ask_all(refresh)
+        while True:
+            added += self._recheck_searches(refresh)
+            if not self._unasked():
+                return added
+            added += self._ask_all(refresh)  # a setting or a key changed during the last round
 
-        def source_of(name: str):
-            if name not in made:
-                made[name] = self._source(name)
-            return made[name]
+    def _waiting(self, name: str) -> List[str]:
+        """The queries the source `name` was not asked yet in this run."""
+        return [q for q in self.job.search.queries if (name, q) not in self._searched]
+
+    def _source_of(self, name: str):
+        """The search source of that name, made once per run (one whose key is missing says so once, and is None)."""
+        if name not in self._made:
+            self._made[name] = self._source(name)
+        return self._made[name]
+
+    def _unasked(self) -> Optional[str]:
+        """The next source with something to ask, or None."""
+        return next((n for n in self.job.search.sources if self._waiting(n) and self._source_of(n) is not None), None)
+
+    def _ask_all(self, refresh: bool) -> int:
+        """Every source asked the queries it was not asked yet in this run. Returns how many papers were new."""
+        s, made = self.job.search, self._made
+        added = 0
 
         def total() -> int:  # read again as it goes: a keyword or a source added or taken away changes it
             return sum(1 for name in s.sources if made.get(name, True) is not None) * len(s.queries)
-
-        def waiting(name: str) -> List[str]:
-            return [q for q in s.queries if (name, q) not in self._searched]
 
         finished = 0 if refresh else sum(self._finished_in(name) for name in s.sources)
         self._keyword_tally = [finished, total(), 0]
@@ -500,13 +576,15 @@ class Harvest:
             # is asked by it, one taken away is not asked any more.
             while True:
                 runcontrol.check()
-                name = next((n for n in s.sources if waiting(n) and source_of(n) is not None), None)
+                name = self._unasked()
                 if name is None:
                     break
-                added += self._search_queries(source_of(name), name, lambda n=name: waiting(n), refresh,
-                                              still=lambda n=name: n in s.sources)
-                for query in waiting(name):  # not asked (given up on, key refused): handled for this run
-                    self._searched.add((name, query))
+                source = self._source_of(name)
+                added += self._search_queries(source, name, lambda n=name: self._waiting(n), refresh,
+                                              still=lambda n=name, one=source: n in s.sources and made.get(n) is one)
+                if made.get(name) is source:  # (not when its key changed meanwhile: it is asked again, with the new one)
+                    for query in self._waiting(name):  # not asked (given up on, key refused): handled for this run
+                        self._searched.add((name, query))
                 self._progress("keywords", min(self._keyword_tally[0], total()), total(), name, added)
             # Handled is not answered: a search refused, cut short or whose source refused the key is asked again next
             # run, so the next search starts from the answered ones — said now rather than discovered then.
@@ -521,7 +599,7 @@ class Harvest:
                 self._progress("keywords", total(), total(), "every search answered", added)
         finally:
             self._keyword_tally = None
-        return added + self._recheck_searches(refresh)
+        return added
 
     def _finished_in(self, name: str) -> int:
         """How many of the job's queries the source `name` answered in full in an earlier run, or refused so often
@@ -717,7 +795,6 @@ class Harvest:
         """The watcher's rounds for the searches a site refused: a pause, then each one asked again
         (a source that refuses twice in a round is left for the next round)."""
         added = 0
-        made: Dict[str, object] = {}  # each source made once (a source without its key says so once)
         for number, minutes in enumerate(ROUNDS_MINUTES, 1):
             # Only what can be asked in this run is waited for: a source whose key is missing, or whose key it refused
             # this run, would refuse again however long the wait — its searches stay listed for the next run.
@@ -726,18 +803,18 @@ class Harvest:
                 name = row["service"]
                 if name not in self.job.search.sources or row["item"] not in self.job.search.queries:
                     continue  # taken off the job (during the step too): not asked again
-                if name not in made:
-                    made[name] = self._source(name)
-                if made[name] is not None and name not in self._keys_refused:
+                if self._source_of(name) is not None and name not in self._keys_refused:
                     by_source.setdefault(name, []).append(row["item"])
             waiting = sum(len(queries) for queries in by_source.values())
             if not waiting:
                 break
             self.watcher.wait(minutes, f"{waiting} search(es)", number)
+            if self._unasked():  # a keyword, a source or a key added during the wait: asked now
+                added += self._ask_all(refresh)
             for name, queries in by_source.items():
-                if name not in self._keys_refused:
+                if name not in self._keys_refused and self._source_of(name) is not None:
                     added += self._search_queries(
-                        made[name], name, lambda q=queries: [x for x in q if x in self.job.search.queries], refresh,
+                        self._source_of(name), name, lambda q=queries: [x for x in q if x in self.job.search.queries], refresh,
                         later=True, give_up_after=2, still=lambda n=name: n in self.job.search.sources)
         return added
 

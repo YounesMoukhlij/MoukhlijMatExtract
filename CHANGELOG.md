@@ -171,6 +171,9 @@ published.
   papers join it, after those already in line, instead of waiting for the next one.
 - **The same setting turned off leaves those papers again,** also those in line in the download under way. They stayed
   approved, and the next downloads still took them. A yes set by hand stays.
+- **An API key saved while a step runs is used by that step.** The download kept the keys it had started with, and a
+  Wiley or Elsevier key added meanwhile could even be missed by the next one. Now the next paper is asked with it; a
+  search source left out for want of its key, or that had refused the old one, is asked all it missed.
 - **A link to PubMed Central gives its PDF.** The links an index gave to an article's page there were followed as they
   were, and the site answers programs with a page: the file is now taken from the copy PubMed Central keeps for them.
 - **`mme-dois` uses the keys of the API keys window.** Run as a command, Fetch DOIs read only the `.env` file an

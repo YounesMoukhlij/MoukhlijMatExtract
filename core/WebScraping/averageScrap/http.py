@@ -181,7 +181,7 @@ class PoliteClient:
     def __init__(self, contact: str = "", session: Optional[requests.Session] = None, timeout: float = 30.0,
                  sleep: Callable[[float], None] = runcontrol.sleep, clock: Callable[[], float] = time.monotonic):
         self.session = session or requests.Session()
-        self.session.headers["User-Agent"] = f"{PRODUCT}/{VERSION}" + (f" (mailto:{contact})" if contact else "")
+        self.set_contact(contact)
         self.timeout = timeout
         self._sleep, self._clock = sleep, clock
         self._lock = threading.Lock()
@@ -190,6 +190,10 @@ class PoliteClient:
         self._crawl_delay: Dict[str, float] = {}
         self._slowed: Dict[str, float] = {}  # host -> the interval a 429 asked for (until it has had _RELIEF of rest)
         self._last: Dict[str, float] = {}    # host -> when its last request was sent (or is to be)
+
+    def set_contact(self, contact: str) -> None:
+        """The address the services are told (the polite way to ask), changed during a step too."""
+        self.session.headers["User-Agent"] = f"{PRODUCT}/{VERSION}" + (f" (mailto:{contact})" if contact else "")
 
     # ------------------------------------------------------------------
     # Spacing

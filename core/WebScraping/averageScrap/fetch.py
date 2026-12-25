@@ -93,6 +93,12 @@ class SiteBlocks:
         with self._lock:
             self._refusals.pop(host, None)
 
+    def let_in(self, host: str) -> None:
+        """Asked again: the key it refused was replaced."""
+        with self._lock:
+            self._blocked.discard(host)
+            self._refusals.pop(host, None)
+
     def blocked(self, host: str) -> bool:
         with self._lock:
             return host in self._blocked
