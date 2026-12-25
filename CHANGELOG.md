@@ -43,6 +43,7 @@ published.
 - **Eight university repositories are searched**, for their theses and the articles their researchers deposited:
   Maryland and Virginia Tech (United States), Cambridge (United Kingdom), Toronto and Calgary (Canada), Aalto (Finland),
   NTU (Singapore) and UNSW (Australia). Their files are downloaded from the repository itself. Free, no key.
+- **A university's thesis no longer takes the DOI of an article it is made of**, which had it filed as that article.
 - **Four national services are searched:** `swepub` (the Swedish universities), `nva` (Norway), `mpgpure` (the Max Planck
   Society, Germany) and `trdizin` (the journals of Türkiye). The files Norway and the Max Planck Society make public are
   downloaded. Free, no key.

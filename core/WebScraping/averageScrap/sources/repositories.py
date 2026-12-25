@@ -35,8 +35,9 @@ def _first(metadata: Dict[str, Any], *names: str) -> str:
     return ""
 
 
-def _doi(metadata: Dict[str, Any]) -> str:
-    for name in (*_PUBLISHED_DOI, *_DOI):
+def _doi(metadata: Dict[str, Any], thesis: bool = False) -> str:
+    # What a thesis is a "version of" is an article it is made of, with a DOI that is not the thesis's.
+    for name in ((*_DOI, "rioxxterms.versionofrecord") if thesis else (*_PUBLISHED_DOI, *_DOI)):
         for entry in metadata.get(name) or []:
             doi = normalize_doi(str(entry.get("value") or ""))
             if doi:
@@ -50,7 +51,7 @@ def candidate_from_item(item: Dict[str, Any], host: str, name: str, found_by: st
     thesis = bool(_THESIS.search(kinds))
     if not item.get("uuid") or (_NOT_A_PAPER.search(kinds) and not thesis):
         return None
-    doi = _doi(metadata)
+    doi = _doi(metadata, thesis)
     title = plain(_first(metadata, "dc.title") or item.get("name"))
     key = candidate_key(doi, "", title)
     if not key:

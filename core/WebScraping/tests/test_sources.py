@@ -84,7 +84,7 @@ class CommonTests(unittest.TestCase):
         page = {"_embedded": {"searchResult": {"page": {"totalPages": 1}, "_embedded": {"objects": [
             item("Argyrodite conductors", **{"dc.identifier.doi": "10.17863/CAM.1", "dc.rights.uri": "http://creativecommons.org/licenses/by/4.0/",
                                              "rioxxterms.versionofrecord": "10.1021/ACS.X"}),
-            item("Argyrodite electrolytes: a study", "Doctoral Thesis"),
+            item("Argyrodite electrolytes: a study", "Doctoral Thesis", **{"dc.relation.isversionof": "10.1016/article"}),
             item("Argyrodite data", "Dataset"),
             item("Birds of England", **{"dc.description.abstract": "Nothing on the subject."})]}}}}
         file = "https://api.repository.cam.ac.uk/server/api/core/bitstreams/b/content"
@@ -99,7 +99,7 @@ class CommonTests(unittest.TestCase):
         article, thesis = first(Cambridge(client_for(session)), years=(2015, 2026))
         self.assertEqual((article.doi, article.year, article.license, article.authors),
                          ("10.1021/acs.x", 2018, "cc-by", ["Deng, Yue"]))  # the journal's DOI, not the repository's own
-        self.assertEqual((thesis.doi, thesis.work_type), ("", "thesis"))
+        self.assertEqual((thesis.doi, thesis.work_type), ("", "thesis"))  # not the DOI of the article it is made of
         self.assertEqual(session.calls[0][1]["f.dateIssued"], "[2015 TO 2026],equals")
         options = list(Resolver(client_for(session), ["openalex"]).options(article))
         self.assertEqual([(o.service, o.url, o.landing, o.api) for o in options], [("repository", file, False, False)])
