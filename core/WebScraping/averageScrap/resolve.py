@@ -156,6 +156,9 @@ _OPEN_COLOURS = {"gold", "hybrid", "bronze", "diamond"}  # open at the publisher
 
 # The PDF of one version of an article in PubMed Central's cloud copy: "PMC7902639.1/PMC7902639.1.pdf".
 _PMC_PDF = re.compile(r'<Key>((PMC\d+)\.(\d+)/\2\.\3\.pdf)</Key>')
+# A link to an article of PubMed Central, whose web pages (and their "/pdf/") answer programs with a page, not the file.
+_PMC_LINK = re.compile(r"^https?://(?:(?:www\.)?ncbi\.nlm\.nih\.gov/pmc|pmc\.ncbi\.nlm\.nih\.gov|(?:www\.)?europepmc\.org)/"
+                       r"(?:articles?|pmc/articles)/(?:pmc/)?(?:PMC)?(\d+)\b", re.IGNORECASE)
 # The text-mining links of Elsevier and Wiley need their keys: the `elsevier` and `wiley` sources use them.
 _OWN_SOURCE = {"api.elsevier.com", "api.wiley.com"}
 _MAX_COPIES = 5   # repository pages tried for one paper
@@ -244,6 +247,12 @@ class Resolver:
                     if bulk and bulk not in seen:
                         seen.add(bulk)
                         yield FetchOption(option.service, bulk, license="arxiv")
+                pmc = _PMC_LINK.match(option.url)
+                if pmc:  # an article of PubMed Central: first from the copy it keeps in the cloud for programs
+                    file = self._pmc_file(f"PMC{pmc.group(1)}")
+                    if file and f"{PMC_CLOUD}/{file}" not in seen:
+                        seen.add(f"{PMC_CLOUD}/{file}")
+                        yield FetchOption("pmc", f"{PMC_CLOUD}/{file}", license=option.license)
                 core = _CORE_COPY.match(option.url)
                 if core:  # a copy on core.ac.uk: first from the repository CORE harvested it from
                     for url in self._core_origins(core.group(1), candidate):

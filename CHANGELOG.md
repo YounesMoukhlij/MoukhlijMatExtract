@@ -160,6 +160,8 @@ published.
 
 ### Fixed
 
+- **A link to PubMed Central gives its PDF.** The links an index gave to an article's page there were followed as they
+  were, and the site answers programs with a page: the file is now taken from the copy PubMed Central keeps for them.
 - **`mme-dois` uses the keys of the API keys window.** Run as a command, Fetch DOIs read only the `.env` file an
   earlier version kept beside the package, so a key replaced in the window (CORE's, in the case found) was still sent
   in its old, refused form. It now reads `~/MoukhlijMatExtract/.env` first, like every other part.

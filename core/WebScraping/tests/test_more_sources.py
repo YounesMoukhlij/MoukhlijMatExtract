@@ -56,6 +56,25 @@ class PreprintTests(unittest.TestCase):
         self.assertEqual(self.session.calls, [])
 
 
+class PubMedCentralLinkTests(unittest.TestCase):
+    LISTING = "<Key>PMC9069353.1/PMC9069353.1.pdf</Key><Key>PMC9069353.2/PMC9069353.2.pdf</Key>"
+    CLOUD = "https://pmc-oa-opendata.s3.amazonaws.com/PMC9069353.2/PMC9069353.2.pdf"
+
+    def urls(self, link, listing):
+        session = FakeSession([("pmc-oa-opendata", FakeResponse(200, listing.encode()))])
+        return [(o.service, o.url) for o in Resolver(client_for(session), ["openalex"]).options(
+            candidate(oa_urls=[link], landing_url=""))]
+
+    def test_a_link_to_its_web_page_is_taken_from_the_cloud_copy_first(self):
+        for link in ("https://pmc.ncbi.nlm.nih.gov/articles/PMC9069353/pdf/", "https://europepmc.org/articles/pmc9069353?pdf=render",
+                     "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9069353", "https://www.ncbi.nlm.nih.gov/pmc/articles/9069353"):
+            self.assertEqual(self.urls(link, self.LISTING), [("pmc", self.CLOUD), ("openalex", link)], link)
+
+    def test_an_article_not_in_the_cloud_copy_keeps_its_link_only(self):
+        link = "https://pmc.ncbi.nlm.nih.gov/articles/PMC9069353/pdf/"
+        self.assertEqual(self.urls(link, "<ListBucketResult/>"), [("openalex", link)])
+
+
 class WaybackTests(unittest.TestCase):
     PDF_LINK = "https://journal.example.org/article/1/pdf"
 
