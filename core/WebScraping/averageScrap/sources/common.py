@@ -83,6 +83,13 @@ _FIELD = ("electrolyte", "batter", "cathode", "anode", "electrode", "lithium", "
 _SUBSCRIPTS = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
 
 
+def in_field(text: str) -> bool:
+    """Whether a title or an abstract is about batteries or ionic conductors, for the services that search the full text
+    of every science: the words of a keyword may all be in the references of a paper on something else."""
+    text = plain(text).lower()
+    return any(word in text for word in _FIELD)
+
+
 def mentions_most(keyword: str, text: str) -> bool:
     """True when two thirds of the keyword's words (3+ letters) are in the text: for the services that match any one
     word of a search ("migration" alone brings papers on people moving abroad). The words of the measurement are not

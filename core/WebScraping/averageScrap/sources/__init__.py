@@ -20,6 +20,7 @@ from WebScraping.averageScrap.sources.europepmc import EuropePMC
 from WebScraping.averageScrap.sources.figshare import Figshare
 from WebScraping.averageScrap.sources.hal import HAL
 from WebScraping.averageScrap.sources.ieee import IEEE
+from WebScraping.averageScrap.sources.istex import ISTEX
 from WebScraping.averageScrap.sources.jstage import JStage
 from WebScraping.averageScrap.sources.lareferencia import LAReferencia
 from WebScraping.averageScrap.sources.lens import Lens
@@ -51,7 +52,9 @@ CLASSES: Dict[str, Type] = {cls.name: cls for cls in (
     # The open repositories of universities: America, Canada, the United Kingdom, Finland, Singapore, Australia
     *UNIVERSITIES,
     # More national services: Sweden's, Norway's, the Max Planck Society's (Germany), Türkiye's
-    SwePub, NVA, MPGPuRe, TRDizin)}
+    SwePub, NVA, MPGPuRe, TRDizin,
+    # France's archive of the publishers' journals, searched in the full text
+    ISTEX)}
 
 
 def make(name: str, client: PoliteClient, contact: str = "", arxiv_categories: Optional[List[str]] = None):

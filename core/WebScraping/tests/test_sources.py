@@ -169,6 +169,22 @@ class CommonTests(unittest.TestCase):
         (c,) = first(TRDizin(client_for(FakeSession([("trdizin", FakeResponse(200, json_data=answer))]))), "NASICON electrolyte")
         self.assertEqual((c.title, c.doi, c.authors, c.oa_status), ("A NASICON electrolyte", "10.35378/gujs.1", ["A", "B"], "gold"))
 
+    def test_istex_searches_the_full_text_and_keeps_the_field(self):
+        from WebScraping.averageScrap.sources.istex import ISTEX
+
+        def hit(number, title, genre="research-article", abstract=""):
+            return {"doi": [f"10.1016/IST.{number}"], "title": title, "genre": [genre], "publicationDate": "2015", "abstract": abstract,
+                    "author": [{"name": "A. Author"}], "host": {"title": "Solid State Ionics"},
+                    "fulltext": [{"extension": "pdf", "uri": "https://api.istex.fr/x/fulltext.pdf"}]}
+        pages = [{"total": 201, "hits": [hit(1, "Lithium garnets"), hit(2, "Garnets of the Alps"), hit(3, "Lithium news", "editorial")]
+                  + [hit(4, "Birds")] * 197}, {"total": 201, "hits": [hit(5, "A study", abstract=ABSTRACT)]}]
+        session = FakeSession([("api.istex.fr", [FakeResponse(200, json_data=page) for page in pages])])
+        found = first(ISTEX(client_for(session)), 'garnet "ionic conductivity" LiZr2(PO4)3', years=(2010, 2026))
+        self.assertEqual([c.doi for c in found], ["10.1016/ist.1", "10.1016/ist.5"])
+        self.assertEqual(session.calls[0][1]["q"], '("garnet" AND "ionic conductivity" AND "LiZr2(PO4)3") AND publicationDate:[2010 TO 2026]')
+        self.assertEqual([params["from"] for _, params, _ in session.calls], [0, 200])
+        self.assertEqual((found[0].oa_urls, found[0].copy_pages, found[0].oa_status), ([], [], ""))  # its files want a login
+
     def test_the_job_names_every_source_there_is(self):
         self.assertEqual(set(sources.CLASSES), set(SOURCES))
         for name in ABSTRACT_SOURCES:  # each one can be asked about one paper
