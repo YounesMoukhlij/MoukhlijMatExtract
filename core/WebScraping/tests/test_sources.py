@@ -279,6 +279,65 @@ class CommonTests(unittest.TestCase):
         found = first(Small(client_for(FakeSession())), "NASICON machine learning")
         self.assertEqual([c.title[20:] for c in found], ["NASICON", "batteries"])
 
+    def test_a_chinese_journal_is_read_from_its_own_search(self):
+        from WebScraping.averageScrap.sources.chinesejournals import InorganicMaterials, MaterialsReports
+
+        def result(number, title, year, doi):
+            return (f'''<DIV id=art{number} class=noselectrow><a href="https://www.jim.org.cn/EN/{doi}" class="txt_biaoti">{title}</a>
+                <span class="abs_zuozhe">LIANG Q, MENG Y</span><span class="abs_njq"> Journal &nbsp;
+                {year}, 41 (<strong>9</strong>): 1193-1200. &nbsp; DOI: {doi}</span>
+                <div id="Abstract{number}" class="white_content"><p>{ABSTRACT}</p></div></DIV>''')
+        page = result(7, "Argyrodite Li<sub>6</sub>PS<sub>5</sub>Cl", 2026, "10.15541/JIM20250448")
+        many = page + result(8, "Argyrodite of old", 1999, "10.15541/jim1999") * 29
+
+        def answer(url, params, headers):
+            return FakeResponse(200, result(9, "Argyrodite B", 2020, "10.15541/jim2020") if "2[Pager]" in params["searchSQL"] else many)
+        session = FakeSession([("robots.txt", FakeResponse(404)), ("advancedSearchResult", answer)])
+        a, b = first(InorganicMaterials(client_for(session)), years=(2010, 2026))
+        self.assertEqual((a.title, a.doi, a.year, a.abstract, a.authors, a.oa_urls), (
+            "Argyrodite Li6PS5Cl", "10.15541/jim20250448", 2026, ABSTRACT, ["LIANG Q", "MENG Y"],
+            ["https://www.jim.org.cn/EN/article/downloadArticleFile.do?attachType=PDF&id=7"]))
+        self.assertEqual((b.doi, b.year), ("10.15541/jim2020", 2020))
+        asked = session.hits("advancedSearchResult")
+        self.assertEqual(first(InorganicMaterials(client_for(session)), "Li3(PO4)2"), [])  # brackets are its own syntax
+        self.assertEqual(session.hits("advancedSearchResult"), asked)
+        first(MaterialsReports(client_for(session)))  # one page alone, whatever its length
+        self.assertEqual(session.hits("www.mater-rep.com/EN"), 1)
+
+    def test_a_chinese_article_without_an_issue_has_the_year_of_its_doi(self):
+        from WebScraping.averageScrap.sources.chinesejournals import candidate_from_result
+        for doi, year in (("10.15541/jim20260339", 2026), ("10.3724/SP.J.1077.2010.00186", 2010)):
+            result = (f'<a href="https://www.jim.org.cn/EN/{doi}" class="txt_biaoti">T</a><span class="abs_njq"> Journal '
+                      f'DOI: {doi} Accepted: 24 November 2025</span>')
+            self.assertEqual(candidate_from_result("1", result, "h", "jim", "J").year, year)
+
+    def test_polyu_reads_the_page_of_a_paper_of_the_field(self):
+        from WebScraping.averageScrap.sources.polyu import PolyU
+        feed = ("<feed xmlns='http://www.w3.org/2005/Atom'>" + "".join(
+            f"<entry><title>{title}</title><link href='http://hdl.handle.net/10397/{n}'/></entry>"
+            for n, title in ((1, "A solid electrolyte"), (2, "Birds"))) + "</feed>")
+        page = "".join(f'<meta name="{name}" content="{value}" />' for name, value in (
+            ("DC.type", "Journal/Magazine Article"), ("citation_title", "A solid electrolyte"), ("citation_date", "2022"),
+            ("citation_abstract", ABSTRACT), ("citation_doi", "10.1002/anie.1"),
+            ("citation_pdf_url", "http://ira.lib.polyu.edu.hk/bitstream/10397/1/1/a.pdf")))
+        session = FakeSession([("robots.txt", FakeResponse(404)), ("open-search", FakeResponse(200, feed)),
+                               ("https://ira.lib.polyu.edu.hk/handle/10397/1", FakeResponse(200, page))])
+        (c,) = first(PolyU(client_for(session)), years=(2010, 2026))
+        self.assertEqual((c.doi, c.year, c.abstract, c.abstract_from, c.oa_urls), (
+            "10.1002/anie.1", 2022, ABSTRACT, "polyu", ["https://ira.lib.polyu.edu.hk/bitstream/10397/1/1/a.pdf"]))
+        self.assertEqual(session.hits("/handle/"), 1)
+
+    def test_a_repository_that_keeps_its_files_gives_the_record_alone(self):
+        from WebScraping.averageScrap.sources.repositories import IITGuwahati, Thapar
+        item = {"uuid": "u", "metadata": {"dc.title": [{"value": "Argyrodite"}], "dc.type": [{"value": "Thesis"}],
+                                          "dc.identifier.uri": [{"value": "http://hdl.handle.net/1"}]}}
+        data = {"_embedded": {"searchResult": {"page": {"totalPages": 1}, "_embedded": {"objects": [
+            {"_embedded": {"indexableObject": item}}]}}}}
+        session = FakeSession([("discover", FakeResponse(200, json_data=data))])
+        (kept,), (given,) = first(Thapar(client_for(session))), first(IITGuwahati(client_for(session)))
+        self.assertEqual((kept.copy_pages, kept.oa_status, kept.landing_url), ([], "", "http://hdl.handle.net/1"))
+        self.assertEqual((len(given.copy_pages), given.oa_status), (1, "green"))
+
     def test_the_german_national_library_gives_its_records_and_its_own_copy(self):
         from WebScraping.averageScrap.sources.dnb import DNB
 

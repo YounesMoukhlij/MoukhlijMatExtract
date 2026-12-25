@@ -10,6 +10,7 @@ from WebScraping.averageScrap.http import PoliteClient
 from WebScraping.averageScrap.sources.ads import ADS
 from WebScraping.averageScrap.sources.arxiv import ArXiv
 from WebScraping.averageScrap.sources.base import BASE
+from WebScraping.averageScrap.sources.chinesejournals import InorganicMaterials, MaterialsReports
 from WebScraping.averageScrap.sources.cinii import CiNii
 from WebScraping.averageScrap.sources.cnr import CNR
 from WebScraping.averageScrap.sources.core import Core
@@ -37,7 +38,8 @@ from WebScraping.averageScrap.sources.openalex import OpenAlex
 from WebScraping.averageScrap.sources.osf import OSFPreprints
 from WebScraping.averageScrap.sources.osti import OSTI
 from WebScraping.averageScrap.sources.plos import PLOS
-from WebScraping.averageScrap.sources.repositories import UNIVERSITIES
+from WebScraping.averageScrap.sources.polyu import PolyU
+from WebScraping.averageScrap.sources.repositories import UNIVERSITIES, IITGuwahati
 from WebScraping.averageScrap.sources.scopus import Scopus
 from WebScraping.averageScrap.sources.semanticscholar import SemanticScholar
 from WebScraping.averageScrap.sources.springernature import SpringerNature
@@ -57,7 +59,7 @@ CLASSES: Dict[str, Type] = {cls.name: cls for cls in (
     # National archives: the US Department of Energy's, France's, Japan's
     OSTI, HAL, CiNii,
     # The open repositories of universities: America, Canada, the United Kingdom, Finland, Singapore, Australia, Germany,
-    # India, Japan, Czechia
+    # India, Japan, Czechia, Taiwan
     *UNIVERSITIES,
     # More national services: Sweden's, Norway's, the Max Planck Society's (Germany), Türkiye's
     SwePub, NVA, MPGPuRe, TRDizin,
@@ -68,7 +70,9 @@ CLASSES: Dict[str, Type] = {cls.name: cls for cls in (
     # MIT through its libraries' own service, Italy's research council, the Ural Federal University
     TIMDEX, CNR, URFU,
     # Japan's institute for materials, Korea's citation index and the journals of its scientific societies
-    NIMS, KCI, KoreaScience)}
+    NIMS, KCI, KoreaScience,
+    # Two open journals of China, the Hong Kong Polytechnic University, the theses of IIT Guwahati
+    InorganicMaterials, MaterialsReports, PolyU, IITGuwahati)}
 
 
 def make(name: str, client: PoliteClient, contact: str = "", arxiv_categories: Optional[List[str]] = None):

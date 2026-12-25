@@ -62,6 +62,10 @@ published.
 - **More of Japan and Korea is searched:** `nims` (Japan's National Institute for Materials Science, with its files), `kci`
   (the Korea Citation Index) and `koreascience` (the journals of Korea's scientific societies, many of whose DOIs the
   large indexes miss). KCI holds no file and KoreaScience keeps programs from its PDFs. Free, no key.
+- **More of China and India is searched:** `jim` and `materreports` (the Journal of Inorganic Materials and Materials
+  Reports, whose Chinese DOIs the large indexes often miss), `polyu` (Hong Kong), `ntutaiwan` and `nycu` (Taiwan), `iitg` and
+  `thapar` (the theses of IIT Guwahati and the Thapar Institute). Files are downloaded from all but Thapar, whose
+  robots.txt forbids it, and National Taiwan University, which holds few. Free, no key.
 - **The API keys are checked each time they are about to be used** (`mme-web`, `mme-dois`, the Web scraping window, and
   the key of Materials Project in the Classification window): one small request
   per key that is set, all at once, about two seconds. A key its service refuses — expired, revoked, mistyped, or a

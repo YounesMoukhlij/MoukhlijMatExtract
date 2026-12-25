@@ -208,7 +208,8 @@ class AskedByMaterial(Source):
                 if not mentions_most(query, text) or not (material in text.lower() or in_field(text)):
                     continue
                 # A copy: what the run writes on a paper must not come back with the next keyword.
-                yield replace(record, authors=list(record.authors), oa_urls=list(record.oa_urls), copy_pages=[],
+                yield replace(record, authors=list(record.authors), oa_urls=list(record.oa_urls),
+                              copy_pages=list(record.copy_pages),
                               flags=[], abstract_asked=[], found_by=[f"{self.name}: {query}"])
                 limit -= 1
                 if limit <= 0:
