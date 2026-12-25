@@ -43,12 +43,17 @@ published.
 - **Eight university repositories are searched**, for their theses and the articles their researchers deposited:
   Maryland and Virginia Tech (United States), Cambridge (United Kingdom), Toronto and Calgary (Canada), Aalto (Finland),
   NTU (Singapore) and UNSW (Australia). Their files are downloaded from the repository itself. Free, no key.
+- **A university's thesis no longer takes the DOI of an article it is made of**, which had it filed as that article.
 - **Four national services are searched:** `swepub` (the Swedish universities), `nva` (Norway), `mpgpure` (the Max Planck
   Society, Germany) and `trdizin` (the journals of Türkiye). The files Norway and the Max Planck Society make public are
   downloaded. Free, no key.
 - **ISTEX is searched** (`istex`): the French national archive of the publishers' journals, some thirty million articles,
   in their full text. It finds papers whose abstract does not name what they measured. Free, no key; its files, kept for
   the members of French institutions, are not downloaded from it.
+- **More of Germany is searched:** `dnb` (the German National Library: theses and open-access articles, with its own copy of
+  each file, those of universities whose sites forbid programs included), the universities of Giessen, Ulm, Stuttgart and
+  Hannover, the TU and the Humboldt University in Berlin, and the Fraunhofer Society. The DOI kept is the journal's, not
+  the one a repository gave its copy. Free, no key.
 - **The API keys are checked each time they are about to be used** (`mme-web`, `mme-dois`, the Web scraping window, and
   the key of Materials Project in the Classification window): one small request
   per key that is set, all at once, about two seconds. A key its service refuses — expired, revoked, mistyped, or a

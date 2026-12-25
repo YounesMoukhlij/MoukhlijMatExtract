@@ -15,6 +15,7 @@ from WebScraping.averageScrap.sources.core import Core
 from WebScraping.averageScrap.sources.crossref import Crossref
 from WebScraping.averageScrap.sources.datacite import DataCite
 from WebScraping.averageScrap.sources.dimensions import Dimensions
+from WebScraping.averageScrap.sources.dnb import DNB
 from WebScraping.averageScrap.sources.doaj import DOAJ
 from WebScraping.averageScrap.sources.europepmc import EuropePMC
 from WebScraping.averageScrap.sources.figshare import Figshare
@@ -49,12 +50,14 @@ CLASSES: Dict[str, Type] = {cls.name: cls for cls in (
     Zenodo, DataCite, PLOS, NTRS, Figshare, OSFPreprints, LAReferencia, ThesesFr, Lens, BASE, Dimensions,
     # National archives: the US Department of Energy's, France's, Japan's
     OSTI, HAL, CiNii,
-    # The open repositories of universities: America, Canada, the United Kingdom, Finland, Singapore, Australia
+    # The open repositories of universities: America, Canada, the United Kingdom, Finland, Singapore, Australia, Germany
     *UNIVERSITIES,
     # More national services: Sweden's, Norway's, the Max Planck Society's (Germany), Türkiye's
     SwePub, NVA, MPGPuRe, TRDizin,
     # France's archive of the publishers' journals, searched in the full text
-    ISTEX)}
+    ISTEX,
+    # Germany's national library: its theses and open-access articles, with its own copy of each
+    DNB)}
 
 
 def make(name: str, client: PoliteClient, contact: str = "", arxiv_categories: Optional[List[str]] = None):

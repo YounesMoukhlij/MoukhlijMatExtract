@@ -150,7 +150,8 @@ SOURCES = ("openalex", "arxiv", "crossref", "semanticscholar", "europepmc", "ope
            "zenodo", "datacite", "plos", "ntrs", "figshare", "osf", "lareferencia", "thesesfr", "lens", "base", "dimensions",
            "osti", "hal", "cinii",
            "umd", "vtech", "cambridge", "toronto", "calgary", "aalto", "ntu", "unsw",
-           "swepub", "nva", "mpgpure", "trdizin", "istex")
+           "swepub", "nva", "mpgpure", "trdizin", "istex",
+           "dnb", "giessen", "ulm", "stuttgart", "hannover", "tuberlin", "huberlin", "fraunhofer")
 # The search sources the program had before a job file recorded them (search.sources_known): a job written then that
 # used them all gets every source added since, a job that left some out gets none (load_job).
 FIRST_SOURCES = SOURCES[:SOURCES.index("cinii") + 1]
@@ -181,7 +182,9 @@ LABELS = {
     "toronto": "University of Toronto", "calgary": "University of Calgary", "aalto": "Aalto (Finland)",
     "ntu": "NTU Singapore", "unsw": "UNSW Sydney",
     "swepub": "SwePub (Sweden)", "nva": "NVA (Norway)", "mpgpure": "Max Planck (Germany)", "trdizin": "TR Dizin (Türkiye)",
-    "istex": "ISTEX (France)",
+    "istex": "ISTEX (France)", "dnb": "German National Library", "giessen": "Giessen (Germany)", "ulm": "Ulm (Germany)",
+    "stuttgart": "Stuttgart (Germany)", "hannover": "Hannover (Germany)", "tuberlin": "TU Berlin (Germany)",
+    "huberlin": "HU Berlin (Germany)", "fraunhofer": "Fraunhofer (Germany)",
     "dimensions": "Dimensions", "publisher": "Publisher's page (open-access journals)",
     "springeroa": "Springer Nature (open access)",
     "preprint": "Preprint servers (Research Square, OSF, Authorea, …)", "wayback": "Wayback Machine (open copies gone)",
