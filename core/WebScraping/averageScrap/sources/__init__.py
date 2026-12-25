@@ -23,16 +23,21 @@ from WebScraping.averageScrap.sources.ieee import IEEE
 from WebScraping.averageScrap.sources.jstage import JStage
 from WebScraping.averageScrap.sources.lareferencia import LAReferencia
 from WebScraping.averageScrap.sources.lens import Lens
+from WebScraping.averageScrap.sources.mpgpure import MPGPuRe
 from WebScraping.averageScrap.sources.ntrs import NTRS
+from WebScraping.averageScrap.sources.nva import NVA
 from WebScraping.averageScrap.sources.openaire import OpenAIRE
 from WebScraping.averageScrap.sources.openalex import OpenAlex
 from WebScraping.averageScrap.sources.osf import OSFPreprints
 from WebScraping.averageScrap.sources.osti import OSTI
 from WebScraping.averageScrap.sources.plos import PLOS
+from WebScraping.averageScrap.sources.repositories import UNIVERSITIES
 from WebScraping.averageScrap.sources.scopus import Scopus
 from WebScraping.averageScrap.sources.semanticscholar import SemanticScholar
 from WebScraping.averageScrap.sources.springernature import SpringerNature
+from WebScraping.averageScrap.sources.swepub import SwePub
 from WebScraping.averageScrap.sources.thesesfr import ThesesFr
+from WebScraping.averageScrap.sources.trdizin import TRDizin
 from WebScraping.averageScrap.sources.wos import WebOfScience
 from WebScraping.averageScrap.sources.zenodo import Zenodo
 
@@ -42,7 +47,11 @@ CLASSES: Dict[str, Type] = {cls.name: cls for cls in (
     # Repositories, preprint servers, national and regional platforms, and the large indexes with a free key
     Zenodo, DataCite, PLOS, NTRS, Figshare, OSFPreprints, LAReferencia, ThesesFr, Lens, BASE, Dimensions,
     # National archives: the US Department of Energy's, France's, Japan's
-    OSTI, HAL, CiNii)}
+    OSTI, HAL, CiNii,
+    # The open repositories of universities: America, Canada, the United Kingdom, Finland, Singapore, Australia
+    *UNIVERSITIES,
+    # More national services: Sweden's, Norway's, the Max Planck Society's (Germany), Türkiye's
+    SwePub, NVA, MPGPuRe, TRDizin)}
 
 
 def make(name: str, client: PoliteClient, contact: str = "", arxiv_categories: Optional[List[str]] = None):

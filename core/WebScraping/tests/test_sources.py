@@ -73,6 +73,102 @@ class CommonTests(unittest.TestCase):
                               ("Elsevier user licence", "Elsevier user licence")):
             self.assertEqual(spell_license(text), spelled)
 
+    def test_a_university_repository_gives_its_records_and_the_download_its_files(self):
+        from WebScraping.averageScrap.sources.repositories import Cambridge, Repository, UNIVERSITIES
+        uuid = "36b1fa61-1445-40a8-b9c5-50830e679a66"
+
+        def item(title, kind="Article", **more):
+            values = {"dc.title": title, "dc.type": kind, "dc.date.issued": "2018-04-24", "dc.contributor.author": "Deng, Yue",
+                      "dc.description.abstract": ABSTRACT, "dc.identifier.uri": "https://www.repository.cam.ac.uk/handle/1", **more}
+            return {"_embedded": {"indexableObject": {"uuid": uuid, "metadata": {k: [{"value": v}] for k, v in values.items()}}}}
+        page = {"_embedded": {"searchResult": {"page": {"totalPages": 1}, "_embedded": {"objects": [
+            item("Argyrodite conductors", **{"dc.identifier.doi": "10.17863/CAM.1", "dc.rights.uri": "http://creativecommons.org/licenses/by/4.0/",
+                                             "rioxxterms.versionofrecord": "10.1021/ACS.X"}),
+            item("Argyrodite electrolytes: a study", "Doctoral Thesis"),
+            item("Argyrodite data", "Dataset"),
+            item("Birds of England", **{"dc.description.abstract": "Nothing on the subject."})]}}}}
+        file = "https://api.repository.cam.ac.uk/server/api/core/bitstreams/b/content"
+
+        def bundle(name, *files):
+            return {"name": name, "_embedded": {"bitstreams": {"_embedded": {"bitstreams": [
+                {"name": n, "_links": {"content": {"href": url}}} for n, url in files]}}}}
+        bundles = {"_embedded": {"bundles": [bundle("LICENSE", ("licence.pdf", "https://x/l")),
+                                             bundle("ORIGINAL", ("paper.pdf", file), ("data.zip", "https://x/z"))]}}
+        session = FakeSession([("/bundles", FakeResponse(200, json_data=bundles)),
+                               ("discover/search", FakeResponse(200, json_data=page))])
+        article, thesis = first(Cambridge(client_for(session)), years=(2015, 2026))
+        self.assertEqual((article.doi, article.year, article.license, article.authors),
+                         ("10.1021/acs.x", 2018, "cc-by", ["Deng, Yue"]))  # the journal's DOI, not the repository's own
+        self.assertEqual((thesis.doi, thesis.work_type), ("", "thesis"))
+        self.assertEqual(session.calls[0][1]["f.dateIssued"], "[2015 TO 2026],equals")
+        options = list(Resolver(client_for(session), ["openalex"]).options(article))
+        self.assertEqual([(o.service, o.url, o.landing, o.api) for o in options], [("repository", file, False, False)])
+        for cls in UNIVERSITIES:
+            self.assertTrue(issubclass(cls, Repository) and cls.host and cls.own_keywords_only, cls)
+
+    def test_swepub_reads_its_records(self):
+        from WebScraping.averageScrap.sources.swepub import SwePub
+
+        def mods(title, year, doi=""):
+            link = f"<identifier type='uri'>https://doi.org/{doi}</identifier>" if doi else ""
+            return (f"<mods><titleInfo><title>{title}</title></titleInfo><name><namePart>Difi, Siham</namePart></name>"
+                    f"<name><namePart>Lee, Ann</namePart><namePart type='date'>1989</namePart></name><originInfo><dateIssued>{year}</dateIssued></originInfo>"
+                    f"<abstract>{ABSTRACT}</abstract><identifier type='uri'>https://urn.kb.se/1</identifier>{link}</mods>")
+        body = ("<xsearch><modsCollection xmlns='http://www.loc.gov/mods/v3'>" + mods("Argyrodite A", 2020, "10.1000/SWE")
+                + mods("Argyrodite B", 1999) + "</modsCollection></xsearch>")
+        (c,) = first(SwePub(client_for(FakeSession([("libris.kb.se", FakeResponse(200, body))]))), years=(2010, 2026))
+        self.assertEqual((c.doi, c.year, c.work_type, c.authors), ("10.1000/swe", 2020, "article", ["Difi, Siham", "Lee, Ann"]))
+        with self.assertRaises(HttpError):
+            first(SwePub(client_for(FakeSession([("libris.kb.se", FakeResponse(403))]))))
+
+    def test_nva_gives_its_records_and_the_download_its_public_files(self):
+        from WebScraping.averageScrap.sources.nva import NVA
+        record = "https://api.nva.unit.no/publication/0198-a"
+        files = [{"type": "HiddenFile", "identifier": "h", "name": "secret.pdf", "mimeType": "application/pdf"},
+                 {"type": "OpenFile", "identifier": "f", "name": "paper.pdf", "mimeType": "application/pdf",
+                  "license": {"value": "https://creativecommons.org/licenses/by/4.0"}}]
+
+        def hit(kind, doi):
+            return {"id": record, "identifier": "0198-a", "associatedArtifacts": files, "entityDescription": {
+                "mainTitle": "Argyrodite", "abstract": ABSTRACT, "publicationDate": {"year": "2023"}, "reference": {
+                    "doi": doi, "publicationInstance": {"type": kind}, "publicationContext": {"type": "Journal", "name": "Batteries"}}}}
+        session = FakeSession([
+            ("/filelink/f", FakeResponse(200, json_data={"id": "https://storage.example/f?signed=1"})),
+            ("/search/resources", FakeResponse(200, json_data={"hits": [
+                hit("AcademicArticle", "https://doi.org/10.3390/b1"), hit("ConferenceLecture", "")]})),
+            (record, FakeResponse(200, json_data={"associatedArtifacts": files}))])
+        (c,) = first(NVA(client_for(session)), years=(2015, 2026))
+        self.assertEqual((c.doi, c.year, c.journal, c.license), ("10.3390/b1", 2023, "Batteries", "cc-by"))
+        self.assertEqual(session.calls[0][1]["publicationYearBefore"], 2027)  # the year itself is not included
+        self.assertEqual([o.url for o in Resolver(client_for(session), ["openalex"]).options(c)],
+                         ["https://storage.example/f?signed=1"])
+
+    def test_max_planck_offers_its_public_files_only(self):
+        from WebScraping.averageScrap.sources.mpgpure import MPGPuRe
+        files = [{"visibility": "AUDIENCE", "mimeType": "application/pdf", "content": "/rest/closed"},
+                 {"visibility": "PUBLIC", "mimeType": "application/pdf", "content": "/rest/si",
+                  "metadata": {"contentCategory": "supplementary-material"}},
+                 {"visibility": "PUBLIC", "mimeType": "application/pdf", "content": "/rest/open"}]
+        about = {"title": "Argyrodite", "genre": "ARTICLE", "datePublishedInPrint": "2018-01", "abstracts": [{"value": ABSTRACT}],
+                 "identifiers": [{"type": "ISI", "id": "1"}, {"type": "DOI", "id": "10.1021/MPG"}],
+                 "creators": [{"role": "AUTHOR", "person": {"givenName": "J.", "familyName": "Maier"}}]}
+        records = [{"data": {"objectId": "item_1", "metadata": about, "files": files}},
+                   {"data": {"objectId": "item_2", "metadata": {**about, "genre": "TALK_AT_EVENT"}}}]
+        (c,) = first(MPGPuRe(client_for(FakeSession([("pure.mpg.de", FakeResponse(200, json_data={"records": records}))]))))
+        self.assertEqual((c.doi, c.year, c.authors, c.oa_urls), ("10.1021/mpg", 2018, ["J. Maier"], ["https://pure.mpg.de/rest/open"]))
+
+    def test_tr_dizin_keeps_what_holds_the_keyword(self):
+        from WebScraping.averageScrap.sources.trdizin import TRDizin
+
+        def hit(title, kind="PAPER"):
+            return {"_source": {"id": 7, "docType": kind, "doi": "10.35378/GUJS.1", "publicationYear": 2025, "accessType": "OPEN",
+                                "journal": {"name": "Gazi"}, "authors": [{"inPublicationName": "B", "order": 2}, {"name": "A", "order": 1}],
+                                "abstracts": [{"language": "TUR", "title": "Elektrolit", "abstract": "Kısa"},
+                                              {"language": "ENG", "title": title, "abstract": title}]}}
+        answer = {"hits": {"hits": [hit("A NASICON electrolyte"), hit("The nasion of the skull"), hit("Electrolyte balance"), hit("Electrolyte in Xnasicony"), hit("NASICON", "PROJECT")]}}
+        (c,) = first(TRDizin(client_for(FakeSession([("trdizin", FakeResponse(200, json_data=answer))]))), "NASICON electrolyte")
+        self.assertEqual((c.title, c.doi, c.authors, c.oa_status), ("A NASICON electrolyte", "10.35378/gujs.1", ["A", "B"], "gold"))
+
     def test_the_job_names_every_source_there_is(self):
         self.assertEqual(set(sources.CLASSES), set(SOURCES))
         for name in ABSTRACT_SOURCES:  # each one can be asked about one paper

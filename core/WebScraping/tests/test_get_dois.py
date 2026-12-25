@@ -742,6 +742,26 @@ class RestTests(unittest.TestCase):
             self.assertIs(gd.get(self.URL), ok)
 
 
+class SmallCollectionTests(unittest.TestCase):
+    def test_a_small_collection_is_asked_the_job_s_own_keywords_only(self):
+        asked, rows, used, searched = [], {}, {}, {}
+
+        def small(keyword, limit, years):
+            asked.append(keyword)
+            return []
+        small.own_keywords_only = True
+        sources = [("Large", source({"extra 1": ["a"]})), ("Small", small)]
+        with mock.patch("builtins.print") as said:
+            gd.collect(rows, ["k1", "k2"], sources, 100, None, extra=["extra 1"], used=used, searched=searched)
+        self.assertEqual(asked, ["k1", "k2"])
+        self.assertIn("10.1234/a", rows)
+        self.assertTrue(any("searches done: 4 of 5" in str(c) for c in said.call_args_list), said.call_args_list)
+        self.assertEqual(gd.missed_searches(used, searched, sources, None), [])  # not asked is not missed
+        with mock.patch("builtins.print"):
+            gd.collect(rows, ["k1", "k2"], sources, 100, None, extra=["extra 1"], used={}, searched=searched)
+        self.assertEqual(asked, ["k1", "k2"])  # and an extra keyword the others answered is passed over
+
+
 class ProgramSourceTests(unittest.TestCase):
     def test_the_job_s_other_sources_are_searched_and_those_without_their_key_are_named(self):
         from WebScraping.tests.test_web import FakeSession, client_for

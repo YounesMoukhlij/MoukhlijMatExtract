@@ -148,7 +148,12 @@ STRUCTURE_KEY_GROUPS = tuple(g for g in KEY_GROUPS if g.organization in (
 SOURCES = ("openalex", "arxiv", "crossref", "semanticscholar", "europepmc", "openaire", "doaj", "jstage", "core",
            "springernature", "scopus", "ads", "ieee", "wos",
            "zenodo", "datacite", "plos", "ntrs", "figshare", "osf", "lareferencia", "thesesfr", "lens", "base", "dimensions",
-           "osti", "hal", "cinii")
+           "osti", "hal", "cinii",
+           "umd", "vtech", "cambridge", "toronto", "calgary", "aalto", "ntu", "unsw",
+           "swepub", "nva", "mpgpure", "trdizin")
+# The search sources the program had before a job file recorded them (search.sources_known): a job written then that
+# used them all gets every source added since, a job that left some out gets none (load_job).
+FIRST_SOURCES = SOURCES[:SOURCES.index("cinii") + 1]
 # Who is asked, in this order, for the abstract of a paper its search record came without (screening
 # reads the title and the abstract). Springer Nature only knows its own papers, IEEE its own, and
 # Scopus gives abstracts only on the network of the institution its key belongs to.
@@ -172,6 +177,10 @@ LABELS = {
     "pmc": "PubMed Central", "osti": "OSTI", "hal": "HAL", "cinii": "CiNii Research",
     "zenodo": "Zenodo", "datacite": "DataCite", "plos": "PLOS", "ntrs": "NASA NTRS", "figshare": "Figshare",
     "osf": "OSF Preprints", "lareferencia": "LA Referencia", "thesesfr": "theses.fr", "lens": "The Lens", "base": "BASE",
+    "umd": "University of Maryland", "vtech": "Virginia Tech", "cambridge": "Cambridge (UK)",
+    "toronto": "University of Toronto", "calgary": "University of Calgary", "aalto": "Aalto (Finland)",
+    "ntu": "NTU Singapore", "unsw": "UNSW Sydney",
+    "swepub": "SwePub (Sweden)", "nva": "NVA (Norway)", "mpgpure": "Max Planck (Germany)", "trdizin": "TR Dizin (Türkiye)",
     "dimensions": "Dimensions", "publisher": "Publisher's page (open-access journals)",
     "springeroa": "Springer Nature (open access)",
     "preprint": "Preprint servers (Research Square, OSF, Authorea, …)", "wayback": "Wayback Machine (open copies gone)",
@@ -209,6 +218,9 @@ class SearchConfig:
     collect_dois: bool = False
     years: Optional[Tuple[int, int]] = None
     sources: List[str] = field(default_factory=lambda: list(SOURCES))
+    # The search sources the program had when the file was written, as fetch.sources_known: a source added since is
+    # turned on for a job that used every one of them; once saved, an unticked new source stays off.
+    sources_known: List[str] = field(default_factory=lambda: list(SOURCES))
     max_per_query: int = 200  # candidates asked of each source for each query
     include_preprints: bool = True
     arxiv_categories: List[str] = field(
@@ -549,6 +561,11 @@ def load_job(path: str) -> Job:
     bad = [name for name in s.sources if name not in SOURCES]
     if bad:
         raise ValueError(f"search.sources: unknown {bad}; known: {list(SOURCES)}")
+    known = _words(s.sources_known, "search.sources_known") if "sources_known" in (sections["search"] or {}) \
+        else list(FIRST_SOURCES)
+    if s.sources and all(name in s.sources for name in known if name in SOURCES):
+        s.sources += [name for name in SOURCES if name not in known and name not in s.sources]
+    s.sources_known = list(SOURCES)
     bad = [name for name in s.abstract_sources if name not in ABSTRACT_SOURCES]
     if bad:
         raise ValueError(f"search.abstract_sources: unknown {bad}; known: {list(ABSTRACT_SOURCES)}")
