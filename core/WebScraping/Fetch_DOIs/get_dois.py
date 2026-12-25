@@ -787,7 +787,9 @@ def collect(rows, keywords, sources, limit, years, count=None, extra=(), after_k
     until none is left or the search is stopped. `after_keyword(phase, number, total)` is called
     after each keyword (the caller saves there); `used` counts the base and extra keywords used.
     `searched` (optional) remembers which source answered which keyword in full: one already answered
-    is skipped (unless `refresh`), and each one answered in full now is added to it.
+    is skipped (unless `refresh`), and each one answered in full now is added to it. So a search stopped and started
+    again goes on from where it was: a keyword every source answered is passed over, and the searches done are counted
+    from those of the earlier runs.
 
     The sources of a keyword are asked at the same time (each is another server, with its own pace), and their
     answers are added in the order of `sources`. A keyword does not wait for its slowest source: once one source has
@@ -863,14 +865,41 @@ class _Collection:
         self.lanes = {}  # source -> _Lane
         self.added = 0
         self.base = set()  # the base keywords: the slower sources are waited for on these only
+        self.done = self.total = 0  # searches (keyword × source): answered, by the earlier runs too, and in all
+        self.at = self.to_go = 0  # the keywords of this run: the one it is at, and how many have something to ask
 
     @property
     def enough(self):
         return self.count is not None and self.added >= self.count
 
+    def left_of(self, words, depth):
+        """The keywords some source has still to answer: (how many sources, its place in the list, the keyword). Counts
+        the searches of `words`, and those done."""
+        left = []
+        for place, keyword in enumerate(words, 1):
+            missing = sum(1 for name, _ in self.sources if self.refresh
+                          or not already_searched(self.searched, search_key(name, keyword, self.years), depth))
+            self.total += len(self.sources)
+            self.done += len(self.sources) - missing
+            if missing:
+                left.append((missing, place, keyword))
+        self.to_go += len(left)
+        return left
+
+    def how_far(self):
+        """The end of a line that says how far the search is (the window reads it: panel._KEYWORD_LINE)."""
+        so_far = f"{self.added} of {self.count}" if self.count is not None else str(self.added)
+        return (f"   (searches done: {self.done} of {self.total}; keyword {self.at} of {self.to_go}; "
+                f"new DOIs so far: {so_far})")
+
     def run(self, keywords, limit, extra):
         phases = [("base", list(keywords), limit), ("extra", list(extra), min(limit, EXTRA_PER_SOURCE))]
         self.base = set(keywords)
+        # (with a count, the extra keywords are counted only once they are needed)
+        plans = {phase: self.left_of(words, depth) for phase, words, depth in phases if phase == "base" or self.count is None}
+        if self.done:
+            print(f"\n{self.done} of the {self.total} searches (keyword × source) were already fetched by the earlier runs: "
+                  f"the search goes on from there, {self.to_go} keywords have something left to ask.")
         for phase, words, depth in phases:
             if not words or self.enough:
                 continue
@@ -882,20 +911,23 @@ class _Collection:
                 print(f"\nThe {len(keywords)} keywords gave {self.added} new DOIs"
                       + (f" of the {self.count} asked for" if self.count is not None else " so far")
                       + f"; going on with {len(words)} more keywords, made of topic and property words.")
-            for number, keyword in enumerate(words, 1):
+            left = plans[phase] if phase in plans else self.left_of(words, depth)
+            passed = len(words) - len(left)
+            self.used[phase] = self.used.get(phase, 0) + passed
+            self.used["skipped"] = self.used.get("skipped", 0) + passed * len(self.sources)
+            for number, (_, place, keyword) in enumerate(left, 1):
                 if self.enough:
                     break
                 room = None
                 if self.count is not None:
-                    share = math.ceil((self.count - self.added) / (len(words) - number + 1))
+                    share = math.ceil((self.count - self.added) / (len(left) - number + 1))
                     room = min(self.count - self.added, max(share, EXTRA_MIN_SHARE if phase == "extra" else 1))
-                so_far = f"{self.added} of {self.count}" if self.count is not None else str(self.added)
-                print(f"\n=== [{'' if phase == 'base' else 'extra '}{number}/{len(words)}] {keyword}"
-                      f"   (new DOIs so far: {so_far})")
+                self.at += 1
+                print(f"\n=== [{'' if phase == 'base' else 'extra '}{place}/{len(words)}] {keyword}{self.how_far()}")
                 self.keyword(keyword, depth, room)
                 self.used[phase] = self.used.get(phase, 0) + 1
                 if self.after_keyword is not None:
-                    self.after_keyword(phase, number, len(words))
+                    self.after_keyword(phase, number, len(left))
         if not self.enough:
             self.leave_extra()
             left = self.used.get("left")
@@ -1027,7 +1059,9 @@ class _Collection:
         known = len(given) - len(fresh)
         print(f"  {name}: {len(found)} DOIs ({new} new"
               + (f", {known} already in the list — skipped" if known else "") + ")")
-        if self.searched is not None and new == len(fresh):  # every DOI it gave is in
+        if new == len(fresh):  # every DOI it gave is in
+            self.done += 1
+        if self.searched is not None and new == len(fresh):
             self.searched[ask.key] = {"depth": ask.depth, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         return new
 

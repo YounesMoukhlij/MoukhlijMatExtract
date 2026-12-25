@@ -147,8 +147,22 @@ class WindowTests(WindowTest):
         web._doi_line("=== [12/48] LLZO garnet   (new DOIs so far: 230 of 500)")  # as Fetch DOIs prints it
         self.pump(0.3)
         self.assertEqual((float(web.progress.cget("value")), float(web.progress.cget("maximum"))), (12, 48))
-        self.assertEqual(web.status.get(), "Fetch DOIs — search 12 of 48 · new DOIs so far: 230 of 500")
+        self.assertEqual(web.status.get(), "Fetch DOIs — 12 of 48 searches · new DOIs so far: 230 of 500")
         web._working = False
+
+    def test_fetch_dois_started_again_shows_the_searches_the_earlier_runs_did(self):
+        web = self.app.panel
+        web._working = True
+        web.stop_event.clear()
+        tracker = web._track("1 · Fetch DOIs", [("dois", "Fetch DOIs", "searches")], {}, "Fetching DOIs")
+        for at, done in ((1, 630), (2, 635)):
+            web._doi_line(f"=== [{at + 66}/711] LLZO   (searches done: {done} of 1000; keyword {at} of 41; new DOIs so far: 7)")
+        self.pump(0.3)
+        self.assertTrue(web.status.get().startswith("Fetch DOIs — 635 of 1,000 searches · new DOIs so far: 7"))
+        self.assertGreaterEqual(tracker.fraction(), 0.63)
+        self.assertEqual(tracker.phases["dois"].clock(), (1, 40))  # the time left: on the keywords left to ask
+        web._working = False
+        web._finished([])
 
     def test_fetch_dois_says_which_sites_it_waits_for_once_its_keywords_are_done(self):
         """The lines are those Fetch DOIs itself prints: the window reads them."""

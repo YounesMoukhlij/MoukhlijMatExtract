@@ -39,6 +39,9 @@ class ReadTests(unittest.TestCase):
                          (logline.INFO, "Li's garnet", "OpenAlex: 12 new of 1,200"))
         self.assertEqual(said("=== [3/711] LLZO conductivity   (new DOIs so far: 230 of 500)"),
                          (logline.HEAD, "LLZO conductivity", "search 3 of 711 · 230 of 500 new DOIs so far"))
+        self.assertEqual(said("=== [extra 3/9962] garnet diffusion   (searches done: 154995 of 245479; keyword 9 of 10543; "
+                              "new DOIs so far: 230)"),
+                         (logline.HEAD, "garnet diffusion", "154,995 of 245,479 searches done · 230 new DOIs so far"))
         self.assertEqual(said("Waiting for the slower sources to end their searches: 40 of 1354 done, left: "
                               "Crossref (1226), Zenodo (88)   (new DOIs so far: 230)"),
                          (logline.INFO, "Keywords done, waiting for the slower sites",

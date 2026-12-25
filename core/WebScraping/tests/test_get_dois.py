@@ -95,6 +95,29 @@ class AlreadyFetchedTests(unittest.TestCase):
             gd.collect(rows, ["k1"], [("Stand-in", search)], 100, None, searched=searched, refresh=True)
         self.assertEqual(asked[-1], "k1")  # --refresh asks again
 
+    def test_a_search_started_again_goes_on_from_the_searches_done(self):
+        """A keyword every source answered is passed over; the count starts at the searches of the earlier runs."""
+        keywords, searched = ["k1", "k2", "k3"], {}
+        table = {word: [word] for word in [*keywords, "e1", "e2"]}
+        asked, used, out = [], {}, io.StringIO()
+
+        def second(keyword, limit, years):
+            asked.append(keyword)
+            return []
+        with redirect_stdout(io.StringIO()):
+            gd.collect({}, keywords, [("First", source(table))], 100, None, searched=searched, extra=["e1"])
+            gd.collect({}, ["k1", "k2"], [("Second", source(table))], 100, None, searched=searched)
+        with redirect_stdout(out):
+            gd.collect({}, keywords, [("First", source(table)), ("Second", second)], 100, None, used=used,
+                       searched=searched, extra=["e1", "e2"])
+        self.assertEqual(asked, ["k3", "e1", "e2"])
+        said = out.getvalue()
+        self.assertIn("6 of the 10 searches (keyword × source) were already fetched by the earlier runs", said)
+        self.assertNotIn("] k1", said)
+        self.assertIn("=== [3/3] k3   (searches done: 6 of 10; keyword 1 of 3; new DOIs so far: 0)", said)
+        self.assertIn("=== [extra 2/2] e2   (searches done: 8 of 10; keyword 3 of 3;", said)
+        self.assertEqual((used["base"], used["extra"], used["skipped"], used["asked"]), (3, 2, 6, 4))
+
     def test_a_search_cut_short_by_the_count_is_not_remembered(self):
         def search(keyword, limit, years):
             return [paper("a"), paper("b"), paper("c")]
