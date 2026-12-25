@@ -311,6 +311,10 @@ source that needs a key is skipped — with a line saying so — until the key i
 | `toronto`, `calgary` | The same for the universities of Toronto and Calgary (Canada) | — |
 | `aalto` | The same for Aalto University (Finland) | — |
 | `ntu`, `unsw` | The same for NTU (Singapore) and UNSW Sydney (Australia) | — |
+| `swepub` | SwePub, the National Library of Sweden's index of the research of every Swedish university: articles and theses, with their abstracts and DOIs | — |
+| `nva` | NVA, the Norwegian national research archive: articles and theses, with the files made public | — |
+| `mpgpure` | MPG.PuRe, the archive of the Max Planck Society (Germany), the Institute for Solid State Research included, many with the file | — |
+| `trdizin` | TR Dizin, the national index of the peer-reviewed journals of Türkiye | — |
 | `lens` | The Lens: 250 million works merged from Crossref, PubMed, OpenAlex and others | `LENS_API_TOKEN`: through your institution's subscription, or a non-commercial trial — https://www.lens.org/lens/user/subscriptions → API & Data |
 | `base` | BASE (Bielefeld): 400 million documents from 11,000 repositories | `BASE_ACCESS=yes`, once BASE has registered your network's IP address (free for non-commercial research): https://www.base-search.net/about/en/contact.php |
 | `dimensions` | Dimensions: 140 million publications with their abstracts | `DIMENSIONS_API_KEY`: free for non-commercial scientometric research, on application — https://www.dimensions.ai/scientometric-research/ |
@@ -358,7 +362,7 @@ Tried in December 2026 and left out, because they do not let programs in or cann
   NDLTD (their robots.txt), NSF PAR (no program interface). DOE PAGES is part of `osti`.
 - **United Kingdom and Europe:** Oxford, Imperial College and Cranfield (a bot check), UK Research and Innovation's
   Gateway to Research (its interface was retired), ETH Zurich, EPFL, Jülich, Milan, Trinity College Dublin and Finna
-  (refused, or a bot check).
+  (refused, or a bot check), DiVA (it refuses the program; `swepub` lists what it holds).
 - **Elsewhere:** NUS and KAUST (their robots.txt), the Australian National University (its files are refused), Trove (a key), CyberLeninka and Érudit (robots.txt, a bot check).
 
 Many of their papers are found all the same, through the large indexes.

@@ -45,6 +45,7 @@ from WebScraping.averageScrap.sources.common import spell_license as _license
 from WebScraping.averageScrap.sources.core import API as CORE
 from WebScraping.averageScrap.sources.crossref import API as CROSSREF
 from WebScraping.averageScrap.sources.datacite import SAME_WORK as _SAME_WORK
+from WebScraping.averageScrap.sources.nva import RECORD as _NVA_RECORD, open_pdfs
 from WebScraping.averageScrap.sources.repositories import RECORD as _UNIVERSITY_RECORD, pdfs_of
 from WebScraping.averageScrap.wiley import Wiley
 
@@ -430,6 +431,11 @@ class Resolver:
         university = _UNIVERSITY_RECORD.match(url)
         if university:
             return pdfs_of(self._ask(university.group(1), f"{url}/bundles", {"embed": "bitstreams"}))[:_MAX_COPIES]
+        if url.startswith(_NVA_RECORD):  # NVA gives a link to each file, which holds for a short time
+            record = self._ask("NVA", url, headers={"Accept": "application/json"})
+            links = [self._ask("NVA", f"{url}/filelink/{file['identifier']}", headers={"Accept": "application/json"})
+                     for file in open_pdfs(record)[:_MAX_COPIES]]
+            return [link["id"] for link in links if link and link.get("id")]
         return None
 
     def _unpaywall(self, c: Candidate) -> Iterator[FetchOption]:
