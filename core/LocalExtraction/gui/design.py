@@ -306,16 +306,17 @@ def website_button(parent: tk.Misc, size: int = 9, label: bool = True) -> tk.Fra
     return holder
 
 
-def website_line(window: tk.Misc) -> tk.Frame:
+def website_line(window: tk.Misc, keep_awake: bool = True) -> tk.Frame:
     """The website's button and “Keep the computer awake” at the bottom of a window that has no footer of its own (a dialog, a table of results,
     a guide). Packed at the bottom, before what the window holds already, so that it keeps its room however small
-    the window is made. A window whose content is laid out with grid keeps it as it is (Tk mixes no two)."""
+    the window is made. `keep_awake`: False leaves its switch out (a message soon closed). A window whose content is laid out with grid keeps it as it is (Tk mixes no two)."""
     colours = theme.palette(window)
     bar = tk.Frame(window)
     tk.Frame(bar, background=colours["line"], height=1).pack(side="top", fill="x")
     line = tk.Frame(bar, padx=12, pady=4)
     line.pack(fill="x")
-    keep_awake_switch(line).pack(side="right", padx=(12, 0))
+    if keep_awake:
+        keep_awake_switch(line).pack(side="right", padx=(12, 0))
     website_button(line).pack(side="left")
     if window.grid_slaves():
         bar.destroy()

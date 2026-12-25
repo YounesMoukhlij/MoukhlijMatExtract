@@ -338,7 +338,7 @@ class OptionsTip(Dialog):
 
     def __init__(self, parent: tk.Misc, on_open: Callable[[], None], options_on: str = "",
                  on_never: Optional[Callable[[], None]] = None):
-        super().__init__(parent, "Web scraping · the options")
+        super().__init__(parent, "Web scraping · the options", keep_awake=False)
         from LocalExtraction.gui import theme
         self.resizable(False, False)
         self._on_open, self._on_never = on_open, on_never
