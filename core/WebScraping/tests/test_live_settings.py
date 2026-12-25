@@ -192,6 +192,10 @@ class LiveSettingsTests(unittest.TestCase):
                     setattr(job.screen, setting, value)
                 self.save(job)
                 os.utime(self.job_path, (3_000_000_000 + number,) * 2)
+                until = time.monotonic() + 5  # the paper lasts until the step has seen them
+                while any(getattr(self.harvest.job.screen, s) != v for s, v in screen.items()) and time.monotonic() < until:
+                    self.control.look(force=True)
+                    time.sleep(0.005)
         return on_paper
 
     def status(self, name):
@@ -208,6 +212,39 @@ class LiveSettingsTests(unittest.TestCase):
         self.assertEqual(progress[-1], (4, 4))
         self.assertEqual(self.status("no-by-hand"), REJECTED)
         self.assertEqual(self.results[CLOSED], 4)  # counted with the others
+
+    def test_the_rejected_papers_leave_a_download_when_their_setting_is_turned_off_during_it(self):
+        self.paper("a")
+        for name in ("r1", "r2", "r3"):
+            self.paper(name, REJECTED)
+        self.paper("yes-by-hand", decided_by="hand")
+        asked, progress = self.download(self.set_during(2, approve_rejected=False), approve_rejected=True)
+        kept = [name for name in ("r1", "r2", "r3") if name not in asked[:2]]
+        self.assertFalse(set(asked[2:]) & {"r1", "r2", "r3"})  # those in line are not downloaded
+        self.assertTrue({"a", "yes-by-hand"} <= set(asked))
+        self.assertEqual({self.status(name) for name in kept}, {REJECTED})
+        self.assertEqual(progress[-1][0], progress[-1][1])
+        self.harvest._mark_extracted = lambda: None  # (no database in this test)
+        self.assertEqual(self.download(lambda *asked: None, approve_rejected=False)[0], [])  # nor by the next download
+        self.assertNotIn("kept for download", self.harvest.ledger.get(f"10.1/{kept[0]}").why)
+
+    def test_turned_off_then_on_during_a_download_they_are_downloaded_after_all(self):
+        for name in ("a", "b", "c", "d"):
+            self.paper(name, score=9.0)
+        for name in ("r1", "r2"):
+            self.paper(name, REJECTED)
+
+        def on_paper(name, number):
+            if number in (1, 4):
+                self.set_during(number, approve_rejected=number == 4)(name, number)
+        asked, _ = self.download(on_paper, approve_rejected=True)
+        self.assertEqual(sorted(asked), ["a", "b", "c", "d", "r1", "r2"])
+
+    def test_a_failed_paper_the_setting_kept_is_not_tried_again_once_it_is_off(self):
+        self.paper("kept", FAILED, decided_by="setting", attempts=1)
+        self.paper("mine", FAILED, decided_by="hand", attempts=1)
+        self.assertEqual(self.download(lambda *asked: None)[0], ["mine"])
+        self.assertEqual(self.status("kept"), REJECTED)
 
     def test_the_papers_that_join_a_download_count_in_the_most_asked_for(self):
         for name in ("a", "b"):

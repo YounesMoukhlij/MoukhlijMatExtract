@@ -408,6 +408,30 @@ class Ledger:
                 [APPROVED, YES, APPROVED_BY_SETTING, _now(), note, note, *values])
             return int(done.rowcount or 0)
 
+    # The papers not downloaded yet that the screening left out and the setting approved: decided by it, or with its note.
+    _KEPT = ("status IN (?, ?, ?) AND decision = ? AND COALESCE(decided_by, '') != 'hand' "
+             "AND (decided_by = ? OR INSTR(why, ?) > 0)")
+
+    def _kept_values(self, note: str) -> List[Any]:
+        return [SCREENED, APPROVED, FAILED, YES, APPROVED_BY_SETTING, note]
+
+    def kept_waiting(self, note: str) -> int:
+        """How many papers withdraw_rejected would reject."""
+        with self._lock:
+            return int(self._db.execute(f"SELECT COUNT(*) AS n FROM candidates WHERE {self._KEPT}",
+                                        self._kept_values(note)).fetchone()["n"])
+
+    def withdraw_rejected(self, note: str) -> int:
+        """Undoes approve_rejected: the papers kept for download though the screening left them out (decided by that
+        setting, or `note` in their why) and not downloaded yet are rejected again. A yes set by a person stays. One
+        query. Returns how many papers were rejected."""
+        with self._lock, self._db:
+            done = self._db.execute(
+                "UPDATE candidates SET status = ?, decision = ?, decided_by = '', updated = ?, "
+                f"why = REPLACE(REPLACE(COALESCE(why, ''), '; ' || ?, ''), ?, '') WHERE {self._KEPT}",
+                [REJECTED, NO, _now(), note, note, *self._kept_values(note)])
+            return int(done.rowcount or 0)
+
     def kept_rejected(self) -> Dict[str, int]:
         """The papers the screening rejected and "Download the papers the screening rejected" approved, by status: how
         many wait for the download (approved), were downloaded, failed … One query."""

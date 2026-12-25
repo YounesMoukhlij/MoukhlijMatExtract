@@ -25,7 +25,7 @@ from WebScraping.averageScrap.fetch import HAND_LIST, NOT_ENTITLED_MARK, Downloa
 from WebScraping.averageScrap.http import HttpError, PoliteClient
 from WebScraping.averageScrap.ids import arxiv_id, candidate_key, normalize_doi
 from WebScraping.averageScrap.job import KEY_SIGNUP, LIMITS, Job
-from WebScraping.averageScrap.ledger import (DOI_LIST, APPROVED, CLOSED, DOWNLOADED, EXTRACTED, FAILED, NEW, REJECTED,
+from WebScraping.averageScrap.ledger import (DOI_LIST, APPROVED, APPROVED_BY_SETTING, CLOSED, DOWNLOADED, EXTRACTED, FAILED, NEW, REJECTED,
                                              SCREENED, SEARCH_KEPT_DAYS, YES,
                                              Candidate, Ledger)
 from WebScraping.averageScrap.resolve import NOT_FOUND_ADVICE, OPENALEX_WORKS, Resolver, email_advice
@@ -191,6 +191,7 @@ class Harvest:
         self._tried: set = set()
         self._joining = 0
         self._started_papers = 0
+        self._passed_over = 0  # papers in line that a setting changed since leaves out
         self._decided_for: object = None  # the settings the papers were last decided with (_decision_settings)
         # What a site refused, checked again later; and the count of what was checked (watcher.py).
         self.watcher = Watcher(self.ledger, sleep=self.client.pause)
@@ -750,7 +751,9 @@ class Harvest:
         screening.screen(self.ledger, self.job.screen, elsevier_ok=self.elsevier is not None,
                          approve=approve or not self.job.screen.review, wiley_ok=self.wiley is not None,
                          progress=lambda done, total: self._progress("screen", done, total))
-        self.approve_rejected()  # the search ends: the papers the screening rejected, approved when the job says so
+        # The search ends: the papers the screening rejected are approved for download when the job says so, or left.
+        if not self.withdraw_rejected():
+            self.approve_rejected()
         after = self.ledger.counts()
         if after == before and os.path.exists(self.review_path):
             self.log_pipeline()
@@ -776,6 +779,24 @@ class Harvest:
                          "(“Download the papers the screening rejected”).")
         return approved
 
+    def withdraw_rejected(self) -> int:
+        """That setting is off: the papers it had approved and that are not downloaded yet are rejected again (a yes set
+        by hand stays). Turned on again, it approves them again. Returns how many; whoever calls it writes the review
+        list again when there are any."""
+        if self.job.screen.approve_rejected or not self.ledger.kept_waiting(screening.REJECTED_BUT_KEPT):
+            return 0
+        if os.path.exists(self.review_path):
+            self.ledger.take_decisions(self.review_path)  # a yes typed in the list (not yet read) is a person's yes
+        withdrawn = self.ledger.withdraw_rejected(screening.REJECTED_BUT_KEPT)
+        if withdrawn:
+            logging.info(f"Webscraping settings: {withdrawn:,} paper(s) the screening rejected are not downloaded any more "
+                         "(“Download the papers the screening rejected” is off).")
+        return withdrawn
+
+    def _left_out(self, candidate: Candidate) -> bool:
+        """Whether a paper in line for the download under way is no longer wanted: a setting changed since."""
+        return candidate.decided_by == APPROVED_BY_SETTING and not self.job.screen.approve_rejected
+
     def _decision_settings(self) -> object:
         """The settings that decide which papers are downloaded, as they are now: compared, to see a change."""
         return self.job.screen.approve_rejected
@@ -783,11 +804,17 @@ class Harvest:
     def follow_decisions(self) -> bool:
         """During a download: when a setting that decides which papers are downloaded changed since it was last looked
         at, the papers are decided with it now and the review list is written again. Those approved join the download
-        under way (fetch). True when the setting had changed."""
+        under way (fetch), those rejected leave it (_left_out). True when the setting had changed."""
         now = self._decision_settings()
         if now == self._decided_for:
             return False
         self._decided_for = now
+        withdrawn = self.withdraw_rejected()
+        if withdrawn:  # the list first: its old "yes" would be taken for a person's by what reads it next
+            self.ledger.write_review(self.review_path)
+            self._joining = 0
+            self.notice(f"Settings changed: {withdrawn:,} paper(s) the screening rejected leave this download; those under "
+                        "way end.")
         approved = self.approve_rejected()
         if approved:
             self.ledger.write_review(self.review_path)
@@ -895,7 +922,8 @@ class Harvest:
         logging.info(f"Review list: {decided['approved']} approved, {decided['rejected']} rejected, "
                      f"{decided['waiting']} still waiting for a decision.")
         self._decided_for = self._decision_settings()
-        if self.approve_rejected():  # the setting turned on since the last search: they are downloaded now
+        # The setting turned on since the last search: they are downloaded now; turned off: they are not any more.
+        if self.withdraw_rejected() or self.approve_rejected():
             self.ledger.write_review(self.review_path)  # its old "no" would otherwise reject them again
         taken = self.taken_in = by_hand.take_in(self.folder, self.ledger, self.hand_list_path)
         if taken:
@@ -926,12 +954,14 @@ class Harvest:
             return {DOWNLOADED: 0, CLOSED: 0, FAILED: 0, "waiting": 0}
         logging.info(f"Fetching {len(todo)} paper(s) into {self.folder} ...")
         tried = self._tried = {c.key for c in todo}
-        self._joining = self._started_papers = 0
+        self._joining = self._started_papers = self._passed_over = 0
         rounds = 0
 
         def fetch_joined() -> None:
             """The papers approved during the download (a setting changed): downloaded too, until none is left."""
             while not (stop_event is not None and stop_event.is_set()):
+                if isinstance(stop_event, runcontrol.RunControl):
+                    stop_event.look(force=True)  # settings saved as the last papers ended hold too
                 self.follow_decisions()
                 more = [key for key in self.ledger.keys(APPROVED) if key not in tried]
                 if limit is not None and cap is None:
@@ -939,7 +969,7 @@ class Harvest:
                 self._joining = 0
                 if not more:
                     return
-                before = len(tried)
+                before = len(tried)  # (a paper passed over, then let in again, is in `more`)
                 tried.update(more)
                 joined = [c for c in map(self.ledger.get, more) if c is not None]
                 self.elsewhere = self._elsewhere(joined)
@@ -975,7 +1005,7 @@ class Harvest:
                             f"requests, or busy). {asked}They are tried again at the end of this download, one after "
                             f"another, {spacing:g} s apart — round {number} of {len(ROUNDS_MINUTES)}, in {minutes:g} min.")
                 self.watcher.wait(minutes, f"{len(waiting)} DOI(s)", number)
-                again = [c for c in (self.ledger.get(key) for key in waiting) if c is not None]
+                again = [c for c in (self.ledger.get(key) for key in waiting) if c is not None and c.status != REJECTED]
                 self._fetch_batch(again, stop_event, progress_callback, later=True, spacing=spacing)
                 fetch_joined()  # a setting changed during the wait
                 rounds = number
@@ -1206,6 +1236,8 @@ class Harvest:
             nonlocal missed
             if outcome is None:
                 return
+            if outcome.status != DOWNLOADED and self._left_out(candidate):
+                return  # rejected meanwhile (a setting turned off): it stays rejected, and is not a failed download
             if outcome.status != DOWNLOADED and NOT_ENTITLED_MARK in outcome.error:
                 self.not_entitled = getattr(self, "not_entitled", 0) + 1
             status = self._record(candidate, outcome, later)
@@ -1222,7 +1254,7 @@ class Harvest:
                       if outcome.later else
                       f"refused by {', '.join(outcome.refused)} — tried again at the end of this download"
                       if status == "waiting" else outcome.error[:120])
-            done, total = before + done, before + len(todo) + (0 if later else self._joining)
+            done, total = before + done, before + len(todo) - self._passed_over + (0 if later else self._joining)
             logging.info(f"[{done}/{total}] {status}: {candidate.key} {detail}")
             if progress_callback is not None:
                 try:
@@ -1234,6 +1266,16 @@ class Harvest:
         throttle = livesettings.Throttle(lambda: self.job.fetch.workers, wait=lambda: runcontrol.check(stop_event))
         count_lock = threading.Lock()
 
+        def take(candidate: Candidate, *resume: Outcome) -> Optional[Outcome]:
+            runcontrol.check(stop_event)  # its turn came: the settings as they are now
+            if self._left_out(candidate):
+                with count_lock:
+                    self._passed_over += 1
+                    self._started_papers -= cap is not None and not resume
+                    self._tried.discard(candidate.key)  # let in again during this download, it is taken then
+                return None
+            return downloader.fetch(candidate, *resume)
+
         def run(candidate: Candidate, resume: Optional[Outcome] = None) -> Optional[Outcome]:
             if cap is not None and resume is None:  # “Download at most”, read as each paper starts
                 with count_lock:
@@ -1242,7 +1284,7 @@ class Harvest:
                         return None  # over the most asked for now: left for the next download
                     self._started_papers += 1
             try:
-                return runcontrol.task(stop_event, livesettings.wrap(throttle, downloader.fetch), candidate,
+                return runcontrol.task(stop_event, livesettings.wrap(throttle, take), candidate,
                                        *([resume] if resume is not None else []))()
             except runcontrol.StepStopped:  # stopped while it was under way: tried again next run
                 raise
@@ -1291,9 +1333,11 @@ class Harvest:
                         outcome = future.result()
                     except (runcontrol.StepStopped, CancelledError):  # stopped under way or before it started
                         outcome = earlier  # a resumed paper keeps its place; a new one is tried again next run
-                    if outcome is not None and outcome.later and earlier is None and not stopped():
+                    if outcome is None:
+                        pass  # not taken: over the most asked for, or left out by a setting changed meanwhile
+                    elif outcome.later and earlier is None and not stopped():
                         aside.append((candidate, outcome))
-                    elif outcome is not None:
+                    else:
                         done += 1
                         finish(candidate, outcome, done)
                     if not stopped():

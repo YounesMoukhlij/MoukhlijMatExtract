@@ -709,7 +709,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.status.set(("Relevance score on: papers are proposed by their score." if on else
                          "Relevance score off: every paper found is proposed.")
                         + " Papers scored already change with “Re-screen with the settings…”."
-                        + (" " + self._approving_text() if approving and not approving_before else ""))
+                        + (" " + self._approving_text() if approving and not approving_before else "")
+                        + (" The papers the screening rejected are left again when the next search or download starts."
+                           if approving_before and not approving else ""))
         self.activity.write(f"--- Selection criterion (relevance score) {'on' if on else 'off'}.")
         if approving != approving_before:
             self.activity.write(f"--- Download the papers the screening rejected: {'on' if approving else 'off'}.")
@@ -1452,6 +1454,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
                 self.activity.write(f"--- Webscraping settings: {kept_now:,} paper(s) the screening rejected approved "
                                     "for download (“Download the papers the screening rejected”).")
                 chained = False  # the table no longer shows them as they are now
+        elif harvest.withdraw_rejected():  # turned off since: they are not downloaded any more
+            chained = False
         candidates = list(self._candidates.values()) if chained and self._candidates else harvest.ledger.all()
         # What the fetch will take: every paper marked yes that is not fetched yet, and the failed ones that have tries left.
         wanted = [c for c in candidates if (c.status in _REVIEWABLE and c.decision == YES)

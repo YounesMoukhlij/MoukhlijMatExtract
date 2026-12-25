@@ -169,6 +169,8 @@ published.
   source added is asked, one taken away is not, one put back is asked all it missed, and other years ask again.
 - **“Download the papers the screening rejected”, turned on during a download, holds for that download:** the rejected
   papers join it, after those already in line, instead of waiting for the next one.
+- **The same setting turned off leaves those papers again,** also those in line in the download under way. They stayed
+  approved, and the next downloads still took them. A yes set by hand stays.
 - **A link to PubMed Central gives its PDF.** The links an index gave to an article's page there were followed as they
   were, and the site answers programs with a page: the file is now taken from the copy PubMed Central keeps for them.
 - **`mme-dois` uses the keys of the API keys window.** Run as a command, Fetch DOIs read only the `.env` file an
