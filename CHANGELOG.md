@@ -180,7 +180,8 @@ published.
   a download under way does it at once. A yes or no set by hand stays.
 - **Papers given up on are tried again once something new could get them:** a download source ticked, a key set (Wiley's
   token brings back the Wiley papers), Elsevier's institutional token, or a larger “largest PDF”. A download under way
-  tries again at its end those it had just missed.
+  tries again at its end those it had just missed, and those that were under way when it changed.
+- **The count of a download ends full when papers leave it** (a setting turned off): it could end at “4 of 5”.
 - **Years, preprints or the results per source changed during a search hold for the keywords already asked:** they are
   asked again with them, in that search. A keyword or a source added while the abstracts are looked up is asked too.
 - **A link to PubMed Central gives its PDF.** The links an index gave to an article's page there were followed as they

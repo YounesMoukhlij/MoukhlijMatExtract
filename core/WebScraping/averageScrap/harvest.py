@@ -220,7 +220,6 @@ class Harvest:
         self._tried: set = set()
         self._joining = 0
         self._started_papers = 0
-        self._passed_over = 0  # papers in line that a setting changed since leaves out
         self._decided_for: object = None  # the settings the papers were last decided with (_decision_settings)
         # What a site refused, checked again later; and the count of what was checked (watcher.py).
         self.watcher = Watcher(self.ledger, sleep=self.client.pause)
@@ -1234,7 +1233,7 @@ class Harvest:
             return {DOWNLOADED: 0, CLOSED: 0, FAILED: 0, "waiting": 0}
         logging.info(f"Fetching {len(todo)} paper(s) into {self.folder} ...")
         tried = self._tried = {c.key for c in todo}
-        self._joining = self._started_papers = self._passed_over = 0
+        self._joining = self._started_papers = 0
         rounds = 0
 
         def fetch_joined() -> None:
@@ -1512,6 +1511,24 @@ class Harvest:
         except Exception as error:  # a prefetch that fails leaves the lookups to be made one by one
             logging.info(f"Semantic Scholar could not be asked ahead: {error}")
 
+        count_lock = threading.Lock()
+        line = {c.key: c for c in todo}  # the papers whose turn has not come
+        passed = 0  # those left out when it came
+        leaving: set = set()  # those of the line that will be, with the settings `leaving_with`
+        leaving_with: object = None
+
+        def total_now() -> int:
+            """The papers this batch takes, with the settings of now: those of the line that they leave out are not
+            counted, though their turn has not come (it may come after the last paper downloaded)."""
+            nonlocal leaving, leaving_with
+            if not (stop_event is not None and stop_event.is_set()):
+                self.follow_decisions()
+            with count_lock:
+                now = (self._withdrawn, self.job.screen.approve_rejected)
+                if leaving_with is None or leaving_with[0] is not now[0] or leaving_with[1] != now[1]:
+                    leaving, leaving_with = {key for key, c in line.items() if self._left_out(c)}, now
+                return len(todo) - passed - len(leaving)
+
         def finish(candidate: Candidate, outcome: Optional[Outcome], done: int) -> None:
             nonlocal missed
             if outcome is None:
@@ -1541,7 +1558,8 @@ class Harvest:
                       if outcome.later else
                       f"refused by {', '.join(outcome.refused)} — tried again at the end of this download"
                       if status == "waiting" else outcome.error[:120])
-            done, total = before + done, before + len(todo) - self._passed_over + (0 if later else self._joining)
+            total = before + total_now() + (0 if later else self._joining)
+            done += before
             logging.info(f"[{done}/{total}] {status}: {candidate.key} {detail}")
             if progress_callback is not None:
                 try:
@@ -1551,14 +1569,18 @@ class Harvest:
                     logging.warning(f"progress_callback raised for {candidate.key}: {error}")
 
         throttle = livesettings.Throttle(lambda: self.job.fetch.workers, wait=lambda: runcontrol.check(stop_event))
-        count_lock = threading.Lock()
 
         def take(candidate: Candidate, *resume: Outcome) -> Optional[Outcome]:
+            nonlocal passed
             runcontrol.check(stop_event)  # its turn came: the settings as they are now
             self.follow_decisions()
-            if self._left_out(candidate):
+            out = self._left_out(candidate)
+            with count_lock:
+                line.pop(candidate.key, None)
+                leaving.discard(candidate.key)
+                passed += out
+            if out:
                 with count_lock:
-                    self._passed_over += 1
                     self._started_papers -= cap is not None and not resume
                     self._tried.discard(candidate.key)  # let in again during this download, it is taken then
                 return None

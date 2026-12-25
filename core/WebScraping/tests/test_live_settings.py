@@ -331,6 +331,41 @@ class LiveSettingsTests(unittest.TestCase):
         self.assertEqual(self.download(lambda *asked: None, approve_rejected=False)[0], [])  # nor by the next download
         self.assertNotIn("kept for download", self.harvest.ledger.get(f"10.1/{kept[0]}").why)
 
+    def test_the_count_ends_full_when_the_last_papers_in_line_leave(self):
+        """The papers left out come last in line: their turn comes after the last paper downloaded is counted."""
+        turn = Harvest._left_out
+
+        def late(harvest, candidate):
+            out = turn(harvest, candidate)
+            if out:
+                time.sleep(0.05)  # the paper before it is filed first
+            return out
+        self.paper("a", score=9.0)
+        for name in ("r1", "r2", "r3"):
+            self.paper(name, REJECTED)
+
+        def on_paper(name, number):
+            if name == "a":
+                self.set_during(number, approve_rejected=False)(name, number)
+        with mock.patch.object(Harvest, "_left_out", late):
+            asked, progress = self.download(on_paper, approve_rejected=True)
+        self.assertEqual(progress[-1], (len(asked), len(asked)))  # (the threads start in any order)
+
+    def test_the_count_ends_full_when_papers_leave_and_others_join(self):
+        for name in ("a", "b"):
+            self.paper(name, score=9.0)
+        for name in ("r1", "r2", "r3"):
+            self.paper(name, REJECTED)
+        self.paper("weak", REJECTED, title="electrolyte conductivity weak", access="closed", oa_urls=[])
+
+        def on_paper(name, number):
+            if number == 1:  # the rejected papers leave, a closed one joins
+                self.set_during(1, approve_rejected=False, propose_closed=True)(name, number)
+        asked, progress = self.download(on_paper, approve_rejected=True, propose_closed=False)
+        self.assertIn("weak", asked)
+        self.assertEqual(progress[-1], (len(asked), len(asked)))
+        self.assertTrue(all(done <= total for done, total in progress), progress)
+
     def test_turned_off_then_on_during_a_download_they_are_downloaded_after_all(self):
         for name in ("a", "b", "c", "d"):
             self.paper(name, score=9.0)
