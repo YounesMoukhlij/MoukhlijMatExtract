@@ -49,7 +49,7 @@ class LiveSettingsTests(unittest.TestCase):
                   extract=ExtractConfig(**vars(self.job.extract)))
         return job
 
-    def search_with(self, on_query):
+    def search_with(self, on_query, search=None):
         asked = []
         harvest = self.harvest
 
@@ -65,7 +65,7 @@ class LiveSettingsTests(unittest.TestCase):
                 runcontrol.bound(self.control):
             forget = harvest.follow(self.job_path, self.control)
             try:
-                harvest._search_all(refresh=False)
+                (search or (lambda: harvest._search_all(refresh=False)))()
             finally:
                 forget()
         return asked
@@ -77,6 +77,29 @@ class LiveSettingsTests(unittest.TestCase):
         asked = self.search_with(on_query)
         self.assertEqual(asked, ["q1", "q2", "q4"])
         self.assertEqual(self.harvest.job.search.queries, ["q1", "q2", "q4"])
+
+    def test_other_years_or_more_results_ask_again_the_keywords_already_asked(self):
+        for changes in ({"years": (1990, 2020)}, {"include_preprints": False}, {"max_per_query": 900}):
+            with self.subTest(changes):
+                self.setUp()
+                left = [changes]
+
+                def on_query(query):
+                    if query == "q2" and left:
+                        self.save(self.changed(**left.pop()))
+                        self.control.look(force=True)
+                self.assertEqual(self.search_with(on_query), ["q1", "q2", "q1", "q2", "q3"])
+
+    def test_a_keyword_added_while_the_abstracts_are_looked_up_is_asked_by_that_search(self):
+        looked = []
+
+        def abstracts():
+            looked.append(1)
+            if len(looked) == 1:
+                self.harvest.apply_settings(self.changed(queries=["q1", "q2", "q3", "q4"]))
+        self.harvest._complete_abstracts = abstracts
+        asked = self.search_with(lambda query: None, lambda: self.harvest.discover())
+        self.assertEqual((asked, len(looked)), (["q1", "q2", "q3", "q4"], 2))
 
     def test_the_settings_the_step_holds_are_the_same_objects_with_the_new_values(self):
         screen = self.harvest.job.screen  # what screening.screen is handed

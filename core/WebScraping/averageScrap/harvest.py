@@ -214,7 +214,8 @@ class Harvest:
         self._pipeline = None  # the extraction under way (its wished properties follow)
         # Told the settings that changed when the job file is saved during a step (follow): the window says it.
         self.on_settings: Optional[Callable[[List[str]], None]] = None
-        self._searched: set = set()  # (source, query) handled by the keyword search of this run
+        # The searches handled by the keyword search of this run: (source, _search_key) -> how deep.
+        self._searched: Dict[Tuple[str, str], int] = {}
         # The download under way: the papers it took, those approved during it and not taken yet, and how many started.
         self._tried: set = set()
         self._joining = 0
@@ -338,8 +339,8 @@ class Harvest:
         for name in names:
             self._made.pop(name, None)
         self._keys_refused -= names
-        self._searched = {(name, query) for name, query in self._searched if name not in names
-                          or self.ledger.searched(self._search_key(name, query), self.job.search.max_per_query)}
+        self._searched = {(name, search): depth for (name, search), depth in self._searched.items()
+                          if name not in names or self.ledger.searched(search, depth)}
         self.watcher.forget(SEARCH, lambda row: row["service"] not in names)
 
     def _follow_sources(self) -> None:
@@ -511,9 +512,15 @@ class Harvest:
             if s.snowball:  # the papers kept so far bring the papers they cite and those citing them
                 self.on_step("snowball")
                 added += self.snowball(refresh)
-            found = self._complete_abstracts()
-            if found is not None:
-                logging.info(f"Abstracts: {found} found for papers whose record had none.")
+            while True:
+                found = self._complete_abstracts()
+                if found is not None:
+                    logging.info(f"Abstracts: {found} found for papers whose record had none.")
+                if not (self._searched and self._unasked()):
+                    break
+                self.on_step("keywords")  # a keyword, a source, ... added since the keywords were asked: asked now
+                added += self._ask_all(refresh)
+                self.on_step("check")
         except runcontrol.StepStopped:
             logging.info("Search stopped — the papers found so far are kept; a search cut short is run again "
                          "next time.")
@@ -568,7 +575,7 @@ class Harvest:
         # What waits from an earlier run and no longer belongs to the job is forgotten.
         self.watcher.forget(SEARCH, lambda row: row["item"] in s.queries and row["service"] in s.sources)
         self._made = {}
-        self._searched = set()
+        self._searched = {}
         added = self._ask_all(refresh)
         while True:
             added += self._recheck_searches(refresh)
@@ -577,8 +584,18 @@ class Harvest:
             added += self._ask_all(refresh)  # a setting or a key changed during the last round
 
     def _waiting(self, name: str) -> List[str]:
-        """The queries the source `name` was not asked yet in this run."""
-        return [q for q in self.job.search.queries if (name, q) not in self._searched]
+        """The queries the source `name` was not asked yet in this run — with the years, the kinds of work and the number of
+        results of now: changed during the search, the queries already asked are asked again."""
+        depth = self.job.search.max_per_query
+        return [q for q in self.job.search.queries if self._searched.get((name, self._search_key(name, q)), 0) < depth]
+
+    def _handled(self, name: str, query: str) -> None:
+        self._searched[name, self._search_key(name, query)] = self.job.search.max_per_query
+
+    def _scope(self) -> Tuple:
+        """What every search asks for besides its words."""
+        s = self.job.search
+        return str(s.years), s.include_preprints, s.max_per_query
 
     def _source_of(self, name: str):
         """The search source of that name, made once per run (one whose key is missing says so once, and is None)."""
@@ -598,6 +615,7 @@ class Harvest:
         def total() -> int:  # read again as it goes: a keyword or a source added or taken away changes it
             return sum(1 for name in s.sources if made.get(name, True) is not None) * len(s.queries)
 
+        counted = self._scope()
         finished = 0 if refresh else sum(self._finished_in(name) for name in s.sources)
         self._keyword_tally = [finished, total(), 0]
         if self._keyword_tally[0]:
@@ -612,12 +630,16 @@ class Harvest:
                 name = self._unasked()
                 if name is None:
                     break
-                source = self._source_of(name)
+                source, scope = self._source_of(name), self._scope()
+                if scope != counted:  # other years, ...: what was answered is counted again
+                    counted, self._keyword_tally[0] = scope, sum(self._finished_in(name) for name in s.sources)
                 added += self._search_queries(source, name, lambda n=name: self._waiting(n), refresh,
-                                              still=lambda n=name, one=source: n in s.sources and made.get(n) is one)
-                if made.get(name) is source:  # (not when its key changed meanwhile: it is asked again, with the new one)
+                                              still=lambda n=name, one=source, asked=scope: n in s.sources
+                                              and made.get(n) is one and self._scope() == asked)
+                # (not when its key, or the years, ... changed meanwhile: it is asked again, with the new ones)
+                if made.get(name) is source and self._scope() == scope:
                     for query in self._waiting(name):  # not asked (given up on, key refused): handled for this run
-                        self._searched.add((name, query))
+                        self._handled(name, query)
                 self._progress("keywords", min(self._keyword_tally[0], total()), total(), name, added)
             # Handled is not answered: a search refused, cut short or whose source refused the key is asked again next
             # run, so the next search starts from the answered ones — said now rather than discovered then.
@@ -660,13 +682,15 @@ class Harvest:
         handled: set = set()
         while True:  # the full-text searches read again after each one: added during the step, asked; taken away, not
             runcontrol.check()
-            query = next((q for q in s.fulltext_queries if q not in handled), None)
+            def asks(query: str) -> str:
+                return f"openalex_fulltext|{query.strip().lower()}|{s.years}|{s.include_preprints}|{s.fulltext_open_only}"
+            query = next((q for q in s.fulltext_queries if (asks(q), s.fulltext_max) not in handled), None)
             if query is None:
                 break
-            handled.add(query)
-            number = len(handled)
-            search = f"openalex_fulltext|{query.strip().lower()}|{s.years}|{s.include_preprints}|{s.fulltext_open_only}"
-            when = None if refresh else self.ledger.searched(search, s.fulltext_max)
+            search, depth = asks(query), s.fulltext_max  # as it is asked: it may change meanwhile
+            handled.add((search, depth))
+            number = s.fulltext_queries.index(query) + 1
+            when = None if refresh else self.ledger.searched(search, depth)
             if when:
                 logging.info(f"OpenAlex full text: {query!r} already searched on {when} — skipped (searched again "
                              f"after {SEARCH_KEPT_DAYS} days, or with --refresh).")
@@ -681,7 +705,7 @@ class Harvest:
                 logging.info(f"OpenAlex full text: {query!r} matches {count:,} work(s).")
 
             try:
-                for candidate in source.fulltext_search(query, s.years, s.fulltext_max, s.include_preprints,
+                for candidate in source.fulltext_search(query, s.years, depth, s.include_preprints,
                                                         s.fulltext_open_only, on_total=told):
                     found += 1
                     if self.ledger.add(candidate):
@@ -702,7 +726,7 @@ class Harvest:
                         if found >= s.fulltext_max:  # the most taken lowered during it
                             break
                 else:
-                    self.ledger.mark_searched(search, s.fulltext_max)
+                    self.ledger.mark_searched(search, depth)
             except (HttpError, requests.RequestException, ValueError) as error:
                 logging.warning(f"OpenAlex full text: the search for {query!r} stopped early: {error}. What it found "
                                 "is kept; it is asked again next time.")
@@ -733,14 +757,14 @@ class Harvest:
         added, refused, given_up = 0, 0, 0
         done: set = set()
         if not hasattr(self, "_searched"):  # a harvest made without __init__ (tests)
-            self._searched = set()
+            self._searched = {}
         while True:
             pending = [q for q in (queries() if callable(queries) else queries) if q not in done]
             if not pending or not still():
                 break
             query = pending[0]
             done.add(query)
-            self._searched.add((name, query))
+            self._handled(name, query)
             if refused >= give_up_after:
                 rest = [q for q in pending
                         if (refresh or not self.ledger.searched(self._search_key(name, q), self.job.search.max_per_query))
@@ -778,8 +802,8 @@ class Harvest:
         or "key" (the key was refused).
         Also how many papers were new."""
         s = self.job.search
-        search = self._search_key(name, query)
-        when = None if refresh else self.ledger.searched(search, s.max_per_query)
+        search, depth = self._search_key(name, query), s.max_per_query  # as it is asked: it may change meanwhile
+        when = None if refresh else self.ledger.searched(search, depth)
         if when:
             logging.info(f"{name}: {query!r} already searched on {when} — skipped "
                          f"(searched again after {SEARCH_KEPT_DAYS} days, or with --refresh).")
@@ -792,10 +816,10 @@ class Harvest:
         found = new = 0
         state = "done"
         try:
-            for candidate in source.search(query, s.years, s.max_per_query, s.include_preprints):
+            for candidate in source.search(query, s.years, depth, s.include_preprints):
                 found += 1
                 new += self.ledger.add(candidate)
-            self.ledger.mark_searched(search, s.max_per_query)  # answered in full: not asked again
+            self.ledger.mark_searched(search, depth)  # answered in full: not asked again
             self.watcher.done(SEARCH, query, name)
         except (HttpError, requests.RequestException) as error:
             if isinstance(error, HttpError) and error.status in (401, 403):
