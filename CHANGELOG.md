@@ -40,6 +40,9 @@ published.
   uses them once they are added to its `search.sources`.
 - **A job file that searches every source gets the ones added later**, as it already did for the download sources; one
   that left some out keeps its choice, and a new source you untick stays off (`search.sources_known`).
+- **Eight university repositories are searched**, for their theses and the articles their researchers deposited:
+  Maryland and Virginia Tech (United States), Cambridge (United Kingdom), Toronto and Calgary (Canada), Aalto (Finland),
+  NTU (Singapore) and UNSW (Australia). Their files are downloaded from the repository itself. Free, no key.
 - **The API keys are checked each time they are about to be used** (`mme-web`, `mme-dois`, the Web scraping window, and
   the key of Materials Project in the Classification window): one small request
   per key that is set, all at once, about two seconds. A key its service refuses — expired, revoked, mistyped, or a

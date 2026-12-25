@@ -29,6 +29,7 @@ from WebScraping.averageScrap.sources.openalex import OpenAlex
 from WebScraping.averageScrap.sources.osf import OSFPreprints
 from WebScraping.averageScrap.sources.osti import OSTI
 from WebScraping.averageScrap.sources.plos import PLOS
+from WebScraping.averageScrap.sources.repositories import UNIVERSITIES
 from WebScraping.averageScrap.sources.scopus import Scopus
 from WebScraping.averageScrap.sources.semanticscholar import SemanticScholar
 from WebScraping.averageScrap.sources.springernature import SpringerNature
@@ -42,7 +43,9 @@ CLASSES: Dict[str, Type] = {cls.name: cls for cls in (
     # Repositories, preprint servers, national and regional platforms, and the large indexes with a free key
     Zenodo, DataCite, PLOS, NTRS, Figshare, OSFPreprints, LAReferencia, ThesesFr, Lens, BASE, Dimensions,
     # National archives: the US Department of Energy's, France's, Japan's
-    OSTI, HAL, CiNii)}
+    OSTI, HAL, CiNii,
+    # The open repositories of universities: America, Canada, the United Kingdom, Finland, Singapore, Australia
+    *UNIVERSITIES)}
 
 
 def make(name: str, client: PoliteClient, contact: str = "", arxiv_categories: Optional[List[str]] = None):

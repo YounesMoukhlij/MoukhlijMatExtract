@@ -31,7 +31,7 @@ from WebScraping.averageScrap.harvest import Harvest
 from WebScraping.averageScrap.http import Disallowed, HttpError, PoliteClient
 from WebScraping.averageScrap.doctor import check as check_setup
 from WebScraping.averageScrap.ids import aps_doi, arxiv_id, candidate_key, file_stem, normalize_doi
-from WebScraping.averageScrap.job import (ExtractConfig, FetchConfig, Job, ScreenConfig, SearchConfig, dump_job, load_job, read_env,
+from WebScraping.averageScrap.job import (SOURCES, ExtractConfig, FetchConfig, Job, ScreenConfig, SearchConfig, dump_job, load_job, read_env,
                      save_env)
 from WebScraping.averageScrap.ledger import (APPROVED, CLOSED, DOWNLOADED, FAILED, REJECTED, SCREENED, Candidate, Ledger)
 from WebScraping.averageScrap.resolve import FetchOption, Resolver
@@ -211,7 +211,7 @@ class JobTests(unittest.TestCase):
                                              "crossref", "preprint", "wayback"])
         # Every search source too (one whose key is missing is skipped), and every service asked for a missing abstract.
         self.assertEqual(job.search.sources[:2], ["openalex", "arxiv"])
-        self.assertEqual(len(job.search.sources), 28)
+        self.assertEqual(job.search.sources, list(SOURCES))
         self.assertEqual(job.search.abstract_sources[0], "openaire")
         self.assertFalse(job.screen.propose_closed)
 

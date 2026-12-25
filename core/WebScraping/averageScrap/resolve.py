@@ -45,6 +45,7 @@ from WebScraping.averageScrap.sources.common import spell_license as _license
 from WebScraping.averageScrap.sources.core import API as CORE
 from WebScraping.averageScrap.sources.crossref import API as CROSSREF
 from WebScraping.averageScrap.sources.datacite import SAME_WORK as _SAME_WORK
+from WebScraping.averageScrap.sources.repositories import RECORD as _UNIVERSITY_RECORD, pdfs_of
 from WebScraping.averageScrap.wiley import Wiley
 
 UNPAYWALL = "https://api.unpaywall.org/v2"
@@ -415,9 +416,21 @@ class Resolver:
         for url in c.oa_urls:
             yield FetchOption("openalex", url, license=c.license)
         for url in c.copy_pages[:_MAX_COPIES]:
-            yield FetchOption("repository", url, license=c.license, landing=True)
+            files = self._deposited(url)
+            if files is None:
+                yield FetchOption("repository", url, license=c.license, landing=True)
+            for file in files or []:
+                yield FetchOption("repository", file, license=c.license)
         if c.landing_url and c.access == "open":
             yield FetchOption("openalex", c.landing_url, license=c.license, landing=True)
+
+    def _deposited(self, url: str) -> Optional[List[str]]:
+        """The PDFs of a record in a repository asked through its interface (its web pages may turn programs away);
+        None for any other address, which is followed as a page."""
+        university = _UNIVERSITY_RECORD.match(url)
+        if university:
+            return pdfs_of(self._ask(university.group(1), f"{url}/bundles", {"embed": "bitstreams"}))[:_MAX_COPIES]
+        return None
 
     def _unpaywall(self, c: Candidate) -> Iterator[FetchOption]:
         if not c.doi:

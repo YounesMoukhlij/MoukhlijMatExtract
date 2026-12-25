@@ -306,6 +306,11 @@ source that needs a key is skipped — with a line saying so — until the key i
 | `osti` | OSTI.GOV, the US Department of Energy's index: articles (many as the public accepted manuscript), national-laboratory reports, theses | — |
 | `hal` | HAL, the French national open archive: articles, theses and reports, most with the authors' full text | — |
 | `cinii` | CiNii Research (NII, Japan): Japanese journals and the papers of Japanese researchers | `CINII_APPID` (optional, free): https://support.nii.ac.jp/en/cinii/api/api_outline → API User Registration |
+| `umd`, `vtech` | The open repositories of the University of Maryland and Virginia Tech (United States): the articles their researchers deposited and their theses, with the file | — |
+| `cambridge` | The same for the University of Cambridge (United Kingdom) | — |
+| `toronto`, `calgary` | The same for the universities of Toronto and Calgary (Canada) | — |
+| `aalto` | The same for Aalto University (Finland) | — |
+| `ntu`, `unsw` | The same for NTU (Singapore) and UNSW Sydney (Australia) | — |
 | `lens` | The Lens: 250 million works merged from Crossref, PubMed, OpenAlex and others | `LENS_API_TOKEN`: through your institution's subscription, or a non-commercial trial — https://www.lens.org/lens/user/subscriptions → API & Data |
 | `base` | BASE (Bielefeld): 400 million documents from 11,000 repositories | `BASE_ACCESS=yes`, once BASE has registered your network's IP address (free for non-commercial research): https://www.base-search.net/about/en/contact.php |
 | `dimensions` | Dimensions: 140 million publications with their abstracts | `DIMENSIONS_API_KEY`: free for non-commercial scientometric research, on application — https://www.dimensions.ai/scientometric-research/ |
@@ -336,13 +341,27 @@ was declined for want of an abstract is screened again once one is found. The `a
 column of `candidates.csv` says where each abstract came from, or who was asked.
 
 What is not used, and why: ChemRxiv's and SciELO's own interfaces (behind a bot check that turns
-programs away; OpenAlex, Crossref, Europe PMC and DOAJ list their papers anyway), CiNii (unavailable
-when tested), Internet Archive Scholar (no interface for programs; its catalogue fatcat did not
+programs away; OpenAlex, Crossref, Europe PMC and DOAJ list their papers anyway), Internet Archive Scholar (no interface for programs; its catalogue fatcat did not
 answer), Research Square, Preprints.org, TechRxiv and SSRN (their preprints are registered with
 Crossref, so `crossref` and `openalex` find them), CNKI, Wanfang and the other paid national
 databases, Google Scholar, ResearchGate and Academia.edu (no interface for programs, and their
 terms forbid scraping), and the shadow libraries (Sci-Hub, LibGen, Anna's Archive, Z-Library),
 which distribute copyrighted papers unlawfully.
+
+Tried in December 2026 and left out, because they do not let programs in or cannot be searched by keyword:
+- **China:** ChinaXiv (no access for programs), the repositories of the Chinese Academy of Sciences (no answer) and of
+  the National Natural Science Foundation (its robots.txt).
+- **India:** Shodhganga (its robots.txt), the Indian Institute of Science (refused, or under maintenance), NOPR (no
+  keyword search).
+- **Japan and Korea:** the National Diet Library (did not answer), IRDB and KAIST (their robots.txt), KCI (a key).
+- **United States:** MIT, Harvard, Cornell, Michigan, Illinois and Texas (a bot check, or refused), Georgia Tech, Caltech and
+  NDLTD (their robots.txt), NSF PAR (no program interface). DOE PAGES is part of `osti`.
+- **United Kingdom and Europe:** Oxford, Imperial College and Cranfield (a bot check), UK Research and Innovation's
+  Gateway to Research (its interface was retired), ETH Zurich, EPFL, Jülich, Milan, Trinity College Dublin and Finna
+  (refused, or a bot check).
+- **Elsewhere:** NUS and KAUST (their robots.txt), the Australian National University (its files are refused), Trove (a key), CyberLeninka and Érudit (robots.txt, a bot check).
+
+Many of their papers are found all the same, through the large indexes.
 
 ## The watcher
 

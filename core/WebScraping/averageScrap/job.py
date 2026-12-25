@@ -148,7 +148,8 @@ STRUCTURE_KEY_GROUPS = tuple(g for g in KEY_GROUPS if g.organization in (
 SOURCES = ("openalex", "arxiv", "crossref", "semanticscholar", "europepmc", "openaire", "doaj", "jstage", "core",
            "springernature", "scopus", "ads", "ieee", "wos",
            "zenodo", "datacite", "plos", "ntrs", "figshare", "osf", "lareferencia", "thesesfr", "lens", "base", "dimensions",
-           "osti", "hal", "cinii")
+           "osti", "hal", "cinii",
+           "umd", "vtech", "cambridge", "toronto", "calgary", "aalto", "ntu", "unsw")
 # The search sources the program had before a job file recorded them (search.sources_known): a job written then that
 # used them all gets every source added since, a job that left some out gets none (load_job).
 FIRST_SOURCES = SOURCES[:SOURCES.index("cinii") + 1]
@@ -175,6 +176,9 @@ LABELS = {
     "pmc": "PubMed Central", "osti": "OSTI", "hal": "HAL", "cinii": "CiNii Research",
     "zenodo": "Zenodo", "datacite": "DataCite", "plos": "PLOS", "ntrs": "NASA NTRS", "figshare": "Figshare",
     "osf": "OSF Preprints", "lareferencia": "LA Referencia", "thesesfr": "theses.fr", "lens": "The Lens", "base": "BASE",
+    "umd": "University of Maryland", "vtech": "Virginia Tech", "cambridge": "Cambridge (UK)",
+    "toronto": "University of Toronto", "calgary": "University of Calgary", "aalto": "Aalto (Finland)",
+    "ntu": "NTU Singapore", "unsw": "UNSW Sydney",
     "dimensions": "Dimensions", "publisher": "Publisher's page (open-access journals)",
     "springeroa": "Springer Nature (open access)",
     "preprint": "Preprint servers (Research Square, OSF, Authorea, …)", "wayback": "Wayback Machine (open copies gone)",
