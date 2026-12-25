@@ -434,6 +434,44 @@ class ParallelSourceTests(unittest.TestCase):
         self.assertIn("Web of Science refused its key (HTTP 403: You cannot consume this service) and was left out",
                       gd.watch_report(used, 0, 3))
 
+    def test_the_searches_missed_are_listed_with_their_reason(self):
+        import csv
+        import tempfile
+        from WebScraping.averageScrap.http import HttpError
+
+        def refusing(keyword, limit, years):
+            raise HttpError("https://api.example.org/v1", 403, '{ "message":"You cannot consume this service" }')
+
+        def one_fails(keyword, limit, years):
+            if keyword == "k2":
+                raise HttpError("https://api.example.org/v1", 400)
+            return []
+        sources = [("Web of Science", refusing), ("Moody", one_fails), ("Up", source({"k1": ["a"]}))]
+        used, searched, out = {}, {}, io.StringIO()
+        with tempfile.TemporaryDirectory() as folder, redirect_stdout(out):
+            path = gd.missed_path(Path(folder) / "dois_x.csv")
+            gd.collect({}, ["k1", "k2"], sources, 100, None, used=used, searched=searched, extra=["e1"])
+            gd.report_missed(gd.missed_searches(used, searched, sources, None), path)
+            with path.open(encoding="utf-8-sig", newline="") as file:
+                listed = list(csv.reader(file))
+            self.assertEqual(path.name, "dois_x.missed.csv")
+            gd.report_missed([], path)
+            self.assertFalse(path.exists())  # nothing missed: the list of the run before goes
+        refused = "key refused (HTTP 403: You cannot consume this service)"
+        self.assertEqual(listed, [
+            ["source", "keyword", "keyword_from", "why"], ["Web of Science", "k1", "the job", refused],
+            ["Web of Science", "k2", "the job", refused], ["Moody", "k2", "the job", "failed (HTTP 400)"],
+            ["Web of Science", "e1", "topic and property words", refused]])
+        self.assertIn(f"Missed searches: 4, asked again by the next run — Web of Science: 3 ({refused}); "
+                      "Moody: 1 (failed (HTTP 400)). Listed one by one in ", out.getvalue())
+
+    def test_a_search_the_count_cut_short_or_never_reached_is_not_missed(self):
+        used, searched = {}, {}
+        sources = [("Up", source({"k1": ["a", "b", "c"], "k2": ["d"]}))]
+        with redirect_stdout(io.StringIO()):
+            gd.collect({}, ["k1", "k2"], sources, 100, None, count=1, used=used, searched=searched)
+        self.assertEqual(gd.missed_searches(used, searched, sources, None), [])
+
     def test_a_source_that_answers_is_left_out_only_after_refusals_in_a_row(self):
         from WebScraping.averageScrap.http import HttpError
         asked, refuses = [], {"k2", "k4", "k5", "k6"}

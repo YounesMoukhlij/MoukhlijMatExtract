@@ -692,6 +692,55 @@ def save_searched(searched, path):
     temporary.replace(path)
 
 
+def missed_path(out):
+    """Where the searches a run missed are listed: next to the list (dois.csv -> dois.missed.csv)."""
+    return out.with_suffix(".missed.csv")
+
+
+def missed_searches(used, searched, sources, years):
+    """The searches the last run went through without an answer: (source, keyword, of the job?, why). A keyword the run
+    did not come to (stopped, or its count reached) is not one of them."""
+    closed, failed, cut = used.get("closed") or {}, used.get("failed") or {}, used.get("cut") or set()
+    refused = {(name, keyword) for name, _, keyword, _ in used.get("refused") or []}
+    missed = []
+    for keyword, depth, of_job in used.get("went") or []:
+        for name, _ in sources:
+            one = (name, keyword)
+            if one in cut or already_searched(searched, search_key(name, keyword, years), depth):
+                continue  # (cut: answered, but the count asked for was reached)
+            why = (f"key refused ({closed[name]})" if name in closed else f"failed ({failed[one]})" if one in failed
+                   else "refused: too many requests, or no answer" if one in refused
+                   else "not reached: a slow or busy site")
+            missed.append((name, keyword, of_job, why))
+    return missed
+
+
+def report_missed(missed, path):
+    """Lists the searches missed in `path` (no file when there is none), and says how many by source and why
+    (the window reads the line: panel._MISSED_LINE)."""
+    if not missed:
+        path.unlink(missing_ok=True)  # the list of an earlier run
+        return
+    counts = {}
+    for name, _, _, why in missed:
+        counts.setdefault(name, {}).setdefault(why.replace(";", ","), []).append(1)
+    by_source = sorted(((sum(map(len, whys.values())), name, max(whys, key=lambda why: len(whys[why])))
+                        for name, whys in counts.items()), reverse=True)
+    said = "; ".join(f"{name}: {number:,} ({why})" for number, name, why in by_source)
+    try:
+        temporary = path.with_name(path.name + ".tmp")
+        with temporary.open("w", encoding="utf-8-sig", newline="") as file:
+            table = csv.writer(file)
+            table.writerow(["source", "keyword", "keyword_from", "why"])
+            table.writerows((name, keyword, "the job" if of_job else "topic and property words", why)
+                            for name, keyword, of_job, why in missed)
+        temporary.replace(path)
+        listed = f"Listed one by one in {path}"
+    except OSError as error:  # open in Excel, a full disk: the DOIs are saved, only this list is not
+        listed = f"Their list could not be written ({error.__class__.__name__})"
+    print(f"\nMissed searches: {len(missed):,}, asked again by the next run — {said}. {listed}")
+
+
 def search_key(source, keyword, years):
     return f"{source}|{simple(keyword)}|{list(years) if years else 'all years'}"
 
@@ -936,6 +985,7 @@ class _Collection:
                     share = math.ceil((self.count - self.added) / (len(left) - number + 1))
                     room = min(self.count - self.added, max(share, EXTRA_MIN_SHARE if phase == "extra" else 1))
                 self.at += 1
+                self.used.setdefault("went", []).append((keyword, depth, phase == "base"))
                 if self.nothing_left(keyword, depth):
                     self.used[phase] = self.used.get(phase, 0) + 1
                     continue
@@ -1093,6 +1143,7 @@ class _Collection:
                 print(f"  {name}: refused ({ask.error.__class__.__name__}: {ask.error}) — the watcher asks again later"
                       + (f"; sitting out for {_until(rest)}" if rest > 0 else ""))
             else:
+                self.used.setdefault("failed", {})[ask.name, ask.keyword] = _failure_said(ask.error)
                 print(f"  {name}: failed ({ask.error.__class__.__name__}: {ask.error})")
             return 0
         found = ask.answer.result()
@@ -1107,6 +1158,8 @@ class _Collection:
               + (f", {known} already in the list — skipped" if known else "") + ")")
         if new == len(fresh):  # every DOI it gave is in
             self.done += 1
+        else:
+            self.used.setdefault("cut", set()).add((ask.name, ask.keyword))
         if self.searched is not None and new == len(fresh):
             self.searched[ask.key] = {"depth": ask.depth, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         return new
@@ -1156,6 +1209,12 @@ def _refusal_said(exc):
     return f"HTTP {code}" + (f": {words[1]}" if words else "")
 
 
+def _failure_said(exc):
+    response = getattr(exc, "response", None)
+    has_code = response is not None or isinstance(getattr(exc, "status", None), int)
+    return _refusal_said(exc) if has_code else exc.__class__.__name__
+
+
 def refused_now(exc):
     """Whether a source's failure is a "not now" worth asking again later: too many requests, a busy
     server, a connection that broke or timed out."""
@@ -1197,6 +1256,8 @@ def recheck(rows, used, searched, years, count=None, added=0, after_round=None):
                     refusals[name] = refusals.get(name, 0) + 1
                 elif denied(exc):  # its key refused: the rest of its line is not asked either
                     refusals[name] = REFUSALS_IN_A_ROW
+                if not refused_now(exc):
+                    used.setdefault("failed", {})[name, keyword] = _failure_said(exc)
                 print(f"  {name} · {keyword}: refused again ({exc.__class__.__name__})")
                 continue
             refusals[name] = 0
@@ -1398,6 +1459,7 @@ def main(argv=None):
     if used.get("skipped"):
         print(f"{used['skipped']} keyword searches were already fetched and skipped (--refresh asks them again).")
     print(watch_report(used, before, total))
+    report_missed(missed_searches(used, searched, sources, years), missed_path(args.out))
     print(f"Saved: {args.out} (full records) and {args.out.with_suffix('.txt')} (bare DOIs, one per line). "
           "In the Web scraping window they become candidates; “3 · Download” fetches their legal open-access copies.")
     return 0

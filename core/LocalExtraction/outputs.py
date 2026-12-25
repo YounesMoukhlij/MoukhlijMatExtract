@@ -66,7 +66,8 @@ PARTS: Dict[str, Tuple[str, Tuple[Group, ...]]] = {
     "web": ("2 · Web scraping", (
         Group("dois", "The DOI list of Fetch DOIs (dois.csv, dois.txt, the searches done)",
               os.path.join("WebScraping", "Fetch_DOIs"),
-              ("dois.csv", "dois.txt", "dois.searched.json", "dois.tmp", "dois.txt.tmp", "dois.searched.json.tmp")),
+              ("dois.csv", "dois.txt", "dois.searched.json", "dois.missed.csv", "dois.tmp", "dois.txt.tmp",
+               "dois.searched.json.tmp", "dois.missed.csv.tmp")),
         Group("papers", "The downloaded PDFs, their records and the ledger of the search",
               os.path.join("WebScraping", "papers")),
         Group("database", "The extracted web database (tables, workbook, look-up cache)",
