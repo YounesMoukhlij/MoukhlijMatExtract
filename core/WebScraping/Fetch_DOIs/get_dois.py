@@ -85,6 +85,7 @@ REFUSED_REST = 600     # seconds a source sits out after refusing or not answeri
 REFUSALS_IN_A_ROW = 3  # after so many, the source is left out for SOURCE_AWAY: its searches go to the watcher
 SOURCE_AWAY = 3600     # seconds such a source is left out before it is tried again
 PATIENCE = 15          # seconds a keyword waits for a source once another has answered; a slower one catches up on its own
+WAITING_SAID = 30      # seconds between two lines that say how far the slower sources are, once the keywords are done
 SAVE_SHARE = 20        # the list is saved again after this many times what a save takes (a long list: not every keyword)
 SEARCH_KEPT_DAYS = 30  # a keyword a source answered in full is not asked again for this many days (--refresh: now)
 
@@ -1006,12 +1007,18 @@ class _Collection:
 
     def catch_up(self):
         """Waits for the slower sources to end their lines (or until the count is reached). When the only searches
-        left are of sources that sit out, they are left to the watcher."""
-        waiting = {name: len(lane.waiting) + (lane.running is not None) for name, lane in self.lanes.items()}
-        left = [f"{name} ({number})" for name, number in waiting.items() if number]
-        if left and not self.enough:
-            print(f"\nWaiting for the slower sources to end their searches: {', '.join(left)} ...")
+        left are of sources that sit out, they are left to the watcher. Says how far they are as it starts, then
+        every WAITING_SAID seconds (the window shows it: panel._WAITING_LINE)."""
+        total, said_at = None, 0.0
         while not self.enough:
+            waiting = {name: len(lane.waiting) + (lane.running is not None) for name, lane in self.lanes.items()}
+            left = sum(waiting.values())
+            total = left if total is None else total
+            if left and (not said_at or time.monotonic() - said_at >= WAITING_SAID):
+                said_at = time.monotonic()
+                so_far = f"{self.added} of {self.count}" if self.count is not None else str(self.added)
+                print(f"\nWaiting for the slower sources to end their searches: {total - left} of {total} done, left: "
+                      f"{_numbered(waiting)}   (new DOIs so far: {so_far})")
             for ask in self.step():
                 self.take(ask, None if self.count is None else self.count - self.added, late=True)
                 if self.after_keyword is not None:
@@ -1021,6 +1028,11 @@ class _Collection:
                     self.leave_line(lane)
                 return
             self.pause_a_moment()
+
+
+def _numbered(counts):
+    """“Crossref (226), Zenodo (128)”: the sources with something left, the most first."""
+    return ", ".join(f"{name} ({number})" for name, number in sorted(counts.items(), key=lambda item: -item[1]) if number)
 
 
 def refused_now(exc):

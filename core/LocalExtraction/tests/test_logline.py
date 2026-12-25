@@ -39,6 +39,10 @@ class ReadTests(unittest.TestCase):
                          (logline.INFO, "Li's garnet", "OpenAlex: 12 new of 1,200"))
         self.assertEqual(said("=== [3/711] LLZO conductivity   (new DOIs so far: 230 of 500)"),
                          (logline.HEAD, "LLZO conductivity", "search 3 of 711 · 230 of 500 new DOIs so far"))
+        self.assertEqual(said("Waiting for the slower sources to end their searches: 40 of 1354 done, left: "
+                              "Crossref (1226), Zenodo (88)   (new DOIs so far: 230)"),
+                         (logline.INFO, "Keywords done, waiting for the slower sites",
+                          "40 of 1,354 searches · left: Crossref (1226), Zenodo (88) · 230 new DOIs so far"))
         self.assertEqual(said("  Crossref: refused (HTTPError: 429) — the watcher asks again later")[0], logline.WARNING)
 
     def test_a_message_it_does_not_know_is_kept_whole_only_tidied(self):

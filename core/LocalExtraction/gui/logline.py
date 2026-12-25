@@ -110,6 +110,12 @@ def _keyword(m: "re.Match") -> Line:
                 f"{m['extra'] or ''}search {number(int(m['done']))} of {number(int(m['all']))} · {m['so_far']} new DOIs so far")
 
 
+def _waiting(m: "re.Match") -> Line:
+    return Line(INFO, "Keywords done, waiting for the slower sites",
+                f"{number(int(m['done']))} of {number(int(m['all']))} searches · left: {m['left']} · {m['so_far']} new DOIs "
+                "so far", key="slower sites")
+
+
 def _counted(key: str, one: str, many: str, rest: str) -> Callable[["re.Match"], Line]:
     """Lines that differ only by a name, and may be thousands: one line that counts them."""
     return lambda m: Line(MINOR, "", key=key, join=lambda items: (f"{_some(len(items), one, many)} {rest}", ""))
@@ -130,6 +136,8 @@ _KNOWN = [(re.compile(pattern, re.S), rule) for pattern, rule in (
     (r"[^:]+: already fetched on .* — skipped$", _counted("asked", "source", "sources", "asked this before, skipped")),
     (r"=== \[(?P<extra>extra )?(?P<done>\d+)/(?P<all>\d+)\] (?P<keyword>.*?)\s*\(new DOIs so far: (?P<so_far>[^)]*)\)$",
      _keyword),
+    (r"Waiting for the slower sources to end their searches: (?P<done>\d+) of (?P<all>\d+) done, left: (?P<left>.*?)"
+     r"\s*\(new DOIs so far: (?P<so_far>[^)]*)\)$", _waiting),
     (r"(?P<source>[^:·]+): (?P<found>\d+) DOIs \((?P<new>\d+) new[^)]*\)$", _dois),
 )]
 

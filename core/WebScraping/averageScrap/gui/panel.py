@@ -115,6 +115,10 @@ _SEARCH_PHASES = {"keywords": ("Searching the keywords", "searches (each keyword
                   "snowball": ("Snowballing", "papers kept"),
                   "screen": ("Scoring the papers against the topic", "papers")}
 _KEYWORD_LINE = re.compile(r"^=== \[(?:extra )?(\d+)/(\d+)\] .*\(new DOIs so far: ([^)]*)\)")
+# Its keywords all asked, Fetch DOIs waits for the slower sources: how many of their searches are done, what is left.
+_WAITING_LINE = re.compile(r"^Waiting for the slower sources to end their searches: (\d+) of (\d+) done, left: (.*?)"
+                           r"\s*\(new DOIs so far: ([^)]*)\)")
+_REFUSED_LINE = re.compile(r"^Watcher: (\d+) keyword search\(es\) refused .* asked again in (\d+) min")
 
 
 def _dois_csv() -> str:
@@ -1317,7 +1321,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.activity.write("--- Fetch DOIs" + (f": {count:,} new" if count else ": no limit (until Stop)"))
         self.book.select(self.activity)
         self._current(self.fetch_dois_button)
-        self._track("1 · Fetch DOIs", [("dois", "Fetch DOIs", "searches")], {"dois": searches},
+        self._track("1 · Fetch DOIs", [("dois", "Fetch DOIs", "searches"),
+                                       ("late", "Keywords done, waiting for the slower sites", "searches")],
+                    {"dois": searches},
                     f"Fetching {count:,} new DOIs" if count else "Fetching DOIs with no limit — Stop ends it",
                     "every DOI found so far is saved in the DOI list")
         self._run(self._fetch_dois_work, harvest, count, self.job_file.get())
@@ -1344,6 +1350,33 @@ class WebPanel(Pausable, ttk.LabelFrame):
         match = _KEYWORD_LINE.match(line.strip())
         if match:
             self.app.post(self._doi_progress, *match.groups())
+            return
+        match = _WAITING_LINE.match(line.strip())
+        if match:
+            self.app.post(self._doi_waiting, *match.groups())
+            return
+        match = _REFUSED_LINE.match(line.strip())
+        if match:
+            self.app.post(self._doi_refused, *match.groups())
+
+    def _doi_waiting(self, done: str, total: str, left: str, so_far: str) -> None:
+        """Fetch DOIs, its keywords all asked: how far the slower sources are, and what each has left."""
+        if not self._working or self.stop_event.is_set():
+            return
+        done_n, total_n = int(done), max(int(total), 1)
+        if self.tracker is not None and "late" in self.tracker.phases:
+            self.tracker.update("late", done_n, total_n, f"left: {left}", {"new DOIs so far": so_far})
+            show_fraction(self.progress, self.tracker)
+            self.show_status(self.tracker.line())
+            return
+        self.show_status(f"Fetch DOIs — keywords done, waiting for the slower sites: {done_n:,} of {total_n:,} searches · "
+                         f"left: {left} · new DOIs so far: {so_far}")
+
+    def _doi_refused(self, searches: str, minutes: str) -> None:
+        """Fetch DOIs, at its end: the watcher waits before it asks again what a source refused."""
+        if self._working and not self.stop_event.is_set():
+            self.show_status(f"Fetch DOIs — {int(searches):,} searches refused by busy sites · asked again after a pause "
+                             f"of {minutes} min")
 
     def _doi_progress(self, done: str, total: str, so_far: str) -> None:
         """Fetch DOIs: the search it is at, of how many, the new DOIs so far (of how many asked), the time left."""
