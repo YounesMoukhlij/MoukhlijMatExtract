@@ -323,6 +323,10 @@ source that needs a key is skipped — with a line saying so — until the key i
 | `nims` | The Materials Data Repository of NIMS, Japan's National Institute for Materials Science: its researchers' articles, with the file (published version or accepted manuscript). Its terms open it to research and education | — |
 | `kci` | The Korea Citation Index, the national index of Korea's scholarly journals. It gives the DOI and the abstract, no file | — |
 | `koreascience` | KoreaScience, the articles and conference papers of Korea's scientific societies; many of their DOIs are registered in Korea and missing from the large indexes. Its robots.txt keeps programs from the PDFs: each paper comes with its link | — |
+| `jim`, `materreports` | Two open Chinese journals, from their own sites: the Journal of Inorganic Materials (Shanghai Institute of Ceramics, Chinese Academy of Sciences) and Materials Reports, with the English abstract, the DOI and the PDF. The articles are in Chinese or English; many of their DOIs, registered in China, are missing from the large indexes | — |
+| `polyu` | The archive of the Hong Kong Polytechnic University: articles with the journal's DOI and the file, most as the accepted manuscript | — |
+| `ntutaiwan`, `nycu` | The same as `cambridge` for National Taiwan University (the records and theses, without files) and National Yang Ming Chiao Tung University (with the file) | — |
+| `iitg`, `thapar` | The same for the theses of IIT Guwahati (slow, so asked once per material) and of the Thapar Institute (India). Thapar's robots.txt keeps programs from its files: each thesis comes with its link | — |
 | `dnb` | The German National Library: the theses and many of the open-access articles published online in Germany, with its own copy of the file. It holds those of universities whose own sites forbid programs (Aachen, Karlsruhe, Darmstadt, …) | — |
 | `swepub` | SwePub, the National Library of Sweden's index of the research of every Swedish university: articles and theses, with their abstracts and DOIs | — |
 | `nva` | NVA, the Norwegian national research archive: articles and theses, with the files made public | — |
@@ -368,10 +372,17 @@ which distribute copyrighted papers unlawfully.
 
 Tried in December 2026 and left out, because they do not let programs in or cannot be searched by keyword:
 - **China:** ChinaXiv (no access for programs) and ChinaRxiv, its English mirror (searched:
-  nothing on solid electrolytes), PubScholar and COAJ (no program interface), Hong Kong's universities (refused, or robots.txt), the repositories of the Chinese Academy of Sciences (no answer) and of
-  the National Natural Science Foundation (its robots.txt).
+  nothing on solid electrolytes), PubScholar and COAJ (no program interface), ScienceDB (data files), CNKI and the repositories of the
+  Chinese Academy of Sciences' institutes, of Peking, Tsinghua, Shanghai Jiao Tong, SUSTech and ShanghaiTech and of the
+  National Natural Science Foundation (their robots.txt), USTC (refused), Energy Storage Science and Technology and Acta
+  Chimica Sinica (robots.txt), the journals of the Institute of Metal Research (a minute a search; Crossref has them).
+- **Hong Kong and Taiwan:** HKU, CityU and CUHK (refused, or a bot check), HKUST, HKBU, Macau, Tsing Hua and Sun Yat-sen
+  (their robots.txt).
 - **India:** Shodhganga (its robots.txt), the Indian Institute of Science (refused, or under maintenance), NOPR (no
-  keyword search), the IITs of Bombay and Hyderabad, NCL and JNCASR (robots.txt).
+  search programs may use), the IITs of Bombay, Delhi, Madras, Kanpur, Kharagpur, Hyderabad, Gandhinagar and Mandi, the NITs
+  of Karnataka, Trichy and Warangal, NCL, JNCASR, IACS, IGCAR, BARC and the laboratories on CSIR Central, CECRI included
+  (their robots.txt), the Indian Academy of Sciences (refused), ScienceCentral (its search is closed), IndiaRxiv (nothing on
+  electrolytes), the Raman Research Institute (almost nothing), NIIST and IIT Ropar (did not answer).
 - **Japan:** the National Diet Library, Osaka, Hokkaido, Kobe and the repositories on JAIRO Cloud — Tokyo, Tohoku, Nagoya,
   Tsukuba, Hiroshima, RIKEN, AIST and most others — (their robots.txt; CiNii Research indexes them), IRDB, Kyushu and the
   Japan Atomic Energy Agency (refused, or a bot check), Tokyo Tech's T2R2 (its search closed in 2026).

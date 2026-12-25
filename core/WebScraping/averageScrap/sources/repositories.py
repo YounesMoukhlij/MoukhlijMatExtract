@@ -11,8 +11,8 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from WebScraping.averageScrap.ids import candidate_key, normalize_doi
 from WebScraping.averageScrap.ledger import Candidate
-from WebScraping.averageScrap.sources.common import (Source, abstract_or_nothing, cc_license, in_years, mentions_most,
-                                                     plain, query_terms, year_of)
+from WebScraping.averageScrap.sources.common import (AskedByMaterial, Source, abstract_or_nothing, cc_license, in_years,
+                                                     mentions_most, plain, query_terms, year_of)
 
 _PAGE = 100
 _MAX_PAGES = 3  # the best answers come first: further down, the words are only somewhere in the text of a thesis
@@ -96,6 +96,7 @@ class Repository(Source):
     """One university's repository; `host` is where its interface answers."""
     host = ""
     published_doi: Tuple[str, ...] = ()  # the field of its own where it keeps the DOI of the published article
+    gives_files = True  # False: it keeps its files from programs, or holds few: only the record is taken
     knows_files = True  # False: its search cannot be asked for the records that have a file
     own_keywords_only = True
 
@@ -117,6 +118,8 @@ class Repository(Source):
                 # The search also reads the text of the files: a word in one page of a thesis is no paper on it.
                 if not candidate or not mentions_most(query, f"{candidate.title} {candidate.abstract}"):
                     continue
+                if not self.gives_files:
+                    candidate.copy_pages, candidate.oa_status = [], ""
                 if in_years(candidate.year, years) and (include_preprints or not candidate.is_preprint):
                     yield candidate
                     seen += 1
@@ -243,6 +246,36 @@ class IISERPune(Repository):
     name, label, host = "iiserpune", "IISER Pune (India)", "dr.iiserpune.ac.in"
 
 
+class IITGuwahati(AskedByMaterial):
+    """Mostly theses. An answer takes it ten to twenty seconds or more: it is asked once per material."""
+    name, label, host = "iitg", "IIT Guwahati (India)", "gyan.iitg.ac.in"
+
+    def _ask(self, words: List[str]) -> Tuple[List[Candidate], bool]:
+        data = self.client.get_json(f"https://{self.host}/server/api/discover/search/objects", timeout=120.0, params={
+            "query": " AND ".join(words), "dsoType": "item", "size": _PAGE})
+        answer = (data.get("_embedded") or {}).get("searchResult") or {}
+        items = [(entry.get("_embedded") or {}).get("indexableObject") or {}
+                 for entry in (answer.get("_embedded") or {}).get("objects") or []]
+        found = [c for c in (candidate_from_item(item, self.host, self.name, "") for item in items) if c]
+        for candidate in found:
+            candidate.landing_url = candidate.landing_url or candidate.copy_pages[0]
+        return found, int((answer.get("page") or {}).get("totalPages") or 0) <= 1
+
+
+class Thapar(Repository):
+    name, label, host = "thapar", "Thapar (India)", "tudr.thapar.edu"
+    gives_files = False  # its robots.txt
+
+
+class NationalTaiwan(Repository):
+    name, label, host = "ntutaiwan", "National Taiwan University", "scholars.lib.ntu.edu.tw"
+    knows_files = gives_files = False  # the records of its researchers' papers, nearly all without the file
+
+
+class YangMingChiaoTung(Repository):
+    name, label, host = "nycu", "NYCU (Taiwan)", "ir.lib.nycu.edu.tw"
+
+
 class Kyoto(Repository):
     name, label, host = "kyoto", "Kyoto University", "repository.kulib.kyoto-u.ac.jp"
     published_doi = ("dc.relation.doi",)
@@ -255,4 +288,4 @@ class Brno(Repository):
 UNIVERSITIES = (Maryland, VirginiaTech, Cambridge, Toronto, Calgary, Aalto, NTUSingapore, UNSW,
                 Giessen, Ulm, Stuttgart, Hannover, TUBerlin, HUBerlin, Fraunhofer,
                 Minnesota, Washington, Wisconsin, ColoradoState, Delaware, Edinburgh, McMaster, Ottawa, Queens, Waterloo, Alberta,
-                IISERPune, Kyoto, Brno)
+                IISERPune, Kyoto, Brno, Thapar, NationalTaiwan, YangMingChiaoTung)
