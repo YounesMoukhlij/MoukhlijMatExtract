@@ -195,6 +195,38 @@ class OpenAlexFilesTests(unittest.TestCase):
             self.assertEqual(list(Resolver(client_for(session), ["openalexpdf"]).options(candidate())), [])
         self.assertEqual(session.calls, [])
 
+    def reopening(self, session, *papers):
+        ledger = Ledger(os.path.join(self.folder, "ledger.sqlite"))
+        self.addCleanup(ledger.close)
+        for paper in papers:
+            ledger.add(paper)
+        harvest = Harvest.__new__(Harvest)
+        harvest.ledger, harvest.client = ledger, client_for(session)
+        harvest.job = mock.Mock(fetch=mock.Mock(sources=["openalexpdf"]))
+        return harvest
+
+    def test_the_papers_given_up_on_that_it_holds_are_tried_again_once(self):
+        session = self.session()
+        session.routes.insert(1, ("api.openalex.org/works", FakeResponse(200, json_data={"results": [
+            {"doi": f"https://doi.org/{DOI}"}]})))
+        harvest = self.reopening(session, candidate(status="closed", attempts=3, error="no legal copy found"),
+                                 candidate(key="10.1000/other", doi="10.1000/other", status="closed", title="Another"))
+        self.assertEqual(harvest.reopen_held(), 1)
+        paper = harvest.ledger.get(DOI)
+        self.assertEqual((paper.status, paper.attempts, paper.error), ("approved", 0, ""))
+        self.assertEqual(harvest.ledger.get("10.1000/other").status, "closed")
+        self.assertIsNone(harvest.ledger.last_search())  # not a keyword search
+        asked = len(session.calls)
+        self.assertEqual((harvest.reopen_held(), len(session.calls)), (0, asked))  # not asked again for 30 days
+
+    def test_the_papers_given_up_on_wait_for_a_day_with_budget_left(self):
+        session = self.session(left=0.0)
+        harvest = self.reopening(session, candidate(status="closed"))
+        self.assertEqual((harvest.reopen_held(), session.hits("openalex.org/works")), (0, 0))
+        self.left = 1.0
+        session.routes.insert(1, ("api.openalex.org/works", FakeResponse(200, json_data={"results": [{"doi": DOI}]})))
+        self.assertEqual(harvest.reopen_held(), 1)
+
     def test_a_paper_waiting_for_the_next_day_says_so_and_keeps_its_tries(self):
         ledger = Ledger(os.path.join(self.folder, "ledger.sqlite"))
         self.addCleanup(ledger.close)

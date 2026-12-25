@@ -330,7 +330,8 @@ class Ledger:
         """The day of the latest keyword search answered in full ("2026-10-29"), snowballing aside; None when the
         job was never searched."""
         with self._lock:
-            row = self._db.execute("SELECT MAX(at) AS at FROM searches WHERE search NOT LIKE 'snowball|%'").fetchone()
+            row = self._db.execute("SELECT MAX(at) AS at FROM searches WHERE search LIKE '%|%' AND "
+                                   "search NOT LIKE 'snowball|%'").fetchone()
         return row["at"][:10] if row and row["at"] else None
 
     def mark_searched(self, search: str, depth: int) -> None:

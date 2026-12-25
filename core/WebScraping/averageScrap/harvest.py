@@ -28,7 +28,7 @@ from WebScraping.averageScrap.job import KEY_SIGNUP, LIMITS, Job
 from WebScraping.averageScrap.ledger import (DOI_LIST, APPROVED, CLOSED, DOWNLOADED, EXTRACTED, FAILED, NEW, REJECTED,
                                              SCREENED, SEARCH_KEPT_DAYS, YES,
                                              Candidate, Ledger)
-from WebScraping.averageScrap.resolve import NOT_FOUND_ADVICE, Resolver, email_advice
+from WebScraping.averageScrap.resolve import NOT_FOUND_ADVICE, OPENALEX_WORKS, Resolver, email_advice
 from WebScraping.averageScrap.sidecar import read_provenance
 from WebScraping.averageScrap.sources.arxiv import ArXiv
 from WebScraping.averageScrap.sources.openalex import OpenAlex
@@ -94,6 +94,10 @@ NOT_ENTITLED_ADVICE = (
 # The papers a busy service refused are tried again at the end of a download one after another, at least this many
 # seconds apart (more when a service asked for more: Semantic Scholar's 429s, one request every 30 s).
 LATER_SPACING = 5.0
+# The papers given up on, asked of OpenAlex's own PDFs (Harvest.reopen_held): how that is noted among the searches
+# done, and how many DOIs go in one request.
+REOPENED = "openalexpdf: papers given up on"
+REOPEN_BATCH = 50
 # The longest the papers tried again at the end may take, per round: at most this many seconds of spacing. The rest stay
 # on the watch list for the next download, which tries them first. (900 papers 30 s apart is 7.5 hours a round.)
 LATER_ROUND_SECONDS = 30 * 60
@@ -872,6 +876,7 @@ class Harvest:
             logging.info(f"By hand: {taken} PDF(s) of {self.by_hand_folder} taken in, with their source recorded.")
         self._mark_extracted()  # a PDF extracted already is never downloaded again, even once deleted
         self.deleted_pdfs()
+        self.reopen_held()
         for candidate in self.ledger.all(DOWNLOADED, EXTRACTED):
             logging.info(f"Already fetched: {candidate.key} ({candidate.file or 'in the folder'}) — skipped.")
         watched = {row["item"] for row in self.watcher.pending(DOWNLOAD)}
@@ -1025,6 +1030,39 @@ class Harvest:
     @property
     def hand_list_path(self) -> str:
         return os.path.join(self.folder, HAND_LIST)
+
+    def reopen_held(self) -> int:
+        """The papers given up on (no legal copy found) that OpenAlex has a PDF of go back to approved: they were filed
+        before it was a download source, or before it had their file. Asked REOPEN_BATCH DOIs at a time, once in 30
+        days (as a keyword search), when today's free budget covers it. Returns how many go back."""
+        if "openalexpdf" not in self.job.fetch.sources or not openalex_files.key() or self.ledger.searched(REOPENED, 1):
+            return 0
+        closed = {c.doi: c.key for c in self.ledger.all(CLOSED) if c.doi and not set(c.doi) & set(",|")}
+        if not closed:
+            return 0
+        dois = list(closed)
+        batches = [dois[i:i + REOPEN_BATCH] for i in range(0, len(dois), REOPEN_BATCH)]
+        if not openalex_files.FreeBudget(self.client, openalex_files.key()).covers(len(batches) * openalex_files.LIST_COST):
+            return 0  # the next download asks
+        again = 0
+        for batch in batches:
+            runcontrol.check()
+            try:
+                answer = self.client.get_json(OPENALEX_WORKS, params={
+                    "filter": f"doi:{'|'.join(batch)},has_content.pdf:true,open_access.is_oa:true", "select": "doi",
+                    "per-page": 100, "api_key": openalex_files.key()})
+                held = {normalize_doi(work.get("doi") or "") for work in answer.get("results") or []}
+            except (HttpError, requests.RequestException, ValueError, AttributeError) as error:
+                logging.info(f"OpenAlex could not be asked which of the papers given up on it holds: {type(error).__name__}.")
+                return again
+            for doi in held & set(batch):
+                self.ledger.update(closed[doi], status=APPROVED, error="", attempts=0)
+                again += 1
+        self.ledger.mark_searched(REOPENED, 1)
+        if again:
+            logging.info(f"{again:,} of the {len(closed):,} paper(s) no copy was found of are among OpenAlex's own PDFs: "
+                         "they are tried again.")
+        return again
 
     def deleted_pdfs(self) -> int:
         """The downloaded papers whose PDF was deleted from the papers folder before it was extracted (a damaged one,
