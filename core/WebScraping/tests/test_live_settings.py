@@ -304,6 +304,88 @@ class LiveSettingsTests(unittest.TestCase):
     def status(self, name):
         return self.harvest.ledger.get(f"10.1/{name}").status
 
+    # Papers put back in line (Harvest.put_back)
+    def copy(self, name, of, **more):
+        self.paper(name, REJECTED, flags=["preprint", f"duplicate-of:10.1/{of}"], **more)
+
+    def test_the_papers_given_up_on_are_put_back_in_line_with_new_tries(self):
+        self.paper("failed", FAILED, attempts=2, error="HTTP 403")
+        self.paper("closed", CLOSED, attempts=3, error="no legal copy found")
+        self.paper("there", DOWNLOADED)
+        self.paper("off-topic", REJECTED)
+        self.paper("no-by-hand", REJECTED, decided_by="hand", title="electrolyte conductivity")
+        self.harvest.ledger.watch_add("download", "10.1/failed", "CORE", "busy")
+        self.harvest.ledger.watch_add("search", "10.1/failed", "CORE", "busy")
+        self.assertEqual(self.harvest.to_put_back(), {FAILED: 1, CLOSED: 1, REJECTED: 2, "copies": 0, "hand": 1})
+        self.assertEqual(self.harvest.put_back([FAILED])[FAILED], 1)
+        self.assertEqual((self.status("failed"), self.status("closed")), (APPROVED, CLOSED))  # only what was asked
+        self.assertEqual([row["kind"] for row in self.harvest.ledger.watch_list()], ["search"])
+        back = self.harvest.put_back([CLOSED, REJECTED])
+        self.assertEqual(back, {FAILED: 0, CLOSED: 1, REJECTED: 0, "copies": 0, "rejected_left": 2})
+        again = self.harvest.ledger.get("10.1/closed")
+        self.assertEqual((again.status, again.attempts, again.error), (APPROVED, 0, ""))
+        self.assertEqual((self.status("there"), self.status("off-topic"), self.status("no-by-hand")),
+                         (DOWNLOADED, REJECTED, REJECTED))
+        self.assertEqual(self.harvest.put_back([REJECTED], hand=True)[REJECTED], 1)
+        self.assertEqual(self.status("no-by-hand"), APPROVED)
+        self.harvest.ledger.apply_decisions(self.harvest.review_path)  # the list written says the same
+        self.assertEqual((self.status("no-by-hand"), self.status("closed")), (APPROVED, APPROVED))
+        self.assertEqual(self.harvest.ledger.get("10.1/no-by-hand").decided_by, "")
+
+    def test_a_second_copy_is_put_in_line_only_when_its_paper_was_not_had(self):
+        for name, status in (("got", DOWNLOADED), ("waits", APPROVED), ("shut", CLOSED), ("bad", FAILED)):
+            self.paper(name, status)
+            self.copy(f"copy-of-{name}", name)
+        self.copy("worse-copy-of-shut", "shut", access="closed")
+        self.copy("retracted-copy", "bad", is_retracted=True, score=99.0)
+        self.job.screen.propose_closed = True
+        self.assertEqual(self.harvest.to_put_back()["copies"], 2)
+        self.assertEqual(self.harvest.put_back([REJECTED])["copies"], 2)
+        ledger = self.harvest.ledger
+        self.assertEqual(sorted(k for k in ledger.keys(APPROVED)), ["10.1/copy-of-bad", "10.1/copy-of-shut", "10.1/waits"])
+        self.assertEqual(self.harvest.put_back([REJECTED])["copies"], 0)  # one at a time for each paper
+
+    def got_if(self, *names):
+        """An `outcome`: these papers are downloaded, the others are not to be had."""
+        def outcome(candidate, downloader):
+            name = candidate.key.split("/")[1]
+            if name not in names:
+                return Outcome(candidate.key, CLOSED, error="none")
+            with open(os.path.join(self.job.fetch.folder, f"{name}.pdf"), "wb") as f:
+                f.write(b"%PDF-1.4")
+            return Outcome(candidate.key, DOWNLOADED, file=f"{name}.pdf", service="arxiv")
+        return outcome
+
+    def test_a_paper_and_its_second_copy_are_never_both_downloaded(self):
+        for got, asked_for, there in ((("p", "copy"), ["p"], "p"), (("copy",), ["p", "copy"], "copy")):
+            with self.subTest(got=got):
+                self.setUp()
+                self.harvest._mark_extracted = lambda: None  # (no database in this test)
+                self.paper("p", CLOSED)
+                self.copy("copy", "p")
+                self.harvest.put_back([CLOSED, REJECTED])
+                asked, progress = self.download(lambda *asked: None, self.got_if(*got))
+                self.assertEqual(asked, asked_for)  # the paper first
+                self.assertEqual(progress[-1], (len(asked), len(asked)))
+                other = "copy" if there == "p" else "p"
+                self.assertEqual((self.status(there), self.status(other)), (DOWNLOADED, REJECTED))
+                flags = {name: self.harvest.ledger.get(f"10.1/{name}").flags for name in ("p", "copy")}
+                self.assertIn(f"duplicate-of:10.1/{there}", flags[other])
+                self.assertFalse([flag for flag in flags[there] if flag.startswith("duplicate-of")])
+                self.assertEqual(self.results[CLOSED], 0)  # the paper was had
+                self.assertEqual(self.download(lambda *asked: None, self.got_if())[0], [])
+
+    def test_a_second_copy_whose_paper_came_in_meanwhile_is_not_downloaded(self):
+        self.harvest._mark_extracted = lambda: None
+        self.paper("p", CLOSED)
+        self.copy("copy", "p")
+        self.harvest.put_back([REJECTED])
+        with open(os.path.join(self.job.fetch.folder, "p.pdf"), "wb") as f:
+            f.write(b"%PDF-1.4")
+        self.harvest.ledger.update("10.1/p", status=DOWNLOADED, file="p.pdf")  # by hand
+        self.assertEqual(self.download(lambda *asked: None)[0], [])
+        self.assertEqual(self.status("copy"), REJECTED)
+
     def test_the_rejected_papers_join_a_download_when_their_setting_is_turned_on_during_it(self):
         for name in ("a", "b", "c"):
             self.paper(name)

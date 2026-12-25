@@ -71,6 +71,10 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                      help="First decide again, with the job's screening settings of now, the papers screened before and "
                           "not downloaded yet (after a word was changed, or screen.propose_closed set to true). A yes "
                           "or no set by hand in the review list is decided again too")
+    run.add_argument("--retry", nargs="+", choices=("failed", "closed", "rejected"), metavar="KIND",
+                     help="First put back in line the papers given up on: failed, closed (no free copy found, or three "
+                          "tries failed) and/or rejected (decided again with the settings of now; the second copy of a "
+                          "paper that could not be had is tried in its place). A no set by hand stays")
     run.add_argument("--refresh", action="store_true",
                      help="Search again the queries already searched (by default a query a source answered "
                           "in the last 30 days is skipped)")
@@ -148,6 +152,8 @@ def run_web(args: argparse.Namespace) -> int:
 
 def _run_stages(args: argparse.Namespace, job, harvest, control) -> int:
     """The stages asked for, stopped by `control` (Ctrl-C)."""
+    if getattr(args, "retry", None):
+        harvest.put_back(args.retry)
     if getattr(args, "rescreen", False):
         harvest.rescreen()
     if args.dois is not None:  # search with DOIs: the list as candidates, then download and extract

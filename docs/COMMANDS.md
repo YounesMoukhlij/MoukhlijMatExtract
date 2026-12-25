@@ -165,8 +165,8 @@ options:
 ```text
 usage: mme-web run [-h] [--job JOB] [--output OUTPUT] [--workers WORKERS] [--verbose]
                    [--stage {discover,fetch,extract}] [--yes] [--limit LIMIT] [--dois [FILE]]
-                   [--check] [--probe-doi PROBE_DOI] [--rescreen] [--refresh] [--snowball]
-                   [--update] [--rebuild]
+                   [--check] [--probe-doi PROBE_DOI] [--rescreen] [--retry KIND [KIND ...]]
+                   [--refresh] [--snowball] [--update] [--rebuild]
 
 options:
   -h, --help            show this help message and exit
@@ -197,6 +197,11 @@ options:
                         screened before and not downloaded yet (after a word was changed, or
                         screen.propose_closed set to true). A yes or no set by hand in the review
                         list is decided again too
+  --retry KIND [KIND ...]
+                        First put back in line the papers given up on: failed, closed (no free
+                        copy found, or three tries failed) and/or rejected (decided again with the
+                        settings of now; the second copy of a paper that could not be had is tried
+                        in its place). A no set by hand stays
   --refresh             Search again the queries already searched (by default a query a source
                         answered in the last 30 days is skipped)
   --snowball            Also follow the citations of the papers kept, for this run
@@ -325,9 +330,9 @@ usage: mme-rank [-h] [--source DIR [DIR ...]] [--rank-by {activation-energy,ioni
                 [--kind {arrhenius,migration_barrier,bvse,local_hop,vtf,unspecified}]
                 [--family NAME] [--element SYMBOL [SYMBOL ...]] [--min-confidence 0-1]
                 [--materials-project] [--verified-only] [--stated-temperature-only]
-                [--stated-composition-only]
-                [--include-flagged] [--bootstrap N] [--top N] [--format FORMAT [FORMAT ...]]
-                [--no-files] [--open] [--quiet] [--no-color] [--force] [--version]
+                [--stated-composition-only] [--include-flagged] [--bootstrap N] [--top N]
+                [--format FORMAT [FORMAT ...]] [--no-files] [--open] [--quiet] [--no-color]
+                [--force] [--version]
 
 Ranks the materials of the MoukhlijMatExtract database by activation energy (the lowest first, the
 default) or by ionic conductivity at room temperature (the highest first, --rank-by ionic-

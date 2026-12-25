@@ -40,6 +40,9 @@ published.
   uses them once they are added to its `search.sources`.
 - **A job file that searches every source gets the ones added later**, as it already did for the download sources; one
   that left some out keeps its choice, and a new source you untick stays off (`search.sources_known`).
+- **“Test again…”** (the Candidates tab) and `mme-web run --retry` put back in line the papers that failed, were closed or
+  were rejected, with new tries. The second copy of a paper that could not be had (its preprint, say) is tried in its
+  place, after it, and never both.
 - **Eight university repositories are searched**, for their theses and the articles their researchers deposited:
   Maryland and Virginia Tech (United States), Cambridge (United Kingdom), Toronto and Calgary (Canada), Aalto (Finland),
   NTU (Singapore) and UNSW (Australia). Their files are downloaded from the repository itself. Free, no key.

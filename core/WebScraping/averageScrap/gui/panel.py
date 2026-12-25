@@ -41,7 +41,7 @@ from ..ledger import (APPROVED, APPROVED_BY_SETTING, CLOSED, DOWNLOADED, EXTRACT
 from .. import by_hand
 from ..screening import REJECTED_BUT_KEPT
 from .check_dialog import CheckDialog
-from .dialogs import MissedDialog, OPTIONS_TEXT, tip_wanted, want_tip
+from .dialogs import MissedDialog, OPTIONS_TEXT, RetryDialog, tip_wanted, want_tip
 from .job_dialog import JobDialog, open_job_settings, when_saved
 
 WARNING_COLOUR = "#d97706"  # the tile of the papers to get by hand
@@ -292,6 +292,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
         # The papers screened before, decided again with the settings of now (a box ticked, a word changed).
         self.rescreen_button = ttk.Button(decide, text="Re-screen with the settings…", command=self.rescreen)
         self.rescreen_button.pack(side="right")
+        # The papers given up on (failed, closed, rejected), put back in line.
+        self.again_button = ttk.Button(decide, text="Test again…", command=self.test_again)
+        self.again_button.pack(side="right", padx=(0, 4))
         self.counts = tk.StringVar()
         WrapLabel(decide, textvariable=self.counts).pack(side="left", fill="x", expand=True, padx=(6, 0))
         self.table = Table(self.review, _COLUMNS, on_open=self._details, stretch="title")
@@ -888,7 +891,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         busy = self.running()
         ready = "normal" if self.job is not None and not busy else "disabled"
         for button in (self.fetch_dois_button, self.search_button, self.download_button, self.extract_button,
-                       self.rescreen_button):
+                       self.rescreen_button, self.again_button):
             button.configure(state=ready)
         self._show_dois_note()
         self.stop_button.configure(state="normal" if busy else "disabled")
@@ -1254,6 +1257,51 @@ class WebPanel(Pausable, ttk.LabelFrame):
              Stat(number(counts["dropped"]), "no longer proposed", GREY),
              Stat(number(len(waiting)), "proposed in all", GOOD, "waiting to be downloaded")],
             self._pipeline_lines(), actions, self._started))
+
+    # Test again -------------------------------------------------------------
+    def test_again(self) -> None:
+        """“Test again…”: the papers given up on — failed, closed, rejected — put back in line for the next download."""
+        if self.job is None or self.running() or not self._home_ok("Testing papers again"):
+            return
+        counts = self._harvest().to_put_back()
+        if not any(counts[kind] for kind in (FAILED, CLOSED, REJECTED, "hand")):
+            messagebox.showinfo("MoukhlijMatExtract", "No paper to test again: none failed, was closed or was rejected.",
+                                parent=self)
+            return
+        from LocalExtraction.gui.single import open_once
+        open_once("test-again", "Test papers again", self, lambda: RetryDialog(self, counts, self._start_test_again))
+
+    def _start_test_again(self, kinds: List[str], hand: bool) -> None:
+        if self.job is None or self.running():  # a step started while the question was open
+            return
+        harvest = self._harvest()
+        self.status.set("Putting the papers back in line …")
+        self.progress.configure(mode="indeterminate")
+        self.progress.start(12)
+        self.activity.write(f"--- Test again: the {', '.join(kinds)} papers put back in line"
+                            + (", those answered No included" if hand else ""))
+        self._track("Test again", [("screen", "Checking the papers again", "papers")], {},
+                    "Putting the papers back in line")
+        self._run(self._test_again_work, harvest, kinds, hand)
+
+    def _test_again_work(self, harvest: Harvest, kinds: List[str], hand: bool) -> None:
+        back = harvest.put_back(kinds, hand)
+        self._papers_read = harvest.ledger.all()
+        self.app.post(self._tested_again, back, kinds)
+
+    def _tested_again(self, back: Dict[str, int], kinds: List[str]) -> None:
+        total = back[FAILED] + back[CLOSED] + back[REJECTED] + back["copies"]
+        names = ((FAILED, "failed"), (CLOSED, "closed"), (REJECTED, "rejected"))
+        stats = [Stat(number(back[kind]), f"{name}, back in line", GOOD if back[kind] else GREY)
+                 for kind, name in names if kind in kinds]
+        if REJECTED in kinds:
+            stats += [Stat(number(back["copies"]), "second copies to try", GOOD if back["copies"] else GREY,
+                           "their paper could not be had"),
+                      Stat(number(back["rejected_left"]), "still rejected", GREY, "copies, retracted, off topic")]
+        self.card.show(Card(
+            "Papers to test again", "done" if total else NOTHING,
+            f"{number(total)} paper(s) are back in line." + (" Press “3 · Download” to try them." if total else ""),
+            stats, self._pipeline_lines(), [("Download the papers in line", self.download)] if total else [], self._started))
 
     # With DOIs --------------------------------------------------------------
     def results_extra(self) -> List[Tuple[str, str]]:

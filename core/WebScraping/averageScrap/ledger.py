@@ -36,6 +36,11 @@ def read_answer(text: str) -> Optional[str]:
     return YES if answer in _YES_WORDS else NO if answer in _NO_WORDS else "" if not answer else None
 
 
+def copy_of(flags: List[str]) -> str:
+    """The key of the paper this one is another copy of, from its flags; "" when it is none."""
+    return next((flag.split(":", 1)[1] for flag in flags if flag.startswith("duplicate-of:")), "")
+
+
 @dataclass
 class Candidate:
     key: str
@@ -445,6 +450,39 @@ class Ledger:
                 f"why = CASE WHEN COALESCE(why, '') = '' THEN ? ELSE why || '; ' || ? END WHERE {where}",
                 [APPROVED, YES, APPROVED_BY_SETTING, _now(), note, note, *values])
             return int(done.rowcount or 0)
+
+    def put_back(self, status: str) -> int:
+        """Every paper of this status (failed or closed) is approved again, its tries counted afresh, and off the watch
+        list. Returns how many."""
+        with self._lock, self._db:
+            self._db.execute("DELETE FROM watch WHERE kind = 'download' AND item IN "
+                             "(SELECT key FROM candidates WHERE status = ?)", [status])
+            return int(self._db.execute("UPDATE candidates SET status = ?, error = '', attempts = 0, updated = ? "
+                                        "WHERE status = ?", [APPROVED, _now(), status]).rowcount or 0)
+
+    _NO_BY_HAND = "status IN (?, ?, ?) AND decision = ? AND decided_by = 'hand'"
+
+    def no_by_hand(self) -> int:
+        """How many papers a person said no to."""
+        with self._lock:
+            return int(self._db.execute(f"SELECT COUNT(*) AS n FROM candidates WHERE {self._NO_BY_HAND}",
+                                        [SCREENED, APPROVED, REJECTED, NO]).fetchone()["n"])
+
+    def forget_no_by_hand(self) -> int:
+        """The papers a person said no to are rejected ones the screening may decide again. Returns how many."""
+        with self._lock, self._db:
+            return int(self._db.execute(f"UPDATE candidates SET status = ?, decided_by = '' WHERE {self._NO_BY_HAND}",
+                                        [REJECTED, SCREENED, APPROVED, REJECTED, NO]).rowcount or 0)
+
+    def second_copies(self) -> List[Dict[str, Any]]:
+        """The papers set aside as another copy of one of the list (a preprint and its article, say): key, status,
+        decided_by, access, retracted, score, year, and `first`, the paper they are a copy of, with its `first_status`."""
+        with self._lock:
+            rows = self._db.execute("SELECT key, status, decided_by, access, COALESCE(is_retracted, 0) AS retracted, score, "
+                                    "year, flags FROM candidates WHERE flags LIKE '%\"duplicate-of:%'").fetchall()
+            states = {row["key"]: row["status"] for row in self._db.execute("SELECT key, status FROM candidates")} if rows else {}
+        copies = [{**dict(row), "first": copy_of(json.loads(row["flags"]))} for row in rows]
+        return [{**copy, "first_status": states.get(copy["first"], "")} for copy in copies]
 
     # The papers not downloaded yet that the screening left out and the setting approved: decided by it, or with its note.
     _KEPT = ("status IN (?, ?, ?) AND decision = ? AND COALESCE(decided_by, '') != 'hand' "

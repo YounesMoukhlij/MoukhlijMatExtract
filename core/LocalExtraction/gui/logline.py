@@ -151,7 +151,7 @@ _KNOWN = [(re.compile(pattern, re.S), rule) for pattern, rule in (
     (r"(?P<source>[^:·]+): (?P<found>\d+) DOIs \((?P<new>\d+) new[^)]*\)$", _dois),
 )]
 
-_STEPS = re.compile(r"(Fetch DOIs|Search|Download of|Extraction of|Re-screen)\b")
+_STEPS = re.compile(r"(Fetch DOIs|Search|Download of|Extraction of|Re-screen|Test again)\b")
 _SUB_STEPS = re.compile(r"Search, step \d")
 _ENDED = re.compile(r"(Successfully added|Download finished|Search finished|DOIs fetched|\d[\d,]* new DOIs added|Saved: |\[DONE\])")
 _WENT_WRONG = re.compile(r"(This step failed|The extraction failed|The extraction did not run|Fetch DOIs could not run)")

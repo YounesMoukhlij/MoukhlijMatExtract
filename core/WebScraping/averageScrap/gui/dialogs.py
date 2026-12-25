@@ -407,6 +407,63 @@ _REASON_COLOURS = {"Site refuses programs": "#d97706", "Subscription needed": "#
 _OPEN_AT_ONCE = 10  # links opened in the browser at once, at most: more asks first
 
 
+class RetryDialog(Dialog):
+    """Which papers given up on are put back in line: failed, closed, rejected. `counts` are Harvest.to_put_back;
+    `on_yes(kinds, hand)` is called with those ticked."""
+
+    def __init__(self, parent: tk.Misc, counts: Dict[str, int], on_yes: Callable[[List[str], bool], None]):
+        from LocalExtraction.gui import theme
+        super().__init__(parent, "Test papers again", keep_awake=False)
+        self.resizable(False, False)
+        self._on_yes = on_yes
+        grey = "#8c8c8c"
+        ttk.Label(self.body, text="Which papers to test again?", font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
+        copies, hand = counts.get("copies", 0), counts.get("hand", 0)
+        kinds = (("failed", "Failed", "A site refused them or did not answer. Their tries start again from zero."),
+                 ("closed", "Closed", "No free copy was found, or three tries failed. They are not tried again otherwise."),
+                 ("rejected", "Rejected", "They are checked again with your settings of now. "
+                  + (f"{copies:,} of them are a second copy of a paper that could not be downloaded: that copy is tried. "
+                     if copies else "")
+                  + "Copies of papers you already have, and retracted papers, stay out."))
+        self.ticks: Dict[str, tk.BooleanVar] = {}
+        self.boxes: Dict[str, ttk.Checkbutton] = {}
+        for kind, name, text in kinds:
+            count = counts.get(kind, 0)
+            some = bool(count or (kind == "rejected" and hand))  # (a No just given is not filed as rejected yet)
+            self.ticks[kind] = tk.BooleanVar(self, value=some)
+            self.boxes[kind] = ttk.Checkbutton(self.body, text=f"{name} ({count:,})", variable=self.ticks[kind],
+                                               command=self._changed, state="normal" if some else "disabled")
+            self.boxes[kind].pack(anchor="w", pady=(12, 0))
+            ttk.Label(self.body, text=text, wraplength=480, justify="left", foreground=grey).pack(anchor="w", padx=(24, 0))
+        self.hand = tk.BooleanVar(self, value=False)
+        self.hand_box = ttk.Checkbutton(self.body, text=f"Also those you answered No to ({hand:,})", variable=self.hand)
+        if hand:
+            self.hand_box.pack(anchor="w", padx=(24, 0), pady=(4, 0))
+        ttk.Label(self.body, wraplength=500, justify="left",
+                  text="Nothing is downloaded now: “3 · Download” takes them. Papers downloaded or extracted are not "
+                       "touched.").pack(anchor="w", pady=(14, 0))
+        buttons = ttk.Frame(self.body)
+        buttons.pack(fill="x", pady=(14, 0))
+        self.yes_button = ttk.Button(buttons, text="Put them back in line", style=theme.NEXT, command=self._yes)
+        self.yes_button.pack(side="right")
+        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right", padx=6)
+        self._changed()
+
+    def _chosen(self) -> List[str]:
+        return [kind for kind, tick in self.ticks.items() if tick.get()]
+
+    def _changed(self) -> None:
+        self.yes_button.configure(state="normal" if self._chosen() else "disabled")
+        rejected = self.ticks["rejected"].get()
+        self.hand_box.configure(state="normal" if rejected else "disabled")
+
+    def _yes(self) -> None:
+        kinds = self._chosen()
+        hand = "rejected" in kinds and bool(self.hand.get())
+        self.destroy()
+        self._on_yes(kinds, hand)
+
+
 class MissedDialog(Dialog):
     """The papers a download could not get, in one window: how many and why (one line per reason, with what
     to do about it), the papers themselves (double-click opens a paper's page in the browser), and how to

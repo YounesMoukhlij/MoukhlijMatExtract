@@ -239,19 +239,20 @@ def screen(ledger: Ledger, cfg: ScreenConfig, elsevier_ok: bool = False, approve
 
 def rescreen(ledger: Ledger, cfg: ScreenConfig, elsevier_ok: bool = False, wiley_ok: bool = False,
              progress: Optional[Callable[[int, int], None]] = None, keep_hand: bool = False,
-             final: bool = False) -> Dict[str, int]:
+             final: bool = False, statuses: Tuple[str, ...] = (SCREENED, APPROVED, REJECTED)) -> Dict[str, int]:
     """Decides again, with the settings of now, the papers screened before and not downloaded yet (screened, approved
     or rejected): the settings changed since — “also keep papers no free copy is known for” ticked, a word added or
     excluded, another minimum score. A paper whose decision changes is a new proposal (screened), made final by the
     next download like any other. A paper downloaded, failed or closed is left as it is, and so is a duplicate
     declined for another candidate. A yes or no set by hand is decided again too, unless `keep_hand` (the question
     asked when the relevance score is turned on or off). `final`: a new yes is approved, a new no rejected, at once.
+    `statuses`: only the papers in these.
     Returns how many papers were
     scored ("rescored"), newly proposed ("proposed") and no longer proposed ("dropped")."""
     words = _words(cfg)
     counts = {"rescored": 0, "proposed": 0, "dropped": 0}
-    total, index = len(ledger.keys(SCREENED, APPROVED, REJECTED)), 0
-    for batch in ledger.batches(SCREENED, APPROVED, REJECTED):  # a batch at a time: the list is not held in memory
+    total, index = len(ledger.keys(*statuses)), 0
+    for batch in ledger.batches(*statuses):  # a batch at a time: the list is not held in memory
         runcontrol.check()  # Pause holds here, Stop ends it (what is decided is kept)
         changes: List[Tuple[str, Dict[str, object]]] = []
         for candidate in batch:
