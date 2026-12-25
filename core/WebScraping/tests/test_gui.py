@@ -161,6 +161,9 @@ class WindowTests(WindowTest):
         self.assertTrue(web.status.get().startswith("Fetch DOIs — 635 of 1,000 searches · new DOIs so far: 7"))
         self.assertGreaterEqual(tracker.fraction(), 0.63)
         self.assertEqual(tracker.phases["dois"].clock(), (1, 40))  # the time left: on the keywords left to ask
+        web._doi_line("  still asking Crossref   (searches done: 637 of 1000; keyword 2 of 41; new DOIs so far: 9)")
+        self.pump(0.3)
+        self.assertTrue(web.status.get().startswith("Fetch DOIs — 637 of 1,000 searches · new DOIs so far: 9"))
         web._working = False
         web._finished([])
 

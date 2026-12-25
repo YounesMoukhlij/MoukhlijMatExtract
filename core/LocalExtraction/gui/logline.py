@@ -112,6 +112,11 @@ def _keyword(m: "re.Match") -> Line:
                 + f" · {m['so_far']} new DOIs so far")
 
 
+def _still(m: "re.Match") -> Line:
+    return Line(MINOR, "Still asking the slower sites", f"{m['names']} · {number(int(m['searched']))} of "
+                f"{number(int(m['searches']))} searches done", key="still asking")
+
+
 def _waiting(m: "re.Match") -> Line:
     return Line(INFO, "Keywords done, waiting for the slower sites",
                 f"{number(int(m['done']))} of {number(int(m['all']))} searches · left: {m['left']} · {m['so_far']} new DOIs "
@@ -140,6 +145,7 @@ _KNOWN = [(re.compile(pattern, re.S), rule) for pattern, rule in (
      r"\((?:searches done: (?P<searched>\d+) of (?P<searches>\d+); keyword \d+ of \d+; )?"
      r"new DOIs so far: (?P<so_far>[^)]*)\)$",
      _keyword),
+    (r"still asking (?P<names>.*?)\s*\(searches done: (?P<searched>\d+) of (?P<searches>\d+); .*\)$", _still),
     (r"Waiting for the slower sources to end their searches: (?P<done>\d+) of (?P<all>\d+) done, left: (?P<left>.*?)"
      r"\s*\(new DOIs so far: (?P<so_far>[^)]*)\)$", _waiting),
     (r"(?P<source>[^:·]+): (?P<found>\d+) DOIs \((?P<new>\d+) new[^)]*\)$", _dois),

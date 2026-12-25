@@ -114,7 +114,7 @@ _SEARCH_PHASES = {"keywords": ("Searching the keywords", "searches (each keyword
                   "abstracts": ("Looking for the abstracts the records lack", "papers"),
                   "snowball": ("Snowballing", "papers kept"),
                   "screen": ("Scoring the papers against the topic", "papers")}
-_KEYWORD_LINE = re.compile(r"^=== \[(?:extra )?(\d+)/(\d+)\] .*?"
+_KEYWORD_LINE = re.compile(r"^(?:=== \[(?:extra )?(\d+)/(\d+)\]|still asking) .*?"
                            r"\((?:searches done: (\d+) of (\d+); keyword (\d+) of (\d+); )?new DOIs so far: ([^)]*)\)")
 # Its keywords all asked, Fetch DOIs waits for the slower sources: how many of their searches are done, what is left.
 _WAITING_LINE = re.compile(r"^Waiting for the slower sources to end their searches: (\d+) of (\d+) done, left: (.*?)"
@@ -1382,13 +1382,13 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self.show_status(f"Fetch DOIs — {int(searches):,} searches refused by busy sites · asked again after a pause "
                              f"of {minutes} min")
 
-    def _doi_progress(self, place: str, places: str, done: Optional[str], total: Optional[str], at: Optional[str],
+    def _doi_progress(self, place: Optional[str], places: Optional[str], done: Optional[str], total: Optional[str], at: Optional[str],
                       to_go: Optional[str], so_far: str) -> None:
         """Fetch DOIs: the searches done (keyword × source, those of the earlier runs too: a search stopped at 63 % and
         started again shows 63 %, not 0 %), the new DOIs so far (of how many asked), the time left."""
         if not self._working or self.stop_event.is_set():
             return
-        done_n, total_n = int(done if done is not None else place), max(int(total or places), 1)
+        done_n, total_n = int(done or place or 0), max(int(total or places or 1), 1)
         # (`so_far` is Fetch DOIs' own: “230”, or “230 of 500” when a number of DOIs was asked for)
         if self.tracker is not None and "dois" in self.tracker.phases:
             if self.tracker.phases["dois"].started is None:

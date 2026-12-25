@@ -789,7 +789,8 @@ def collect(rows, keywords, sources, limit, years, count=None, extra=(), after_k
     `searched` (optional) remembers which source answered which keyword in full: one already answered
     is skipped (unless `refresh`), and each one answered in full now is added to it. So a search stopped and started
     again goes on from where it was: a keyword every source answered is passed over, and the searches done are counted
-    from those of the earlier runs.
+    from those of the earlier runs. The extra keywords the most sources have still to answer come first, so that those
+    left to the slow sources alone hold nothing up.
 
     The sources of a keyword are asked at the same time (each is another server, with its own pace), and their
     answers are added in the order of `sources`. A keyword does not wait for its slowest source: once one source has
@@ -912,6 +913,8 @@ class _Collection:
                       + (f" of the {self.count} asked for" if self.count is not None else " so far")
                       + f"; going on with {len(words)} more keywords, made of topic and property words.")
             left = plans[phase] if phase in plans else self.left_of(words, depth)
+            if phase == "extra":  # (all alike in a first run: the order stays)
+                left.sort(key=lambda one: -one[0])
             passed = len(words) - len(left)
             self.used[phase] = self.used.get(phase, 0) + passed
             self.used["skipped"] = self.used.get("skipped", 0) + passed * len(self.sources)
@@ -939,7 +942,10 @@ class _Collection:
         return self.added
 
     def keyword(self, keyword, depth, room):
-        """Asks every source the keyword, and adds what comes within PATIENCE."""
+        """Asks every source the keyword, and adds what comes within PATIENCE. A base keyword left to slow sources only
+        is not waited for (each ends its line of them in the end, `catch_up`); an extra one waits for one answer at
+        least: the search ends with the last extra keyword, whatever the slower sources have not reached."""
+        waits = self.count is not None or keyword not in self.base
         asks = []  # in the order of `sources`
         for name, search in list(self.sources):
             key = search_key(name, keyword, self.years)
@@ -958,16 +964,22 @@ class _Collection:
             lane.waiting.append(ask)
             asks.append(ask)
         answered, began = [], time.monotonic()
+        said_at = began
         while True:
             for ask in self.step():
                 if ask in asks:
                     answered.append(ask)
                 else:
                     self.take(ask, None if self.count is None else self.count - self.added, late=True)
+                    if self.after_keyword is not None:  # a keyword may wait long for a slow source: saved meanwhile
+                        self.after_keyword("late", 0, 0)
             missing = [ask for ask in asks if not ask.done]
-            if not missing or (len(missing) < len(asks) and (
+            if not missing or ((len(missing) < len(asks) or not waits) and (
                     all(ask.behind for ask in missing) or time.monotonic() - began >= PATIENCE)):
                 break
+            if time.monotonic() - said_at >= WAITING_SAID:
+                said_at = time.monotonic()
+                print(f"  still asking {', '.join(ask.name for ask in missing)}{self.how_far()}")
             self.pause_a_moment()
         for ask in sorted(answered, key=asks.index):
             new = self.take(ask, room)

@@ -101,6 +101,9 @@ published.
 - **Fetch DOIs started again goes on from where it was.** The window counts the searches (keyword × source), those of
   the earlier runs too: stopped at 63 %, it shows 63 % again, not keyword 1. The keywords every source has answered are
   passed over at once.
+- **The slow sites no longer hold up a search started again.** The keywords only they have still to answer wait in their
+  own line, and the added keywords the most sites have still to answer come first: the fast sites get their new searches
+  at once. While a keyword waits, the window says which sites are being asked.
 - **Zenodo gives only papers on the subject.** It matches any one word of a keyword (“migration” brought papers on
   people moving abroad): the papers without most of the words are left out, and the search ends where the subject does.
 - **The words of a measurement alone no longer make a paper on the subject** (Crossref, Zenodo): for “Li3LuCl6
