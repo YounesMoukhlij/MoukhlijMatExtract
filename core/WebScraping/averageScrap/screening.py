@@ -8,12 +8,13 @@ import re
 from collections import defaultdict
 from typing import Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
+from LocalExtraction import runcontrol
 from WebScraping.averageScrap.elsevier import Elsevier
 from WebScraping.averageScrap.ids import normalize_title
 from WebScraping.averageScrap.sources.openalex import FULLTEXT
 from WebScraping.averageScrap.wiley import Wiley
 from WebScraping.averageScrap.job import ScreenConfig
-from WebScraping.averageScrap.ledger import DOI_LIST, APPROVED, DOWNLOADED, EXTRACTED, NEW, NO, REJECTED, SCREENED, YES, Candidate, Ledger
+from WebScraping.averageScrap.ledger import DOI_LIST, APPROVED, APPROVED_BY_SETTING, DOWNLOADED, EXTRACTED, NEW, NO, REJECTED, SCREENED, YES, Candidate, Ledger
 
 _TITLE_POINTS, _ABSTRACT_POINTS, _EXCLUDE_POINTS = 2, 1, -3
 # A paper OpenAlex's full-text search found holds the searched phrases in its full text: the property words, found
@@ -198,6 +199,11 @@ def _judge(candidate: Candidate, cfg: ScreenConfig, words, elsevier_ok: bool, wi
             "decision": YES if passes else NO}
 
 
+def _decided_by(judged: Dict[str, object]) -> str:
+    """Who decided a paper just judged: the rules (""), or "Download the papers the screening rejected"."""
+    return APPROVED_BY_SETTING if judged["decision"] == YES and REJECTED_BUT_KEPT in str(judged["why"]) else ""
+
+
 def _every(done: int, total: int) -> bool:
     """A progress report now? About a hundred over the whole loop, and the last one."""
     return done == total or done % max(total // 100, 1) == 0
@@ -216,7 +222,10 @@ def screen(ledger: Ledger, cfg: ScreenConfig, elsevier_ok: bool = False, approve
             progress(index, len(waiting))
         if candidate.found_by == [DOI_LIST] and not candidate.openalex_id and "openalex" not in candidate.abstract_asked:
             continue  # a DOI and a title only: scored once its OpenAlex record was looked up (next search)
-        ledger.update(candidate.key, status=SCREENED, **_judge(candidate, cfg, words, elsevier_ok, wiley_ok))
+        judged = _judge(candidate, cfg, words, elsevier_ok, wiley_ok)
+        if candidate.decided_by != "hand":
+            judged["decided_by"] = _decided_by(judged)
+        ledger.update(candidate.key, status=SCREENED, **judged)
         scored += 1
     duplicates = _mark_duplicates(ledger) if scored else 0  # nothing new: no new duplicate either
     if duplicates:
@@ -229,30 +238,42 @@ def screen(ledger: Ledger, cfg: ScreenConfig, elsevier_ok: bool = False, approve
 
 
 def rescreen(ledger: Ledger, cfg: ScreenConfig, elsevier_ok: bool = False, wiley_ok: bool = False,
-             progress: Optional[Callable[[int, int], None]] = None, keep_hand: bool = False) -> Dict[str, int]:
+             progress: Optional[Callable[[int, int], None]] = None, keep_hand: bool = False,
+             final: bool = False) -> Dict[str, int]:
     """Decides again, with the settings of now, the papers screened before and not downloaded yet (screened, approved
     or rejected): the settings changed since — “also keep papers no free copy is known for” ticked, a word added or
     excluded, another minimum score. A paper whose decision changes is a new proposal (screened), made final by the
     next download like any other. A paper downloaded, failed or closed is left as it is, and so is a duplicate
     declined for another candidate. A yes or no set by hand is decided again too, unless `keep_hand` (the question
-    asked when the relevance score is turned on or off). Returns how many papers were
+    asked when the relevance score is turned on or off). `final`: a new yes is approved, a new no rejected, at once.
+    Returns how many papers were
     scored ("rescored"), newly proposed ("proposed") and no longer proposed ("dropped")."""
     words = _words(cfg)
     counts = {"rescored": 0, "proposed": 0, "dropped": 0}
-    every = ledger.all(SCREENED, APPROVED, REJECTED)
-    for index, candidate in enumerate(every, 1):
-        if progress is not None and _every(index, len(every)):
-            progress(index, len(every))
-        if any(flag.startswith("duplicate-of") for flag in candidate.flags):
-            continue
-        if keep_hand and candidate.decided_by == "hand":
-            continue
-        judged = _judge(candidate, cfg, words, elsevier_ok, wiley_ok)
-        counts["rescored"] += 1
-        if judged["decision"] != candidate.decision:
-            counts["proposed" if judged["decision"] == YES else "dropped"] += 1
-            ledger.update(candidate.key, status=SCREENED, decided_by="", **judged)  # the rules' decision again
-        elif (judged["score"], judged["why"], judged["flags"], judged["access"]) != \
-                (candidate.score, candidate.why, candidate.flags, candidate.access):
-            ledger.update(candidate.key, **judged)
+    total, index = len(ledger.keys(SCREENED, APPROVED, REJECTED)), 0
+    for batch in ledger.batches(SCREENED, APPROVED, REJECTED):  # a batch at a time: the list is not held in memory
+        runcontrol.check()  # Pause holds here, Stop ends it (what is decided is kept)
+        changes: List[Tuple[str, Dict[str, object]]] = []
+        for candidate in batch:
+            index += 1
+            if progress is not None and _every(index, total):
+                progress(index, total)
+            if any(flag.startswith("duplicate-of") for flag in candidate.flags):
+                continue
+            if keep_hand and candidate.decided_by == "hand":
+                continue
+            judged = _judge(candidate, cfg, words, elsevier_ok, wiley_ok)
+            by = _decided_by(judged)
+            counts["rescored"] += 1
+            if judged["decision"] != candidate.decision:
+                counts["proposed" if judged["decision"] == YES else "dropped"] += 1
+                status = SCREENED if not final else APPROVED if judged["decision"] == YES else REJECTED
+                changes.append((candidate.key, {"status": status, "decided_by": by, **judged}))  # the rules' decision again
+            elif (judged["score"], judged["why"], judged["flags"], judged["access"]) != \
+                    (candidate.score, candidate.why, candidate.flags, candidate.access) or \
+                    (candidate.decided_by == APPROVED_BY_SETTING and not by):
+                if candidate.decided_by != "hand":
+                    judged["decided_by"] = by
+                changes.append((candidate.key, judged))
+        ledger.update_many(changes)
     return counts

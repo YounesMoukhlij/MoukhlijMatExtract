@@ -68,7 +68,8 @@ class WebscrapingSettings(Dialog):
         WrapLabel(self.body, justify="left", foreground=_GREY,
                   text="The words and the minimum score are set in “Search settings…” → “3 · Which papers”. "
                        "Turned on or off, it asks whether to check again the papers scored already and not "
-                       "downloaded; “Re-screen with the settings…” does it at any time."
+                       "downloaded; “Re-screen with the settings…” does it at any time. Changed during a download, the "
+                       "download under way follows it at once."
                   ).pack(fill="x", pady=(10, 0))
 
         ttk.Label(self.body, text="Rejected papers", font=("TkDefaultFont", 12, "bold")).pack(anchor="w", pady=(14, 2))

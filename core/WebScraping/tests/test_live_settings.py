@@ -234,7 +234,9 @@ class LiveSettingsTests(unittest.TestCase):
 
     # -- a download under way ------------------------------------------------
     def paper(self, name, status=APPROVED, **more):
-        more = {"decision": NO if status == REJECTED else YES, "access": "open", "title": f"Paper {name}", **more}
+        title = f"Paper {name}" if status == REJECTED else f"electrolyte conductivity {name}"  # as the screening decides
+        more = {"decision": NO if status == REJECTED else YES, "access": "open", "title": title,
+                "oa_urls": ["https://x/a.pdf"] if more.get("access") != "closed" else [], **more}
         self.harvest.ledger.add(Candidate(key=f"10.1/{name}", doi=f"10.1/{name}", status=status, **more))
 
     def download(self, on_paper, outcome=None, limit=None, **screen):
@@ -319,10 +321,75 @@ class LiveSettingsTests(unittest.TestCase):
         self.assertEqual(sorted(asked), ["a", "b", "c", "d", "r1", "r2"])
 
     def test_a_failed_paper_the_setting_kept_is_not_tried_again_once_it_is_off(self):
-        self.paper("kept", FAILED, decided_by="setting", attempts=1)
+        self.paper("kept", FAILED, decided_by="setting", attempts=1, title="Something else")
         self.paper("mine", FAILED, decided_by="hand", attempts=1)
         self.assertEqual(self.download(lambda *asked: None)[0], ["mine"])
         self.assertEqual(self.status("kept"), REJECTED)
+
+    def test_a_filter_turned_off_during_a_download_brings_in_the_papers_it_had_left_out(self):
+        for setting, value in (("relevance_score", False), ("min_score", 1.0), ("topic_words", ["electrolyte", "paper"]),
+                               ("exclude_words", []), ("propose_closed", True)):
+            with self.subTest(setting=setting):
+                self.setUp()
+                self.job.screen.min_score, self.job.screen.exclude_words = 4.0, ["polymer"]
+                self.save(self.job)
+                self.harvest.keep_decisions()
+                self.paper("a", title="electrolyte conductivity")
+                more = {"relevance_score": {"title": "Something else"},
+                        "min_score": {"title": "Something", "abstract": "electrolyte conductivity"},
+                        "topic_words": {"title": "Paper of conductivity"},
+                        "exclude_words": {"title": "electrolyte conductivity", "abstract": "polymer"},
+                        "propose_closed": {"title": "electrolyte conductivity", "access": "closed"}}[setting]
+                if setting != "propose_closed":
+                    more["oa_urls"] = ["https://x/a.pdf"]
+                self.paper("ignored", REJECTED, **more)
+                self.paper("no-by-hand", REJECTED, **{**more, "decided_by": "hand"})
+                asked, progress = self.download(self.set_during(1, **{setting: value}))
+                self.assertEqual(asked, ["a", "ignored"])
+                self.assertEqual(progress[-1], (2, 2))
+                self.assertEqual(self.status("no-by-hand"), REJECTED)
+
+    def test_a_filter_turned_on_during_a_download_leaves_out_the_papers_in_line(self):
+        for name in ("a", "b", "c"):
+            self.paper(name, title="electrolyte conductivity", oa_urls=["https://x"], score=9.0)
+        for name in ("d", "e"):
+            self.paper(name, title="Something else", oa_urls=["https://x"])
+        asked, _ = self.download(self.set_during(1, relevance_score=True), relevance_score=False)
+        self.assertEqual(set(asked[1:]) & {"d", "e"}, set())  # (the first one may be one of them)
+        self.assertIn(REJECTED, {self.status("d"), self.status("e")})
+
+    def test_the_papers_it_kept_that_pass_on_their_own_stay_when_the_setting_is_turned_off(self):
+        for name in ("a", "b", "c"):
+            self.paper(name, title="Something else", oa_urls=["https://x"], decided_by="setting")
+        self.job.screen.relevance_score = False
+        self.harvest.keep_decisions()
+        asked, _ = self.download(self.set_during(1, approve_rejected=False), approve_rejected=True)
+        self.assertEqual(sorted(asked), ["a", "b", "c"])  # the relevance score is off: nothing rejects them
+
+    def test_settings_changed_between_two_steps_are_followed_by_the_next_download(self):
+        self.paper("ignored", REJECTED, title="Something else", oa_urls=["https://x"])
+        self.assertEqual(self.download(lambda *asked: None)[0], [])
+        self.assertEqual(self.download(lambda *asked: None, relevance_score=False)[0], ["ignored"])
+
+    def test_a_paper_left_blank_in_the_review_list_still_waits(self):
+        self.paper("waiting", "screened", title="electrolyte conductivity", oa_urls=["https://x"])
+        ledger, path = self.harvest.ledger, self.harvest.review_path
+        ledger.write_review(path)
+        with open(path, encoding="utf-8-sig") as f:
+            text = f.read()
+        with open(path, "w", encoding="utf-8-sig") as f:
+            f.write(text.replace("\nyes,", "\n,"))
+        self.assertEqual(self.download(lambda *asked: None, min_score=1.0)[0], [])
+        self.assertEqual(self.status("waiting"), "screened")
+
+    def test_a_search_decides_again_the_papers_an_earlier_one_left_out(self):
+        self.paper("ignored", REJECTED, title="Something else", oa_urls=["https://x"])
+        self.harvest.screen()
+        self.assertEqual(self.status("ignored"), REJECTED)
+        self.job.screen.relevance_score = False
+        self.harvest.screen()
+        self.assertEqual((self.harvest.ledger.get("10.1/ignored").decision, self.status("ignored")), (YES, "screened"))
+        self.assertEqual(self.harvest.decide(final=True), (0, 0))  # done: not again without a change
 
     def test_the_papers_that_join_a_download_count_in_the_most_asked_for(self):
         for name in ("a", "b"):

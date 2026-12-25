@@ -5,6 +5,7 @@ Every stage is resumable because every step is recorded in the ledger (WebScrapi
 run it again after a crash, a Ctrl-C or a review and it carries on, never fetching a paper twice."""
 
 import csv
+import json
 from collections import Counter
 import logging
 import os
@@ -114,6 +115,13 @@ _KEY_HOSTS = {"ELSEVIER_API_KEY": ("api.elsevier.com",), "ELSEVIER_INSTTOKEN": (
 SUPPLEMENTARY_LOOKUPS = frozenset({"Semantic Scholar", "Springer Nature", "OpenAlex", openalex_files.SERVICE})
 
 
+# The settings that decide whether a paper is proposed (ScreenConfig), and the note of the ledger that says which its papers
+# were decided with: changed since, they are decided again (Harvest.decide).
+_DECIDING = ("topic_words", "property_words", "exclude_words", "min_score", "propose_closed", "relevance_score",
+             "articles_filter")
+DECIDED_WITH = "decided with"
+
+
 def refusers(rows: List[Dict[str, str]]) -> str:
     """The services that refused these waiting papers, the most frequent first: "Semantic Scholar, OSTI"."""
     counts = Counter(name.strip() for row in rows for name in (row.get("reason") or "").split(",") if name.strip())
@@ -211,6 +219,10 @@ class Harvest:
         self._keys_refused: set = set()  # the search sources that refused their key this run (HTTP 401/403)
         self._made: Dict[str, object] = {}  # the search sources of this run, each made once (None: its key is missing)
         self._keys = KeysWatch()  # the API keys saved during a step (follow_keys)
+        self._deciding = threading.RLock()  # held while papers are decided again, or filed, during a download
+        self._withdrawn: set = set()  # the papers rejected during the download under way (a setting changed)
+        if self.ledger.note(DECIDED_WITH) is None:  # a new ledger, or one written before this was noted
+            self.keep_decisions()
 
     # ------------------------------------------------------------------
     # Settings changed during a step (LocalExtraction/livesettings.py)
@@ -824,15 +836,18 @@ class Harvest:
     def screen(self, approve: bool = False) -> int:
         """Scores what is new, proposes a decision for each paper and writes the review list.
         Returns how many papers wait for a decision."""
-        before = self.ledger.counts()
+        before, listed = self.ledger.counts(), os.path.exists(self.review_path)
+        decided_with = self._screening_settings()
         screening.screen(self.ledger, self.job.screen, elsevier_ok=self.elsevier is not None,
                          approve=approve or not self.job.screen.review, wiley_ok=self.wiley is not None,
                          progress=lambda done, total: self._progress("screen", done, total))
-        # The search ends: the papers the screening rejected are approved for download when the job says so, or left.
-        if not self.withdraw_rejected():
-            self.approve_rejected()
+        if self.ledger.note(DECIDED_WITH) == decided_with != self._screening_settings():
+            self.ledger.set_note(DECIDED_WITH, "")  # changed while they were scored: some were with the old ones
+        # The search ends: the papers decided with other settings are decided again, and those the screening rejected
+        # approved for download when the job says so, or left.
+        self.decide(final=approve or not self.job.screen.review)
         after = self.ledger.counts()
-        if after == before and os.path.exists(self.review_path):
+        if after == before and listed and os.path.exists(self.review_path):
             self.log_pipeline()
             return after.get(SCREENED, 0)  # nothing new was scored: the review list (and edits not read yet) kept
         learn.refresh(self.ledger)  # the papers waiting ordered by the model of the decisions by hand
@@ -866,38 +881,98 @@ class Harvest:
             self.ledger.take_decisions(self.review_path)  # a yes typed in the list (not yet read) is a person's yes
         withdrawn = self.ledger.withdraw_rejected(screening.REJECTED_BUT_KEPT)
         if withdrawn:
+            self.ledger.set_note(DECIDED_WITH, "")  # decided again (decide): some may pass on their own by now
             logging.info(f"Webscraping settings: {withdrawn:,} paper(s) the screening rejected are not downloaded any more "
                          "(“Download the papers the screening rejected” is off).")
         return withdrawn
 
     def _left_out(self, candidate: Candidate) -> bool:
         """Whether a paper in line for the download under way is no longer wanted: a setting changed since."""
-        return candidate.decided_by == APPROVED_BY_SETTING and not self.job.screen.approve_rejected
+        return candidate.key in self._withdrawn or (candidate.decided_by == APPROVED_BY_SETTING
+                                                    and not self.job.screen.approve_rejected)
+
+    def _screening_settings(self) -> str:
+        """The settings that decide which papers are proposed, as they are now (and the publishers' keys: a closed paper
+        is proposed when its publisher can be asked)."""
+        cfg = self.job.screen
+        return json.dumps([*(getattr(cfg, name) for name in _DECIDING), self.elsevier is not None, self.wiley is not None],
+                          ensure_ascii=False)
 
     def _decision_settings(self) -> object:
         """The settings that decide which papers are downloaded, as they are now: compared, to see a change."""
-        return self.job.screen.approve_rejected
+        return self.job.screen.approve_rejected, self._screening_settings()
+
+    def keep_decisions(self) -> None:
+        """The papers stay decided as they are, whatever the settings are now (a person said so, or a first run)."""
+        self.ledger.set_note(DECIDED_WITH, self._screening_settings())
+
+    def decisions_outdated(self) -> bool:
+        """Whether the settings that decide which papers are proposed changed since the papers were decided."""
+        return self.ledger.note(DECIDED_WITH) != self._screening_settings()
+
+    def decide(self, final: bool) -> Tuple[int, int]:
+        """Brings the papers not downloaded yet in line with the settings of now. Those decided with other settings are
+        decided again: a filter turned off, a word taken away or a lower score lets in the papers it had left out, and
+        the other way round. Then "Download the papers the screening rejected" lets in the others, or leaves them again.
+        A yes or no set by hand stays. `final`: the proposals are made final, as the download needs them. The review
+        list is written again when anything changed. Returns (papers let in, papers left out)."""
+        cfg, note = self.job.screen, screening.REJECTED_BUT_KEPT
+        outdated = self.decisions_outdated()
+        if not (outdated or cfg.approve_rejected or self.ledger.kept_waiting(note)):
+            return 0, 0
+        if os.path.exists(self.review_path):
+            self.ledger.take_decisions(self.review_path)  # what a person typed in the list, not read yet, is theirs
+        let_in = left_out = withdrawn = 0
+        try:
+            if not cfg.approve_rejected:
+                withdrawn = self.ledger.withdraw_rejected(note)
+                if withdrawn:  # decided again below: some may pass on their own by now (the relevance score off, ...)
+                    self.ledger.set_note(DECIDED_WITH, "")
+                    outdated = True
+            while self.decisions_outdated():
+                settings = self._screening_settings()
+                self.notice("The screening settings changed: the papers not downloaded yet are decided again (up to a "
+                            "minute for tens of thousands) …")
+                counts = screening.rescreen(self.ledger, cfg, elsevier_ok=self.elsevier is not None,
+                                            wiley_ok=self.wiley is not None, keep_hand=True, final=final)
+                self.ledger.set_note(DECIDED_WITH, settings)
+                let_in, left_out = let_in + counts["proposed"], left_out + counts["dropped"]
+                logging.info(f"The screening settings changed: {counts['rescored']:,} paper(s) not downloaded yet decided "
+                             f"again — {counts['proposed']:,} let in, {counts['dropped']:,} left out.")
+            if withdrawn:
+                back = min(withdrawn, let_in)
+                let_in, left_out = let_in - back, left_out + withdrawn - back
+                logging.info(f"Webscraping settings: “Download the papers the screening rejected” is off — of the "
+                             f"{withdrawn:,} it had kept, {withdrawn - back:,} are not downloaded any more.")
+            if cfg.approve_rejected:
+                kept = self.ledger.approve_rejected(cfg.propose_closed, note)
+                let_in += kept
+                if kept:
+                    logging.info(f"Webscraping settings: {kept:,} paper(s) the screening rejected approved for download "
+                                 "(“Download the papers the screening rejected”).")
+        finally:  # stopped halfway too: the list's old decisions would otherwise be taken for a person's
+            if outdated or let_in or withdrawn:
+                self.ledger.write_review(self.review_path)
+        return let_in, left_out
 
     def follow_decisions(self) -> bool:
         """During a download: when a setting that decides which papers are downloaded changed since it was last looked
         at, the papers are decided with it now and the review list is written again. Those approved join the download
         under way (fetch), those rejected leave it (_left_out). True when the setting had changed."""
-        now = self._decision_settings()
-        if now == self._decided_for:
+        if self._decision_settings() == self._decided_for:
             return False
-        self._decided_for = now
-        withdrawn = self.withdraw_rejected()
-        if withdrawn:  # the list first: its old "yes" would be taken for a person's by what reads it next
-            self.ledger.write_review(self.review_path)
-            self._joining = 0
-            self.notice(f"Settings changed: {withdrawn:,} paper(s) the screening rejected leave this download; those under "
-                        "way end.")
-        approved = self.approve_rejected()
-        if approved:
-            self.ledger.write_review(self.review_path)
+        with self._deciding:  # one thread decides; the papers that start meanwhile, and those being filed, wait for it
+            now = self._decision_settings()
+            if now == self._decided_for:
+                return False
+            let_in, left_out = self.decide(final=True)
+            self._withdrawn = set(self.ledger.keys(REJECTED))
             self._joining = len(set(self.ledger.keys(APPROVED)) - self._tried)
-            self.notice(f"Settings changed: {approved:,} paper(s) the screening rejected join this download, after those "
-                        "already in line.")
+            self._decided_for = now
+            news = [f"{let_in:,} paper(s) join this download, after those already in line"] if let_in else []
+            news += [f"{left_out:,} paper(s) leave it (those under way end)"] if left_out else []
+            if news:
+                self.notice(f"Settings changed: {'; '.join(news)}.")
         return True
 
     def rescreen(self, keep_hand: bool = False) -> Dict[str, int]:
@@ -908,6 +983,7 @@ class Harvest:
                                     wiley_ok=self.wiley is not None,
                                     progress=lambda done, total: self._progress("screen", done, total),
                                     keep_hand=keep_hand)
+        self.keep_decisions()  # decided with the settings of now
         learn.refresh(self.ledger)
         self.ledger.write_review(self.review_path)
         logging.info(f"Re-screened {counts['rescored']:,} paper(s) not downloaded yet with the job's settings: "
@@ -999,9 +1075,8 @@ class Harvest:
         logging.info(f"Review list: {decided['approved']} approved, {decided['rejected']} rejected, "
                      f"{decided['waiting']} still waiting for a decision.")
         self._decided_for = self._decision_settings()
-        # The setting turned on since the last search: they are downloaded now; turned off: they are not any more.
-        if self.withdraw_rejected() or self.approve_rejected():
-            self.ledger.write_review(self.review_path)  # its old "no" would otherwise reject them again
+        self._withdrawn = set()
+        self.decide(final=True)  # the settings changed since the last search hold: papers are let in, or left out
         taken = self.taken_in = by_hand.take_in(self.folder, self.ledger, self.hand_list_path)
         if taken:
             logging.info(f"By hand: {taken} PDF(s) of {self.by_hand_folder} taken in, with their source recorded.")
@@ -1313,11 +1388,13 @@ class Harvest:
             nonlocal missed
             if outcome is None:
                 return
-            if outcome.status != DOWNLOADED and self._left_out(candidate):
-                return  # rejected meanwhile (a setting turned off): it stays rejected, and is not a failed download
             if outcome.status != DOWNLOADED and NOT_ENTITLED_MARK in outcome.error:
                 self.not_entitled = getattr(self, "not_entitled", 0) + 1
-            status = self._record(candidate, outcome, later)
+            with self._deciding:
+                now = self.ledger.get(candidate.key) if outcome.status != DOWNLOADED else None
+                if now is not None and now.status == REJECTED:
+                    return  # rejected while it was under way (a setting changed): not a failed download
+                status = self._record(candidate, outcome, later)
             missed += status in (CLOSED, FAILED)
             try:  # the paper's line in download_log.csv: what came of it, from where or why not, what to do
                 recorded = self.ledger.get(candidate.key) or candidate
@@ -1345,6 +1422,7 @@ class Harvest:
 
         def take(candidate: Candidate, *resume: Outcome) -> Optional[Outcome]:
             runcontrol.check(stop_event)  # its turn came: the settings as they are now
+            self.follow_decisions()
             if self._left_out(candidate):
                 with count_lock:
                     self._passed_over += 1
@@ -1417,8 +1495,6 @@ class Harvest:
                     else:
                         done += 1
                         finish(candidate, outcome, done)
-                    if not stopped():
-                        self.follow_decisions()  # a setting changed meanwhile: the papers it lets in join the download
                     if stopped() and not stop_said:
                         stop_said = True
                         for pending in futures:
