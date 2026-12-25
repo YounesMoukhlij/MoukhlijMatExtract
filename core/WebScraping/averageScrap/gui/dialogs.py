@@ -402,7 +402,8 @@ class OptionsTip(Dialog):
 
 # The colour of each reason a paper was not downloaded (by_hand.REASONS), in the dialog below.
 _REASON_COLOURS = {"Site refuses programs": "#d97706", "Subscription needed": "#2563eb", "No open copy found": "#b3261e",
-                   "Not found at the sources": "#6b7280", "Site busy or not answering": "#2e9e5b"}
+                   "Not found at the sources": "#6b7280", "Site busy or not answering": "#2e9e5b",
+                   "OpenAlex has it (daily limit)": "#2e9e5b"}
 _OPEN_AT_ONCE = 10  # links opened in the browser at once, at most: more asks first
 
 

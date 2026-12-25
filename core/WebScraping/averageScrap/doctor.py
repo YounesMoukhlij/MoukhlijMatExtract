@@ -15,6 +15,7 @@ from WebScraping.averageScrap.elsevier import Elsevier
 from WebScraping.averageScrap.http import HttpError, PoliteClient
 from WebScraping.averageScrap.job import KEY_SIGNUP, Job
 from WebScraping.averageScrap.ledger import Candidate
+from WebScraping.averageScrap.openalex_files import RATE_LIMIT
 from WebScraping.averageScrap.resolve import APS, HAL, OPENAIRE, OSTI, PMC_CLOUD, SEMANTIC_SCHOLAR, WAYBACK
 from WebScraping.averageScrap.sources.openalex import BASE as OPENALEX
 from WebScraping.averageScrap.wiley import Wiley
@@ -153,6 +154,24 @@ def findings(job: Job, client: PoliteClient, probe_doi: str = "", papers_csv: st
                     if status in (401, 403) else f"HTTP {status}"), COPIES)
             except requests.RequestException as error:
                 yield Finding(False, f"Springer Nature (open access): no answer ({type(error).__name__})", COPIES)
+
+    if "openalexpdf" in job.fetch.sources:
+        key = os.environ.get("OPENALEX_API_KEY", "").strip()
+        if not key:
+            yield Finding(False, "OpenAlex's PDFs: OPENALEX_API_KEY is not set, so its own copies of open-access papers "
+                                 "(about 100 a day) are not used. The key is free: https://openalex.org/settings/api",
+                          COPIES, key="OPENALEX_API_KEY")
+        else:
+            try:
+                limits = client.get_json(RATE_LIMIT, params={"api_key": key})["rate_limit"]
+                files = int(float(limits["daily_remaining_usd"]) / float(limits["endpoint_costs_usd"]["content"]) + 1e-6)
+                yield Finding(True, f"OpenAlex's PDFs: the key works, {files} free file(s) left today", COPIES)
+            except HttpError as error:
+                yield Finding(False, f"OpenAlex's PDFs: HTTP {error.status}", COPIES)
+            except requests.RequestException as error:
+                yield Finding(False, f"OpenAlex's PDFs: no answer ({type(error).__name__})", COPIES)
+            except (ValueError, KeyError, TypeError, ZeroDivisionError):
+                yield Finding(False, "OpenAlex's PDFs: its answer could not be read", COPIES)
 
     for name in job.fetch.sources:
         if name not in _PROBES:

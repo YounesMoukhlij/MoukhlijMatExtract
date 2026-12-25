@@ -31,7 +31,7 @@ ENV_SETTINGS = (
     ("ELSEVIER_API_KEY", "Elsevier API key (Elsevier's full texts, and Scopus)", True),
     ("ELSEVIER_INSTTOKEN", "Elsevier institutional token (only if Elsevier gave you one)", True),
     ("WILEY_TDM_TOKEN", "Wiley text-and-data-mining token", True),
-    ("OPENALEX_API_KEY", "OpenAlex API key (optional)", True),
+    ("OPENALEX_API_KEY", "OpenAlex API key (free: search, and about 100 PDFs a day)", True),
     ("SEMANTIC_SCHOLAR_API_KEY", "Semantic Scholar API key (optional: steadier)", True),
     ("CORE_API_KEY", "CORE API key (repository full texts: search and copies)", True),
     ("SPRINGER_NATURE_API_KEY", "Springer Nature Meta API key (search, abstracts of Springer and Nature papers)", True),
@@ -169,7 +169,8 @@ ABSTRACT_SOURCES = ("openaire", "crossref", "europepmc", "semanticscholar", "spr
 # "unpaywall" wants a contact email; "core" and "ads" their keys; every other source needs nothing but a
 # network connection.
 RESOLVERS = ("elsevier", "wiley", "springeroa", "aps", "openalex", "unpaywall", "publisher", "arxiv", "pmc", "osti", "hal",
-             "zenodo", "datacite", "semanticscholar", "ads", "openaire", "core", "crossref", "preprint", "wayback")
+             "zenodo", "datacite", "semanticscholar", "ads", "openaire", "core", "crossref", "openalexpdf", "preprint",
+             "wayback")
 # The fetch sources the program had before a job file recorded them (fetch.sources_known): a job written then that
 # used them all gets every source added since, a job that left some out gets none (load_job).
 FIRST_RESOLVERS = RESOLVERS[:RESOLVERS.index("crossref") + 1]
@@ -200,6 +201,7 @@ LABELS = {
     "thapar": "Thapar (India)",
     "dimensions": "Dimensions", "publisher": "Publisher's page (open-access journals)",
     "springeroa": "Springer Nature (open access)",
+    "openalexpdf": "OpenAlex's own PDFs (about 100 a day)",
     "preprint": "Preprint servers (Research Square, OSF, Authorea, …)", "wayback": "Wayback Machine (open copies gone)",
 }
 # The setting of the .env file a source or a copy source cannot work without (all the others need none).
@@ -208,6 +210,7 @@ NEEDS = {
     "ads": "ADS_API_TOKEN", "ieee": "IEEE_API_KEY", "wos": "WOS_API_KEY", "elsevier": "ELSEVIER_API_KEY",
     "wiley": "WILEY_TDM_TOKEN", "springeroa": "SPRINGER_NATURE_OA_KEY", "unpaywall": "MME_EMAIL",
     "lens": "LENS_API_TOKEN", "dimensions": "DIMENSIONS_API_KEY", "base": "BASE_ACCESS",
+    "openalexpdf": "OPENALEX_API_KEY",
 }
 # The numbers of a job a person may set, and their bounds (the window and the loader both hold them).
 LIMITS = {
@@ -617,7 +620,10 @@ def load_job(path: str) -> Job:
         else list(FIRST_RESOLVERS)
     added = [name for name in RESOLVERS if name not in known and name not in f.sources]
     if added and all(name in f.sources for name in known if name in RESOLVERS):
+        in_order = f.sources == [name for name in RESOLVERS if name in f.sources]
         f.sources += added  # a source added since the file was written, for a job that used them all
+        if in_order:  # each new one at its own rank (a published article before its preprint)
+            f.sources = [name for name in RESOLVERS if name in f.sources]
     f.sources_known = list(RESOLVERS)
     for where, value, limit in (("search.max_per_query", s.max_per_query, "max_per_query"),
                                 ("search.snowball_citing", s.snowball_citing, "snowball_citing"),

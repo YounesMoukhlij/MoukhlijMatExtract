@@ -22,7 +22,7 @@ VERSION = "1.0.0"
 # publisher, a repository) gets a conservative default, or the Crawl-delay of its robots.txt if
 # that is longer (arxiv.org asks generic crawlers for 15 s).
 _MIN_INTERVAL = {
-    "api.openalex.org": 0.2, "export.arxiv.org": 3.0, "api.unpaywall.org": 0.25,
+    "api.openalex.org": 0.2, "content.openalex.org": 0.2, "export.arxiv.org": 3.0, "api.unpaywall.org": 0.25,
     "api.elsevier.com": 0.5, "api.crossref.org": 0.25,
     # Wiley allows 60 requests in 10 minutes. Semantic Scholar 1 a second, cumulative across all its endpoints: kept
     # over every process of the program too (ratelimit.SHARED).
