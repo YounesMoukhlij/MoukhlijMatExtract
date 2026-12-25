@@ -9,9 +9,10 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 from WebScraping.averageScrap.fetch import Downloader, gunzipped
-from WebScraping.averageScrap.job import FIRST_RESOLVERS, RESOLVERS, dump_job, load_job
+from WebScraping.averageScrap.job import FIRST_RESOLVERS, FIRST_SOURCES, RESOLVERS, dump_job, load_job
 from WebScraping.averageScrap.ledger import DOWNLOADED
 from WebScraping.averageScrap.resolve import Resolver
 from WebScraping.tests.test_web import FakeResponse, FakeSession, candidate, client_for, make_pdf
@@ -117,6 +118,26 @@ class JobFileTests(unittest.TestCase):
         again = load_job(self.write(dump_job(job).split("fetch:\n", 1)[1].split("\nextract:", 1)[0] + "\n"))
         self.assertNotIn("wayback", again.fetch.sources)
         self.assertIn("preprint", again.fetch.sources)
+
+    def searched(self, sources, known=""):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "job.yaml")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(f"search:\n  queries: [solid electrolyte]\n  sources: [{', '.join(sources)}]\n{known}")
+        return load_job(path)
+
+    def test_the_search_sources_added_since_go_to_the_jobs_that_used_them_all(self):
+        with mock.patch("WebScraping.averageScrap.job.SOURCES", (*FIRST_SOURCES, "new")):
+            job = self.searched(FIRST_SOURCES)
+            self.assertEqual(job.search.sources, [*FIRST_SOURCES, "new"])
+            self.assertEqual(self.searched(["openalex", "arxiv"]).search.sources, ["openalex", "arxiv"])
+            job.search.sources.remove("new")  # unticked in the window, then saved
+            folder = tempfile.mkdtemp()
+            self.addCleanup(shutil.rmtree, folder, True)
+            with open(os.path.join(folder, "job.yaml"), "w", encoding="utf-8") as f:
+                f.write(dump_job(job))
+            self.assertEqual(load_job(f.name).search.sources, list(FIRST_SOURCES))
 
 
 if __name__ == "__main__":

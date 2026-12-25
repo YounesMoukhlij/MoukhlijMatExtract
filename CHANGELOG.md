@@ -38,6 +38,8 @@ published.
   accepted manuscript, and national-laboratory reports), `hal` (HAL, the French national open archive) and `cinii`
   (CiNii Research, Japan; an optional free application ID, `CINII_APPID`). New jobs search them; an existing job file
   uses them once they are added to its `search.sources`.
+- **A job file that searches every source gets the ones added later**, as it already did for the download sources; one
+  that left some out keeps its choice, and a new source you untick stays off (`search.sources_known`).
 - **The API keys are checked each time they are about to be used** (`mme-web`, `mme-dois`, the Web scraping window, and
   the key of Materials Project in the Classification window): one small request
   per key that is set, all at once, about two seconds. A key its service refuses — expired, revoked, mistyped, or a
