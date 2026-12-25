@@ -6,7 +6,9 @@ import html
 import math
 import os
 import re
-from typing import Iterator, List, Optional, Tuple
+import threading
+from dataclasses import replace
+from typing import Dict, Iterator, List, Optional, Tuple
 
 from WebScraping.averageScrap.http import PoliteClient
 from WebScraping.averageScrap.ledger import Candidate
@@ -149,3 +151,67 @@ class Source:
     def abstract(self, candidate: Candidate) -> str:
         """The paper's abstract, or "" when the service has none; an error status raises."""
         return ""
+
+
+class AskedByMaterial(Source):
+    """A small collection whose search wants every word of a keyword, or the very phrase: "LLZO thin film pulsed laser
+    deposition conductivity" finds nothing there. It is asked for the keyword's first word, the material in nearly every
+    one ("LLZO"), and its papers are matched with the whole keyword here. The answer is remembered: the hundreds of
+    keywords on one material cost one question. More words are sent only when the first has more papers than are read.
+
+    A subclass gives `_ask(words)`: the papers found, each with its page as `landing_url`, and whether that is all."""
+
+    own_keywords_only = True
+
+    def __init__(self, client: PoliteClient, contact: str = ""):
+        super().__init__(client, contact)
+        self._records: Dict[str, Candidate] = {}
+        self._told: Dict[str, Tuple[List[str], bool]] = {}
+        self._lock = threading.Lock()
+
+    def _ask(self, words: List[str]) -> Tuple[List[Candidate], bool]:
+        raise NotImplementedError
+
+    def _whole(self, record: Candidate, query: str) -> Optional[Candidate]:
+        """The full record of a paper found, for a service whose search gives only part of it; None to leave it out."""
+        return record
+
+    def _known(self, words: List[str]) -> Tuple[List[str], bool]:
+        asked = " ".join(words)
+        with self._lock:
+            told = self._told.get(asked)
+        if told is None:
+            found, complete = self._ask(words)
+            with self._lock:
+                for record in found:
+                    self._records.setdefault(record.landing_url, record)
+                told = self._told[asked] = (list(dict.fromkeys(r.landing_url for r in found)), complete)
+        return told
+
+    def search(self, query: str, years: Optional[Tuple[int, int]] = None, limit: int = 200,
+               include_preprints: bool = True) -> Iterator[Candidate]:
+        words = query_terms(query)
+        subject = [w for w in words if w.lower() not in _MEASURED] or words
+        material, given = subject[0].strip('"').lower() if subject else "", set()
+        for asked in dict.fromkeys((tuple(subject[:1]), tuple(subject[:2]), tuple(words))):
+            pages, complete = self._known(list(asked))
+            for page in pages:
+                if page in given or not in_years(self._records[page].year, years):
+                    continue
+                given.add(page)
+                record = self._whole(self._records[page], query)
+                if (record is None or not in_years(record.year, years)
+                        or (record.is_preprint and not include_preprints)):
+                    continue
+                text = f"{record.title} {record.abstract}"
+                # "NASICON machine learning" is not a paper on magnets by machine learning.
+                if not mentions_most(query, text) or not (material in text.lower() or in_field(text)):
+                    continue
+                # A copy: what the run writes on a paper must not come back with the next keyword.
+                yield replace(record, authors=list(record.authors), oa_urls=list(record.oa_urls), copy_pages=[],
+                              flags=[], abstract_asked=[], found_by=[f"{self.name}: {query}"])
+                limit -= 1
+                if limit <= 0:
+                    return
+            if complete:
+                return

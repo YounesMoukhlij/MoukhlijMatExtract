@@ -185,6 +185,100 @@ class CommonTests(unittest.TestCase):
         self.assertEqual([x.doi for x in again], [c.doi])
         self.assertEqual(sum("handle" in url for url, _, _ in session.calls), 1)
 
+    def test_nims_gives_the_journals_doi_and_the_paper_itself(self):
+        from WebScraping.averageScrap.sources.nims import NIMS
+
+        def record(kind, title, published, own=None, files=(), year="2024-11-29"):
+            return {"id": title, "attributes": {
+                "resource_type": kind, "titles": [{"title": title}], "first_published_url": published, "doi": own,
+                "date_published": year, "descriptions": [{"description": ABSTRACT}], "sources": [{"title": "Ionics"}],
+                "creators": [{"name": "Ohnishi"}], "rights": [{"identifier": "https://creativecommons.org/licenses/by/4.0/"}],
+                "filesets": [{"id": name, "filename": name, "content_type": "application/pdf"} for name in files]}}
+
+        def answer(url, params, headers):
+            if params["page[page]"] == 1:
+                return FakeResponse(200, json_data={"meta": {"links": {"next": "/2"}}, "data": [
+                    record("journal_article", "Argyrodite H<sub>2</sub>", "https://doi.org/10.1016/J.X.1", "https://doi.org/10.48505/nims.1",
+                           ("paper_SI.pdf", "paper.pdf")),
+                    record("dataset", "Argyrodite data", None, "https://doi.org/10.48505/nims.2")]})
+            return FakeResponse(200, json_data={"meta": {"links": {}}, "data": [
+                record("journal_article", "Argyrodite of old", "https://doi.org/10.1016/j.x.3", year="1999"),
+                record("journal_article", "Argyrodite B", None, "https://doi.org/10.48505/nims.4")]})
+        session = FakeSession([("mdr.nims.go.jp", answer)])
+        source = NIMS(client_for(session))
+        a, b = first(source, "argyrodite Li6PS5Cl conductivity", years=(2010, 2026))
+        a.oa_urls.append("written by the run")
+        self.assertEqual(len(first(source, "argyrodite Li6PS5Cl activation energy", years=(2010, 2026))[0].oa_urls), 1)
+        self.assertEqual([params["q"] for _, params, _ in session.calls], ["argyrodite"] * 2)  # two pages, one question
+        a.oa_urls.pop()
+        self.assertEqual((a.doi, a.title, a.year, a.license, a.oa_urls), (
+            "10.1016/j.x.1", "Argyrodite H2", 2024, "cc-by", ["https://mdr.nims.go.jp/filesets/paper.pdf/download"]))
+        self.assertEqual((b.doi, b.oa_urls, b.oa_status), ("10.48505/nims.4", [], ""))
+
+    def test_the_korea_citation_index_reads_only_the_pages_it_needs_and_once(self):
+        from WebScraping.averageScrap.sources.kci import KCI
+        entries = ((1, "아지로다이트 고체전해질", "2024", "초록"), (2, "Birds", "2024", "On birds"), (3, "Argyrodite", "1999", "Argyrodite"),
+                   (4, "조선의 새", "2024", "새"))
+        feed = ("<feed xmlns='http://www.w3.org/2005/Atom'>" + "".join(
+            f"<entry><title>{title}</title><link href='http://dspace.kci.go.kr/handle/kci/{n}'/>"
+            f"<published>{year}-02-01</published><summary>{text}</summary></entry>" for n, title, year, text in entries) + "</feed>")
+        page = "".join(f'<meta name="{name}" content="{value}"/>' for name, value in (
+            ("citation_title", "Argyrodite Li&lt;sub&gt;6&lt;/sub&gt;PS5Cl"), ("citation_doi", "10.5229/JKES.1"),
+            ("citation_publication_date", "2024"), ("citation_author", "Kim"))) + (
+            f'<p id="korAbst" style="x">{"초록입니다 " * 40}</p><p id="engAbst" style="x">{ABSTRACT}</p>')
+        session = FakeSession([("robots.txt", FakeResponse(404)), ("open-search", FakeResponse(200, feed)),
+                               ("https://dspace.kci.go.kr/handle/kci/1", FakeResponse(200, page))])
+        source = KCI(client_for(session))
+        (c,), again = first(source, years=(2010, 2026)), first(source, "Li6PS5Cl", years=(2010, 2026))
+        self.assertEqual((c.title, c.doi, c.year, c.abstract, c.oa_urls), ("Argyrodite Li6PS5Cl", "10.5229/jkes.1", 2024, ABSTRACT, []))
+        self.assertEqual([x.found_by for x in again], [["kci: Li6PS5Cl"]])
+        self.assertEqual(session.hits("/handle/"), 1)
+
+    def test_korea_science_is_read_from_its_search_page(self):
+        from WebScraping.averageScrap.sources.koreascience import KoreaScience
+
+        def result(title, year, doi=""):
+            return (f'''<article class="srched-box"><a class="x articleLink" href="https://koreascience.kr/article/{title[-3:]}{year}.page">
+                <span class="articleTitle artileTitleEng">{title}</span> (<span class="articleTitle artileTitleKor">제목</span>)</a>
+                <li class="list-item authorNames"> Kim;Lee </li><li class="list-inline-item journalTitle"> J. Ceram. </li>
+                <li class="list-inline-item pubYear"> {year} </li><p class="g-mb-15 abstract"> {ABSTRACT} </p>'''
+                    + (f'<a class="btn doiLink" target="_blank" href="https://doi.org/{doi}">x</a>' if doi else "") + "</article>")
+        pages = {1: result("Argyrodite <TEX>${Li}_{6}{PS}_5$</TEX>Cl", 2021, "10.5229/JKES.2") + result("Argyrodite", 1999) * 19,
+                 2: result("Argyrodite without DOI", 2022)}
+        session = FakeSession([("robots.txt", FakeResponse(200, "User-agent: *\nDisallow: /*.pdf$")),
+                               ("search.page", lambda url, params, headers: FakeResponse(200, pages[params["pageNo"]]))])
+        a, b = first(KoreaScience(client_for(session)), years=(2010, 2026))
+        self.assertEqual((a.title, a.doi, a.year, a.journal, a.authors, a.oa_urls), (
+            "Argyrodite Li6PS5Cl", "10.5229/jkes.2", 2021, "J. Ceram.", ["Kim", "Lee"], []))
+        self.assertEqual((b.doi, b.title, b.landing_url), ("", "Argyrodite without DOI", "https://koreascience.kr/article/DOI2022.page"))
+
+    def test_more_words_are_asked_when_the_first_has_too_many_papers(self):
+        from WebScraping.averageScrap.sources.common import AskedByMaterial
+        asked = []
+
+        class Small(AskedByMaterial):
+            name = "small"
+
+            def _ask(self, words):
+                asked.append(words)
+                return [Candidate(key=w, title=w, abstract=ABSTRACT, landing_url=w) for w in words], len(words) > 1
+        source = Small(client_for(FakeSession()))
+        found = first(source, "argyrodite electrolyte activation energy")
+        self.assertEqual([c.title for c in found], ["argyrodite", "electrolyte"])  # each paper once
+        self.assertEqual(asked, [["argyrodite"], ["argyrodite", "electrolyte"]])
+
+    def test_a_paper_must_name_the_material_or_the_field(self):
+        from WebScraping.averageScrap.sources.common import AskedByMaterial
+
+        class Small(AskedByMaterial):
+            name = "small"
+
+            def _ask(self, words):
+                return [Candidate(key=t, title=t, landing_url=t) for t in (
+                    "Machine learning of magnets", "Machine learning of NASICON", "Machine learning of batteries")], True
+        found = first(Small(client_for(FakeSession())), "NASICON machine learning")
+        self.assertEqual([c.title[20:] for c in found], ["NASICON", "batteries"])
+
     def test_the_german_national_library_gives_its_records_and_its_own_copy(self):
         from WebScraping.averageScrap.sources.dnb import DNB
 

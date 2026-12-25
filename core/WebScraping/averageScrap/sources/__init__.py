@@ -24,9 +24,12 @@ from WebScraping.averageScrap.sources.hal import HAL
 from WebScraping.averageScrap.sources.ieee import IEEE
 from WebScraping.averageScrap.sources.istex import ISTEX
 from WebScraping.averageScrap.sources.jstage import JStage
+from WebScraping.averageScrap.sources.kci import KCI
+from WebScraping.averageScrap.sources.koreascience import KoreaScience
 from WebScraping.averageScrap.sources.lareferencia import LAReferencia
 from WebScraping.averageScrap.sources.lens import Lens
 from WebScraping.averageScrap.sources.mpgpure import MPGPuRe
+from WebScraping.averageScrap.sources.nims import NIMS
 from WebScraping.averageScrap.sources.ntrs import NTRS
 from WebScraping.averageScrap.sources.nva import NVA
 from WebScraping.averageScrap.sources.openaire import OpenAIRE
@@ -63,7 +66,9 @@ CLASSES: Dict[str, Type] = {cls.name: cls for cls in (
     # Germany's national library: its theses and open-access articles, with its own copy of each
     DNB,
     # MIT through its libraries' own service, Italy's research council, the Ural Federal University
-    TIMDEX, CNR, URFU)}
+    TIMDEX, CNR, URFU,
+    # Japan's institute for materials, Korea's citation index and the journals of its scientific societies
+    NIMS, KCI, KoreaScience)}
 
 
 def make(name: str, client: PoliteClient, contact: str = "", arxiv_categories: Optional[List[str]] = None):

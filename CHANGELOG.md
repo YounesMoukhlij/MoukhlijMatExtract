@@ -59,6 +59,9 @@ published.
   and Queen's (Canada), the National Research Council of Italy, the Ural Federal University (Russia), IISER Pune
   (India), Kyoto (Japan) and Brno (Czechia). Mostly theses. Files are downloaded from all but MIT and Italy, whose sites
   turn programs away. Free, no key.
+- **More of Japan and Korea is searched:** `nims` (Japan's National Institute for Materials Science, with its files), `kci`
+  (the Korea Citation Index) and `koreascience` (the journals of Korea's scientific societies, many of whose DOIs the
+  large indexes miss). KCI holds no file and KoreaScience keeps programs from its PDFs. Free, no key.
 - **The API keys are checked each time they are about to be used** (`mme-web`, `mme-dois`, the Web scraping window, and
   the key of Materials Project in the Classification window): one small request
   per key that is set, all at once, about two seconds. A key its service refuses — expired, revoked, mistyped, or a
