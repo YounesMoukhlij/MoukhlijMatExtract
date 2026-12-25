@@ -205,7 +205,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.stop_button = ttk.Button(steps, text="Stop", command=self.stop, state="disabled")
         self.stop_button.pack(side="left", padx=(18, 0))
         self.pause_button(steps).pack(side="left", padx=(6, 0))
-        self.options_button = ttk.Button(steps, command=self.toggle_options)
+        self.options_button = ttk.Button(steps, style=theme.MUST_SEE, command=self.toggle_options)
         self.options_button.pack(side="right")
         self._steps_row = steps
         # Which options are on, while they are folded away: a slow one (the articles filter) is never out of sight.

@@ -8,6 +8,7 @@
   - current      the button of the step that is running stays blue until the step ends (and Pause stays
                  blue while paused), so the window always shows which button was pressed
   - next         the button of the step to take next, where a window guides through steps (Evaluate…): blue
+  - must see     the button to look at before the others (the Options of the Web scraping window): dark red
 
 Only the buttons change: the native look of every other widget stays. The native macOS button cannot
 take a colour, so the buttons are drawn with the "default" theme's elements (which can), whatever theme
@@ -22,11 +23,15 @@ from typing import Iterable, Optional
 
 CURRENT = "Current.TButton"
 NEXT = "Next.TButton"
+MUST_SEE = "MustSee.TButton"
 _ELEMENT = "Mme.Button.fill"
 
 # (at rest, text, hover, pressed, current, current hovered, disabled, disabled text)
 _LIGHT = ("#ffffff", "#1f2328", "#cfe0ff", "#1e40af", "#2563eb", "#1d4ed8", "#e4e6e9", "#a0a6ad")
 _DARK = ("#50555d", "#f1f3f4", "#34507a", "#1e40af", "#2563eb", "#3b6fe0", "#383b40", "#8a9097")
+
+# (at rest, hover, pressed): dark red, the garnet of the design; white is read on it, in light and in dark
+_MUST_SEE = ("#8c1d40", "#a82a52", "#651230")
 
 # The colours of the windows' design (design.py): a deep navy band, a garnet accent, quiet greys; one set for the
 # light appearance and one for the dark.
@@ -75,6 +80,10 @@ def apply(root: tk.Misc) -> None:
               foreground=[("disabled", "white"), ("pressed", "white")])
     style.configure(NEXT, background=current, foreground="white")
     style.map(NEXT, background=[("disabled", disabled), ("pressed", pressed), ("active", current_hover)],
+              foreground=[("disabled", disabled_text), ("pressed", "white")])
+    red, red_hover, red_pressed = _MUST_SEE
+    style.configure(MUST_SEE, background=red, foreground="white")
+    style.map(MUST_SEE, background=[("disabled", disabled), ("pressed", red_pressed), ("active", red_hover)],
               foreground=[("disabled", disabled_text), ("pressed", "white")])
     # The tables, tabs and frames of every window: a little more air, bold headings, the accent colour.
     colours = palette(root)

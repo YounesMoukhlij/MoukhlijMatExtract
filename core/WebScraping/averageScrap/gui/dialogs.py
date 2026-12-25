@@ -227,7 +227,7 @@ class StartDialog(Dialog):
 
     def __init__(self, parent: tk.Misc, on_continue: Callable[[], None], on_cancel: Callable[[], None],
                  path: Optional[str] = None, checker=None):
-        super().__init__(parent, "Web scraping · before you start")
+        super().__init__(parent, "Web scraping · before you start", keep_awake=False)
         self._on_continue, self._on_cancel, self._path, self._checker = on_continue, on_cancel, path, checker
         self.protocol("WM_DELETE_WINDOW", self._cancel)
         self.bind("<Escape>", lambda event: self._cancel())

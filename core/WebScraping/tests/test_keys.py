@@ -152,6 +152,13 @@ class StartTests(unittest.TestCase):
         self.assertTrue(window.winfo_exists())  # the Web scraping window, ready
         self.assertEqual((read_env(self.env)["MME_EMAIL"], os.environ["MME_EMAIL"]), ("me@uni.edu", "me@uni.edu"))
 
+    def keep_awake_in(self, window):
+        from tkinter import ttk
+        from LocalExtraction.gui import design
+        from LocalExtraction.tests.test_keep_awake import _descendants
+        return design.KEEP_AWAKE_TEXT in [str(w.cget("text")) for w in _descendants(window, below=False)
+                                          if isinstance(w, ttk.Checkbutton)]
+
     def tips(self, window):
         from WebScraping.averageScrap.gui.dialogs import OptionsTip
         return [child for child in window.winfo_children() if isinstance(child, OptionsTip)]
@@ -163,6 +170,7 @@ class StartTests(unittest.TestCase):
             window, question = self.open_window()
             self.pump(0.3)
             self.assertEqual(self.tips(window), [])  # not before the question is answered
+            self.assertFalse(self.keep_awake_in(question))
             question._continue()
             self.pump(0.4)
             tip, = self.tips(window)
@@ -170,9 +178,8 @@ class StartTests(unittest.TestCase):
             panel = window.app.panel
             self.assertEqual(str(tip.grab_current()), str(tip), time_opened)  # the window behind it waits
             self.assertEqual(tip.now.cget("text"), panel.options_note.get())  # what is on now
-            from LocalExtraction.gui import design
-            from LocalExtraction.tests.test_keep_awake import _descendants
-            self.assertNotIn(design.KEEP_AWAKE_TEXT, [str(w.cget("text")) for w in _descendants(tip) if hasattr(w, "var")])
+            self.assertFalse(self.keep_awake_in(tip))
+            self.assertTrue(self.keep_awake_in(window))  # the main window keeps it
             middle = window.winfo_rootx() + window.winfo_width() / 2
             self.assertAlmostEqual(tip.winfo_rootx() + tip.winfo_width() / 2, middle, delta=40)
             if opens:
