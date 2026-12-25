@@ -46,6 +46,9 @@ published.
 - **Four national services are searched:** `swepub` (the Swedish universities), `nva` (Norway), `mpgpure` (the Max Planck
   Society, Germany) and `trdizin` (the journals of Türkiye). The files Norway and the Max Planck Society make public are
   downloaded. Free, no key.
+- **ISTEX is searched** (`istex`): the French national archive of the publishers' journals, some thirty million articles,
+  in their full text. It finds papers whose abstract does not name what they measured. Free, no key; its files, kept for
+  the members of French institutions, are not downloaded from it.
 - **The API keys are checked each time they are about to be used** (`mme-web`, `mme-dois`, the Web scraping window, and
   the key of Materials Project in the Classification window): one small request
   per key that is set, all at once, about two seconds. A key its service refuses — expired, revoked, mistyped, or a

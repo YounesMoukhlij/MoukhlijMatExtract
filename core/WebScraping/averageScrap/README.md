@@ -315,6 +315,7 @@ source that needs a key is skipped — with a line saying so — until the key i
 | `nva` | NVA, the Norwegian national research archive: articles and theses, with the files made public | — |
 | `mpgpure` | MPG.PuRe, the archive of the Max Planck Society (Germany), the Institute for Solid State Research included, many with the file | — |
 | `trdizin` | TR Dizin, the national index of the peer-reviewed journals of Türkiye | — |
+| `istex` | ISTEX, the national archive of scientific journals France bought for its researchers: some thirty million articles (Elsevier, Springer, Wiley, ACS, RSC, …), few after 2021. Its search reads the full text. Its files are for the members of French universities and research bodies, who log in: they are not downloaded from it | — |
 | `lens` | The Lens: 250 million works merged from Crossref, PubMed, OpenAlex and others | `LENS_API_TOKEN`: through your institution's subscription, or a non-commercial trial — https://www.lens.org/lens/user/subscriptions → API & Data |
 | `base` | BASE (Bielefeld): 400 million documents from 11,000 repositories | `BASE_ACCESS=yes`, once BASE has registered your network's IP address (free for non-commercial research): https://www.base-search.net/about/en/contact.php |
 | `dimensions` | Dimensions: 140 million publications with their abstracts | `DIMENSIONS_API_KEY`: free for non-commercial scientometric research, on application — https://www.dimensions.ai/scientometric-research/ |
@@ -363,6 +364,10 @@ Tried in December 2026 and left out, because they do not let programs in or cann
 - **United Kingdom and Europe:** Oxford, Imperial College and Cranfield (a bot check), UK Research and Innovation's
   Gateway to Research (its interface was retired), ETH Zurich, EPFL, Jülich, Milan, Trinity College Dublin and Finna
   (refused, or a bot check), DiVA (it refuses the program; `swepub` lists what it holds).
+- **France** (beside `hal`, `thesesfr` and `istex`): DUMAS, HAL's master's theses (searched: nothing on electrolytes),
+  Persée, Sudoc, scanR, Episciences and Agritrop (their robots.txt), Gallica, Arts et Métiers and Lorraine (a bot check, or
+  refused), the archives of Bordeaux and Toulouse, EDP Sciences and Isidore
+  (did not answer), Pascal-Francis (closed for maintenance). HAL and the large indexes hold many of their papers.
 - **Elsewhere:** NUS and KAUST (their robots.txt), the Australian National University (its files are refused), Trove (a key), CyberLeninka and Érudit (robots.txt, a bot check).
 
 Many of their papers are found all the same, through the large indexes.
