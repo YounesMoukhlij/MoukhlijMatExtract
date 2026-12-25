@@ -164,6 +164,9 @@ published.
 
 ### Fixed
 
+- **1 · Fetch DOIs follows the settings saved while it runs.** It read the job file once, at its start: a keyword, a
+  source or years changed meanwhile waited for the next run, though the window said they were followed. Now a keyword or
+  source added is asked, one taken away is not, one put back is asked all it missed, and other years ask again.
 - **A link to PubMed Central gives its PDF.** The links an index gave to an article's page there were followed as they
   were, and the site answers programs with a page: the file is now taken from the copy PubMed Central keeps for them.
 - **`mme-dois` uses the keys of the API keys window.** Run as a command, Fetch DOIs read only the `.env` file an
