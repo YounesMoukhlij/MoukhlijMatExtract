@@ -119,6 +119,7 @@ _KEYWORD_LINE = re.compile(r"^(?:=== \[(?:extra )?(\d+)/(\d+)\]|still asking) .*
 # Its keywords all asked, Fetch DOIs waits for the slower sources: how many of their searches are done, what is left.
 _WAITING_LINE = re.compile(r"^Waiting for the slower sources to end their searches: (\d+) of (\d+) done, left: (.*?)"
                            r"\s*\(new DOIs so far: ([^)]*)\)")
+_MISSED_LINE = re.compile(r"^Missed searches: ([\d,]+), asked again by the next run — (.*)\. (?:Listed|Their list) ")
 _REFUSED_LINE = re.compile(r"^Watcher: (\d+) keyword search\(es\) refused .* asked again in (\d+) min")
 
 
@@ -598,8 +599,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
             return outputs.PARTS["web"][1]
         dois = self._doi_csv()
         stem = os.path.splitext(os.path.basename(dois))[0]
-        names = tuple(stem + ending for ending in (".csv", ".txt", ".searched.json", ".tmp", ".txt.tmp",
-                                                   ".searched.json.tmp"))
+        names = tuple(stem + ending for ending in (".csv", ".txt", ".searched.json", ".missed.csv", ".tmp", ".txt.tmp",
+                                                   ".searched.json.tmp", ".missed.csv.tmp"))
         return (Group("dois", f"The DOI list of Fetch DOIs ({stem}.csv, {stem}.txt, the searches done)",
                       os.path.dirname(dois) or ".", names),
                 Group("papers", "The downloaded PDFs, their records and the ledger of the search", self.job.fetch.folder),
@@ -1336,6 +1337,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         import contextlib
         from WebScraping.Fetch_DOIs import get_dois
         before, failed = _count_lines(self._doi_txt()), False
+        self._missed = None  # (how many searches this run missed, by which sites): said at its end
         argv = (["--count", str(count)] if count else []) + ["--out", self._doi_csv()]
         if job_path and os.path.exists(job_path):
             argv += ["--job", job_path]
@@ -1358,6 +1360,10 @@ class WebPanel(Pausable, ttk.LabelFrame):
         match = _WAITING_LINE.match(line.strip())
         if match:
             self.app.post(self._doi_waiting, *match.groups())
+            return
+        match = _MISSED_LINE.match(line.strip())
+        if match:
+            self._missed = (int(match[1].replace(",", "")), match[2].split("; "))
             return
         match = _REFUSED_LINE.match(line.strip())
         if match:
@@ -1412,6 +1418,20 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self.activity.write("--- Then the articles are searched (2 · Search).")
         self._show_dois_note()
         status = WARNING if stopped else "done" if new else NOTHING
+        stats = [Stat(number(new), "new DOIs", GOOD if new else GREY), Stat(number(total), "DOIs saved")]
+        said, actions = [], [("2 · Search with them", self.search),
+                             ("Show the log", lambda: self.book.select(self.activity))]
+        missed = getattr(self, "_missed", None)
+        if missed:
+            count, sites = missed
+            stats.append(Stat(number(count), "searches missed", BAD, hint="asked again by the next run"))
+            shown = sites if len(sites) <= 4 else sites[:3]  # (the card has room for four lines)
+            said = [f"Missed — {site}" for site in shown]
+            if len(sites) > len(shown):
+                said.append(f"… and {len(sites) - len(shown)} more sites: see the list")
+            listed = os.path.splitext(self._doi_csv())[0] + ".missed.csv"
+            if os.path.exists(listed):
+                actions.append(("Show the missed searches", lambda: open_path(listed)))
         self.card.show(Card(
             "Fetch DOIs stopped" if stopped else "DOIs fetched", status,
             f"{number(new)} new DOI(s) saved" + (f" (you asked for {number(asked)})" if asked else "")
@@ -1419,9 +1439,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
             + ("“2 · Search” starts now" if self._search_next else "Press “2 · Search”") + ": it searches with them "
               "and the saved keywords, and checks each DOI like the keyword results (OpenAlex record, abstract, "
               "topic score).",
-            [Stat(number(new), "new DOIs", GOOD if new else GREY), Stat(number(total), "DOIs saved")],
-            [], [("2 · Search with them", self.search), ("Show the log", lambda: self.book.select(self.activity))],
-            self._started))
+            stats, said, actions, self._started))
 
     # 3 · Download ---------------------------------------------------------
     def download(self, chained: bool = False) -> None:

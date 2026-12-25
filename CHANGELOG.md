@@ -107,6 +107,9 @@ published.
 - **Fetch DOIs asks a source that refuses its key only once.** It asked it again at every keyword, each time refused.
   It now says so once, with the service's own words (“You cannot consume this service”: the subscription of the key is
   not approved yet), and goes on without it; the next run asks it again.
+- **Fetch DOIs reports the searches it missed.** At the end, the log and the result card say how many, by which sites and
+  why (key refused, slow or busy site, error); “Show the missed searches” opens their list, one line per site and
+  keyword (`dois.missed.csv`, beside the DOI list). The next run asks them again.
 - **Zenodo gives only papers on the subject.** It matches any one word of a keyword (“migration” brought papers on
   people moving abroad): the papers without most of the words are left out, and the search ends where the subject does.
 - **The words of a measurement alone no longer make a paper on the subject** (Crossref, Zenodo): for “Li3LuCl6

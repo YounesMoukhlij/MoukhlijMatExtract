@@ -155,7 +155,7 @@ _STEPS = re.compile(r"(Fetch DOIs|Search|Download of|Extraction of|Re-screen)\b"
 _SUB_STEPS = re.compile(r"Search, step \d")
 _ENDED = re.compile(r"(Successfully added|Download finished|Search finished|DOIs fetched|\d[\d,]* new DOIs added|Saved: |\[DONE\])")
 _WENT_WRONG = re.compile(r"(This step failed|The extraction failed|The extraction did not run|Fetch DOIs could not run)")
-_HALTED = re.compile(r"(Stopped|Stop requested|Search stopped|[^:]+: (refused|failed)\b)")
+_HALTED = re.compile(r"(Stopped|Stop requested|Search stopped|Missed searches|[^:]+: (refused|failed)\b)")
 
 
 # ----------------------------------------------------------------------

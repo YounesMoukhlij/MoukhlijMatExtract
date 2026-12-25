@@ -485,6 +485,11 @@ class WindowTests(WindowTest):
                               "10.1000/x2,Sulfide conductors,2023,,\n", encoding="utf-8")
             listed.with_suffix(".txt").write_text("10.1000/x1\n10.1000/x2\n", encoding="utf-8")
             print("2 new DOIs added")
+            listed.with_suffix(".missed.csv").write_text("source,keyword,keyword_from,why\n", encoding="utf-8")
+            get_dois.report_missed([("Web of Science", "k1", True, "key refused (HTTP 403)"),
+                                    ("Crossref", "k1", True, "not reached: a slow or busy site"),
+                                    ("Web of Science", "k2", True, "key refused (HTTP 403)")],
+                                   get_dois.missed_path(listed))
             return 0
         self.assertEqual(web.fetch_dois_button.cget("text"), "1 · Fetch DOIs")
         with mock.patch.object(get_dois, "OUTPUT", listed), mock.patch.object(get_dois, "main", side_effect=collect), \
@@ -494,6 +499,10 @@ class WindowTests(WindowTest):
             self.pump(0.2)
             self.assertIn("2 new DOIs added", web.activity.contents())  # what it printed is in the log
             self.assertEqual(web.card.outcome.title, "DOIs fetched")
+            self.assertEqual([(s.value, s.label) for s in web.card.outcome.stats][-1], ("3", "searches missed"))
+            self.assertEqual(web.card.outcome.highlights, ["Missed — Web of Science: 2 (key refused (HTTP 403))",
+                                                           "Missed — Crossref: 1 (not reached: a slow or busy site)"])
+            self.assertIn("Show the missed searches", [text for text, _ in web.card.outcome.actions])
             self.assertEqual(web.dois_note.get(), "2 DOIs saved")
             self.assertIsNone(web._harvest().ledger.get("10.1000/x1"))  # saved, not taken in yet
             asked = []
