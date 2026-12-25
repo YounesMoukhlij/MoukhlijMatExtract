@@ -9,10 +9,10 @@ import unittest
 from unittest import mock
 
 from LocalExtraction import runcontrol
-from WebScraping.averageScrap.fetch import Downloader
+from WebScraping.averageScrap.fetch import Downloader, Outcome
 from WebScraping.averageScrap.harvest import Harvest
 from WebScraping.averageScrap.job import ExtractConfig, FetchConfig, Job, ScreenConfig, SearchConfig, dump_job
-from WebScraping.averageScrap.ledger import Candidate
+from WebScraping.averageScrap.ledger import APPROVED, CLOSED, DOWNLOADED, FAILED, NO, REJECTED, YES, Candidate
 from WebScraping.tests.test_web import FakeSession, client_for
 
 
@@ -153,6 +153,69 @@ class LiveSettingsTests(unittest.TestCase):
         most[0] = 5
         self.assertEqual(downloader.max_bytes, 5 * 1024 * 1024)
         self.assertEqual(Downloader(self.root, client_for(FakeSession()), mock.Mock(), 7).max_bytes, 7 * 1024 * 1024)
+
+    # -- a download under way ------------------------------------------------
+    def paper(self, name, status=APPROVED, **more):
+        more = {"decision": NO if status == REJECTED else YES, "access": "open", "title": f"Paper {name}", **more}
+        self.harvest.ledger.add(Candidate(key=f"10.1/{name}", doi=f"10.1/{name}", status=status, **more))
+
+    def download(self, on_paper, outcome=None, limit=None, **screen):
+        """Runs a download, one paper at a time; `on_paper(name, how many so far)` is called as each one starts. Returns
+        the names of the papers asked for, and the (done, total) said."""
+        for name, value in {"workers": 1}.items():
+            setattr(self.job.fetch, name, value)
+        for name, value in screen.items():
+            setattr(self.job.screen, name, value)
+        self.save(self.job)
+        asked, progress, harvest = [], [], self.harvest
+
+        def fetch(downloader, candidate, resume=None):
+            name = candidate.key.split("/")[1]
+            asked.append(name)
+            on_paper(name, len(asked))
+            return (outcome or (lambda one, which: Outcome(one.key, CLOSED, error="none")))(candidate, downloader)
+        with mock.patch.object(Downloader, "fetch", fetch), runcontrol.bound(self.control):
+            forget = harvest.follow(self.job_path, self.control)
+            try:
+                self.results = harvest.fetch(limit=limit, stop_event=self.control, progress_callback=lambda c, o, done, total:
+                                             progress.append((done, total)))
+            finally:
+                forget()
+        return asked, progress
+
+    def set_during(self, at, **screen):
+        """An `on_paper` that saves these screening settings as the paper number `at` starts."""
+        def on_paper(name, number):
+            if number == at:
+                job = self.changed()
+                for setting, value in screen.items():
+                    setattr(job.screen, setting, value)
+                self.save(job)
+                os.utime(self.job_path, (3_000_000_000 + number,) * 2)
+        return on_paper
+
+    def status(self, name):
+        return self.harvest.ledger.get(f"10.1/{name}").status
+
+    def test_the_rejected_papers_join_a_download_when_their_setting_is_turned_on_during_it(self):
+        for name in ("a", "b", "c"):
+            self.paper(name)
+        self.paper("left-out", REJECTED)
+        self.paper("no-by-hand", REJECTED, decided_by="hand")
+        asked, progress = self.download(self.set_during(1, approve_rejected=True))
+        self.assertEqual(sorted(asked), ["a", "b", "c", "left-out"])
+        self.assertEqual(asked[-1], "left-out")  # after those already in line
+        self.assertEqual(progress[-1], (4, 4))
+        self.assertEqual(self.status("no-by-hand"), REJECTED)
+        self.assertEqual(self.results[CLOSED], 4)  # counted with the others
+
+    def test_the_papers_that_join_a_download_count_in_the_most_asked_for(self):
+        for name in ("a", "b"):
+            self.paper(name)
+        for name in ("r1", "r2", "r3"):
+            self.paper(name, REJECTED)
+        asked, _ = self.download(self.set_during(1, approve_rejected=True), limit=lambda: 3)
+        self.assertEqual(len(asked), 3)
 
 
 if __name__ == "__main__":

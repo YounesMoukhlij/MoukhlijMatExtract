@@ -187,6 +187,11 @@ class Harvest:
         # Told the settings that changed when the job file is saved during a step (follow): the window says it.
         self.on_settings: Optional[Callable[[List[str]], None]] = None
         self._searched: set = set()  # (source, query) handled by the keyword search of this run
+        # The download under way: the papers it took, those approved during it and not taken yet, and how many started.
+        self._tried: set = set()
+        self._joining = 0
+        self._started_papers = 0
+        self._decided_for: object = None  # the settings the papers were last decided with (_decision_settings)
         # What a site refused, checked again later; and the count of what was checked (watcher.py).
         self.watcher = Watcher(self.ledger, sleep=self.client.pause)
         # The steps of the search, as they begin (SEARCH_STEPS keys; None: the search is over): the window
@@ -771,6 +776,26 @@ class Harvest:
                          "(“Download the papers the screening rejected”).")
         return approved
 
+    def _decision_settings(self) -> object:
+        """The settings that decide which papers are downloaded, as they are now: compared, to see a change."""
+        return self.job.screen.approve_rejected
+
+    def follow_decisions(self) -> bool:
+        """During a download: when a setting that decides which papers are downloaded changed since it was last looked
+        at, the papers are decided with it now and the review list is written again. Those approved join the download
+        under way (fetch). True when the setting had changed."""
+        now = self._decision_settings()
+        if now == self._decided_for:
+            return False
+        self._decided_for = now
+        approved = self.approve_rejected()
+        if approved:
+            self.ledger.write_review(self.review_path)
+            self._joining = len(set(self.ledger.keys(APPROVED)) - self._tried)
+            self.notice(f"Settings changed: {approved:,} paper(s) the screening rejected join this download, after those "
+                        "already in line.")
+        return True
+
     def rescreen(self, keep_hand: bool = False) -> Dict[str, int]:
         """Decides again, with the job's screening settings of now, the papers not downloaded yet (screening.rescreen),
         and writes the review list the download reads. `keep_hand`: a yes or no set by hand stays. Returns the counts
@@ -869,6 +894,7 @@ class Harvest:
         decided = self.ledger.apply_decisions(self.review_path)
         logging.info(f"Review list: {decided['approved']} approved, {decided['rejected']} rejected, "
                      f"{decided['waiting']} still waiting for a decision.")
+        self._decided_for = self._decision_settings()
         if self.approve_rejected():  # the setting turned on since the last search: they are downloaded now
             self.ledger.write_review(self.review_path)  # its old "no" would otherwise reject them again
         taken = self.taken_in = by_hand.take_in(self.folder, self.ledger, self.hand_list_path)
@@ -899,10 +925,28 @@ class Harvest:
             self.write_status()
             return {DOWNLOADED: 0, CLOSED: 0, FAILED: 0, "waiting": 0}
         logging.info(f"Fetching {len(todo)} paper(s) into {self.folder} ...")
-        tried = {c.key for c in todo}
+        tried = self._tried = {c.key for c in todo}
+        self._joining = self._started_papers = 0
         rounds = 0
+
+        def fetch_joined() -> None:
+            """The papers approved during the download (a setting changed): downloaded too, until none is left."""
+            while not (stop_event is not None and stop_event.is_set()):
+                self.follow_decisions()
+                more = [key for key in self.ledger.keys(APPROVED) if key not in tried]
+                if limit is not None and cap is None:
+                    more = more[:max(0, limit - len(tried))]
+                self._joining = 0
+                if not more:
+                    return
+                before = len(tried)
+                tried.update(more)
+                joined = [c for c in map(self.ledger.get, more) if c is not None]
+                self.elsewhere = self._elsewhere(joined)
+                self._fetch_batch(joined, stop_event, progress_callback, cap=cap, before=before)
         try:
             self._fetch_batch(todo, stop_event, progress_callback, cap=cap)
+            fetch_joined()
             # The papers a busy service refused ("too many requests"): tried again at the end, after a pause that
             # grows round by round, one after another and spaced, at the pace the services asked for.
             for number, minutes in enumerate(ROUNDS_MINUTES, 1):
@@ -933,6 +977,7 @@ class Harvest:
                 self.watcher.wait(minutes, f"{len(waiting)} DOI(s)", number)
                 again = [c for c in (self.ledger.get(key) for key in waiting) if c is not None]
                 self._fetch_batch(again, stop_event, progress_callback, later=True, spacing=spacing)
+                fetch_joined()  # a setting changed during the wait
                 rounds = number
             still = [row for row in self.watcher.pending(DOWNLOAD) if row["item"] in tried]
             if rounds and still:
@@ -1136,10 +1181,11 @@ class Harvest:
     def _fetch_batch(self, todo: List[Candidate], stop_event: Optional[threading.Event],
                      progress_callback: Optional[Callable[[Candidate, Outcome, int, int], None]],
                      later: bool = False, spacing: float = 0.0,
-                     cap: Optional[Callable[[], Optional[int]]] = None) -> int:
+                     cap: Optional[Callable[[], Optional[int]]] = None, before: int = 0) -> int:
         """Downloads these papers with a new resolver (a service left alone in an earlier round is asked again):
         in parallel, or — `spacing` given, for the papers tried again at the end — one after another, `spacing`
-        seconds apart (a Pause holds the wait, a Stop ends it). Returns how many ended without a copy."""
+        seconds apart (a Pause holds the wait, a Stop ends it). `before`: the papers this download took before these.
+        Returns how many ended without a copy."""
         # The sources, the largest PDF and the downloads at once are read for each paper: changed during the download,
         # they hold for the next papers (the job's list itself is handed on, so a source ticked or not is followed).
         resolver = Resolver(self.client, self.job.fetch.sources, self.job.email(), self.elsevier, self.wiley)
@@ -1176,24 +1222,25 @@ class Harvest:
                       if outcome.later else
                       f"refused by {', '.join(outcome.refused)} — tried again at the end of this download"
                       if status == "waiting" else outcome.error[:120])
-            logging.info(f"[{done}/{len(todo)}] {status}: {candidate.key} {detail}")
+            done, total = before + done, before + len(todo) + (0 if later else self._joining)
+            logging.info(f"[{done}/{total}] {status}: {candidate.key} {detail}")
             if progress_callback is not None:
                 try:
                     most = cap() if cap is not None else None  # “Download at most” as it is now
-                    progress_callback(candidate, outcome, done, len(todo) if most is None else min(most, len(todo)))
+                    progress_callback(candidate, outcome, done, total if most is None else min(most, total))
                 except Exception as error:  # what shows the progress must not stop the run
                     logging.warning(f"progress_callback raised for {candidate.key}: {error}")
 
         throttle = livesettings.Throttle(lambda: self.job.fetch.workers, wait=lambda: runcontrol.check(stop_event))
-        started, count_lock = [0], threading.Lock()
+        count_lock = threading.Lock()
 
         def run(candidate: Candidate, resume: Optional[Outcome] = None) -> Optional[Outcome]:
             if cap is not None and resume is None:  # “Download at most”, read as each paper starts
                 with count_lock:
                     most = cap()
-                    if most is not None and started[0] >= most:
+                    if most is not None and self._started_papers >= most:
                         return None  # over the most asked for now: left for the next download
-                    started[0] += 1
+                    self._started_papers += 1
             try:
                 return runcontrol.task(stop_event, livesettings.wrap(throttle, downloader.fetch), candidate,
                                        *([resume] if resume is not None else []))()
@@ -1219,7 +1266,7 @@ class Harvest:
                 finish(candidate, outcome, done)
         else:
             done = 0
-            later: List[Tuple[Candidate, Outcome]] = []  # papers whose sites wanted time: taken up at the end
+            aside: List[Tuple[Candidate, Outcome]] = []  # papers whose sites wanted time: taken up at the end
 
             def drain(futures: Dict) -> bool:
                 """Files the papers as they end; False when a stop was asked. On a stop, the papers not started are
@@ -1245,10 +1292,12 @@ class Harvest:
                     except (runcontrol.StepStopped, CancelledError):  # stopped under way or before it started
                         outcome = earlier  # a resumed paper keeps its place; a new one is tried again next run
                     if outcome is not None and outcome.later and earlier is None and not stopped():
-                        later.append((candidate, outcome))
+                        aside.append((candidate, outcome))
                     elif outcome is not None:
                         done += 1
                         finish(candidate, outcome, done)
+                    if not stopped():
+                        self.follow_decisions()  # a setting changed meanwhile: the papers it lets in join the download
                     if stopped() and not stop_said:
                         stop_said = True
                         for pending in futures:
@@ -1259,20 +1308,20 @@ class Harvest:
 
             # As many threads as the most downloads at once allowed; the throttle lets `workers` of them work.
             with ThreadPoolExecutor(max_workers=LIMITS["workers"][1]) as pool:
-                if drain({pool.submit(run, c): (c, None) for c in todo}) and later:
-                    sites = Counter(_host(option.url) for _, outcome in later for option in outcome.later)
-                    logging.info(f"{len(later)} paper(s) were left for the end of this batch: "
+                if drain({pool.submit(run, c): (c, None) for c in todo}) and aside:
+                    sites = Counter(_host(option.url) for _, outcome in aside for option in outcome.later)
+                    logging.info(f"{len(aside)} paper(s) were left for the end of this batch: "
                                  + ", ".join(f"{host} ({n})" for host, n in sites.most_common(5))
                                  + " asked for time, so the other papers and sources went first. They are taken up "
                                  "now, each site at its own pace.")
                     # The site ready soonest first, so that no worker waits while another site could be asked.
-                    resumed, later[:] = sorted(later, key=lambda item: min(
+                    resumed, aside[:] = sorted(aside, key=lambda item: min(
                         self.client.wait_for(_host(option.url)) for option in item[1].later)), []
                     drain({pool.submit(run, c, outcome): (c, outcome) for c, outcome in resumed})
-                for candidate, outcome in later:  # set aside, and the step stopped before their sites' turn
+                for candidate, outcome in aside:  # set aside, and the step stopped before their sites' turn
                     done += 1
                     finish(candidate, outcome, done)
-                later.clear()
+                aside.clear()
         self._resolver = None
         self.email_problem = self.email_problem or resolver.email_problem
         self.down = getattr(self, "down", set()) | resolver.down

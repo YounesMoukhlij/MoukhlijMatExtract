@@ -364,6 +364,13 @@ class Ledger:
                 rows = self._db.execute("SELECT * FROM candidates ORDER BY score DESC, year DESC, key").fetchall()
         return [_from_row(row) for row in rows]
 
+    def keys(self, *statuses: str) -> List[str]:
+        """The keys of the candidates in the given statuses, best score first (the papers themselves are not read)."""
+        with self._lock:
+            return [row["key"] for row in self._db.execute(
+                f"SELECT key FROM candidates WHERE status IN ({', '.join('?' * len(statuses))}) "
+                "ORDER BY score DESC, year DESC, key", statuses)]
+
     def counts(self) -> Dict[str, int]:
         with self._lock:
             return {row["status"]: row["n"] for row in
