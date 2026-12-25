@@ -447,7 +447,7 @@ def program_source(name, client, contact=""):
     def search(keyword, limit, years):
         return [record(c.doi, c.title, c.year, c.authors, c.journal, f"given by {label}")
                 for c in source.search(keyword, years, limit) if c.doi]
-    search.available = source.available
+    search.available, search.key_name = source.available, source.key_name
     return label, search
 
 
@@ -800,7 +800,9 @@ def collect(rows, keywords, sources, limit, years, count=None, extra=(), after_k
     the next run (`used["left"]`: source -> how many), so that one slow source does not hold the run for days. The
     threads work for the step that runs the search: Pause holds them, Stop ends them.
     A source that refused or did not answer (its retries spent) sits out REFUSED_REST seconds, then goes on with its
-    line; after REFUSALS_IN_A_ROW, or when it says its limit is used up, its searches are left to the watcher."""
+    line; after REFUSALS_IN_A_ROW, or when it says its limit is used up, its searches are left to the watcher.
+    A source that refuses the key (HTTP 401 or 403) at its first search, or REFUSALS_IN_A_ROW times in a row after it
+    answered, is not asked again in this run (`used["closed"]`: source -> what it said)."""
     used = used if used is not None else {}
     control = _SearchControl(runcontrol.current())
     pool = ThreadPoolExecutor(max_workers=max(1, len(sources)), thread_name_prefix="get_dois")
@@ -849,6 +851,7 @@ class _Lane:
         self.waiting, self.running = deque(), None
         self.rest_until = self.away_until = 0.0  # time.monotonic()
         self.refusals = 0  # in a row
+        self.answered, self.denials, self.closed = False, 0, False  # its key refused (in a row): asked no more
 
     @property
     def behind(self):
@@ -886,6 +889,13 @@ class _Collection:
                 left.append((missing, place, keyword))
         self.to_go += len(left)
         return left
+
+    def nothing_left(self, keyword, depth):
+        """Whether the sources that refused their key are the only ones this keyword was left to."""
+        closed = {name for name, lane in self.lanes.items() if lane.closed}
+        return bool(closed) and not any(
+            name not in closed and (self.refresh or not already_searched(
+                self.searched, search_key(name, keyword, self.years), depth)) for name, _ in self.sources)
 
     def how_far(self):
         """The end of a line that says how far the search is (the window reads it: panel._KEYWORD_LINE)."""
@@ -926,6 +936,9 @@ class _Collection:
                     share = math.ceil((self.count - self.added) / (len(left) - number + 1))
                     room = min(self.count - self.added, max(share, EXTRA_MIN_SHARE if phase == "extra" else 1))
                 self.at += 1
+                if self.nothing_left(keyword, depth):
+                    self.used[phase] = self.used.get(phase, 0) + 1
+                    continue
                 print(f"\n=== [{'' if phase == 'base' else 'extra '}{place}/{len(words)}] {keyword}{self.how_far()}")
                 self.keyword(keyword, depth, room)
                 self.used[phase] = self.used.get(phase, 0) + 1
@@ -954,9 +967,11 @@ class _Collection:
                 print(f"  {name}: already fetched on {when} — skipped")
                 self.used["skipped"] = self.used.get("skipped", 0) + 1
                 continue
+            ask, lane = _Ask(name, search, key, keyword, depth), self.lanes.setdefault(name, _Lane())
+            if lane.closed:
+                continue
             self.used["asked"] = self.used.get("asked", 0) + 1
             self.used.setdefault("keywords", set()).add(keyword)
-            ask, lane = _Ask(name, search, key, keyword, depth), self.lanes.setdefault(name, _Lane())
             if time.monotonic() < lane.away_until:
                 self.leave_to_watcher(ask)
                 continue
@@ -1000,6 +1015,10 @@ class _Collection:
                 if ask.error is not None and not isinstance(ask.error, Exception):
                     raise ask.error  # Stop
                 ended.append(ask)
+                lane.answered = lane.answered or ask.error is None
+                lane.denials = lane.denials + 1 if denied(ask.error) else 0
+                if lane.denials >= (REFUSALS_IN_A_ROW if lane.answered else 1):
+                    self.close(ask.name, lane, ask.error)
                 if ask.error is None or not refused_now(ask.error):
                     lane.refusals = 0
                 else:
@@ -1032,6 +1051,17 @@ class _Collection:
         while lane.waiting:
             self.leave_to_watcher(lane.waiting.popleft())
 
+    def close(self, name, lane, error):
+        """The source refused its key: what waits for it is not asked, nor left to the watcher (the next run asks it)."""
+        lane.closed = True
+        refused = self.used.get("refused") or []
+        kept = [search for search in refused if search[0] != name]
+        self.used["asked"] -= len(lane.waiting) + len(refused) - len(kept)
+        self.used["refused"] = kept
+        while lane.waiting:
+            lane.waiting.popleft().done = True
+        self.used.setdefault("closed", {})[name] = _refusal_said(error)
+
     def leave_extra(self):
         """Leaves for the next run the searches of extra keywords a source has not reached, or refused: there may be
         thousands, days of work for a slow source. They are not remembered as done, so the next run asks them."""
@@ -1052,7 +1082,11 @@ class _Collection:
         """Adds the answer of a search to the list; returns how many new DOIs it gave."""
         name = f"{ask.name} · {ask.keyword}" if late else ask.name
         if ask.error is not None:  # one failing source must not stop the others
-            if refused_now(ask.error):
+            if self.lanes[ask.name].closed:
+                key = getattr(ask.search, "key_name", "")
+                print(f"  {name}: refused ({_refusal_said(ask.error)}) — not asked again in this run"
+                      + (f". Is {key} right, and its subscription approved by the service?" if key else ""))
+            elif refused_now(ask.error):
                 self.leave_to_watcher(ask)
                 lane = self.lanes[ask.name]
                 rest = max(lane.rest_until, lane.away_until) - time.monotonic()
@@ -1107,6 +1141,21 @@ def _numbered(counts):
     return ", ".join(f"{name} ({number})" for name, number in sorted(counts.items(), key=lambda item: -item[1]) if number)
 
 
+def denied(exc):
+    """Whether a source refused who asks (HTTP 401 or 403): a wrong key, or one without the right to this service."""
+    response = getattr(exc, "response", None)
+    return (response.status_code if response is not None else getattr(exc, "status", None)) in (401, 403)
+
+
+def _refusal_said(exc):
+    """“HTTP 403: You cannot consume this service”: the status and the service's own words, without the address asked
+    (it may hold the key)."""
+    response = getattr(exc, "response", None)
+    code = response.status_code if response is not None else getattr(exc, "status", "")
+    words = re.search(r'"message"\s*:\s*"([^"]{1,200})"', response.text if response is not None else str(exc))
+    return f"HTTP {code}" + (f": {words[1]}" if words else "")
+
+
 def refused_now(exc):
     """Whether a source's failure is a "not now" worth asking again later: too many requests, a busy
     server, a connection that broke or timed out."""
@@ -1146,6 +1195,8 @@ def recheck(rows, used, searched, years, count=None, added=0, after_round=None):
                 if refused_now(exc):
                     used["refused"].append((name, search, keyword, asked))
                     refusals[name] = refusals.get(name, 0) + 1
+                elif denied(exc):  # its key refused: the rest of its line is not asked either
+                    refusals[name] = REFUSALS_IN_A_ROW
                 print(f"  {name} · {keyword}: refused again ({exc.__class__.__name__})")
                 continue
             refusals[name] = 0
@@ -1174,7 +1225,8 @@ def watch_report(used, before, total):
             f"{used.get('skipped', 0):,} already done"
             + (f", {left:,} of the extra keywords left for the next run" if left else "")
             + f"; DOIs: {used.get('given', 0):,} given by the sources, "
-            f"{total - before:,} new, {total:,} in the list.")
+            f"{total - before:,} new, {total:,} in the list."
+            + "".join(f" {name} refused its key ({said}) and was left out." for name, said in (used.get("closed") or {}).items()))
 
 
 def positive_count(text):

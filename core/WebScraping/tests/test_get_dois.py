@@ -412,6 +412,55 @@ class ParallelSourceTests(unittest.TestCase):
         self.assertIn("Second", rows["10.1234/old"]["found_by"])  # a DOI already in the list still gains its source
 
 
+    def test_a_source_that_refuses_its_key_is_asked_once(self):
+        from WebScraping.averageScrap.http import HttpError
+        asked = []
+
+        def refusing(keyword, limit, years):
+            asked.append(keyword)
+            raise HttpError("https://api.example.org/v1?key=SECRET", 403, '{ "message":"You cannot consume this service" }')
+        refusing.key_name = "WOS_API_KEY"
+        keywords, used, out = ["k1", "k2", "k3"], {}, io.StringIO()
+        with redirect_stdout(out):
+            added = gd.collect({}, keywords, [("Web of Science", refusing), ("Up", source({k: [k] for k in keywords}))],
+                               100, None, used=used, extra=["e1"])
+        self.assertEqual((asked, added), (["k1"], 3))
+        said = out.getvalue()
+        self.assertEqual(said.count("Web of Science"), 1)
+        self.assertIn("Web of Science: refused (HTTP 403: You cannot consume this service) — not asked again in this run. "
+                      "Is WOS_API_KEY right", said)
+        self.assertNotIn("SECRET", said)
+        self.assertEqual((used.get("refused") or [], used["asked"], used["answered"]), ([], 5, 4))
+        self.assertIn("Web of Science refused its key (HTTP 403: You cannot consume this service) and was left out",
+                      gd.watch_report(used, 0, 3))
+
+    def test_a_source_that_answers_is_left_out_only_after_refusals_in_a_row(self):
+        from WebScraping.averageScrap.http import HttpError
+        asked, refuses = [], {"k2", "k4", "k5", "k6"}
+
+        def moody(keyword, limit, years):
+            asked.append(keyword)
+            if keyword in refuses:
+                raise HttpError("https://api.example.org/", 403)
+            return []
+        with redirect_stdout(io.StringIO()):
+            gd.collect({}, [f"k{n}" for n in range(1, 9)], [("Moody", moody)], 100, None)
+        self.assertEqual(asked, ["k1", "k2", "k3", "k4", "k5", "k6"])
+
+    def test_keywords_left_only_to_a_source_that_refused_its_key_are_passed_over(self):
+        from WebScraping.averageScrap.http import HttpError
+
+        def refusing(keyword, limit, years):
+            raise HttpError("https://api.example.org/", 401)
+        searched, used, out = {}, {}, io.StringIO()
+        with redirect_stdout(io.StringIO()):
+            gd.collect({}, ["k1", "k2", "k3"], [("Up", source({}))], 100, None, searched=searched)
+        with redirect_stdout(out):
+            gd.collect({}, ["k1", "k2", "k3"], [("Down", refusing), ("Up", source({}))], 100, None, searched=searched,
+                       used=used)
+        self.assertEqual(out.getvalue().count("=== ["), 1)
+        self.assertEqual(used["base"], 3)
+
     def test_a_source_that_refused_sits_out_the_next_keywords(self):
         import requests
         asked = []
