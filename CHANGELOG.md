@@ -50,6 +50,10 @@ published.
 - **ISTEX is searched** (`istex`): the French national archive of the publishers' journals, some thirty million articles,
   in their full text. It finds papers whose abstract does not name what they measured. Free, no key; its files, kept for
   the members of French institutions, are not downloaded from it.
+- **More of Germany is searched:** `dnb` (the German National Library: theses and open-access articles, with its own copy of
+  each file, those of universities whose sites forbid programs included), the universities of Giessen, Ulm, Stuttgart and
+  Hannover, the TU and the Humboldt University in Berlin, and the Fraunhofer Society. The DOI kept is the journal's, not
+  the one a repository gave its copy. Free, no key.
 - **The API keys are checked each time they are about to be used** (`mme-web`, `mme-dois`, the Web scraping window, and
   the key of Materials Project in the Classification window): one small request
   per key that is set, all at once, about two seconds. A key its service refuses — expired, revoked, mistyped, or a

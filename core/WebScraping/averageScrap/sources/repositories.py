@@ -19,10 +19,12 @@ _MAX_PAGES = 3  # the best answers come first: further down, the words are only 
 # Where a record keeps the DOI of the published article; the DOI the repository gave its own copy comes after it.
 _PUBLISHED_DOI = ("rioxxterms.versionofrecord", "dc.relation.isversionof", "unsw.identifier.doiPublisher")
 _DOI = ("dc.identifier.doi", "unsw.identifier.doi", "dc.identifier", "dc.identifier.uri")
-_JOURNAL = ("dc.relation.journal", "unsw.relation.ispartofjournal", "dc.relation.ispartof", "dc.source")
-_THESIS = re.compile(r"thesis|dissertation|final year project|pro gradu|väitös|kandidaatin|diplomity", re.IGNORECASE)
+_JOURNAL = ("dc.relation.journal", "unsw.relation.ispartofjournal", "local.source.journaltitle",
+            "dcterms.bibliographicCitation.journaltitle", "dc.bibliographicCitation.journalTitle", "dc.relation.ispartof", "dc.source")
+_THESIS = re.compile(r"thesis|dissertation|habilitation|final year project|pro gradu|väitös|kandidaatin|diplomity", re.IGNORECASE)
 _NOT_A_PAPER = re.compile(r"dataset|patent|presentation|poster|periodical|annual report|abstract|image|video|software|"
-                          r"lecture", re.IGNORECASE)
+                          r"lecture|^collection$", re.IGNORECASE)
+_CHAPTER = re.compile(r"chapter|book ?part|book article|teil eines buches", re.IGNORECASE)
 # The address of a record in the interface: `copy_pages` holds it, and the download asks it for its files (resolve.py).
 RECORD = re.compile(r"^https://([^/]+)/server/api/core/items/[0-9a-f-]{36}$")
 
@@ -35,9 +37,9 @@ def _first(metadata: Dict[str, Any], *names: str) -> str:
     return ""
 
 
-def _doi(metadata: Dict[str, Any], thesis: bool = False) -> str:
+def _doi(metadata: Dict[str, Any], thesis: bool = False, published: Tuple[str, ...] = ()) -> str:
     # What a thesis is a "version of" is an article it is made of, with a DOI that is not the thesis's.
-    for name in ((*_DOI, "rioxxterms.versionofrecord") if thesis else (*_PUBLISHED_DOI, *_DOI)):
+    for name in ((*_DOI, "rioxxterms.versionofrecord") if thesis else (*published, *_PUBLISHED_DOI, *_DOI)):
         for entry in metadata.get(name) or []:
             doi = normalize_doi(str(entry.get("value") or ""))
             if doi:
@@ -45,18 +47,19 @@ def _doi(metadata: Dict[str, Any], thesis: bool = False) -> str:
     return ""
 
 
-def candidate_from_item(item: Dict[str, Any], host: str, name: str, found_by: str) -> Optional[Candidate]:
+def candidate_from_item(item: Dict[str, Any], host: str, name: str, found_by: str,
+                        published_doi: Tuple[str, ...] = ()) -> Optional[Candidate]:
     metadata = item.get("metadata") or {}
     kinds = _first(metadata, "dc.type")
     thesis = bool(_THESIS.search(kinds))
     if not item.get("uuid") or (_NOT_A_PAPER.search(kinds) and not thesis):
         return None
-    doi = _doi(metadata, thesis)
+    doi = _doi(metadata, thesis, published_doi)
     title = plain(_first(metadata, "dc.title") or item.get("name"))
     key = candidate_key(doi, "", title)
     if not key:
         return None
-    kind = ("thesis" if thesis else "book-chapter" if "chapter" in kinds.lower()
+    kind = ("thesis" if thesis else "book-chapter" if _CHAPTER.search(kinds)
             else "preprint" if "preprint" in kinds.lower() else "article")
     abstract = abstract_or_nothing(_first(metadata, "dc.description.abstract"))
     page = next((str(entry["value"]) for entry in metadata.get("dc.identifier.uri") or []
@@ -89,12 +92,15 @@ def pdfs_of(bundles: Any) -> List[str]:
 class Repository(Source):
     """One university's repository; `host` is where its interface answers."""
     host = ""
+    published_doi: Tuple[str, ...] = ()  # the field of its own where it keeps the DOI of the published article
+    knows_files = True  # False: its search cannot be asked for the records that have a file
     own_keywords_only = True
 
     def search(self, query: str, years: Optional[Tuple[int, int]] = None, limit: int = 200,
                include_preprints: bool = True) -> Iterator[Candidate]:
-        params: Dict[str, Any] = {"query": " AND ".join(query_terms(query)) or query, "dsoType": "item", "size": _PAGE,
-                                  "f.has_content_in_original_bundle": "true,equals"}  # with a file, not a bare record
+        params: Dict[str, Any] = {"query": " AND ".join(query_terms(query)) or query, "dsoType": "item", "size": _PAGE}
+        if self.knows_files:
+            params["f.has_content_in_original_bundle"] = "true,equals"  # with a file, not a bare record
         if years:
             params["f.dateIssued"] = f"[{years[0]} TO {years[1]}],equals"
         seen = 0
@@ -104,7 +110,7 @@ class Repository(Source):
             found = (data.get("_embedded") or {}).get("searchResult") or {}
             for entry in (found.get("_embedded") or {}).get("objects") or []:
                 item = (entry.get("_embedded") or {}).get("indexableObject") or {}
-                candidate = candidate_from_item(item, self.host, self.name, f"{self.name}: {query}")
+                candidate = candidate_from_item(item, self.host, self.name, f"{self.name}: {query}", self.published_doi)
                 # The search also reads the text of the files: a word in one page of a thesis is no paper on it.
                 if not candidate or not mentions_most(query, f"{candidate.title} {candidate.abstract}"):
                     continue
@@ -149,4 +155,40 @@ class UNSW(Repository):
     name, label, host = "unsw", "UNSW Sydney", "unsworks.unsw.edu.au"
 
 
-UNIVERSITIES = (Maryland, VirginiaTech, Cambridge, Toronto, Calgary, Aalto, NTUSingapore, UNSW)
+class Giessen(Repository):
+    name, label, host = "giessen", "Giessen (Germany)", "jlupub.ub.uni-giessen.de"
+    published_doi = ("local.source.uri",)
+
+
+class Ulm(Repository):
+    name, label, host = "ulm", "Ulm (Germany)", "oparu.uni-ulm.de"
+    published_doi = ("dc.identifier.doiExternal", "dc.relation1.doi")
+
+
+class Stuttgart(Repository):
+    name, label, host = "stuttgart", "Stuttgart (Germany)", "elib.uni-stuttgart.de"
+    published_doi = ("dc.relation.uri",)
+
+
+class Hannover(Repository):
+    name, label, host = "hannover", "Hannover (Germany)", "repo.uni-hannover.de"
+    published_doi = ("dc.relation.doi",)
+
+
+class TUBerlin(Repository):
+    name, label, host = "tuberlin", "TU Berlin (Germany)", "api-depositonce.tu-berlin.de"
+    published_doi = ("dcterms.bibliographicCitation.doi",)
+    knows_files = False
+
+
+class HUBerlin(Repository):
+    name, label, host = "huberlin", "HU Berlin (Germany)", "edoc.hu-berlin.de"
+    published_doi = ("dcterms.bibliographicCitation.doi",)
+
+
+class Fraunhofer(Repository):
+    name, label, host = "fraunhofer", "Fraunhofer (Germany)", "publica-rest.fraunhofer.de"
+
+
+UNIVERSITIES = (Maryland, VirginiaTech, Cambridge, Toronto, Calgary, Aalto, NTUSingapore, UNSW,
+                Giessen, Ulm, Stuttgart, Hannover, TUBerlin, HUBerlin, Fraunhofer)

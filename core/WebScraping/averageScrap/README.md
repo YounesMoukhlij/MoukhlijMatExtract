@@ -311,6 +311,9 @@ source that needs a key is skipped — with a line saying so — until the key i
 | `toronto`, `calgary` | The same for the universities of Toronto and Calgary (Canada) | — |
 | `aalto` | The same for Aalto University (Finland) | — |
 | `ntu`, `unsw` | The same for NTU (Singapore) and UNSW Sydney (Australia) | — |
+| `giessen`, `ulm`, `stuttgart`, `hannover`, `tuberlin`, `huberlin` | The same for the universities of Giessen, Ulm, Stuttgart and Hannover, the TU and the Humboldt University in Berlin (Germany) | — |
+| `fraunhofer` | The same for the institutes of the Fraunhofer Society (Germany) | — |
+| `dnb` | The German National Library: the theses and many of the open-access articles published online in Germany, with its own copy of the file. It holds those of universities whose own sites forbid programs (Aachen, Karlsruhe, Darmstadt, …) | — |
 | `swepub` | SwePub, the National Library of Sweden's index of the research of every Swedish university: articles and theses, with their abstracts and DOIs | — |
 | `nva` | NVA, the Norwegian national research archive: articles and theses, with the files made public | — |
 | `mpgpure` | MPG.PuRe, the archive of the Max Planck Society (Germany), the Institute for Solid State Research included, many with the file | — |
@@ -362,12 +365,18 @@ Tried in December 2026 and left out, because they do not let programs in or cann
 - **United States:** MIT, Harvard, Cornell, Michigan, Illinois and Texas (a bot check, or refused), Georgia Tech, Caltech and
   NDLTD (their robots.txt), NSF PAR (no program interface). DOE PAGES is part of `osti`.
 - **United Kingdom and Europe:** Oxford, Imperial College and Cranfield (a bot check), UK Research and Innovation's
-  Gateway to Research (its interface was retired), ETH Zurich, EPFL, Jülich, Milan, Trinity College Dublin and Finna
+  Gateway to Research (its interface was retired), ETH Zurich, EPFL, Milan, Trinity College Dublin and Finna
   (refused, or a bot check), DiVA (it refuses the program; `swepub` lists what it holds).
 - **France** (beside `hal`, `thesesfr` and `istex`): DUMAS, HAL's master's theses (searched: nothing on electrolytes),
   Persée, Sudoc, scanR, Episciences and Agritrop (their robots.txt), Gallica, Arts et Métiers and Lorraine (a bot check, or
   refused), the archives of Bordeaux and Toulouse, EDP Sciences and Isidore
   (did not answer), Pascal-Francis (closed for maintenance). HAL and the large indexes hold many of their papers.
+- **Germany** (beside `dnb`, `mpgpure`, `base`, `fraunhofer` and the six universities): Aachen, Jülich, Karlsruhe (KIT), both
+  Munich universities, Regensburg, Duisburg-Essen, DESY, DLR and PTB (their robots.txt), Göttingen, Saarland, Halle and
+  Magdeburg, Darmstadt, Bielefeld and the TIB (a bot check, or refused), the Free University of Berlin, Tübingen,
+  Heidelberg, Bayreuth, Braunschweig, Paderborn, GSI and the Helmholtz-Zentrum Berlin (did not answer), Frankfurt, Münster,
+  Dresden and BAM (no keyword search), Konstanz, Dortmund, Mainz and Kassel (searched: next to nothing on
+  electrolytes). `dnb` holds many of their papers.
 - **Elsewhere:** NUS and KAUST (their robots.txt), the Australian National University (its files are refused), Trove (a key), CyberLeninka and Érudit (robots.txt, a bot check).
 
 Many of their papers are found all the same, through the large indexes.

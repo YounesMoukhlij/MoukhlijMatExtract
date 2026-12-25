@@ -106,6 +106,58 @@ class CommonTests(unittest.TestCase):
         for cls in UNIVERSITIES:
             self.assertTrue(issubclass(cls, Repository) and cls.host and cls.own_keywords_only, cls)
 
+    def test_a_german_repository_gives_the_doi_of_the_article_not_of_its_copy(self):
+        from WebScraping.averageScrap.sources.repositories import TUBerlin, Ulm
+
+        def page(field, **more):
+            def item(title, kind):
+                values = {"dc.title": title, "dc.type": kind, "dc.date.issued": "2020", "dc.description.abstract": ABSTRACT,
+                          "dc.identifier.doi": "http://dx.doi.org/10.18725/OPARU-1", field: "10.1002/ANIE.1"}
+                return {"_embedded": {"indexableObject": {"uuid": "36b1fa61-1445-40a8-b9c5-50830e679a66",
+                                                          "metadata": {k: [{"value": v}] for k, v in values.items()}}}}
+            return {"_embedded": {"searchResult": {"page": {"totalPages": 1}, "_embedded": {"objects": [
+                item("Argyrodite", "Wissenschaftlicher Artikel"), item("Argyrodite, eine Arbeit", "Habilitationsschrift"),
+                item("Argyrodite", "Collection")]}}}}
+        for cls, field in ((Ulm, "dc.identifier.doiExternal"), (Ulm, "dc.relation1.doi"),
+                           (TUBerlin, "dcterms.bibliographicCitation.doi")):
+            session = FakeSession([("discover/search", FakeResponse(200, json_data=page(field)))])
+            found = first(cls(client_for(session)))
+            self.assertEqual([(c.doi, c.work_type) for c in found],
+                             [("10.1002/anie.1", "article"), ("10.18725/oparu-1", "thesis")], field)
+            # TU Berlin's search refuses the question "has it a file?"
+            self.assertEqual("f.has_content_in_original_bundle" in session.calls[0][1], cls.knows_files)
+
+    def test_the_german_national_library_gives_its_records_and_its_own_copy(self):
+        from WebScraping.averageScrap.sources.dnb import DNB
+
+        def record(number, title, *fields, year="2014"):
+            body = "".join(f"<datafield tag='{tag}'><subfield code='{code}'>{text}</subfield></datafield>" for tag, code, text in fields)
+            return (f"<record xmlns='http://www.loc.gov/MARC21/slim'><controlfield tag='001'>{number}</controlfield>"
+                    f"<controlfield tag='008'>260421s{year}    gw</controlfield>"
+                    f"<datafield tag='245'><subfield code='a'>{title}</subfield></datafield>{body}</record>")
+
+        def answer(*records):
+            return FakeResponse(200, "<r xmlns='http://www.loc.gov/zing/srw/'>" + "".join(records) + "</r>")
+        session = FakeSession([("services.dnb.de", answer(
+            record("1", "Argyrodite A", ("024", "a", "10.18154/RWTH-1"), ("773", "t", "In: 10.1002/BATT.1"), ("264", "c", "2025"),
+                   ("100", "a", "Lee, Ann"), ("520", "a", ABSTRACT)),
+            record("2", "Argyrodite B", ("024", "a", "10.1515/ZNB.2"), ("773", "t", "Zeitschrift"), ("773", "g", "year:2006")),
+            record("3", "Argyrodite C", ("024", "a", "10.5445/IR/3"), ("502", "b", "Dissertation"), ("773", "t", "In: 10.1002/BATT.9")),
+            record("4", "Birds")))])
+        article, thesis = first(DNB(client_for(session)), "argyrodite", years=(2010, 2026))
+        self.assertEqual((article.doi, article.year, article.authors, article.journal, article.oa_urls),
+                         ("10.1002/batt.1", 2025, ["Lee, Ann"], "", ["https://d-nb.info/1/34"]))
+        self.assertEqual((thesis.doi, thesis.year, thesis.work_type), ("10.5445/ir/3", 2014, "thesis"))
+        self.assertEqual(session.calls[0][1]["query"], 'WOE="argyrodite" and location=onlinefree and JHR>=2010 and JHR<=2026')
+        first(DNB(client_for(session)), 'LiZr2(PO4)3 "ionic conductivity"')  # no sign of its query language gets through
+        self.assertEqual(session.calls[1][1]["query"],
+                         'WOE="LiZr2" and WOE="PO4" and WOE="3" and WOE="ionic" and WOE="conductivity" and location=onlinefree')
+        with self.assertRaises(HttpError):
+            first(DNB(client_for(FakeSession([("services.dnb.de", FakeResponse(403))]))))
+        with self.assertRaisesRegex(ValueError, "Query syntax error"):  # said, not taken for "nothing found"
+            first(DNB(client_for(FakeSession([("services.dnb.de", answer(
+                "<diagnostics><diagnostic xmlns='d'><message>Query syntax error</message></diagnostic></diagnostics>"))]))))
+
     def test_swepub_reads_its_records(self):
         from WebScraping.averageScrap.sources.swepub import SwePub
 
