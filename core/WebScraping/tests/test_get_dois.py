@@ -95,6 +95,29 @@ class AlreadyFetchedTests(unittest.TestCase):
             gd.collect(rows, ["k1"], [("Stand-in", search)], 100, None, searched=searched, refresh=True)
         self.assertEqual(asked[-1], "k1")  # --refresh asks again
 
+    def test_a_search_started_again_goes_on_from_the_searches_done(self):
+        """A keyword every source answered is passed over; the count starts at the searches of the earlier runs."""
+        keywords, searched = ["k1", "k2", "k3"], {}
+        table = {word: [word] for word in [*keywords, "e1", "e2"]}
+        asked, used, out = [], {}, io.StringIO()
+
+        def second(keyword, limit, years):
+            asked.append(keyword)
+            return []
+        with redirect_stdout(io.StringIO()):
+            gd.collect({}, keywords, [("First", source(table))], 100, None, searched=searched, extra=["e1"])
+            gd.collect({}, ["k1", "k2"], [("Second", source(table))], 100, None, searched=searched)
+        with redirect_stdout(out):
+            gd.collect({}, keywords, [("First", source(table)), ("Second", second)], 100, None, used=used,
+                       searched=searched, extra=["e1", "e2"])
+        self.assertEqual(asked, ["k3", "e2", "e1"])  # (e2, which no source has answered yet, before e1)
+        said = out.getvalue()
+        self.assertIn("6 of the 10 searches (keyword × source) were already fetched by the earlier runs", said)
+        self.assertNotIn("] k1", said)
+        self.assertIn("=== [3/3] k3   (searches done: 6 of 10; keyword 1 of 3; new DOIs so far: 0)", said)
+        self.assertIn("=== [extra 1/2] e1   (searches done: 9 of 10; keyword 3 of 3;", said)
+        self.assertEqual((used["base"], used["extra"], used["skipped"], used["asked"]), (3, 2, 6, 4))
+
     def test_a_search_cut_short_by_the_count_is_not_remembered(self):
         def search(keyword, limit, years):
             return [paper("a"), paper("b"), paper("c")]
@@ -424,6 +447,30 @@ class ParallelSourceTests(unittest.TestCase):
         self.assertEqual((used["base"], used["answered"]), (3, 6))
         self.assertIn("Waiting for the slower sources", out.getvalue())
         self.assertEqual(set(rows["10.1234/slow-k2"]["keywords"]), {"k2"})  # under its own keyword, however late
+
+    def test_keywords_left_to_a_slow_source_do_not_hold_up_the_new_ones(self):
+        """Started again: the fast source has done k1, k2 and e1; it gets e2 while the slow one is still on k1."""
+        fast_done, asked, searched = threading.Event(), [], {}
+        for word, depth in (("k1", 100), ("k2", 100), ("e1", 50)):
+            searched[gd.search_key("Fast", word, None)] = {
+                "depth": depth, "at": gd.datetime.now(gd.timezone.utc).isoformat()}
+
+        def fast(keyword, limit, years):
+            asked.append(keyword)
+            fast_done.set()
+            return [paper(f"fast-{keyword}")]
+
+        def slow(keyword, limit, years):
+            self.assertTrue(fast_done.wait(10), "the slow source held up the fast one")
+            return [paper(f"slow-{keyword}")]
+        rows, out = {}, io.StringIO()
+        with redirect_stdout(out), mock.patch.object(gd, "PATIENCE", 0.05):
+            gd.collect(rows, ["k1", "k2"], [("Slow", slow), ("Fast", fast)], 100, None, searched=searched,
+                       extra=["e1", "e2"])
+        self.assertEqual(asked, ["e2"])
+        self.assertTrue({"10.1234/slow-k1", "10.1234/slow-k2", "10.1234/fast-e2"} <= set(rows))
+        said = out.getvalue()
+        self.assertLess(said.index("] e2"), said.index("] e1"))  # the one with the most sources left to ask
 
     def test_a_slow_source_is_waited_for_on_the_base_keywords_only(self):
         fast_done, asked = threading.Event(), []

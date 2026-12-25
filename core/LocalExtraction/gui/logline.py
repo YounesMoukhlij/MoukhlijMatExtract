@@ -107,7 +107,14 @@ def _dois(m: "re.Match") -> Line:
 
 def _keyword(m: "re.Match") -> Line:
     return Line(HEAD, m["keyword"].strip(),
-                f"{m['extra'] or ''}search {number(int(m['done']))} of {number(int(m['all']))} · {m['so_far']} new DOIs so far")
+                (f"{number(int(m['searched']))} of {number(int(m['searches']))} searches done" if m["searched"] else
+                 f"{m['extra'] or ''}search {number(int(m['done']))} of {number(int(m['all']))}")
+                + f" · {m['so_far']} new DOIs so far")
+
+
+def _still(m: "re.Match") -> Line:
+    return Line(MINOR, "Still asking the slower sites", f"{m['names']} · {number(int(m['searched']))} of "
+                f"{number(int(m['searches']))} searches done", key="still asking")
 
 
 def _waiting(m: "re.Match") -> Line:
@@ -134,8 +141,11 @@ _KNOWN = [(re.compile(pattern, re.S), rule) for pattern, rule in (
     (r"Already extracted: ", _counted("extracted", "PDF", "PDFs", "already in the database, skipped")),
     (r"Already fetched: ", _counted("fetched", "paper", "papers", "already downloaded, skipped")),
     (r"[^:]+: already fetched on .* — skipped$", _counted("asked", "source", "sources", "asked this before, skipped")),
-    (r"=== \[(?P<extra>extra )?(?P<done>\d+)/(?P<all>\d+)\] (?P<keyword>.*?)\s*\(new DOIs so far: (?P<so_far>[^)]*)\)$",
+    (r"=== \[(?P<extra>extra )?(?P<done>\d+)/(?P<all>\d+)\] (?P<keyword>.*?)\s*"
+     r"\((?:searches done: (?P<searched>\d+) of (?P<searches>\d+); keyword \d+ of \d+; )?"
+     r"new DOIs so far: (?P<so_far>[^)]*)\)$",
      _keyword),
+    (r"still asking (?P<names>.*?)\s*\(searches done: (?P<searched>\d+) of (?P<searches>\d+); .*\)$", _still),
     (r"Waiting for the slower sources to end their searches: (?P<done>\d+) of (?P<all>\d+) done, left: (?P<left>.*?)"
      r"\s*\(new DOIs so far: (?P<so_far>[^)]*)\)$", _waiting),
     (r"(?P<source>[^:·]+): (?P<found>\d+) DOIs \((?P<new>\d+) new[^)]*\)$", _dois),

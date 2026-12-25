@@ -114,7 +114,8 @@ _SEARCH_PHASES = {"keywords": ("Searching the keywords", "searches (each keyword
                   "abstracts": ("Looking for the abstracts the records lack", "papers"),
                   "snowball": ("Snowballing", "papers kept"),
                   "screen": ("Scoring the papers against the topic", "papers")}
-_KEYWORD_LINE = re.compile(r"^=== \[(?:extra )?(\d+)/(\d+)\] .*\(new DOIs so far: ([^)]*)\)")
+_KEYWORD_LINE = re.compile(r"^(?:=== \[(?:extra )?(\d+)/(\d+)\]|still asking) .*?"
+                           r"\((?:searches done: (\d+) of (\d+); keyword (\d+) of (\d+); )?new DOIs so far: ([^)]*)\)")
 # Its keywords all asked, Fetch DOIs waits for the slower sources: how many of their searches are done, what is left.
 _WAITING_LINE = re.compile(r"^Waiting for the slower sources to end their searches: (\d+) of (\d+) done, left: (.*?)"
                            r"\s*\(new DOIs so far: ([^)]*)\)")
@@ -1295,10 +1296,13 @@ class WebPanel(Pausable, ttk.LabelFrame):
         from LocalExtraction.gui.progress import Timings
         from LocalExtraction.gui.progress_text import duration
         searches = len(self.job.search.queries)
+        resumed = os.path.exists(os.path.splitext(self._doi_csv())[0] + ".searched.json")
         pace, measured = Timings().seconds("dois")
         estimate = (f"\n\nTime: about {duration(pace * searches)} for the {searches:,} keywords of the job "
                     f"({'from your earlier runs' if measured else 'a first guess, made better by each run'}); "
-                    "a number of DOIs asked for can end it sooner.") if searches else ""
+                    "a number of DOIs asked for can end it sooner.") if searches and not resumed else ""
+        if resumed:
+            estimate = "\n\nIt goes on from where the last one ended: the searches already answered are not asked again."
         answer = simpledialog.askstring(
             "MoukhlijMatExtract · Fetch DOIs",
             "How many NEW DOIs should be added to the list?\n\nLeave it empty for no limit: the search goes on "
@@ -1323,7 +1327,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self._current(self.fetch_dois_button)
         self._track("1 · Fetch DOIs", [("dois", "Fetch DOIs", "searches"),
                                        ("late", "Keywords done, waiting for the slower sites", "searches")],
-                    {"dois": searches},
+                    {} if resumed else {"dois": searches},  # (how many are done is said once the list is read)
                     f"Fetching {count:,} new DOIs" if count else "Fetching DOIs with no limit — Stop ends it",
                     "every DOI found so far is saved in the DOI list")
         self._run(self._fetch_dois_work, harvest, count, self.job_file.get())
@@ -1378,20 +1382,26 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self.show_status(f"Fetch DOIs — {int(searches):,} searches refused by busy sites · asked again after a pause "
                              f"of {minutes} min")
 
-    def _doi_progress(self, done: str, total: str, so_far: str) -> None:
-        """Fetch DOIs: the search it is at, of how many, the new DOIs so far (of how many asked), the time left."""
+    def _doi_progress(self, place: Optional[str], places: Optional[str], done: Optional[str], total: Optional[str], at: Optional[str],
+                      to_go: Optional[str], so_far: str) -> None:
+        """Fetch DOIs: the searches done (keyword × source, those of the earlier runs too: a search stopped at 63 % and
+        started again shows 63 %, not 0 %), the new DOIs so far (of how many asked), the time left."""
         if not self._working or self.stop_event.is_set():
             return
-        done_n, total_n = int(done), max(int(total), 1)
+        done_n, total_n = int(done or place or 0), max(int(total or places or 1), 1)
         # (`so_far` is Fetch DOIs' own: “230”, or “230 of 500” when a number of DOIs was asked for)
         if self.tracker is not None and "dois" in self.tracker.phases:
-            self.tracker.update("dois", done_n, total_n, "", {"new DOIs so far": so_far})
+            if self.tracker.phases["dois"].started is None:
+                self.tracker.before["dois"] = done_n  # the earlier runs': not this run's pace
+            # The time is reckoned on the keywords: a slow source leaves thousands of searches for the next run.
+            self.tracker.update("dois", done_n, total_n, "", {"new DOIs so far": so_far},
+                                timed=(int(at) - 1, int(to_go)) if at and to_go else None)
             show_fraction(self.progress, self.tracker)
-            self.show_status(self.tracker.line().replace("Fetch DOIs — ", "Fetch DOIs — search ", 1))
+            self.show_status(self.tracker.line())
             return
         self.progress.stop()
         self.progress.configure(mode="determinate", maximum=total_n, value=min(done_n, total_n))
-        self.show_status(f"Fetch DOIs — search {done_n:,} of {total_n:,} · new DOIs so far: {so_far}"
+        self.show_status(f"Fetch DOIs — {done_n:,} of {total_n:,} searches · new DOIs so far: {so_far}"
                          + self._pace.left("dois", done_n, total_n))
 
     def _dois_fetched(self, new: int, total: int, asked: Optional[int], failed: bool = False) -> None:

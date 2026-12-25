@@ -93,6 +93,14 @@ class Phase:
     started: Optional[float] = None
     ended: Optional[float] = None
     first_done: int = 0  # items done when the phase started (a phase gone back to)
+    # What the time is reckoned on when it is not the items: (done in this run, in all), and those done at its start.
+    timed: Optional[Tuple[int, int]] = None
+    first_timed: int = 0
+
+    def clock(self) -> Tuple[int, int]:
+        """(done since the phase started, left to do) of what its time is reckoned on."""
+        done, total = self.timed or (self.done, self.total)
+        return done - (self.first_timed if self.timed else self.first_done), max(total - done, 0)
 
     def state(self) -> str:
         return "done" if self.ended is not None else "now" if self.started is not None else "next"
@@ -162,7 +170,8 @@ class Tracker:
         self._tell()
 
     def update(self, phase: str, done: int, total: int, detail: str = "",
-               counters: Optional[Dict[str, object]] = None) -> None:
+               counters: Optional[Dict[str, object]] = None, timed: Optional[Tuple[int, int]] = None) -> None:
+        """`timed`: (done, in all) of what the time left is reckoned on, when it does not follow the items."""
         if phase not in self.phases:
             return
         now = time.time()
@@ -177,6 +186,7 @@ class Tracker:
             p = self.phases[phase]
             again = p.started is not None  # a phase gone back to: counted from where it is now
             p.started, p.ended, p.first_done = begun, None, (max(done - 1, 0) if again else self.before.get(phase, 0))
+            p.first_timed = max(timed[0] - 1, 0) if again and timed else 0
             for earlier in self.phases_spec:  # the phases before it are over, even those it skipped
                 if earlier[0] == phase:
                     break
@@ -186,7 +196,7 @@ class Tracker:
             self.current = phase
             self.event(phase, f"{p.title} started")
         p = self.phases[phase]
-        p.done, p.total = max(int(done), 0), max(int(total), 0)
+        p.done, p.total, p.timed = max(int(done), 0), max(int(total), 0), timed
         if counters:
             self.counters.update(counters)
         if detail and detail != self.detail:
@@ -211,7 +221,7 @@ class Tracker:
             if p.started is not None and p.ended is None:
                 p.ended = now
             if p.started is not None and outcome == "done":
-                items = p.done - p.first_done if p.total else 1  # a phase not counted: one run
+                items = p.clock()[0] if p.total else 1  # a phase not counted: one run
                 self.timings.record(self._timing_key(p.key), p.ended - p.started, items)
         word = {"done": "Finished", "stopped": "Stopped", "failed": "Failed"}.get(outcome, outcome)
         self.event("", f"{word} after {duration(now - self.started)}")
@@ -244,7 +254,7 @@ class Tracker:
     def _pace_of(self, p: Phase, now: float) -> float:
         """Seconds per item of a phase: this run's own once a few items set it, else the earlier runs'."""
         pace, _ = self.timings.seconds(self._timing_key(p.key))
-        worked = p.done - p.first_done
+        worked = p.clock()[0]
         if p.total and p.started is not None and worked >= 2 and now - p.started >= 4:
             pace = (now - p.started) / worked
         return pace
@@ -260,7 +270,7 @@ class Tracker:
                 return None  # counted, but how many is not known yet
             spent = now - p.started if p.started else 0.0
             return max(pace - spent, 0.0)
-        return max(p.total - p.done, 0) * pace
+        return p.clock()[1] * pace
 
     def left(self) -> Optional[float]:
         """Seconds left of the whole step (the phases still to come at the pace of the earlier runs)."""
