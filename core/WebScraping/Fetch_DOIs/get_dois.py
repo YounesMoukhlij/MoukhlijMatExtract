@@ -448,6 +448,7 @@ def program_source(name, client, contact=""):
         return [record(c.doi, c.title, c.year, c.authors, c.journal, f"given by {label}")
                 for c in source.search(keyword, years, limit) if c.doi]
     search.available, search.key_name = source.available, source.key_name
+    search.own_keywords_only = source.own_keywords_only
     return label, search
 
 
@@ -697,6 +698,12 @@ def missed_path(out):
     return out.with_suffix(".missed.csv")
 
 
+def asked_of(sources, of_job):
+    """The sources a keyword goes to: all of them for one of the job; for one made of topic and property words, those
+    that are no small collection (Source.own_keywords_only)."""
+    return [(name, search) for name, search in sources if of_job or not getattr(search, "own_keywords_only", False)]
+
+
 def missed_searches(used, searched, sources, years):
     """The searches the last run went through without an answer: (source, keyword, of the job?, why). A keyword the run
     did not come to (stopped, or its count reached) is not one of them."""
@@ -704,7 +711,7 @@ def missed_searches(used, searched, sources, years):
     refused = {(name, keyword) for name, _, keyword, _ in used.get("refused") or []}
     missed = []
     for keyword, depth, of_job in used.get("went") or []:
-        for name, _ in sources:
+        for name, _ in asked_of(sources, of_job):
             one = (name, keyword)
             if one in cut or already_searched(searched, search_key(name, keyword, years), depth):
                 continue  # (cut: answered, but the count asked for was reached)
@@ -930,10 +937,11 @@ class _Collection:
         the searches of `words`, and those done."""
         left = []
         for place, keyword in enumerate(words, 1):
-            missing = sum(1 for name, _ in self.sources if self.refresh
+            asked = asked_of(self.sources, keyword in self.base)
+            missing = sum(1 for name, _ in asked if self.refresh
                           or not already_searched(self.searched, search_key(name, keyword, self.years), depth))
-            self.total += len(self.sources)
-            self.done += len(self.sources) - missing
+            self.total += len(asked)
+            self.done += len(asked) - missing
             if missing:
                 left.append((missing, place, keyword))
         self.to_go += len(left)
@@ -944,7 +952,8 @@ class _Collection:
         closed = {name for name, lane in self.lanes.items() if lane.closed}
         return bool(closed) and not any(
             name not in closed and (self.refresh or not already_searched(
-                self.searched, search_key(name, keyword, self.years), depth)) for name, _ in self.sources)
+                self.searched, search_key(name, keyword, self.years), depth))
+            for name, _ in asked_of(self.sources, keyword in self.base))
 
     def how_far(self):
         """The end of a line that says how far the search is (the window reads it: panel._KEYWORD_LINE)."""
@@ -976,7 +985,7 @@ class _Collection:
                 left.sort(key=lambda one: -one[0])
             passed = len(words) - len(left)
             self.used[phase] = self.used.get(phase, 0) + passed
-            self.used["skipped"] = self.used.get("skipped", 0) + passed * len(self.sources)
+            self.used["skipped"] = self.used.get("skipped", 0) + passed * len(asked_of(self.sources, phase == "base"))
             for number, (_, place, keyword) in enumerate(left, 1):
                 if self.enough:
                     break
@@ -1010,7 +1019,7 @@ class _Collection:
         least: the search ends with the last extra keyword, whatever the slower sources have not reached."""
         waits = self.count is not None or keyword not in self.base
         asks = []  # in the order of `sources`
-        for name, search in list(self.sources):
+        for name, search in asked_of(self.sources, keyword in self.base):
             key = search_key(name, keyword, self.years)
             when = None if self.refresh else already_searched(self.searched, key, depth)
             if when:

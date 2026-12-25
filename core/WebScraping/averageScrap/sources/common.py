@@ -120,6 +120,9 @@ class Source:
     key_name = ""          # the ~/MoukhlijMatExtract/.env variable holding its key ("" = it needs none)
     key_required = True    # False: the key only lifts the limits
     label = ""             # its name in messages
+    # A small collection: Fetch DOIs asks it the job's own keywords, not the thousands more made of topic and property
+    # words — days of requests to one university for the same few hundred papers.
+    own_keywords_only = False
 
     def __init__(self, client: PoliteClient, contact: str = ""):
         self.client, self.contact = client, contact
