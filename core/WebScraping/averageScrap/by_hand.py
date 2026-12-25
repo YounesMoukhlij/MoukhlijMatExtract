@@ -21,6 +21,7 @@ from typing import Dict, List, Optional
 from WebScraping.averageScrap.fetch import _NOT_NOW, NOT_ENTITLED_MARK, SITE_BLOCKED_MARK, check_pdf, save_copy
 from WebScraping.averageScrap.ids import file_stem, normalize_doi
 from WebScraping.averageScrap.ledger import CLOSED, DOWNLOADED, FAILED, Candidate, Ledger
+from WebScraping.averageScrap.openalex_files import HELD_MARK
 from WebScraping.averageScrap.resolve import FetchOption
 
 BY_HAND_FOLDER = "by_hand"
@@ -36,12 +37,14 @@ SUBSCRIPTION = "Subscription needed"
 NO_COPY = "No open copy found"
 NOT_FOUND = "Not found at the sources"
 BUSY = "Site busy or not answering"
+TOMORROW = "OpenAlex has it (daily limit)"
 REASONS = {
     BLOCKED: "Open the link in your browser and save the PDF into the by_hand folder.",
     SUBSCRIPTION: "Run “3 · Download” on the university's network (campus or VPN), or get it by hand.",
     NO_COPY: "Get it by hand: the publisher's page, your library, or the authors.",
     NOT_FOUND: "Tried again by the next download; or get it by hand.",
     BUSY: "Nothing to do: the next download tries it again by itself.",
+    TOMORROW: "Nothing to do: OpenAlex gives about 100 free PDFs a day; the next days' downloads get it.",
 }
 _OPEN_FIRST = {"gold": 0, "diamond": 0, "hybrid": 1, "bronze": 2, "green": 3}
 HAND_COLUMNS = ("doi", "title", "year", "journal", "open_access", "reason", "what_to_do", "link", "detail")
@@ -50,6 +53,8 @@ HAND_COLUMNS = ("doi", "title", "year", "journal", "open_access", "reason", "wha
 def reason_of(c: Candidate) -> str:
     """Why this paper (failed or closed) has no PDF yet: one of REASONS."""
     error = c.error or ""
+    if c.status == FAILED and HELD_MARK in error:
+        return TOMORROW
     # The 403s of a site (not of a publisher's API, which refuses for the subscription): programs are refused.
     site_refusals = error.count("HTTP 403") - error.count(f"HTTP 403 ({NOT_ENTITLED_MARK}")
     if site_refusals or SITE_BLOCKED_MARK in error:

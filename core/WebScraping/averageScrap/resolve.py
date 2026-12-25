@@ -18,6 +18,8 @@ Three kinds of source:
     BMC, …), which declares its PDF for search engines and robots alike;
   - `preprint`: the preprint of a journal article on the server its authors posted it to (Research Square, OSF,
     Authorea, TechRxiv, EGUsphere, …), which Crossref links to the article ("is-preprint-of");
+  - `openalexpdf`: OpenAlex's own copy of an open-access paper, about a hundred a day with a free key
+    (openalex_files.py), and the open copies its record of the paper names today;
   - `wayback`: the Internet Archive's copy of an open-access PDF whose own link no longer gives it, for a paper under
     a Creative Commons licence (which lets anyone share it).
 A source is only asked once the ones before it gave nothing that could be kept, so these lookups
@@ -34,6 +36,7 @@ from urllib.parse import urlsplit
 
 import requests
 
+from WebScraping.averageScrap import openalex_files
 from WebScraping.averageScrap.elsevier import Elsevier
 from WebScraping.averageScrap.http import HttpError, PoliteClient
 from WebScraping.averageScrap.ids import aps_doi, arxiv_id, normalize_doi
@@ -221,6 +224,8 @@ class Resolver:
         self._springer_oa_key = os.environ.get("SPRINGER_NATURE_OA_KEY", "").strip()
         key = os.environ.get("ADS_API_TOKEN", "").strip()
         self._ads_token = {"Authorization": f"Bearer {key}"} if key else None
+        self._openalex_key = openalex_files.key()
+        self._openalex_budget = openalex_files.FreeBudget(client, self._openalex_key)
         self._warned_unpaywall = False
         # Why Unpaywall could not be asked, if so: no contact e-mail, or one it refuses (a made-up or
         # mistyped address — any real address gets the same answers). The window tells the user.
@@ -563,6 +568,35 @@ class Resolver:
         preprints.sort(key=lambda p: -p[0])
         for _, page, licence in preprints[:_MAX_PREPRINTS]:
             yield FetchOption("preprint", page, license=licence, landing=True)
+
+    def _openalexpdf(self, c: Candidate) -> Iterator[FetchOption]:
+        """OpenAlex's record of the paper, looked up by DOI (free): the open copies it names that the search did not
+        record, then its own copy of the PDF, for an open-access paper, as long as today's free files last. One it
+        holds but may not give today is noted as refused: the next downloads ask again."""
+        if not (self._openalex_key and c.doi):
+            return
+        params = {"select": "id,doi,ids,open_access,best_oa_location,locations,has_content", "api_key": self._openalex_key}
+        work = self._ask("OpenAlex", f"{OPENALEX_WORKS}/doi:{c.doi}", params)
+        if not isinstance(work, dict) or normalize_doi(work.get("doi") or "") != c.doi \
+                or not (work.get("open_access") or {}).get("is_oa"):
+            return
+        for location in work.get("locations") or []:
+            url = location.get("pdf_url") or ""
+            if location.get("is_oa") and url and url not in c.oa_urls:
+                yield FetchOption("openalex", url, license=_license(location.get("license") or ""))
+        pmc = re.search(r"PMC\d+", str((work.get("ids") or {}).get("pmcid") or ""))
+        file = self._pmc_file(pmc.group(0)) if pmc else ""
+        if file:
+            yield FetchOption("pmc", f"{PMC_CLOUD}/{file}", license=c.license)
+        identifier = str(work.get("id") or "").rsplit("/", 1)[-1]
+        if not (work.get("has_content") or {}).get("pdf") or not re.fullmatch(r"W\d+", identifier):
+            return
+        if not self._openalex_budget.take():
+            self._note_refused(openalex_files.SERVICE)
+            return
+        yield FetchOption("openalexpdf", openalex_files.FILES.format(work=identifier),
+                          {"Authorization": f"Bearer {self._openalex_key}"}, api=True,
+                          license=_license((work.get("best_oa_location") or {}).get("license") or "") or c.license)
 
     def _wayback(self, c: Candidate) -> Iterator[FetchOption]:
         """The Internet Archive's copy of the open-access PDF of a paper whose own link no longer gives it (moved, the

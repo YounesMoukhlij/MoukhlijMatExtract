@@ -19,7 +19,7 @@ import requests
 from LocalExtraction.exporter import read_table
 from LocalExtraction import livesettings, runcontrol
 from WebScraping.averageScrap import screening
-from WebScraping.averageScrap import abstracts, by_hand, download_log, fulltext_xml, learn, sources
+from WebScraping.averageScrap import abstracts, by_hand, download_log, fulltext_xml, learn, openalex_files, sources
 from WebScraping.averageScrap.elsevier import Elsevier
 from WebScraping.averageScrap.fetch import HAND_LIST, NOT_ENTITLED_MARK, Downloader, Outcome, SiteBlocks, _host
 from WebScraping.averageScrap.http import HttpError, PoliteClient
@@ -103,7 +103,8 @@ LATER_ROUND_SECONDS = 30 * 60
 # Such a paper is filed with what the other services answered — the next download asks the lookup again.
 # Springer Nature's Open Access API is the same kind of lookup, on a daily quota (Basic plan): once used up, waiting
 # minutes changes nothing, so its papers are filed and asked again by the next download.
-SUPPLEMENTARY_LOOKUPS = frozenset({"Semantic Scholar", "Springer Nature"})
+# OpenAlex's own PDFs have a daily limit too (openalex_files.py), and its record of a paper adds to the search's.
+SUPPLEMENTARY_LOOKUPS = frozenset({"Semantic Scholar", "Springer Nature", "OpenAlex", openalex_files.SERVICE})
 
 
 def refusers(rows: List[Dict[str, str]]) -> str:
@@ -801,9 +802,13 @@ class Harvest:
             # hand list with its real reason), not held for the rounds. The try does not count against it, and the
             # next download asks the lookup again.
             self.watcher.done(DOWNLOAD, candidate.key)
-            note = f"not checked: {', '.join(outcome.refused)} refused (too many requests) — asked again next download"
-            self.ledger.update(candidate.key, status=FAILED,
-                               error=(f"{outcome.error}; {note}" if outcome.error else note)[:500])
+            others = [name for name in outcome.refused if name != openalex_files.SERVICE]
+            note = f"not checked: {', '.join(others)} refused (too many requests) — asked again next download" if others else ""
+            if len(others) < len(outcome.refused):  # said first: it is what the paper waits for
+                error = "; ".join(part for part in (openalex_files.HELD_MARK, outcome.error, note) if part)
+            else:
+                error = f"{outcome.error}; {note}" if outcome.error else note
+            self.ledger.update(candidate.key, status=FAILED, error=error[:500])
             self.watcher.fetched(candidate.key, FAILED, refused=False, later=later)
             return FAILED
         if outcome.skipped and not outcome.refused and outcome.status != DOWNLOADED:

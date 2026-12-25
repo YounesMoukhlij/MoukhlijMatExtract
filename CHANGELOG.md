@@ -66,6 +66,10 @@ published.
   Reports, whose Chinese DOIs the large indexes often miss), `polyu` (Hong Kong), `ntutaiwan` and `nycu` (Taiwan), `iitg` and
   `thapar` (the theses of IIT Guwahati and the Thapar Institute). Files are downloaded from all but Thapar, whose
   robots.txt forbids it, and National Taiwan University, which holds few. Free, no key.
+- **OpenAlex's own PDFs are a download source** (`openalexpdf`): OpenAlex keeps the PDF of some 70 million open-access
+  papers, also those of publishers whose sites refuse programs (Wiley, ACS, RSC, …). A free key gives about 100 a day;
+  credit bought on top is never spent. A paper it holds once the day's files are used up is shown as “OpenAlex has it
+  (daily limit)” and is got by a later download.
 - **The API keys are checked each time they are about to be used** (`mme-web`, `mme-dois`, the Web scraping window, and
   the key of Materials Project in the Classification window): one small request
   per key that is set, all at once, about two seconds. A key its service refuses — expired, revoked, mistyped, or a

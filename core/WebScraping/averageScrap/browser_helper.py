@@ -17,11 +17,11 @@ import os
 import shutil
 from typing import Dict, Iterable, List, Sequence, Set
 
-from WebScraping.averageScrap.by_hand import BUSY, dois_in
+from WebScraping.averageScrap.by_hand import BUSY, TOMORROW, dois_in
 from WebScraping.averageScrap.ids import normalize_doi
 
-# The papers worth opening: every reason but "site busy", which the next download tries again by itself.
-SKIPPED_REASONS = frozenset({BUSY})
+# The papers worth opening: every reason but those the next downloads try again by themselves.
+SKIPPED_REASONS = frozenset({BUSY, TOMORROW})
 
 
 def default_downloads() -> str:
