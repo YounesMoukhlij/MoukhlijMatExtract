@@ -11,6 +11,7 @@ from WebScraping.averageScrap.sources.ads import ADS
 from WebScraping.averageScrap.sources.arxiv import ArXiv
 from WebScraping.averageScrap.sources.base import BASE
 from WebScraping.averageScrap.sources.cinii import CiNii
+from WebScraping.averageScrap.sources.cnr import CNR
 from WebScraping.averageScrap.sources.core import Core
 from WebScraping.averageScrap.sources.crossref import Crossref
 from WebScraping.averageScrap.sources.datacite import DataCite
@@ -39,7 +40,9 @@ from WebScraping.averageScrap.sources.semanticscholar import SemanticScholar
 from WebScraping.averageScrap.sources.springernature import SpringerNature
 from WebScraping.averageScrap.sources.swepub import SwePub
 from WebScraping.averageScrap.sources.thesesfr import ThesesFr
+from WebScraping.averageScrap.sources.timdex import TIMDEX
 from WebScraping.averageScrap.sources.trdizin import TRDizin
+from WebScraping.averageScrap.sources.urfu import URFU
 from WebScraping.averageScrap.sources.wos import WebOfScience
 from WebScraping.averageScrap.sources.zenodo import Zenodo
 
@@ -50,14 +53,17 @@ CLASSES: Dict[str, Type] = {cls.name: cls for cls in (
     Zenodo, DataCite, PLOS, NTRS, Figshare, OSFPreprints, LAReferencia, ThesesFr, Lens, BASE, Dimensions,
     # National archives: the US Department of Energy's, France's, Japan's
     OSTI, HAL, CiNii,
-    # The open repositories of universities: America, Canada, the United Kingdom, Finland, Singapore, Australia, Germany
+    # The open repositories of universities: America, Canada, the United Kingdom, Finland, Singapore, Australia, Germany,
+    # India, Japan, Czechia
     *UNIVERSITIES,
     # More national services: Sweden's, Norway's, the Max Planck Society's (Germany), Türkiye's
     SwePub, NVA, MPGPuRe, TRDizin,
     # France's archive of the publishers' journals, searched in the full text
     ISTEX,
     # Germany's national library: its theses and open-access articles, with its own copy of each
-    DNB)}
+    DNB,
+    # MIT through its libraries' own service, Italy's research council, the Ural Federal University
+    TIMDEX, CNR, URFU)}
 
 
 def make(name: str, client: PoliteClient, contact: str = "", arxiv_categories: Optional[List[str]] = None):

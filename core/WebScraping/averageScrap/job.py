@@ -151,7 +151,9 @@ SOURCES = ("openalex", "arxiv", "crossref", "semanticscholar", "europepmc", "ope
            "osti", "hal", "cinii",
            "umd", "vtech", "cambridge", "toronto", "calgary", "aalto", "ntu", "unsw",
            "swepub", "nva", "mpgpure", "trdizin", "istex",
-           "dnb", "giessen", "ulm", "stuttgart", "hannover", "tuberlin", "huberlin", "fraunhofer")
+           "dnb", "giessen", "ulm", "stuttgart", "hannover", "tuberlin", "huberlin", "fraunhofer",
+           "mit", "minnesota", "washington", "wisconsin", "colorado", "delaware", "edinburgh", "waterloo", "alberta",
+           "mcmaster", "ottawa", "queens", "cnr", "urfu", "iiserpune", "kyoto", "brno")
 # The search sources the program had before a job file recorded them (search.sources_known): a job written then that
 # used them all gets every source added since, a job that left some out gets none (load_job).
 FIRST_SOURCES = SOURCES[:SOURCES.index("cinii") + 1]
@@ -185,6 +187,11 @@ LABELS = {
     "istex": "ISTEX (France)", "dnb": "German National Library", "giessen": "Giessen (Germany)", "ulm": "Ulm (Germany)",
     "stuttgart": "Stuttgart (Germany)", "hannover": "Hannover (Germany)", "tuberlin": "TU Berlin (Germany)",
     "huberlin": "HU Berlin (Germany)", "fraunhofer": "Fraunhofer (Germany)",
+    "mit": "MIT", "minnesota": "University of Minnesota", "washington": "University of Washington",
+    "wisconsin": "University of Wisconsin", "colorado": "Colorado State University", "delaware": "University of Delaware",
+    "edinburgh": "Edinburgh (UK)", "waterloo": "University of Waterloo", "alberta": "University of Alberta",
+    "mcmaster": "McMaster (Canada)", "ottawa": "University of Ottawa", "queens": "Queen's (Canada)", "cnr": "CNR (Italy)",
+    "urfu": "Ural Federal (Russia)", "iiserpune": "IISER Pune (India)", "kyoto": "Kyoto University", "brno": "Brno (Czechia)",
     "dimensions": "Dimensions", "publisher": "Publisher's page (open-access journals)",
     "springeroa": "Springer Nature (open access)",
     "preprint": "Preprint servers (Research Square, OSF, Authorea, …)", "wayback": "Wayback Machine (open copies gone)",
