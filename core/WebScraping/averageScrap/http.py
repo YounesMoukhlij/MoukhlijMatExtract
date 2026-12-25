@@ -40,6 +40,7 @@ _MIN_INTERVAL = {
     "www.osti.gov": 1.0, "cir.nii.ac.jp": 1.0,
     # The universities' repositories, at the pace their robots.txt asks for (one a second for the others).
     "utoronto.scholaris.ca": 5.0, "ucalgary.scholaris.ca": 5.0, "unsworks.unsw.edu.au": 10.0, "vtechworks.lib.vt.edu": 2.0,
+    "udspace.udel.edu": 10.0, "queensu.scholaris.ca": 5.0, "ualberta.scholaris.ca": 5.0,
     # The Internet Archive's Wayback Machine: its index and its archived files (a slow site kept by a non-profit).
     "web.archive.org": 3.0,
 }

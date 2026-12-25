@@ -127,6 +127,64 @@ class CommonTests(unittest.TestCase):
             # TU Berlin's search refuses the question "has it a file?"
             self.assertEqual("f.has_content_in_original_bundle" in session.calls[0][1], cls.knows_files)
 
+    def test_a_degree_makes_a_thesis_of_a_record_that_does_not_say_so(self):
+        from WebScraping.averageScrap.sources.repositories import candidate_from_item
+
+        def kind(**values):
+            item = {"uuid": "u", "metadata": {k.replace("_", "."): [{"value": v}] for k, v in {"dc_title": "Argyrodite", **values}.items()}}
+            return candidate_from_item(item, "h", "n", "f").work_type
+        self.assertEqual(kind(dc_type="Text", thesis_degree_name="Doctor of Philosophy"), "thesis")
+        self.assertEqual(kind(dc_description_degree="Master of Science"), "thesis")
+        self.assertEqual(kind(dc_type="Journal Article", thesis_degree_name="PhD"), "article")
+        self.assertEqual(kind(dc_type="Text"), "article")
+
+    def test_mit_gives_its_theses_and_the_articles_whose_doi_it_knows(self):
+        from WebScraping.averageScrap.sources.timdex import TIMDEX
+
+        def record(title, kind, citation=""):
+            return {"title": title, "contentType": [kind], "publicationDate": "2022-05", "summary": [ABSTRACT], "citation": citation,
+                    "sourceLink": "https://dspace.mit.edu/handle/1", "identifiers": [{"kind": "URI", "value": "https://hdl.handle.net/1"}],
+                    "contributors": [{"kind": "author", "value": "Li, Yiliang"}, {"kind": "advisor", "value": "Chiang"}]}
+        records = [record("Argyrodite, a thesis", "Thesis", "A chapter: doi:10.1000/other"), record("Argyrodite I", "Article", "Nat. doi:10.1038/N1."),
+                   record("Argyrodite II", "Article"), record("Birds", "Thesis") | {"summary": None}]
+        session = FakeSession([("timdex", FakeResponse(200, json_data={"data": {"search": {"hits": 4, "records": records}}}))])
+        thesis, article = first(TIMDEX(client_for(session)), years=(2010, 2026))
+        self.assertEqual((thesis.doi, thesis.work_type, thesis.year, thesis.authors), ("", "thesis", 2022, ["Li, Yiliang"]))
+        self.assertEqual(article.doi, "10.1038/n1")
+        self.assertEqual(list(Resolver(client_for(session), ["openalex"]).options(thesis)), [])  # its pages want a human
+        with self.assertRaisesRegex(ValueError, "too deep"):
+            first(TIMDEX(client_for(FakeSession([("timdex", FakeResponse(200, json_data={"errors": [{"message": "too deep"}]}))]))))
+
+    def test_the_italian_research_council_gives_its_publications(self):
+        from WebScraping.averageScrap.sources.cnr import CNR
+
+        def record(title, collection, year=2020):
+            return {"dc.title": title, "collection": collection, "dateIssued.year": year, "dc.identifier.doi": "10.1016/CNR.1",
+                    "descriptionAbstractAll": ABSTRACT, "authors": "Rossi, A; Bianchi, B", "journal": {"title": "Ionics"}, "link": "https://iris.cnr.it/1"}
+        session = FakeSession([("publications.cnr.it", FakeResponse(200, json_data=[
+            record("Argyrodite", "01.01 Articolo in rivista"), record("Argyrodite", "05.01 Brevetto"),
+            record("Argyrodite", "01.01 Articolo in rivista", 1999)]))])
+        (c,) = first(CNR(client_for(session)), years=(2010, 2026))
+        self.assertEqual((c.doi, c.year, c.journal, c.authors), ("10.1016/cnr.1", 2020, "Ionics", ["Rossi, A", "Bianchi, B"]))
+        self.assertEqual(session.calls[0][1]["page"], 1)  # it answers an error to page 0
+
+    def test_the_ural_archive_reads_each_record_once(self):
+        from WebScraping.averageScrap.sources.urfu import URFU
+        feed = ("<feed xmlns='http://www.w3.org/2005/Atom'>" + "".join(
+            f"<entry><title>{title}</title><link href='https://elar.urfu.ru/handle/10995/{n}'/></entry>"
+            for n, title in ((1, "Argyrodite Li6PS5Cl"), (2, "Birds"))) + "</feed>")
+        page = "".join(f'<meta name="{name}" content="{value}" />' for name, value in (
+            ("DC.type", "Article"), ("DCTERMS.abstract", "Изучен аргиродит. " * 9), ("DCTERMS.abstract", ABSTRACT), ("citation_date", "2024"),
+            ("citation_title", "Argyrodite Li6PS5Cl &amp; more"), ("citation_doi", "10.15826/ELMATTECH.1"), ("citation_author", "Il’ina, E. A."),
+            ("citation_pdf_url", "https://elar.urfu.ru/bitstream/10995/1/1/a.pdf")))
+        session = FakeSession([("robots.txt", FakeResponse(404)), ("open-search", FakeResponse(200, feed)), ("handle/10995/1", FakeResponse(200, page))])
+        source = URFU(client_for(session))
+        (c,), again = first(source, years=(2010, 2026)), first(source, "Li6PS5Cl")
+        self.assertEqual((c.title, c.doi, c.year, c.abstract, c.oa_urls), (
+            "Argyrodite Li6PS5Cl & more", "10.15826/elmattech.1", 2024, ABSTRACT, ["https://elar.urfu.ru/bitstream/10995/1/1/a.pdf"]))
+        self.assertEqual([x.doi for x in again], [c.doi])
+        self.assertEqual(sum("handle" in url for url, _, _ in session.calls), 1)
+
     def test_the_german_national_library_gives_its_records_and_its_own_copy(self):
         from WebScraping.averageScrap.sources.dnb import DNB
 

@@ -24,6 +24,8 @@ _JOURNAL = ("dc.relation.journal", "unsw.relation.ispartofjournal", "local.sourc
 _THESIS = re.compile(r"thesis|dissertation|habilitation|final year project|pro gradu|väitös|kandidaatin|diplomity", re.IGNORECASE)
 _NOT_A_PAPER = re.compile(r"dataset|patent|presentation|poster|periodical|annual report|abstract|image|video|software|"
                           r"lecture|^collection$", re.IGNORECASE)
+_ARTICLE = re.compile(r"article|preprint|chapter|conference|report", re.IGNORECASE)
+_DEGREE = ("thesis.degree.name", "thesis.degree.level", "dc.description.degree")
 _CHAPTER = re.compile(r"chapter|book ?part|book article|teil eines buches", re.IGNORECASE)
 # The address of a record in the interface: `copy_pages` holds it, and the download asks it for its files (resolve.py).
 RECORD = re.compile(r"^https://([^/]+)/server/api/core/items/[0-9a-f-]{36}$")
@@ -51,7 +53,8 @@ def candidate_from_item(item: Dict[str, Any], host: str, name: str, found_by: st
                         published_doi: Tuple[str, ...] = ()) -> Optional[Candidate]:
     metadata = item.get("metadata") or {}
     kinds = _first(metadata, "dc.type")
-    thesis = bool(_THESIS.search(kinds))
+    # Some say it is a thesis only by naming the degree it earned (Colorado State, McMaster: "Text", or no type).
+    thesis = bool(_THESIS.search(kinds) or (not _ARTICLE.search(kinds) and _first(metadata, *_DEGREE)))
     if not item.get("uuid") or (_NOT_A_PAPER.search(kinds) and not thesis):
         return None
     doi = _doi(metadata, thesis, published_doi)
@@ -190,5 +193,66 @@ class Fraunhofer(Repository):
     name, label, host = "fraunhofer", "Fraunhofer (Germany)", "publica-rest.fraunhofer.de"
 
 
+class Minnesota(Repository):
+    name, label, host = "minnesota", "University of Minnesota", "conservancy.umn.edu"
+
+
+class Washington(Repository):
+    name, label, host = "washington", "University of Washington", "digital.lib.washington.edu"
+
+
+class Wisconsin(Repository):
+    name, label, host = "wisconsin", "University of Wisconsin", "minds.wisconsin.edu"
+
+
+class ColoradoState(Repository):
+    name, label, host = "colorado", "Colorado State University", "api.mountainscholar.org"
+
+
+class Delaware(Repository):
+    name, label, host = "delaware", "University of Delaware", "udspace.udel.edu"
+
+
+class Edinburgh(Repository):
+    name, label, host = "edinburgh", "Edinburgh (UK)", "era.ed.ac.uk"
+
+
+class McMaster(Repository):
+    name, label, host = "mcmaster", "McMaster (Canada)", "macsphere.mcmaster.ca"
+
+
+class Ottawa(Repository):
+    name, label, host = "ottawa", "University of Ottawa", "ruor.uottawa.ca"
+
+
+class Queens(Repository):
+    name, label, host = "queens", "Queen's (Canada)", "queensu.scholaris.ca"
+    published_doi = ("dc.relation.hasversion",)
+
+
+class Waterloo(Repository):
+    name, label, host = "waterloo", "University of Waterloo", "dspacemainprd01.lib.uwaterloo.ca"
+
+
+class Alberta(Repository):
+    name, label, host = "alberta", "University of Alberta", "ualberta.scholaris.ca"
+    knows_files = False
+
+
+class IISERPune(Repository):
+    name, label, host = "iiserpune", "IISER Pune (India)", "dr.iiserpune.ac.in"
+
+
+class Kyoto(Repository):
+    name, label, host = "kyoto", "Kyoto University", "repository.kulib.kyoto-u.ac.jp"
+    published_doi = ("dc.relation.doi",)
+
+
+class Brno(Repository):
+    name, label, host = "brno", "Brno (Czechia)", "dspace.vut.cz"
+
+
 UNIVERSITIES = (Maryland, VirginiaTech, Cambridge, Toronto, Calgary, Aalto, NTUSingapore, UNSW,
-                Giessen, Ulm, Stuttgart, Hannover, TUBerlin, HUBerlin, Fraunhofer)
+                Giessen, Ulm, Stuttgart, Hannover, TUBerlin, HUBerlin, Fraunhofer,
+                Minnesota, Washington, Wisconsin, ColoradoState, Delaware, Edinburgh, McMaster, Ottawa, Queens, Waterloo, Alberta,
+                IISERPune, Kyoto, Brno)

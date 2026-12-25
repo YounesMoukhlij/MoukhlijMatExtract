@@ -313,6 +313,13 @@ source that needs a key is skipped — with a line saying so — until the key i
 | `ntu`, `unsw` | The same for NTU (Singapore) and UNSW Sydney (Australia) | — |
 | `giessen`, `ulm`, `stuttgart`, `hannover`, `tuberlin`, `huberlin` | The same for the universities of Giessen, Ulm, Stuttgart and Hannover, the TU and the Humboldt University in Berlin (Germany) | — |
 | `fraunhofer` | The same for the institutes of the Fraunhofer Society (Germany) | — |
+| `minnesota`, `washington`, `wisconsin`, `colorado`, `delaware` | The same for the universities of Minnesota, Washington, Wisconsin and Delaware and Colorado State (United States) | — |
+| `mit` | MIT's theses, and its open articles whose DOI is given, through TIMDEX, the service of its libraries made for programs. The files are not downloaded: their pages ask whether one is human. Each thesis comes with its link | — |
+| `edinburgh` | The same as `cambridge` for the University of Edinburgh (United Kingdom) | — |
+| `waterloo`, `alberta`, `mcmaster`, `ottawa`, `queens` | The same for the universities of Waterloo, Alberta, McMaster, Ottawa and Queen's (Canada) | — |
+| `iiserpune`, `kyoto`, `brno` | The same for IISER Pune (India), Kyoto (Japan) and Brno University of Technology (Czechia) | — |
+| `cnr` | The publications of the National Research Council of Italy, with their DOIs. Its files are on a site that refuses programs | — |
+| `urfu` | The archive of the Ural Federal University (Yekaterinburg, Russia), a school of solid-state ionics: articles and theses, in Russian and English, with the file | — |
 | `dnb` | The German National Library: the theses and many of the open-access articles published online in Germany, with its own copy of the file. It holds those of universities whose own sites forbid programs (Aachen, Karlsruhe, Darmstadt, …) | — |
 | `swepub` | SwePub, the National Library of Sweden's index of the research of every Swedish university: articles and theses, with their abstracts and DOIs | — |
 | `nva` | NVA, the Norwegian national research archive: articles and theses, with the files made public | — |
@@ -357,12 +364,13 @@ terms forbid scraping), and the shadow libraries (Sci-Hub, LibGen, Anna's Archiv
 which distribute copyrighted papers unlawfully.
 
 Tried in December 2026 and left out, because they do not let programs in or cannot be searched by keyword:
-- **China:** ChinaXiv (no access for programs), the repositories of the Chinese Academy of Sciences (no answer) and of
+- **China:** ChinaXiv (no access for programs) and ChinaRxiv, its English mirror (searched:
+  nothing on solid electrolytes), PubScholar and COAJ (no program interface), Hong Kong's universities (refused, or robots.txt), the repositories of the Chinese Academy of Sciences (no answer) and of
   the National Natural Science Foundation (its robots.txt).
 - **India:** Shodhganga (its robots.txt), the Indian Institute of Science (refused, or under maintenance), NOPR (no
-  keyword search).
+  keyword search), the IITs of Bombay and Hyderabad, NCL and JNCASR (robots.txt).
 - **Japan and Korea:** the National Diet Library (did not answer), IRDB and KAIST (their robots.txt), KCI (a key).
-- **United States:** MIT, Harvard, Cornell, Michigan, Illinois and Texas (a bot check, or refused), Georgia Tech, Caltech and
+- **United States:** Harvard (its archive and its libraries' interface both refuse), Cornell, Michigan, Illinois and Texas (a bot check, or refused), Georgia Tech, Caltech and
   NDLTD (their robots.txt), NSF PAR (no program interface). DOE PAGES is part of `osti`.
 - **United Kingdom and Europe:** Oxford, Imperial College and Cranfield (a bot check), UK Research and Innovation's
   Gateway to Research (its interface was retired), ETH Zurich, EPFL, Milan, Trinity College Dublin and Finna
@@ -377,6 +385,11 @@ Tried in December 2026 and left out, because they do not let programs in or cann
   Heidelberg, Bayreuth, Braunschweig, Paderborn, GSI and the Helmholtz-Zentrum Berlin (did not answer), Frankfurt, Münster,
   Dresden and BAM (no keyword search), Konstanz, Dortmund, Mainz and Kassel (searched: next to nothing on
   electrolytes). `dnb` holds many of their papers.
+- **Canada:** British Columbia (its interface answers, its files are refused), Saskatchewan, York and Victoria (refused),
+  Library and Archives Canada (a bot check).
+- **Italy:** Padua, both Polytechnics (Milan, Turin), ENEA and the national thesis deposit (refused).
+- **Russia:** Math-Net.Ru, NORA, Kazan and Tomsk State (robots.txt), South Ural (refused).
+- **Spain and Latin America:** their universities are in `lareferencia` already.
 - **Elsewhere:** NUS and KAUST (their robots.txt), the Australian National University (its files are refused), Trove (a key), CyberLeninka and Érudit (robots.txt, a bot check).
 
 Many of their papers are found all the same, through the large indexes.
