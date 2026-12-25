@@ -178,6 +178,9 @@ published.
   score, the articles filter, the words, the minimum score or “Also keep papers no free copy is known for”, those left
   out stayed out until “Re-screen with the settings…”. The next search or download now decides them again by itself, and
   a download under way does it at once. A yes or no set by hand stays.
+- **Papers given up on are tried again once something new could get them:** a download source ticked, a key set (Wiley's
+  token brings back the Wiley papers), Elsevier's institutional token, or a larger “largest PDF”. A download under way
+  tries again at its end those it had just missed.
 - **A link to PubMed Central gives its PDF.** The links an index gave to an article's page there were followed as they
   were, and the site answers programs with a page: the file is now taken from the copy PubMed Central keeps for them.
 - **`mme-dois` uses the keys of the API keys window.** Run as a command, Fetch DOIs read only the `.env` file an

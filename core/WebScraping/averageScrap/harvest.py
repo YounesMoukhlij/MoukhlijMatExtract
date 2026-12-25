@@ -25,11 +25,11 @@ from WebScraping.averageScrap.elsevier import Elsevier
 from WebScraping.averageScrap.fetch import HAND_LIST, NOT_ENTITLED_MARK, Downloader, Outcome, SiteBlocks, _host
 from WebScraping.averageScrap.http import HttpError, PoliteClient
 from WebScraping.averageScrap.ids import arxiv_id, candidate_key, normalize_doi
-from WebScraping.averageScrap.job import KEY_SIGNUP, LIMITS, Job, KeysWatch
+from WebScraping.averageScrap.job import KEY_SIGNUP, LABELS, LIMITS, NEEDS, Job, KeysWatch
 from WebScraping.averageScrap.ledger import (DOI_LIST, APPROVED, APPROVED_BY_SETTING, CLOSED, DOWNLOADED, EXTRACTED, FAILED, NEW, REJECTED,
                                              SCREENED, SEARCH_KEPT_DAYS, YES,
                                              Candidate, Ledger)
-from WebScraping.averageScrap.resolve import NOT_FOUND_ADVICE, OPENALEX_WORKS, Resolver, email_advice
+from WebScraping.averageScrap.resolve import NOT_FOUND_ADVICE, OPENALEX_WORKS, SPRINGER_PREFIXES, Resolver, email_advice
 from WebScraping.averageScrap.sidecar import read_provenance
 from WebScraping.averageScrap.sources.arxiv import ArXiv
 from WebScraping.averageScrap.sources.openalex import OpenAlex
@@ -120,6 +120,23 @@ SUPPLEMENTARY_LOOKUPS = frozenset({"Semantic Scholar", "Springer Nature", "OpenA
 _DECIDING = ("topic_words", "property_words", "exclude_words", "min_score", "propose_closed", "relevance_score",
              "articles_filter")
 DECIDED_WITH = "decided with"
+# The note of the download sources a paper could be asked of, and of the largest PDF taken: one gained since, the papers
+# given up on without it are tried again (Harvest.reopen_gained).
+ASKED_WITH = "downloads asked with"
+
+
+_WITH_TOKEN = "elsevier (institutional token)"
+
+
+def _may_have(source: str, candidate: Candidate) -> bool:
+    """Whether a download source is worth asking for this paper: a publisher's service has its own papers only."""
+    if source in ("elsevier", _WITH_TOKEN):
+        return bool(candidate.doi) and Elsevier.applies(candidate)
+    if source == "wiley":
+        return bool(candidate.doi) and Wiley.applies(candidate)
+    if source == "springeroa":
+        return candidate.doi.startswith(SPRINGER_PREFIXES) or "springer" in candidate.publisher.lower()
+    return source != "openalexpdf"  # (its own way back: reopen_held)
 
 
 def refusers(rows: List[Dict[str, str]]) -> str:
@@ -223,6 +240,9 @@ class Harvest:
         self._withdrawn: set = set()  # the papers rejected during the download under way (a setting changed)
         if self.ledger.note(DECIDED_WITH) is None:  # a new ledger, or one written before this was noted
             self.keep_decisions()
+        self._replaced: set = set()  # the download sources whose key was replaced during the step
+        if self.ledger.note(ASKED_WITH) is None:
+            self.ledger.set_note(ASKED_WITH, json.dumps({**self._ways(), "lost": {}}))
 
     # ------------------------------------------------------------------
     # Settings changed during a step (LocalExtraction/livesettings.py)
@@ -285,6 +305,7 @@ class Harvest:
             self.elsevier = Elsevier.from_env() if "elsevier" in on else None
         if "WILEY_TDM_TOKEN" in changed:
             self.wiley = Wiley.from_env() if "wiley" in on else None
+        self._replaced |= {source for source, key in NEEDS.items() if key in changed and os.environ.get(key)}
         self._follow_contact()
         if self._resolver is not None:
             self._resolver.elsevier, self._resolver.wiley = self.elsevier, self.wiley
@@ -900,7 +921,57 @@ class Harvest:
 
     def _decision_settings(self) -> object:
         """The settings that decide which papers are downloaded, as they are now: compared, to see a change."""
-        return self.job.screen.approve_rejected, self._screening_settings()
+        return self.job.screen.approve_rejected, self._screening_settings(), self._ways(), frozenset(self._replaced)
+
+    def _ways(self) -> Dict[str, object]:
+        """The download sources that can be asked now (their key set, when they need one), and the largest PDF taken, MB."""
+        def ready(source: str) -> bool:
+            if source == "unpaywall":  # its address: the job's, or MME_EMAIL
+                return bool(self.job.email())
+            return source not in NEEDS or bool(os.environ.get(NEEDS[source], "").strip())
+        names = sorted(source for source in self.job.fetch.sources if ready(source))
+        if "elsevier" in names and os.environ.get("ELSEVIER_INSTTOKEN", "").strip():
+            names.append(_WITH_TOKEN)
+        return {"sources": names, "mb": self.job.fetch.max_pdf_mb}
+
+    def reopen_gained(self) -> int:
+        """A download source turned on, or whose key was set, or a larger PDF allowed, since the papers were asked for:
+        those given up on without it are approved again — and, during a download, those it already missed. Only the ones
+        the source can have (a publisher's own, for its key), and, for a source that was off for a time, only those
+        given up on meanwhile. Returns how many."""
+        now = self._ways()
+        try:
+            was = json.loads(self.ledger.note(ASKED_WITH) or "")
+            had, most, lost = set(was["sources"]), was["mb"], dict(was["lost"])
+        except (ValueError, KeyError, TypeError):
+            had, most, lost = set(now["sources"]), now["mb"], {}
+        gained, replaced = set(now["sources"]) - had, self._replaced & set(now["sources"])
+        self._replaced = set()
+        at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        since = {source: self.ledger.updated_since(lost[source], CLOSED, FAILED) for source in gained if source in lost}
+        lost = {**{source: when for source, when in lost.items() if source not in gained},
+                **{source: at for source in had - set(now["sources"])}}
+        again: List[str] = []
+        if gained or replaced or now["mb"] > most:
+            for batch in self.ledger.batches(CLOSED, FAILED):
+                for c in batch:
+                    if c.status == FAILED and c.key not in self._tried:
+                        continue  # in line already: the next download tries it again
+                    if (now["mb"] > most and "larger than" in c.error) or any(
+                            _may_have(source, c) and (source not in since or c.key in since[source]) for source in gained) \
+                            or (c.key in self._tried and any(_may_have(source, c) for source in replaced)):
+                        again.append(c.key)
+            self.ledger.update_many([(key, {"status": APPROVED, "error": "", "attempts": 0}) for key in again])
+            self._tried.difference_update(again)
+        note = json.dumps({**now, "lost": lost})
+        if note != self.ledger.note(ASKED_WITH):
+            self.ledger.set_note(ASKED_WITH, note)
+        if again:
+            what = [LABELS.get(source, source) for source in sorted((gained | replaced) - {_WITH_TOKEN})] \
+                + (["Elsevier's institutional token"] if _WITH_TOKEN in gained else []) \
+                + ([f"PDFs up to {now['mb']} MB"] if now["mb"] > most else [])
+            logging.info(f"{len(again):,} paper(s) not found before are tried again, now with: {', '.join(what)}.")
+        return len(again)
 
     def keep_decisions(self) -> None:
         """The papers stay decided as they are, whatever the settings are now (a person said so, or a first run)."""
@@ -966,9 +1037,10 @@ class Harvest:
             if now == self._decided_for:
                 return False
             let_in, left_out = self.decide(final=True)
+            let_in += self.reopen_gained()
             self._withdrawn = set(self.ledger.keys(REJECTED))
             self._joining = len(set(self.ledger.keys(APPROVED)) - self._tried)
-            self._decided_for = now
+            self._decided_for = (*now[:-1], frozenset())  # (the keys replaced were taken up by reopen_gained)
             news = [f"{let_in:,} paper(s) join this download, after those already in line"] if let_in else []
             news += [f"{left_out:,} paper(s) leave it (those under way end)"] if left_out else []
             if news:
@@ -1074,9 +1146,12 @@ class Harvest:
         decided = self.ledger.apply_decisions(self.review_path)
         logging.info(f"Review list: {decided['approved']} approved, {decided['rejected']} rejected, "
                      f"{decided['waiting']} still waiting for a decision.")
-        self._decided_for = self._decision_settings()
+        self._tried = set()
         self._withdrawn = set()
+        self.follow_keys()
+        self._decided_for = (*self._decision_settings()[:-1], frozenset())
         self.decide(final=True)  # the settings changed since the last search hold: papers are let in, or left out
+        self.reopen_gained()
         taken = self.taken_in = by_hand.take_in(self.folder, self.ledger, self.hand_list_path)
         if taken:
             logging.info(f"By hand: {taken} PDF(s) of {self.by_hand_folder} taken in, with their source recorded.")

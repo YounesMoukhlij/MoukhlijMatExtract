@@ -391,6 +391,60 @@ class LiveSettingsTests(unittest.TestCase):
         self.assertEqual((self.harvest.ledger.get("10.1/ignored").decision, self.status("ignored")), (YES, "screened"))
         self.assertEqual(self.harvest.decide(final=True), (0, 0))  # done: not again without a change
 
+    def ways_during(self, at, **fetch):
+        """An `on_paper` that saves these download settings as the paper number `at` starts."""
+        def on_paper(name, number):
+            if number == at:
+                job = self.changed()
+                for setting, value in fetch.items():
+                    setattr(job.fetch, setting, value)
+                self.save(job)
+                os.utime(self.job_path, (3_000_000_000 + number,) * 2)
+                until = time.monotonic() + 5
+                while any(getattr(self.harvest.job.fetch, s) != v for s, v in fetch.items()) and time.monotonic() < until:
+                    self.control.look(force=True)
+                    time.sleep(0.005)
+        return on_paper
+
+    def test_a_source_ticked_during_a_download_is_asked_the_papers_already_missed(self):
+        for name in ("a", "b"):
+            self.paper(name)
+        self.paper("given-up", CLOSED)
+        asked, _ = self.download(self.ways_during(2, sources=["openalex", "crossref"]))
+        self.assertEqual(sorted(asked[:2]), ["a", "b"])
+        self.assertEqual(sorted(asked[2:]), ["a", "b", "given-up"])
+        self.assertEqual(self.download(lambda *asked: None)[0], [])  # once: the next download has nothing new
+
+    def test_a_publishers_key_brings_back_its_papers_only(self):
+        path = self.keys_file()
+        self.job.fetch.sources[:] = ["openalex", "wiley"]
+        self.harvest.ledger.set_note("downloads asked with", '{"sources": ["openalex"], "mb": 60, "lost": {}}')
+        self.paper("theirs", CLOSED, publisher="Wiley")
+        self.paper("other", CLOSED, publisher="Springer")
+        self.assertEqual(self.download(lambda *asked: None)[0], [])
+        save_env({"WILEY_TDM_TOKEN": "token"}, path)
+        self.assertEqual(self.download(lambda *asked: None)[0], ["theirs"])
+
+    def test_a_source_off_for_a_time_is_asked_only_what_was_given_up_on_meanwhile(self):
+        ledger = self.harvest.ledger
+        self.job.fetch.sources[:] = ["openalex", "crossref"]
+        self.harvest.reopen_gained()
+        for name in ("before", "meanwhile"):
+            self.paper(name, CLOSED)
+        self.job.fetch.sources[:] = ["openalex"]
+        self.harvest.reopen_gained()
+        with ledger._db:
+            ledger._db.execute("UPDATE candidates SET updated = '2020-01-01T00:00:00+00:00' WHERE key = '10.1/before'")
+        self.job.fetch.sources[:] = ["openalex", "crossref"]
+        self.assertEqual(self.harvest.reopen_gained(), 1)
+        self.assertEqual((self.status("before"), self.status("meanwhile")), (CLOSED, APPROVED))
+
+    def test_a_larger_pdf_allowed_tries_again_those_that_were_too_large(self):
+        self.paper("large", CLOSED, error="openalex: larger than 60 MB")
+        self.paper("none", CLOSED, error="no legal copy found")
+        self.job.fetch.max_pdf_mb = 100
+        self.assertEqual(self.download(lambda *asked: None)[0], ["large"])
+
     def test_the_papers_that_join_a_download_count_in_the_most_asked_for(self):
         for name in ("a", "b"):
             self.paper(name)

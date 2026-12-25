@@ -440,6 +440,12 @@ or no set by hand stays; papers downloaded, failed or closed, and duplicates, ar
 “Re-screen with the settings…” in the Candidates tab, or run `mme-web run --rescreen`: a yes or no set by hand is then
 decided again too.
 
+**A download source turned on after papers were given up on.** The ledger also remembers the download sources that could
+be asked. One ticked, one whose key was set (Wiley's token, say), Elsevier's institutional token, or a larger “largest
+PDF” since: the papers given up on without it are tried again by the next “3 · Download”, or at the end of the one under
+way. A publisher's key brings back that publisher's papers only; a source that was off for a time, those given up on
+meanwhile.
+
 **The publisher's XML.** For open-access papers, Europe PMC gives the text as the publisher wrote it. It is saved beside
 the PDF (`10.1021_x.xml` next to `10.1021_x.pdf`), and the next extraction reads the text from it: powers of ten,
 citations and tables are stated there, not guessed. The PDF still gives the page of each value; without the PDF, the

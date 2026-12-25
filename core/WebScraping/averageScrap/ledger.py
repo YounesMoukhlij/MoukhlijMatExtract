@@ -402,6 +402,13 @@ class Ledger:
                 f"SELECT key FROM candidates WHERE status IN ({', '.join('?' * len(statuses))}) "
                 "ORDER BY score DESC, year DESC, key", statuses)]
 
+    def updated_since(self, since: str, *statuses: str) -> set:
+        """The keys of the candidates in the given statuses changed at `since` (an ISO time) or later."""
+        with self._lock:
+            return {row["key"] for row in self._db.execute(
+                f"SELECT key FROM candidates WHERE status IN ({', '.join('?' * len(statuses))}) AND updated >= ?",
+                [*statuses, since])}
+
     def counts(self) -> Dict[str, int]:
         with self._lock:
             return {row["status"]: row["n"] for row in
