@@ -9,6 +9,7 @@ MME_NO_WINDOW_TESTS=1 to skip them anyway.
 """
 
 import csv
+import io
 import logging
 import os
 import sys
@@ -148,6 +149,42 @@ class WindowTests(WindowTest):
         self.assertEqual((float(web.progress.cget("value")), float(web.progress.cget("maximum"))), (12, 48))
         self.assertEqual(web.status.get(), "Fetch DOIs — search 12 of 48 · new DOIs so far: 230 of 500")
         web._working = False
+
+    def test_fetch_dois_says_which_sites_it_waits_for_once_its_keywords_are_done(self):
+        """The lines are those Fetch DOIs itself prints: the window reads them."""
+        import contextlib
+        import threading
+        from WebScraping.Fetch_DOIs import get_dois
+        web, fast_done, said = self.app.panel, threading.Event(), io.StringIO()
+
+        def fast(keyword, limit, years):
+            if keyword == "k2":
+                fast_done.set()
+            return []
+
+        def slow(keyword, limit, years):
+            fast_done.wait(10)
+            return []
+        with contextlib.redirect_stdout(said), mock.patch.object(get_dois, "PATIENCE", 0.05):
+            get_dois.collect({}, ["k1", "k2"], [("Slow", slow), ("Fast", fast)], 100, None)
+        waiting, = [line for line in said.getvalue().splitlines() if line.startswith("Waiting for")]
+        web._working = True
+        web.stop_event.clear()
+        tracker = web._track("1 · Fetch DOIs", [("dois", "Fetch DOIs", "searches"),
+                                                ("late", "Keywords done, waiting for the slower sites", "searches")],
+                             {"dois": 2}, "Fetching DOIs")
+        web._doi_line("=== [2/2] k2   (new DOIs so far: 0)")
+        web._doi_line(waiting)
+        self.pump(0.3)
+        self.assertRegex(web.status.get(), r"^Keywords done, waiting for the slower sites — 0 of \d searches · "
+                                           r"left: Slow \(\d\) · new DOIs so far: 0")
+        self.assertEqual(tracker.current, "late")
+        web._doi_line("Watcher: 1200 keyword search(es) refused by a source that limits or did not answer requests — "
+                      "asked again in 5 min (round 2 of 4). Ctrl-C / Stop leaves them for the next run.")
+        self.pump(0.3)
+        self.assertIn("1,200 searches refused by busy sites · asked again after a pause of 5 min", web.status.get())
+        web._working = False
+        web._finished([])
 
     def test_the_window_shows_its_folder_of_results(self):
         web = self.app.panel

@@ -92,6 +92,12 @@ published.
   at most for a source once another has answered, and a slower one catches up on its own while the search goes on. A
   source that refused goes on with its line after its rest; after three refusals in a row its searches are left to the
   watcher for an hour. A long list is no longer saved after every keyword, but often enough to lose only seconds.
+- **Fetch DOIs says what it waits for.** Its keywords all asked, the window stayed on the last one while the slower
+  sites ended their searches, as if it were stuck. It now says which sites it waits for, how many searches each has
+  left and the time left.
+- **Fetch DOIs ends sooner.** Once the last keyword is asked, the slower sources only end their searches of the job's
+  own keywords; the added ones (topic and property words) they had not reached, or had refused, are left for the next
+  run, instead of holding this one for days.
 - **Zenodo gives only papers on the subject.** It matches any one word of a keyword (“migration” brought papers on
   people moving abroad): the papers without most of the words are left out, and the search ends where the subject does.
 - **The words of a measurement alone no longer make a paper on the subject** (Crossref, Zenodo): for “Li3LuCl6
