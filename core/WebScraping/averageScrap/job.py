@@ -153,7 +153,8 @@ SOURCES = ("openalex", "arxiv", "crossref", "semanticscholar", "europepmc", "ope
            "swepub", "nva", "mpgpure", "trdizin", "istex",
            "dnb", "giessen", "ulm", "stuttgart", "hannover", "tuberlin", "huberlin", "fraunhofer",
            "mit", "minnesota", "washington", "wisconsin", "colorado", "delaware", "edinburgh", "waterloo", "alberta",
-           "mcmaster", "ottawa", "queens", "cnr", "urfu", "iiserpune", "kyoto", "brno")
+           "mcmaster", "ottawa", "queens", "cnr", "urfu", "iiserpune", "kyoto", "brno",
+           "nims", "kci", "koreascience")
 # The search sources the program had before a job file recorded them (search.sources_known): a job written then that
 # used them all gets every source added since, a job that left some out gets none (load_job).
 FIRST_SOURCES = SOURCES[:SOURCES.index("cinii") + 1]
@@ -192,6 +193,7 @@ LABELS = {
     "edinburgh": "Edinburgh (UK)", "waterloo": "University of Waterloo", "alberta": "University of Alberta",
     "mcmaster": "McMaster (Canada)", "ottawa": "University of Ottawa", "queens": "Queen's (Canada)", "cnr": "CNR (Italy)",
     "urfu": "Ural Federal (Russia)", "iiserpune": "IISER Pune (India)", "kyoto": "Kyoto University", "brno": "Brno (Czechia)",
+    "nims": "NIMS (Japan)", "kci": "KCI (Korea)", "koreascience": "KoreaScience",
     "dimensions": "Dimensions", "publisher": "Publisher's page (open-access journals)",
     "springeroa": "Springer Nature (open access)",
     "preprint": "Preprint servers (Research Square, OSF, Authorea, …)", "wayback": "Wayback Machine (open copies gone)",

@@ -320,6 +320,9 @@ source that needs a key is skipped — with a line saying so — until the key i
 | `iiserpune`, `kyoto`, `brno` | The same for IISER Pune (India), Kyoto (Japan) and Brno University of Technology (Czechia) | — |
 | `cnr` | The publications of the National Research Council of Italy, with their DOIs. Its files are on a site that refuses programs | — |
 | `urfu` | The archive of the Ural Federal University (Yekaterinburg, Russia), a school of solid-state ionics: articles and theses, in Russian and English, with the file | — |
+| `nims` | The Materials Data Repository of NIMS, Japan's National Institute for Materials Science: its researchers' articles, with the file (published version or accepted manuscript). Its terms open it to research and education | — |
+| `kci` | The Korea Citation Index, the national index of Korea's scholarly journals. It gives the DOI and the abstract, no file | — |
+| `koreascience` | KoreaScience, the articles and conference papers of Korea's scientific societies; many of their DOIs are registered in Korea and missing from the large indexes. Its robots.txt keeps programs from the PDFs: each paper comes with its link | — |
 | `dnb` | The German National Library: the theses and many of the open-access articles published online in Germany, with its own copy of the file. It holds those of universities whose own sites forbid programs (Aachen, Karlsruhe, Darmstadt, …) | — |
 | `swepub` | SwePub, the National Library of Sweden's index of the research of every Swedish university: articles and theses, with their abstracts and DOIs | — |
 | `nva` | NVA, the Norwegian national research archive: articles and theses, with the files made public | — |
@@ -369,7 +372,12 @@ Tried in December 2026 and left out, because they do not let programs in or cann
   the National Natural Science Foundation (its robots.txt).
 - **India:** Shodhganga (its robots.txt), the Indian Institute of Science (refused, or under maintenance), NOPR (no
   keyword search), the IITs of Bombay and Hyderabad, NCL and JNCASR (robots.txt).
-- **Japan and Korea:** the National Diet Library (did not answer), IRDB and KAIST (their robots.txt), KCI (a key).
+- **Japan:** the National Diet Library, Osaka, Hokkaido, Kobe and the repositories on JAIRO Cloud — Tokyo, Tohoku, Nagoya,
+  Tsukuba, Hiroshima, RIKEN, AIST and most others — (their robots.txt; CiNii Research indexes them), IRDB, Kyushu and the
+  Japan Atomic Energy Agency (refused, or a bot check), Tokyo Tech's T2R2 (its search closed in 2026).
+- **Korea:** RISS, ScienceON, AccessON, DBpia, NTIS, OAK, KIST, KISTI, KRICT, KIER, KERI, KAERI, Hanyang, Inha and Pukyong (their
+  robots.txt), Seoul National University, KAIST, POSTECH, UNIST, Ajou, SKKU, Yonsei and Kyung Hee (a web page or a bot
+  check instead of an answer), Ewha (did not answer). KCI's own interface wants a key; its archive (`kci`) does not.
 - **United States:** Harvard (its archive and its libraries' interface both refuse), Cornell, Michigan, Illinois and Texas (a bot check, or refused), Georgia Tech, Caltech and
   NDLTD (their robots.txt), NSF PAR (no program interface). DOE PAGES is part of `osti`.
 - **United Kingdom and Europe:** Oxford, Imperial College and Cranfield (a bot check), UK Research and Innovation's
