@@ -155,7 +155,9 @@ extraction.
   property words. Once the last keyword is asked, the slower sources end their searches of the keywords of the
   job; the added keywords they had not reached are left for the next run. The searches missed (a key refused, a
   slow or busy site, an error) are counted at the end and listed one by one, with the reason, in
-  `<the DOI list>.missed.csv`; the next run asks them again. It saves only the DOIs, in
+  `<the DOI list>.missed.csv`; the next run asks them again. The job file saved while it runs, or an API key, holds
+  for the run: what is added is asked, what is taken away is not, what is put back is asked all it missed. It saves
+  only the DOIs, in
   `search.doi_list` (`WebScraping/Fetch_DOIs/dois.csv`) — a wide net (tens of thousands of DOIs, many
   off topic). The window shows how many are saved, and when they were fetched.
 - **2 · Search** fetches no DOI itself: it searches with what is saved — the keywords, asked of each of

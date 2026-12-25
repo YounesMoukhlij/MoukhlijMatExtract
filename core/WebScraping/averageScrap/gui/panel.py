@@ -1470,6 +1470,10 @@ class WebPanel(Pausable, ttk.LabelFrame):
         again = harvest.decisions_outdated()  # a filter changed: the download first decides the papers again
         if again:
             self.activity.write("--- The screening settings changed: the papers not downloaded yet are decided again first.")
+        if harvest.ways_gained():  # a source ticked, a key set: papers given up on may come now
+            again = True
+            self.activity.write("--- A download source, a key or a larger size since the last download: the papers given up "
+                                "on that it may get are tried again.")
         if not wanted and not hand and not again:
             if chained:  # after a search: said in the log and the status line, no window to close
                 waiting = pending_pdfs(harvest.folder, self.output.get()) if self.then_extract.get() else 0

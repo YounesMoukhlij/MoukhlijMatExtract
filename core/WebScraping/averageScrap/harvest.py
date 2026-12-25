@@ -958,6 +958,15 @@ class Harvest:
             names.append(_WITH_TOKEN)
         return {"sources": names, "mb": self.job.fetch.max_pdf_mb}
 
+    def ways_gained(self) -> bool:
+        """Whether a download source, a key or a larger size since the last download may get papers given up on."""
+        try:
+            was = json.loads(self.ledger.note(ASKED_WITH) or "")
+            now = self._ways()
+            return bool(set(now["sources"]) - set(was["sources"])) or now["mb"] > was["mb"]
+        except (ValueError, KeyError, TypeError):
+            return False
+
     def reopen_gained(self) -> int:
         """A download source turned on, or whose key was set, or a larger PDF allowed, since the papers were asked for:
         those given up on without it are approved again — and, during a download, those it already missed. Only the ones
