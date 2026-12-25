@@ -13,7 +13,7 @@ import threading
 import xml.etree.ElementTree as ET
 from concurrent.futures import CancelledError, ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
-from typing import Callable, Dict, Iterator, List, Optional, Tuple
+from typing import Callable, Dict, Iterable, Iterator, List, Optional, Tuple
 
 import requests
 
@@ -26,9 +26,9 @@ from WebScraping.averageScrap.fetch import HAND_LIST, NOT_ENTITLED_MARK, Downloa
 from WebScraping.averageScrap.http import HttpError, PoliteClient
 from WebScraping.averageScrap.ids import arxiv_id, candidate_key, normalize_doi
 from WebScraping.averageScrap.job import KEY_SIGNUP, LABELS, LIMITS, NEEDS, Job, KeysWatch
-from WebScraping.averageScrap.ledger import (DOI_LIST, APPROVED, APPROVED_BY_SETTING, CLOSED, DOWNLOADED, EXTRACTED, FAILED, NEW, REJECTED,
+from WebScraping.averageScrap.ledger import (DOI_LIST, APPROVED, APPROVED_BY_SETTING, CLOSED, DOWNLOADED, EXTRACTED, FAILED, NEW, NO, REJECTED,
                                              SCREENED, SEARCH_KEPT_DAYS, YES,
-                                             Candidate, Ledger)
+                                             Candidate, Ledger, copy_of)
 from WebScraping.averageScrap.resolve import NOT_FOUND_ADVICE, OPENALEX_WORKS, SPRINGER_PREFIXES, Resolver, email_advice
 from WebScraping.averageScrap.sidecar import read_provenance
 from WebScraping.averageScrap.sources.arxiv import ArXiv
@@ -238,6 +238,8 @@ class Harvest:
         self._keys = KeysWatch()  # the API keys saved during a step (follow_keys)
         self._deciding = threading.RLock()  # held while papers are decided again, or filed, during a download
         self._withdrawn: set = set()  # the papers rejected during the download under way (a setting changed)
+        self._copies: Dict[str, set] = {}  # paper → its other copies in line in the download under way
+        self._settled = False  # whether that download set copies aside (_settle_copies): the review list is written again
         if self.ledger.note(DECIDED_WITH) is None:  # a new ledger, or one written before this was noted
             self.keep_decisions()
         self._replaced: set = set()  # the download sources whose key was replaced during the step
@@ -1098,6 +1100,88 @@ class Harvest:
                 self.notice(f"Settings changed: {'; '.join(news)}.")
         return True
 
+    def _copies_to_try(self) -> List[str]:
+        """The second copies worth trying: rejected, their paper failed or closed (or gone), no other copy of it in line
+        or downloaded. One for each paper, an open one first."""
+        copies = self.ledger.second_copies()
+        served = {c["first"] for c in copies if c["status"] in (APPROVED, DOWNLOADED, EXTRACTED)}
+        best: Dict[str, Dict[str, object]] = {}
+        for c in sorted(copies, key=lambda c: (c["access"] == "closed", -(c["score"] or 0), -(c["year"] or 0), c["key"])):
+            if c["status"] == REJECTED and c["decided_by"] != "hand" and not c["retracted"] and c["first"] not in served \
+                    and c["first_status"] in (FAILED, CLOSED, "") and (c["access"] != "closed" or self.job.screen.propose_closed):
+                best.setdefault(c["first"], c)
+        return [str(c["key"]) for c in best.values()]
+
+    def to_put_back(self) -> Dict[str, int]:
+        """How many papers put_back can take: failed, closed, rejected, and of these the second `copies` it would try and
+        those a person said no to (`hand`)."""
+        counts = self.ledger.counts()
+        return {**{status: counts.get(status, 0) for status in (FAILED, CLOSED, REJECTED)},
+                "copies": len(self._copies_to_try()), "hand": self.ledger.no_by_hand()}
+
+    def put_back(self, kinds: Iterable[str], hand: bool = False) -> Dict[str, int]:
+        """Papers given up on are tested again, those of the `kinds` asked: failed and closed ones are approved, their
+        tries counted afresh; rejected ones are decided again with the settings of now — with `hand`, those a person said
+        no to as well — and a second copy of a paper that could not be had is approved in its place (tried after it:
+        _fetch_batch). A retracted paper, and a copy of a paper that is there or in line, stay out. Nothing is downloaded:
+        the next download takes them. Returns how many are back in line, by kind, with "copies" and "rejected_left"."""
+        kinds = set(kinds)
+        back = {FAILED: 0, CLOSED: 0, REJECTED: 0, "copies": 0, "rejected_left": 0}
+        if os.path.exists(self.review_path):
+            self.ledger.take_decisions(self.review_path)  # what a person typed in the list, not read yet, is theirs
+        try:
+            if REJECTED in kinds and hand:
+                self.ledger.forget_no_by_hand()
+            copies = self._copies_to_try() if REJECTED in kinds else []  # (before their papers are approved again)
+            for status in (FAILED, CLOSED):
+                if status in kinds:
+                    back[status] = self.ledger.put_back(status)
+            if REJECTED in kinds:
+                rejected = set(self.ledger.keys(REJECTED))
+                self.ledger.update_many([(key, {"status": APPROVED, "decision": YES, "decided_by": "", "error": "",
+                                                "attempts": 0}) for key in copies])
+                back["copies"] = len(copies)
+                screening.rescreen(self.ledger, self.job.screen, elsevier_ok=self.elsevier is not None,
+                                   wiley_ok=self.wiley is not None, keep_hand=True, final=True, statuses=(REJECTED,),
+                                   progress=lambda done, total: self._progress("screen", done, total))
+                if self.job.screen.approve_rejected:
+                    self.ledger.approve_rejected(self.job.screen.propose_closed, screening.REJECTED_BUT_KEPT)
+                left = set(self.ledger.keys(REJECTED))
+                back[REJECTED] = len(rejected - left - set(copies))
+                back["rejected_left"] = len(rejected & left)
+        finally:  # stopped halfway too: the list's old decisions would otherwise be taken for a person's
+            self.ledger.write_review(self.review_path)
+        logging.info(f"Back in line for the next download: {back[FAILED]:,} failed, {back[CLOSED]:,} closed and "
+                     f"{back[REJECTED]:,} rejected paper(s), and {back['copies']:,} second cop(ies) of papers that could not "
+                     f"be had. {back['rejected_left']:,} rejected paper(s) stay out.")
+        self.write_hand_list()
+        self.write_status()
+        return back
+
+    @staticmethod
+    def _is_copy(candidate: Candidate) -> bool:
+        """A second copy, tried only when its paper cannot be had (one a person said yes to is a paper like another)."""
+        return bool(copy_of(candidate.flags)) and candidate.decided_by != "hand"
+
+    def _settle_copies(self, candidate: Candidate) -> None:
+        """A paper downloaded: its other copies in line — or the paper it is a copy of — are not wanted any more, and are
+        filed as copies of this one."""
+        first = copy_of(candidate.flags) or candidate.key
+        if first not in self._copies:
+            return
+        rest = lambda c: [flag for flag in c.flags if not flag.startswith("duplicate-of:")]  # noqa: E731
+        others = [c for c in map(self.ledger.get, ({first} | self._copies[first]) - {candidate.key})
+                  if c is not None and c.decided_by != "hand" and c.status in (SCREENED, APPROVED, FAILED, CLOSED)]
+        for other in others:
+            self.watcher.done(DOWNLOAD, other.key)
+            self.ledger.update(other.key, status=REJECTED, decision=NO, decided_by="", error="",
+                               flags=[*rest(other), f"duplicate-of:{candidate.key}"])
+            self._tried.discard(other.key)
+        if copy_of(candidate.flags):
+            self.ledger.update(candidate.key, flags=rest(candidate))
+        self._settled = self._settled or bool(others)
+        self._withdrawn = self._withdrawn | {other.key for other in others}  # (a new set: total_now counts again)
+
     def rescreen(self, keep_hand: bool = False) -> Dict[str, int]:
         """Decides again, with the job's screening settings of now, the papers not downloaded yet (screening.rescreen),
         and writes the review list the download reads. `keep_hand`: a yes or no set by hand stays. Returns the counts
@@ -1199,6 +1283,7 @@ class Harvest:
                      f"{decided['waiting']} still waiting for a decision.")
         self._tried = set()
         self._started_with = {}
+        self._copies, self._settled = {}, False
         self._withdrawn = set()
         self.follow_keys()
         self._decided_for = (*self._decision_settings()[:-1], frozenset())
@@ -1215,7 +1300,7 @@ class Harvest:
         watched = {row["item"] for row in self.watcher.pending(DOWNLOAD)}
         retry = [c for c in self.ledger.all(FAILED) if c.attempts < MAX_ATTEMPTS]
         retry.sort(key=lambda c: c.key not in watched)  # what the watcher waits for goes first
-        todo = self.ledger.all(APPROVED) + retry
+        todo = self._without_copies_had(self.ledger.all(APPROVED) + retry)
         cap = limit if callable(limit) else None
         if limit is not None and cap is None:
             todo = todo[:limit]
@@ -1300,6 +1385,8 @@ class Harvest:
             logging.info("Stopped — every paper that ended is saved in the ledger (what was downloaded is kept); the "
                          "papers set aside for a busy site, and those the watcher was waiting for, stay on its list "
                          "and the next “3 · Download” asks them first; the papers not started yet are next.")
+        if self._settled:  # its old yes for the copies set aside would be taken for a person's by the next download
+            self.ledger.write_review(self.review_path)
         self.fetch_xml(stop_event)
         t = self.watcher.tally
         self.waiting_keys = {row["item"] for row in self.watcher.pending(DOWNLOAD)} & tried
@@ -1318,6 +1405,15 @@ class Harvest:
         self.log_report()
         self.log_pipeline()
         return results
+
+    def _without_copies_had(self, todo: List[Candidate]) -> List[Candidate]:
+        """The papers to fetch, without the second copies whose paper came in meanwhile (by hand, say)."""
+        had = set(self.ledger.keys(DOWNLOADED, EXTRACTED)) if any(map(self._is_copy, todo)) else set()
+        out = {c.key for c in todo if self._is_copy(c) and copy_of(c.flags) in had}
+        self.ledger.update_many([(key, {"status": REJECTED, "decision": NO, "error": ""}) for key in out])
+        if out:
+            self.ledger.write_review(self.review_path)
+        return [c for c in todo if c.key not in out]
 
     def _elsewhere(self, todo: List[Candidate]):
         """What the other jobs and databases of the main folder know of the papers to fetch (elsewhere.py), said in
@@ -1504,6 +1600,8 @@ class Harvest:
         downloader = Downloader(self.folder, self.client, resolver, lambda: self.job.fetch.max_pdf_mb, blocks=self.blocks,
                                 elsewhere=getattr(self, "elsewhere", None))
         missed = 0
+        for c in filter(self._is_copy, todo):
+            self._copies.setdefault(copy_of(c.flags), set()).add(c.key)
         try:  # Semantic Scholar asked about every paper at once (500 a request), not paper by paper
             resolver.prefetch([c for c in todo if not (stop_event is not None and stop_event.is_set())])
         except runcontrol.StepStopped:
@@ -1540,6 +1638,8 @@ class Harvest:
                 if now is not None and now.status == REJECTED:
                     return  # rejected while it was under way (a setting changed): not a failed download
                 status = self._record(candidate, outcome, later)
+                if status == DOWNLOADED:
+                    self._settle_copies(candidate)
                 if status in (CLOSED, FAILED) and self._missed_a_way(candidate, outcome.error):
                     self.ledger.update(candidate.key, status=APPROVED, error="", attempts=0)
                     self._tried.discard(candidate.key)  # joins the download under way again (fetch_joined)
@@ -1661,20 +1761,24 @@ class Harvest:
 
             # As many threads as the most downloads at once allowed; the throttle lets `workers` of them work.
             with ThreadPoolExecutor(max_workers=LIMITS["workers"][1]) as pool:
-                if drain({pool.submit(run, c): (c, None) for c in todo}) and aside:
-                    sites = Counter(_host(option.url) for _, outcome in aside for option in outcome.later)
-                    logging.info(f"{len(aside)} paper(s) were left for the end of this batch: "
-                                 + ", ".join(f"{host} ({n})" for host, n in sites.most_common(5))
-                                 + " asked for time, so the other papers and sources went first. They are taken up "
-                                 "now, each site at its own pace.")
-                    # The site ready soonest first, so that no worker waits while another site could be asked.
-                    resumed, aside[:] = sorted(aside, key=lambda item: min(
-                        self.client.wait_for(_host(option.url)) for option in item[1].later)), []
-                    drain({pool.submit(run, c, outcome): (c, outcome) for c, outcome in resumed})
-                for candidate, outcome in aside:  # set aside, and the step stopped before their sites' turn
-                    done += 1
-                    finish(candidate, outcome, done)
-                aside.clear()
+                # A second copy is tried once every paper has had its turn, and only if its own was not had.
+                for papers in ([c for c in todo if not self._is_copy(c)], [c for c in todo if self._is_copy(c)]):
+                    if not papers or stopped():
+                        continue
+                    if drain({pool.submit(run, c): (c, None) for c in papers}) and aside:
+                        sites = Counter(_host(option.url) for _, outcome in aside for option in outcome.later)
+                        logging.info(f"{len(aside)} paper(s) were left for the end of this batch: "
+                                     + ", ".join(f"{host} ({n})" for host, n in sites.most_common(5))
+                                     + " asked for time, so the other papers and sources went first. They are taken up "
+                                     "now, each site at its own pace.")
+                        # The site ready soonest first, so that no worker waits while another site could be asked.
+                        resumed, aside[:] = sorted(aside, key=lambda item: min(
+                            self.client.wait_for(_host(option.url)) for option in item[1].later)), []
+                        drain({pool.submit(run, c, outcome): (c, outcome) for c, outcome in resumed})
+                    for candidate, outcome in aside:  # set aside, and the step stopped before their sites' turn
+                        done += 1
+                        finish(candidate, outcome, done)
+                    aside.clear()
         self._resolver = None
         self.email_problem = self.email_problem or resolver.email_problem
         self.down = getattr(self, "down", set()) | resolver.down

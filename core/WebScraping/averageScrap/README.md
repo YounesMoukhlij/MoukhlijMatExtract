@@ -442,6 +442,13 @@ or no set by hand stays; papers downloaded, failed or closed, and duplicates, ar
 “Re-screen with the settings…” in the Candidates tab, or run `mme-web run --rescreen`: a yes or no set by hand is then
 decided again too.
 
+**Papers given up on, tested again.** “Test again…” in the Candidates tab puts back in line the papers that failed, were
+closed (no free copy found, or three tries failed) or were rejected, as you tick; `mme-web run --retry failed closed
+rejected` does the same. The next “3 · Download” takes them, their tries counted afresh. A rejected paper is decided
+again with the settings of now. A second copy (a preprint of an article of the list, say) is tried in the place of the
+paper when that one failed or was closed: after it, and never both. Copies of papers that are there, and retracted
+papers, stay out; so does a paper you answered No to, unless you tick it.
+
 **A download source turned on after papers were given up on.** The ledger also remembers the download sources that could
 be asked. One ticked, one whose key was set (Wiley's token, say), Elsevier's institutional token, or a larger “largest
 PDF” since: the papers given up on without it are tried again by the next “3 · Download”, or at the end of the one under

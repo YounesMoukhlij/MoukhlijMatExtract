@@ -42,6 +42,7 @@ WEB_DOIS    = $(if $(call given,DOIS),--dois $(if $(filter 1 yes true on,$(DOIS)
 WEB_OPTS    = $(WEB_COMMON) $(call opt,STAGE,--stage) $(call switch,YES,--yes) $(call opt,LIMIT,--limit) \
               $(WEB_DOIS) $(call switch,CHECK,--check) $(call opt,PROBE_DOI,--probe-doi) \
               $(call switch,REFRESH,--refresh) $(call switch,REBUILD,--rebuild) $(call switch,RESCREEN,--rescreen) \
+              $(if $(call given,RETRY),--retry $(RETRY)) \
               $(call switch,SNOWBALL,--snowball) $(call switch,UPDATE,--update)
 DOI_OPTS    = $(call opt,COUNT,--count) $(call opt,JOB,--job) $(call opt,MAX,--max) $(call opt,OUT,--out) \
               $(call switch,REFRESH,--refresh) $(call switch,NO_EXPAND,--no-expand) \
@@ -123,6 +124,7 @@ help:
 	@echo "                      JOB=<job file> OUTPUT=<folder> WORKERS=<n> VERBOSE=1 STAGE=discover|fetch|extract"
 	@echo "                      YES=1 (approve without review) LIMIT=<papers> DOIS=1|<list.csv> CHECK=1 PROBE_DOI=<doi>"
 	@echo "                      REFRESH=1 (search again) REBUILD=1 (extract again) RESCREEN=1 (decide the papers again)"
+	@echo "                      RETRY='failed closed rejected' (test again the papers given up on)"
 	@echo "                      SNOWBALL=1 (also follow the citations of the papers kept) UPDATE=1 (only what is new)"
 	@echo "  make update         every job run before, searched for what was published since    YES=1 WORKERS=<n>"
 	@echo "                     ALL=1: every job never run too (the whole literature, every family and domain)"

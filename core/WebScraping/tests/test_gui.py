@@ -1171,6 +1171,34 @@ class WindowTests(WindowTest):
             self.assertEqual(harvest.reopen_gained(), 1)
             self.assertEqual(harvest.ledger.get("10.1002/x").status, "approved")
 
+    def test_test_again_puts_the_papers_given_up_on_back_in_line(self):
+        from WebScraping.averageScrap.gui.dialogs import RetryDialog
+        web = self.app.panel
+        web.load_job()
+        self.assertTrue(self.pump(until=lambda: not web.running()))
+        ledger = web._harvest().ledger
+        for one in ledger.all():
+            ledger.update(one.key, status="downloaded")
+        web.test_again()  # nothing to test again: said
+        self.assertTrue(any("No paper to test again" in text for kind, text in self.asked if kind == "showinfo"))
+        for name, status in (("f", "failed"), ("c", "closed")):
+            ledger.add(Candidate(key=f"10.9/{name}", doi=f"10.9/{name}", title=name, status=status, decision="yes", attempts=3))
+        web.test_again()
+        dialog = next(w for w in web.winfo_children() if isinstance(w, RetryDialog))
+        self.assertIn("Failed (1)", dialog.boxes["failed"].cget("text"))
+        self.assertTrue(dialog.boxes["rejected"].instate(["disabled"]))  # none
+        dialog.boxes["failed"].invoke()
+        dialog.boxes["closed"].invoke()
+        self.assertTrue(dialog.yes_button.instate(["disabled"]))  # nothing ticked
+        dialog.boxes["closed"].invoke()
+        dialog.yes_button.invoke()
+        self.assertTrue(self.pump(until=lambda: not web.running() and web.again_button.instate(["!disabled"])))
+        self.pump(0.2)
+        self.assertEqual([web._harvest().ledger.get(f"10.9/{name}").status for name in "fc"], ["failed", "approved"])
+        card = web.card.outcome
+        self.assertEqual((card.title, card.stats[0].value), ("Papers to test again", "1"))
+        self.assertEqual([label for label, _ in card.actions], ["Download the papers in line"])
+
     def test_keys_saved_during_a_step_are_said_to_be_followed(self):
         web = self.app.panel
         with mock.patch.object(web, "running", return_value=True):
