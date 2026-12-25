@@ -103,10 +103,9 @@ where each key is had (see [Where papers are searched for](#where-papers-are-sea
     job file the terminal reads too, keeping its comments and `# headings`. What may not change (the
     folder of the PDFs, the job's name) is shown, not offered; **Reset to defaults** puts back the
     shipped job.
-  - **Options ▾** opens what is set once or seldom: which steps follow one another, how many papers to download at
+  - **Options “Must see” ▾** opens what is set once or seldom: which steps follow one another, how many papers to download at
     most, the articles filter, the results folder, and the tools (Webscraping settings…, Check setup, Get the rest with
-    my browser…, Evaluate…, Delete outputs…). Folded away, a line says which options are on, and
-    **Must see ▸** stands beside the button. Each time the window opens, after *Before you start*, a small window says
+    my browser…, Evaluate…, Delete outputs…). Folded away, a line says which options are on. Each time the window opens, after *Before you start*, a small window says
     what the Options hold and opens them (**Open the Options**), or is closed. **Don't show this message again** turns
     it off; the **Message** box of the Options brings it back.
   - **Check setup** (in the Options) is `--check`, line by line as each service answers: what works, what to look at, which services wait for a key and where it is had.

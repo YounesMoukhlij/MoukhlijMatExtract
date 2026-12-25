@@ -41,7 +41,7 @@ from ..ledger import (APPROVED, APPROVED_BY_SETTING, CLOSED, DOWNLOADED, EXTRACT
 from .. import by_hand
 from ..screening import REJECTED_BUT_KEPT
 from .check_dialog import CheckDialog
-from .dialogs import MissedDialog, tip_wanted, want_tip
+from .dialogs import MissedDialog, OPTIONS_TEXT, tip_wanted, want_tip
 from .job_dialog import JobDialog, open_job_settings, when_saved
 
 WARNING_COLOUR = "#d97706"  # the tile of the papers to get by hand
@@ -51,7 +51,6 @@ if TYPE_CHECKING:
 
 _QUIET, _NOW, _DONE = "#8c8c8c", "#0a66c2", "#1a7f37"  # a step to come, under way, done
 _EMPTY = "#b3261e"  # no DOI saved yet
-_MUST_SEE = "#8c1d40"  # the garnet of the windows' design: white is read on it, in light and in dark
 _TABS_KEEP, _TABS_KEEP_OPTIONS = 0.5, 0.28  # of the height, for the tabs: less while the options are open
 # The steps "2 · Search" shows: Fetch DOIs is its own button, "1 · Fetch DOIs", in the window.
 _GUI_STEPS = tuple(step for step in SEARCH_STEPS if step[0] != "dois")
@@ -208,10 +207,6 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.pause_button(steps).pack(side="left", padx=(6, 0))
         self.options_button = ttk.Button(steps, command=self.toggle_options)
         self.options_button.pack(side="right")
-        # Beside the button while the options are folded away; it opens them too.
-        self.must_see = tk.Label(steps, text="Must see ▸", font=("TkDefaultFont", 11, "bold"), padx=8, pady=3,
-                                 background=_MUST_SEE, foreground="white", cursor="hand2")
-        self.must_see.bind("<ButtonRelease-1>", lambda event: self.open_options())
         self._steps_row = steps
         # Which options are on, while they are folded away: a slow one (the articles filter) is never out of sight.
         self.options_note = tk.StringVar()
@@ -424,14 +419,12 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self.toggle_options()
 
     def _show_options(self, shown: bool) -> None:
-        self.options_button.configure(text="Options ▴" if shown else "Options ▾")
+        self.options_button.configure(text="Options ▴" if shown else OPTIONS_TEXT)
         if shown:
             self._options_line.pack_forget()
-            self.must_see.pack_forget()
             self.options.pack(fill="x", pady=(8, 2), after=self._steps_row)
         else:
             self.options.pack_forget()
-            self.must_see.pack(side="right", padx=(0, 8))
             self._options_line.pack(fill="x", pady=(4, 0), after=self._steps_row)
         self._note_options()
 
