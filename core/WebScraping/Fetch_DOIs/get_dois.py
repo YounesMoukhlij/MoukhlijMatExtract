@@ -63,6 +63,7 @@ if not __package__:  # run as a script (python core/WebScraping/Fetch_DOIs/get_d
     sys.path[0:0] = [str(Path(__file__).resolve().parents[3] / group) for group in ("core", "export", "app")]
 
 from LocalExtraction import runcontrol  # noqa: E402
+from LocalExtraction.livesettings import FileWatch  # noqa: E402
 from WebScraping.averageScrap import ratelimit  # noqa: E402  (a host's pace shared by every process of the program)
 from WebScraping.averageScrap.sources.common import mentions_most  # noqa: E402
 from LocalExtraction.about import PROJECT_HOME, command_name, enter_project_home, found_here, version_text  # noqa: E402
@@ -155,7 +156,7 @@ def load_job(path):
     }
 
 
-from WebScraping.averageScrap.job import load_env as _load_main_env  # noqa: E402
+from WebScraping.averageScrap.job import KeysWatch, load_env as _load_main_env  # noqa: E402
 _load_main_env()
 load_env(ENV_FILE)
 EMAIL = ""
@@ -832,7 +833,7 @@ def extra_keywords(base, topics, properties, anchor=None):
 
 
 def collect(rows, keywords, sources, limit, years, count=None, extra=(), after_keyword=None, used=None,
-            searched=None, refresh=False):
+            searched=None, refresh=False, changed=None, already=0):
     """Ask every source every keyword and add what they find to `rows`; return how many new DOIs
     were added.
 
@@ -858,13 +859,16 @@ def collect(rows, keywords, sources, limit, years, count=None, extra=(), after_k
     A source that refused or did not answer (its retries spent) sits out REFUSED_REST seconds, then goes on with its
     line; after REFUSALS_IN_A_ROW, or when it says its limit is used up, its searches are left to the watcher.
     A source that refuses the key (HTTP 401 or 403) at its first search, or REFUSALS_IN_A_ROW times in a row after it
-    answered, is not asked again in this run (`used["closed"]`: source -> what it said)."""
+    answered, is not asked again in this run (`used["closed"]`: source -> what it said).
+    `changed()` (optional) says that the settings of the run changed: the searches under way end, those still waiting are
+    let go, and `collect` returns, to be called again with the new settings (`already`: the new DOIs of this run so far,
+    counted in `count` and in what is returned). What was answered is in `searched`, so it is not asked twice."""
     used = used if used is not None else {}
     control = _SearchControl(runcontrol.current())
     pool = ThreadPoolExecutor(max_workers=max(1, len(sources)), thread_name_prefix="get_dois")
     try:
         return _Collection(pool, control, rows, sources, years, count, after_keyword, used, searched,
-                           refresh).run(keywords, limit, extra)
+                           refresh, changed, already).run(keywords, limit, extra)
     finally:
         control.set()  # threads still asking (the search was stopped, or has its count) stop waiting and asking
         pool.shutdown(wait=False, cancel_futures=True)
@@ -918,12 +922,14 @@ class _Collection:
     """One run of `collect`: the lines of the sources, and the list their answers go to. Everything here but the
     searches themselves runs in the thread that called `collect`."""
 
-    def __init__(self, pool, control, rows, sources, years, count, after_keyword, used, searched, refresh):
+    def __init__(self, pool, control, rows, sources, years, count, after_keyword, used, searched, refresh,
+                 changed=None, already=0):
         self.pool, self.control, self.rows, self.sources, self.years = pool, control, rows, sources, years
         self.count, self.after_keyword, self.used, self.searched = count, after_keyword, used, searched
         self.refresh = refresh
+        self.changed = changed
         self.lanes = {}  # source -> _Lane
-        self.added = 0
+        self.added = already
         self.base = set()  # the base keywords: the slower sources are waited for on these only
         self.done = self.total = 0  # searches (keyword × source): answered, by the earlier runs too, and in all
         self.at = self.to_go = 0  # the keywords of this run: the one it is at, and how many have something to ask
@@ -931,6 +937,11 @@ class _Collection:
     @property
     def enough(self):
         return self.count is not None and self.added >= self.count
+
+    @property
+    def outdated(self):
+        """Whether the settings changed since this search began: it ends, and another goes on with the new ones."""
+        return self.changed is not None and self.changed()
 
     def left_of(self, words, depth):
         """The keywords some source has still to answer: (how many sources, its place in the list, the keyword). Counts
@@ -972,10 +983,12 @@ class _Collection:
         for phase, words, depth in phases:
             if not words or self.enough:
                 continue
+            if self.outdated:
+                break
             if phase == "extra":
                 if self.count is not None:  # are the extra keywords needed? The slower sources may have the rest
                     self.catch_up()
-                    if self.enough:
+                    if self.enough or self.outdated:
                         break
                 print(f"\nThe {len(keywords)} keywords gave {self.added} new DOIs"
                       + (f" of the {self.count} asked for" if self.count is not None else " so far")
@@ -987,7 +1000,7 @@ class _Collection:
             self.used[phase] = self.used.get(phase, 0) + passed
             self.used["skipped"] = self.used.get("skipped", 0) + passed * len(asked_of(self.sources, phase == "base"))
             for number, (_, place, keyword) in enumerate(left, 1):
-                if self.enough:
+                if self.enough or self.outdated:
                     break
                 room = None
                 if self.count is not None:
@@ -1003,15 +1016,33 @@ class _Collection:
                 self.used[phase] = self.used.get(phase, 0) + 1
                 if self.after_keyword is not None:
                     self.after_keyword(phase, number, len(left))
-        if not self.enough:
+        if not self.enough and self.outdated:
+            self.let_go()
+        elif not self.enough:
             self.leave_extra()
             left = self.used.get("left")
             if left:
                 print(f"\nEvery keyword was asked — {sum(left.values()):,} searches of the extra keywords, not reached by "
                       f"the slower sources, are left for the next run: {_numbered(left)}")
             self.catch_up()
-            self.leave_extra()  # an extra keyword refused meanwhile
+            if self.outdated:
+                self.let_go()
+            else:
+                self.leave_extra()  # an extra keyword refused meanwhile
         return self.added
+
+    def let_go(self):
+        """The settings changed: the searches under way end (PATIENCE seconds at most) and their DOIs are added; those
+        waiting are let go. The search that goes on plans them again if the new settings still want them."""
+        self.used["asked"] = self.used.get("asked", 0) - sum(len(lane.waiting) for lane in self.lanes.values())
+        for lane in self.lanes.values():
+            lane.waiting.clear()
+        began = time.monotonic()
+        while any(lane.running for lane in self.lanes.values()) and time.monotonic() - began < PATIENCE:
+            for ask in self.step():
+                self.take(ask, None if self.count is None else max(0, self.count - self.added), late=True)
+            self.pause_a_moment()
+        self.used["asked"] -= sum(lane.running is not None for lane in self.lanes.values())
 
     def keyword(self, keyword, depth, room):
         """Asks every source the keyword, and adds what comes within PATIENCE. A base keyword left to slow sources only
@@ -1048,7 +1079,7 @@ class _Collection:
                     if self.after_keyword is not None:  # a keyword may wait long for a slow source: saved meanwhile
                         self.after_keyword("late", 0, 0)
             missing = [ask for ask in asks if not ask.done]
-            if not missing or ((len(missing) < len(asks) or not waits) and (
+            if self.outdated or not missing or ((len(missing) < len(asks) or not waits) and (
                     all(ask.behind for ask in missing) or time.monotonic() - began >= PATIENCE)):
                 break
             if time.monotonic() - said_at >= WAITING_SAID:
@@ -1061,7 +1092,7 @@ class _Collection:
                 # this keyword's share is in: the sources still to add only mark the DOIs already in the list
                 room = max(0, room - new)
         for ask in missing:
-            if not ask.behind:
+            if not ask.behind and not self.outdated:
                 print(f"  {ask.name}: slower than the others — the search goes on, its DOIs are added as they come")
 
     def step(self):
@@ -1170,6 +1201,7 @@ class _Collection:
         else:
             self.used.setdefault("cut", set()).add((ask.name, ask.keyword))
         if self.searched is not None and new == len(fresh):
+            self.used["in_full"] = self.used.get("in_full", 0) + 1
             self.searched[ask.key] = {"depth": ask.depth, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         return new
 
@@ -1178,7 +1210,7 @@ class _Collection:
         left are of sources that sit out, they are left to the watcher. Says how far they are as it starts, then
         every WAITING_SAID seconds (the window shows it: panel._WAITING_LINE)."""
         total, said_at = None, 0.0
-        while not self.enough:
+        while not self.enough and not self.outdated:
             waiting = {name: len(lane.waiting) + (lane.running is not None) for name, lane in self.lanes.items()}
             left = sum(waiting.values())
             total = left if total is None else total
@@ -1196,6 +1228,15 @@ class _Collection:
                     self.leave_line(lane)
                 return
             self.pause_a_moment()
+
+
+def start_over(used):
+    """The counts of a run whose settings changed, for the search that goes on: it plans again what was refused, failed or
+    left, and passes over what this run answered already (not "already done" by an earlier run)."""
+    used["asked"] = used.get("asked", 0) - len(used.get("refused") or [])
+    for name in ("refused", "went", "left", "failed", "closed", "base", "extra"):
+        used.pop(name, None)
+    used["skipped"] = -used.get("in_full", 0)
 
 
 def _numbered(counts):
@@ -1236,10 +1277,11 @@ def refused_now(exc):
     return isinstance(exc, (requests.ConnectionError, requests.Timeout))
 
 
-def recheck(rows, used, searched, years, count=None, added=0, after_round=None):
+def recheck(rows, used, searched, years, count=None, added=0, after_round=None, changed=None):
     """The watcher's rounds: the keyword searches a source refused are asked again after a pause of
     2, 5, 10 then 15 minutes (Ctrl-C or Stop ends the wait; what is still refused is asked by the next
-    run, since it is not remembered as done). Returns how many new DOIs they added."""
+    run, since it is not remembered as done). `changed()` true (the settings changed) ends them too. Returns how many
+    new DOIs they added."""
     from WebScraping.averageScrap.watcher import ROUNDS_MINUTES
     new_total = 0
     for number, minutes in enumerate(ROUNDS_MINUTES, 1):
@@ -1249,11 +1291,18 @@ def recheck(rows, used, searched, years, count=None, added=0, after_round=None):
         print(f"\nWatcher: {len(waiting)} keyword search(es) refused by a source that limits or did not answer "
               f"requests — asked again in {minutes} min (round {number} of {len(ROUNDS_MINUTES)}). "
               "Ctrl-C / Stop leaves them for the next run.")
-        runcontrol.sleep(minutes * 60)
+        if changed is None:
+            runcontrol.sleep(minutes * 60)
+        else:  # in short waits, so that settings saved meanwhile are followed now
+            ends = time.monotonic() + minutes * 60
+            while not changed() and time.monotonic() < ends:
+                runcontrol.sleep(min(LOOK_EVERY, max(0.0, ends - time.monotonic())))
+            if changed():
+                break
         used["refused"] = []
         refusals = {}  # source -> how many in a row: a source still down is not asked its whole line again
         for name, search, keyword, asked in waiting:
-            if refusals.get(name, 0) >= REFUSALS_IN_A_ROW:
+            if refusals.get(name, 0) >= REFUSALS_IN_A_ROW or (changed is not None and changed()):
                 used["refused"].append((name, search, keyword, asked))
                 continue
             used["asked"] = used.get("asked", 0) + 1
@@ -1279,6 +1328,7 @@ def recheck(rows, used, searched, years, count=None, added=0, after_round=None):
             new_total += new
             print(f"  {name} · {keyword}: {len(found)} DOIs ({new} new) — answered on a later try")
             if searched is not None and new == len(fresh):
+                used["in_full"] = used.get("in_full", 0) + 1
                 searched[search_key(name, keyword, years)] = {
                     "depth": asked, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         if after_round is not None:
@@ -1292,7 +1342,7 @@ def watch_report(used, before, total):
     return (f"\nWatcher report — keywords checked: {len(used.get('keywords') or ()):,}; searches (keyword × source): "
             f"{used.get('asked', 0):,} asked, {used.get('answered', 0):,} answered, "
             f"{used.get('later', 0):,} of them on a later try, {still:,} still refused (asked again next run), "
-            f"{used.get('skipped', 0):,} already done"
+            f"{max(0, used.get('skipped', 0)):,} already done"
             + (f", {left:,} of the extra keywords left for the next run" if left else "")
             + f"; DOIs: {used.get('given', 0):,} given by the sources, "
             f"{total - before:,} new, {total:,} in the list."
@@ -1308,6 +1358,98 @@ def positive_count(text):
     if number < 1:
         raise argparse.ArgumentTypeError(f"{number}: the number of DOIs must be 1 or more")
     return number
+
+
+# ---------------- the settings of a run ----------------
+
+LOOK_EVERY = 1.0  # seconds between two looks at the job file, for settings saved during the run
+
+
+class RunSettings:
+    """What a run asks (keywords, extra keywords, sources, years, results per source), read from its job file. Saved
+    again during the run — in the window, or by hand — the file is read again: `changed()` is then true until `follow()`,
+    and the search goes on with the new settings. A source, a keyword or years added are asked; those taken away are not
+    any more; one put back is asked what it had not answered."""
+
+    def __init__(self, args):
+        self.args, self._news, self._looked, self._client = args, "", time.monotonic(), None
+        # Made before the file is read: saved in between, it is read again at the first look.
+        self._watch = FileWatch(str(args.job), lambda path: load_job(Path(path)), self._saved, "settings of the job")
+        self.job = load_job(args.job)
+        self.skipped = []
+        self._keys = KeysWatch()  # an API key saved during the run holds for it too
+
+    def take(self):
+        """The settings of the run, from the job read last."""
+        args, job = self.args, self.job
+        set_contact(os.environ.get("MME_EMAIL") or job.get("email", ""))
+        self.keywords = args.keywords or job.get("queries") or []
+        self.years = job.get("years")
+        self.limit = args.max or job.get("max") or PER_SOURCE
+        self.sources, self.skipped = self._sources()
+        self.expand()
+
+    def _sources(self):
+        wanted = self.job.get("sources")
+        if self._client is None and any(name not in NATIVE for name in wanted or []):
+            from WebScraping.averageScrap.http import PoliteClient
+            self._client = PoliteClient(EMAIL)  # one for the run: it keeps each site's pace when the settings change
+        return job_sources(wanted, client=self._client, contact=EMAIL)
+
+    def expand(self):
+        """The extra keywords, made of topic and property words."""
+        job, properties = self.job, self.job.get("property_words") or FALLBACK_PROPERTIES
+        if self.args.no_expand:
+            self.extra = []
+        elif self.args.keywords:  # keywords of your own: each of them with a property word
+            self.extra = extra_keywords(self.keywords, self.keywords, properties)
+        else:  # the job's queries: its topic words with its property words, kept on the job's main topic
+            topics = job.get("topic_words") or FALLBACK_TOPICS
+            self.extra = extra_keywords(self.keywords, topics, properties, anchor=main_topic(self.keywords, topics))
+
+    def _asks(self):
+        return {"keywords": list(self.keywords), "extra keywords": list(self.extra),
+                "sources": [name for name, _ in self.sources], "years": self.years, "results per source": self.limit}
+
+    def _saved(self, job):
+        if not (self.args.keywords or job.get("queries")):
+            raise ValueError("no keyword is left in it")
+        before, self.job = self._asks(), job
+        self.take()
+        after = self._asks()
+        news = [name if not isinstance(after[name], list) else
+                f"{name} ({len(set(after[name]) - set(before[name]))} added, {len(set(before[name]) - set(after[name]))} "
+                "taken away)" for name in after if after[name] != before[name]]
+        if news:
+            self._news = ", ".join(news)
+
+    def changed(self):
+        if time.monotonic() - self._looked >= LOOK_EVERY:
+            self._looked = time.monotonic()
+            try:
+                self._watch()
+            except ValueError as error:
+                print(f"\nThe settings were saved, but {error}: the search goes on with those it has.")
+            self._look_at_keys()
+        return bool(self._news)
+
+    def _look_at_keys(self):
+        """A key set or replaced: the sources it opens are asked, those that had refused the old one too."""
+        from WebScraping.averageScrap import sources as program
+        wanted = self.job.get("sources") or [key for _, key, _ in SOURCES]
+        used = {getattr(program.CLASSES.get(name), "key_name", "") for name in wanted} | {"MME_EMAIL"}
+        used |= {"OPENALEX_API_KEY"} if "openalex" in wanted else set()
+        used |= {"ELSEVIER_INSTTOKEN"} if "scopus" in wanted else set()
+        changed = sorted(self._keys() & used)
+        if changed:
+            self.take()
+            self._news = ", ".join(filter(None, [self._news, f"API keys ({', '.join(changed)})"]))
+
+    def follow(self):
+        """Says what changed; the search goes on with it."""
+        print(f"\nSettings changed during the search, followed from now on: {self._news}. The searches already answered "
+              "are kept.")
+        self._news = ""
 
 
 # ---------------- main ----------------
@@ -1348,42 +1490,30 @@ def main(argv=None):
         args.job = Path(starter_job(str(args.job)))
     if not args.job.exists() and args.job != JOB_FILE:
         sys.exit(f"There is no job file {args.job}")
-    job = load_job(args.job)
-    args.out = list_of(job, args.out)
-    set_contact(os.environ.get("MME_EMAIL") or job.get("email", ""))
+    run = RunSettings(args)
+    args.out = list_of(run.job, args.out)
+    set_contact(os.environ.get("MME_EMAIL") or run.job.get("email", ""))
     if not isinstance(runcontrol.current(), runcontrol.RunControl):  # run as a command (the window checked at its start)
         from WebScraping.averageScrap.keycheck import print_at_start
         print_at_start()
 
-    keywords = args.keywords or job.get("queries")
-    if not keywords:
+    if not args.keywords and not run.job.get("queries"):
         try:
-            keywords = [k.strip() for k in input("Keywords, separated by commas: ").split(",") if k.strip()]
+            args.keywords = [k.strip() for k in input("Keywords, separated by commas: ").split(",") if k.strip()]
         except EOFError:  # no terminal to ask in (run from the window)
-            keywords = []
-    if not keywords:
-        sys.exit("No keywords given.")
-    years = job.get("years")
-    limit = args.max or job.get("max") or PER_SOURCE
-    properties = job.get("property_words") or FALLBACK_PROPERTIES
-    if args.no_expand:
-        extra = []
-    elif args.keywords:  # keywords of your own: each of them with a property word
-        extra = extra_keywords(keywords, keywords, properties)
-    else:  # the job's queries: its topic words with its property words, kept on the job's main topic
-        topics = job.get("topic_words") or FALLBACK_TOPICS
-        extra = extra_keywords(keywords, topics, properties, anchor=main_topic(keywords, topics))
+            args.keywords = []
+        if not args.keywords:
+            sys.exit("No keywords given.")
+    run.take()
+    if run.skipped:
+        print(f"Left out for want of their key (see the API keys window): {', '.join(run.skipped)}.")
 
-    sources, skipped = job_sources(job.get("sources"), contact=EMAIL)
-    if skipped:
-        print(f"Left out for want of their key (see the API keys window): {', '.join(skipped)}.")
-
-    origin = "the command line" if args.keywords else args.job
+    origin, extra, years = "the command line" if args.keywords else args.job, run.extra, run.years
     more = (f" (+ {len(extra)} more made of topic and property words, "
             + ("used if these run dry)" if args.count else "used after them)") if extra else "")
-    print(f"{len(keywords)} keywords from {origin}{more}; "
+    print(f"{len(run.keywords)} keywords from {origin}{more}; "
           f"{f'years {years[0]}-{years[1]}' if years else 'all years'}; "
-          f"up to {limit} results per source; sources: {', '.join(name for name, _ in sources)}")
+          f"up to {run.limit} results per source; sources: {', '.join(name for name, _ in run.sources)}")
     print(f"Goal: {args.count} new DOIs, added to the list." if args.count else
           "Goal: no limit — the search goes on until you stop it (Ctrl-C, or Stop in the window); "
           "every DOI found is kept.")
@@ -1423,7 +1553,8 @@ def main(argv=None):
     next_save = [0.0]  # time.monotonic() from which a keyword saves the list again
     searched_file = searched_path(args.out)
     searched = load_searched(searched_file)
-    used = {}
+    used, added, refresh = {}, 0, args.refresh
+    began_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     stopped = False
     # Run on its own (mme-dois), Ctrl-C is caught here; run as a step of a window or of mme-web, the
     # step's own Stop (or Ctrl-C) is used, and its handler is left as it was.
@@ -1433,8 +1564,19 @@ def main(argv=None):
     if own_signals:
         _on_signals(_on_stop)
     try:
-        added = collect(rows, keywords, sources, limit, years, args.count, extra, checkpoint, used, searched, args.refresh)
-        recheck(rows, used, searched, years, args.count, added, after_round=checkpoint)
+        while True:
+            added = collect(rows, run.keywords, run.sources, run.limit, run.years, args.count, run.extra, checkpoint, used,
+                            searched, refresh, run.changed, added)
+            if not run.changed():
+                added += recheck(rows, used, searched, run.years, args.count, added, checkpoint, run.changed)
+            if not run.changed() or (args.count is not None and added >= args.count):
+                break
+            run.follow()
+            start_over(used)
+            if refresh:  # what this run asked again already is not asked a third time
+                refresh = False
+                for key in [key for key, one in searched.items() if str(one.get("at") or "") < began_at]:
+                    del searched[key]
         checkpoint(lookup=True)  # the details of the last DOIs, and the final save
     except (StopRequested, runcontrol.StepStopped):  # Ctrl-C, or Stop in the window
         stopped = True
@@ -1453,7 +1595,7 @@ def main(argv=None):
 
     added, total = len(rows) - before, len(rows)
     extras = used.get("extra", 0)
-    keywords_used = (f"{used.get('base', 0)} of the {len(keywords)} keywords"
+    keywords_used = (f"{used.get('base', 0)} of the {len(run.keywords)} keywords"
                      + (f" and {extras} extra keyword{'s' if extras > 1 else ''}" if extras else ""))
     if stopped:
         print(f"\nStopped after {keywords_used}: {added} new DOIs kept; {total} in the list."
@@ -1465,10 +1607,10 @@ def main(argv=None):
     else:
         print(f"\n{added} new DOIs added" + (f" (you asked for {args.count})" if args.count else "")
               + f", from {keywords_used}; {total} in the list.")
-    if used.get("skipped"):
+    if used.get("skipped", 0) > 0:
         print(f"{used['skipped']} keyword searches were already fetched and skipped (--refresh asks them again).")
     print(watch_report(used, before, total))
-    report_missed(missed_searches(used, searched, sources, years), missed_path(args.out))
+    report_missed(missed_searches(used, searched, run.sources, run.years), missed_path(args.out))
     print(f"Saved: {args.out} (full records) and {args.out.with_suffix('.txt')} (bare DOIs, one per line). "
           "In the Web scraping window they become candidates; “3 · Download” fetches their legal open-access copies.")
     return 0

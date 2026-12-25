@@ -11,6 +11,7 @@ import threading
 import time
 import unittest
 from contextlib import redirect_stdout
+from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -792,6 +793,141 @@ class ProgramSourceTests(unittest.TestCase):
         self.assertTrue(gd.refused_now(HttpError("https://x", 429)))
         self.assertTrue(gd.refused_now(HttpError("https://x", 503)))
         self.assertFalse(gd.refused_now(HttpError("https://x", 400)))
+
+
+class SettingsChangedDuringARun(unittest.TestCase):
+    """The job file saved again while Fetch DOIs runs: the run goes on with the new settings."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.job, self.csv = self.folder / "job.yaml", self.folder / "dois.csv"
+        self.saves, self.asked = 0, []
+
+    def save(self, queries, sources=("a", "b"), years=(2000, 2020), most=50):
+        self.job.write_text(f"search:\n  queries: [{', '.join(queries)}]\n  sources: [{', '.join(sources)}]\n"
+                            f"  years: [{years[0]}, {years[1]}]\n  max_per_query: {most}\n", encoding="utf-8")
+        self.saves += 1
+        os.utime(self.job, (2_000_000_000 + self.saves,) * 2)
+
+    def fetch(self, on_search, *flags, pauses=None):
+        """Runs the command on stand-in sources; `on_search(name, keyword)` is called as each search is asked."""
+        def searches(wanted, client=None, contact=""):
+            def make(name):
+                def search(keyword, limit, years):
+                    self.asked.append((name, keyword, years, limit))
+                    on_search(name, keyword)
+                    return [paper(f"{name}-{keyword}-{years[0]}")]
+                return search
+            return [(name, make(name)) for name in wanted], []
+        printed = io.StringIO()
+        with mock.patch.object(gd, "enter_project_home"), mock.patch.object(gd, "job_sources", searches), \
+                mock.patch.object(gd, "LOOK_EVERY", 0.0), mock.patch.object(gd, "fill_details", return_value=set()), \
+                mock.patch("WebScraping.averageScrap.keycheck.print_at_start"), \
+                mock.patch.object(gd.runcontrol, "sleep", pauses or (lambda seconds: None)), redirect_stdout(printed):
+            gd.main(["--job", str(self.job), "--out", str(self.csv), "--no-expand", *flags])
+        return printed.getvalue()
+
+    def once(self, name, keyword, change):
+        """An `on_search` that saves other settings the first time `name` is asked `keyword`."""
+        left = [change]
+
+        def on_search(asked_of, asked):
+            if (asked_of, asked) == (name, keyword) and left:
+                left.pop()()
+        return on_search
+
+    def test_a_keyword_added_is_asked_and_one_taken_away_is_not(self):
+        self.save(["k1", "k2", "k3"], sources=["a"])
+        said = self.fetch(self.once("a", "k1", lambda: self.save(["k1", "k3", "k4"], sources=["a"])))
+        self.assertEqual([keyword for _, keyword, _, _ in self.asked], ["k1", "k3", "k4"])
+        self.assertIn("followed from now on: keywords (1 added, 1 taken away)", said)
+        self.assertIn("3 of the 3 keywords", said)
+        self.assertIn("3 asked, 3 answered", said)
+
+    def test_a_source_taken_away_is_asked_no_more_and_put_back_is_asked_all_it_missed(self):
+        self.save(["k1", "k2", "k3"])
+
+        def on_search(name, keyword):
+            if (name, keyword) == ("a", "k1") and self.saves == 1:
+                self.save(["k1", "k2", "k3"], sources=["a"])
+            if (name, keyword) == ("a", "k3") and self.saves == 2:
+                self.save(["k1", "k2", "k3"])
+        self.fetch(on_search)
+        of_b = [keyword for name, keyword, _, _ in self.asked if name == "b"]
+        self.assertEqual(sorted(set(of_b)), ["k1", "k2", "k3"])  # nothing it was not asked meanwhile is lost
+        self.assertEqual([keyword for name, keyword, _, _ in self.asked if name == "a"], ["k1", "k2", "k3"])  # once each
+
+    def test_other_years_ask_again_the_keywords_already_answered(self):
+        self.save(["k1", "k2"], sources=["a"])
+        self.fetch(self.once("a", "k2", lambda: self.save(["k1", "k2"], sources=["a"], years=(1990, 2020))))
+        self.assertEqual([(keyword, years[0]) for _, keyword, years, _ in self.asked],
+                         [("k1", 2000), ("k2", 2000), ("k1", 1990), ("k2", 1990)])
+
+    def test_a_change_that_is_not_about_the_search_does_not_disturb_it(self):
+        self.save(["k1", "k2"], sources=["a"])
+        said = self.fetch(self.once("a", "k1", lambda: self.save(["k1", "k2"], sources=["a"])))
+        self.assertEqual(len(self.asked), 2)
+        self.assertNotIn("Settings changed", said)
+
+    def test_no_keyword_left_keeps_the_settings_the_search_has(self):
+        self.save(["k1", "k2"], sources=["a"])
+        said = self.fetch(self.once("a", "k1", lambda: self.save([], sources=["a"])))
+        self.assertEqual([keyword for _, keyword, _, _ in self.asked], ["k1", "k2"])
+        self.assertIn("no keyword is left in it", said)
+
+    def test_a_change_during_the_watchers_pause_is_followed_at_once(self):
+        self.save(["k1"], sources=["a"])
+        pauses = []
+
+        def on_search(name, keyword):
+            if keyword == "k1" and self.saves == 1:
+                raise gd.requests.ConnectionError("down")
+
+        def pause(seconds):
+            pauses.append(seconds)
+            self.save(["k1", "k2"], sources=["a"])
+        self.fetch(on_search, pauses=pause)
+        self.assertEqual(len(pauses), 1)  # not the rest of the 2, 5, 10 and 15 minutes
+        self.assertEqual([keyword for _, keyword, _, _ in self.asked], ["k1", "k1", "k2"])
+
+    def test_a_key_replaced_asks_again_the_source_that_had_refused_it(self):
+        self.save(["k1", "k2", "k3"], sources=["ieee", "openalex"])
+        path = self.folder / "keys.env"
+        refused = gd.requests.HTTPError("no", response=mock.Mock(status_code=403, text=""))
+
+        def on_search(name, keyword):
+            if name == "ieee" and os.environ["IEEE_API_KEY"] == "old":
+                raise refused
+            if (name, keyword) == ("openalex", "k2") and os.environ["IEEE_API_KEY"] == "old":
+                path.write_text("IEEE_API_KEY=new\n", encoding="utf-8")
+        path.write_text("IEEE_API_KEY=old\n", encoding="utf-8")
+        with mock.patch("WebScraping.averageScrap.job.ENV_PATH", str(path)), \
+                mock.patch.dict(os.environ, {"IEEE_API_KEY": "old"}):
+            said = self.fetch(on_search)
+        of_ieee = [keyword for name, keyword, _, _ in self.asked if name == "ieee"]
+        self.assertEqual(sorted(of_ieee), ["k1", "k1", "k2", "k3"])  # refused once, then asked everything
+        self.assertIn("API keys (IEEE_API_KEY)", said)
+        self.assertNotIn("missed", said)
+        self.assertEqual(len([one for one in self.asked if one[0] == "openalex"]), 3)
+
+    def test_the_number_of_dois_asked_for_holds_over_a_change(self):
+        self.save(["k1", "k2", "k3", "k4"], sources=["a"])
+        self.fetch(self.once("a", "k1", lambda: self.save(["k1", "k2", "k3", "k4", "k5"], sources=["a"])), "--count", "3")
+        self.assertEqual(len(gd.load(self.csv, set())), 3)
+
+    def test_refresh_asks_each_keyword_once_over_a_change(self):
+        self.save(["k1", "k2"], sources=["a"])
+        self.fetch(lambda *asked: None)
+        with gd.searched_path(self.csv).open(encoding="utf-8") as file:
+            old = gd.json.load(file)
+        for one in old.values():  # answered yesterday
+            one["at"] = (gd.datetime.now(gd.timezone.utc) - timedelta(days=1)).isoformat(timespec="seconds")
+        gd.save_searched(old, gd.searched_path(self.csv))
+        self.asked.clear()
+        self.fetch(self.once("a", "k1", lambda: self.save(["k1", "k2", "k3"], sources=["a"])), "--refresh")
+        self.assertEqual([keyword for _, keyword, _, _ in self.asked], ["k1", "k2", "k3"])
 
 
 if __name__ == "__main__":

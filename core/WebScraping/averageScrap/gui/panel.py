@@ -636,7 +636,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.status.set(("Articles filter on: missing abstracts are looked up and every paper is scored."
                          if on else "Articles filter off: no abstract is looked up; papers without one are proposed.")
                         + (" The search under way follows it from its next phase." if self.running() else
-                           " Papers scored already change with “Re-screen with the settings…”."))
+                           " Papers scored already follow it at the next search or download."))
         self.activity.write(f"--- Articles filter {'on' if on else 'off'}"
                             + (" (the search under way follows it from its next phase)." if self.running() else "."))
 
@@ -677,7 +677,11 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self.harvest = None
 
     def settings_changed(self) -> None:
-        """New keys or a new contact address: the next step has to be made with them."""
+        """New keys or a new contact address: the next step is made with them, and the step under way follows them from
+        its next checkpoint (Harvest.follow_keys)."""
+        if self.running():
+            self.status.set("API keys saved — the step under way follows them from its next checkpoint.")
+            return
         self.load_job()
 
     def _edit_job(self) -> None:
@@ -708,8 +712,10 @@ class WebPanel(Pausable, ttk.LabelFrame):
         approving = self.job is not None and self.job.screen.approve_rejected
         self.status.set(("Relevance score on: papers are proposed by their score." if on else
                          "Relevance score off: every paper found is proposed.")
-                        + " Papers scored already change with “Re-screen with the settings…”."
-                        + (" " + self._approving_text() if approving and not approving_before else ""))
+                        + " Papers scored already follow it at the next search or download."
+                        + (" " + self._approving_text() if approving and not approving_before else "")
+                        + (" The papers the screening rejected are left again when the next search or download starts."
+                           if approving_before and not approving else ""))
         self.activity.write(f"--- Selection criterion (relevance score) {'on' if on else 'off'}.")
         if approving != approving_before:
             self.activity.write(f"--- Download the papers the screening rejected: {'on' if approving else 'off'}.")
@@ -762,6 +768,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self.activity.write("--- The question about the articles scored before could not be shown: nothing "
                                 "changed. “Re-screen with the settings…” checks them again.")
         if not answer:
+            if answer is not None:
+                self.harvest.keep_decisions()  # said No: the next search or download does not decide them again either
             return
         if self._home_ok("The re-screen"):
             self._start_rescreen(self._harvest(), waiting, keep_hand=True)
@@ -1452,12 +1460,21 @@ class WebPanel(Pausable, ttk.LabelFrame):
                 self.activity.write(f"--- Webscraping settings: {kept_now:,} paper(s) the screening rejected approved "
                                     "for download (“Download the papers the screening rejected”).")
                 chained = False  # the table no longer shows them as they are now
+        elif harvest.withdraw_rejected():  # turned off since: they are not downloaded any more
+            chained = False
         candidates = list(self._candidates.values()) if chained and self._candidates else harvest.ledger.all()
         # What the fetch will take: every paper marked yes that is not fetched yet, and the failed ones that have tries left.
         wanted = [c for c in candidates if (c.status in _REVIEWABLE and c.decision == YES)
                   or (c.status == FAILED and c.attempts < MAX_ATTEMPTS)]
         hand = by_hand.waiting(harvest.folder)  # PDFs saved by hand: the download is what takes them in
-        if not wanted and not hand:
+        again = harvest.decisions_outdated()  # a filter changed: the download first decides the papers again
+        if again:
+            self.activity.write("--- The screening settings changed: the papers not downloaded yet are decided again first.")
+        if harvest.ways_gained():  # a source ticked, a key set: papers given up on may come now
+            again = True
+            self.activity.write("--- A download source, a key or a larger size since the last download: the papers given up "
+                                "on that it may get are tried again.")
+        if not wanted and not hand and not again:
             if chained:  # after a search: said in the log and the status line, no window to close
                 waiting = pending_pdfs(harvest.folder, self.output.get()) if self.then_extract.get() else 0
                 self.activity.write("Nothing to download after the search: no paper is proposed."

@@ -164,6 +164,26 @@ published.
 
 ### Fixed
 
+- **1 · Fetch DOIs follows the settings saved while it runs.** It read the job file once, at its start: a keyword, a
+  source or years changed meanwhile waited for the next run, though the window said they were followed. Now a keyword or
+  source added is asked, one taken away is not, one put back is asked all it missed, and other years ask again.
+- **“Download the papers the screening rejected”, turned on during a download, holds for that download:** the rejected
+  papers join it, after those already in line, instead of waiting for the next one.
+- **The same setting turned off leaves those papers again,** also those in line in the download under way. They stayed
+  approved, and the next downloads still took them. A yes set by hand stays.
+- **An API key saved while a step runs is used by that step.** The download kept the keys it had started with, and a
+  Wiley or Elsevier key added meanwhile could even be missed by the next one. Now the next paper is asked with it; a
+  search source left out for want of its key, or that had refused the old one, is asked all it missed.
+- **A filter turned off tries again all it had left out.** Papers were screened once: after a change to the relevance
+  score, the articles filter, the words, the minimum score or “Also keep papers no free copy is known for”, those left
+  out stayed out until “Re-screen with the settings…”. The next search or download now decides them again by itself, and
+  a download under way does it at once. A yes or no set by hand stays.
+- **Papers given up on are tried again once something new could get them:** a download source ticked, a key set (Wiley's
+  token brings back the Wiley papers), Elsevier's institutional token, or a larger “largest PDF”. A download under way
+  tries again at its end those it had just missed, and those that were under way when it changed.
+- **The count of a download ends full when papers leave it** (a setting turned off): it could end at “4 of 5”.
+- **Years, preprints or the results per source changed during a search hold for the keywords already asked:** they are
+  asked again with them, in that search. A keyword or a source added while the abstracts are looked up is asked too.
 - **A link to PubMed Central gives its PDF.** The links an index gave to an article's page there were followed as they
   were, and the site answers programs with a page: the file is now taken from the copy PubMed Central keeps for them.
 - **`mme-dois` uses the keys of the API keys window.** Run as a command, Fetch DOIs read only the `.env` file an

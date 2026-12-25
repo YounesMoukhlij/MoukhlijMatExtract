@@ -12,7 +12,7 @@ import sqlite3
 import threading
 from dataclasses import dataclass, field, fields
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, Iterator, List, Optional, Tuple
 
 # Lifecycle of a candidate: found -> scored -> (approved | rejected) -> (downloaded | closed | failed) -> extracted.
 NEW, SCREENED, APPROVED, REJECTED, DOWNLOADED, CLOSED, FAILED, EXTRACTED = (
@@ -215,6 +215,8 @@ class Ledger:
                     self._db.execute(f"ALTER TABLE candidates ADD COLUMN {name} {kind}")
             # The searches already run in full: (source, query, years, preprints) -> how deep, and when.
             self._db.execute("CREATE TABLE IF NOT EXISTS searches (search TEXT PRIMARY KEY, depth INTEGER, at TEXT)")
+            # What the ledger remembers between runs: the settings its papers were decided with (Harvest.decide), ...
+            self._db.execute("CREATE TABLE IF NOT EXISTS notes (name TEXT PRIMARY KEY, value TEXT)")
             # The watch list (WebScraping/averageScrap/watcher.py): the checks a website refused — a search of
             # one keyword in one source, or the download of one DOI — to be made again later.
             self._db.execute("CREATE TABLE IF NOT EXISTS watch (kind TEXT, item TEXT, service TEXT, reason TEXT, "
@@ -344,14 +346,43 @@ class Ledger:
         assignments = ", ".join(f"{name} = ?" for name in values)
         self._db.execute(f"UPDATE candidates SET {assignments} WHERE key = ?", [*values.values(), key])
 
-    def update(self, key: str, **changes: Any) -> None:
+    @staticmethod
+    def _stored(changes: Dict[str, Any]) -> Dict[str, Any]:
         unknown = set(changes) - set(_COLUMNS)
         if unknown:
             raise KeyError(f"no such candidate field: {sorted(unknown)}")
-        values = {name: json.dumps(v, ensure_ascii=False) if name in _LIST_FIELDS else int(v) if isinstance(v, bool) else v
-                  for name, v in changes.items()}
+        return {name: json.dumps(v, ensure_ascii=False) if name in _LIST_FIELDS else int(v) if isinstance(v, bool) else v
+                for name, v in changes.items()}
+
+    def update(self, key: str, **changes: Any) -> None:
+        values = self._stored(changes)
         with self._lock, self._db:
             self._set(key, values)
+
+    def update_many(self, changes: List[Tuple[str, Dict[str, Any]]]) -> None:
+        """`update` for many papers, in one transaction."""
+        self._set_many([(key, self._stored(values)) for key, values in changes])
+
+    def batches(self, *statuses: str, size: int = 500) -> Iterator[List[Candidate]]:
+        """The candidates in the given statuses, `size` at a time: a ledger of any length is gone through without being
+        held in memory. Those there when it begins; each batch is read as it comes."""
+        keys = self.keys(*statuses)
+        for start in range(0, len(keys), size):
+            some = keys[start:start + size]
+            with self._lock:
+                rows = self._db.execute(f"SELECT * FROM candidates WHERE key IN ({', '.join('?' * len(some))})",
+                                        some).fetchall()
+            yield [_from_row(row) for row in rows]
+
+    def note(self, name: str) -> Optional[str]:
+        """What was noted under that name (set_note), or None."""
+        with self._lock:
+            row = self._db.execute("SELECT value FROM notes WHERE name = ?", (name,)).fetchone()
+        return row["value"] if row else None
+
+    def set_note(self, name: str, value: str) -> None:
+        with self._lock, self._db:
+            self._db.execute("INSERT OR REPLACE INTO notes (name, value) VALUES (?, ?)", (name, value))
 
     def all(self, *statuses: str) -> List[Candidate]:
         """Every candidate (or those in the given statuses), best score first."""
@@ -363,6 +394,20 @@ class Ledger:
             else:
                 rows = self._db.execute("SELECT * FROM candidates ORDER BY score DESC, year DESC, key").fetchall()
         return [_from_row(row) for row in rows]
+
+    def keys(self, *statuses: str) -> List[str]:
+        """The keys of the candidates in the given statuses, best score first (the papers themselves are not read)."""
+        with self._lock:
+            return [row["key"] for row in self._db.execute(
+                f"SELECT key FROM candidates WHERE status IN ({', '.join('?' * len(statuses))}) "
+                "ORDER BY score DESC, year DESC, key", statuses)]
+
+    def updated_since(self, since: str, *statuses: str) -> set:
+        """The keys of the candidates in the given statuses changed at `since` (an ISO time) or later."""
+        with self._lock:
+            return {row["key"] for row in self._db.execute(
+                f"SELECT key FROM candidates WHERE status IN ({', '.join('?' * len(statuses))}) AND updated >= ?",
+                [*statuses, since])}
 
     def counts(self) -> Dict[str, int]:
         with self._lock:
@@ -399,6 +444,30 @@ class Ledger:
                 "UPDATE candidates SET status = ?, decision = ?, decided_by = ?, updated = ?, "
                 f"why = CASE WHEN COALESCE(why, '') = '' THEN ? ELSE why || '; ' || ? END WHERE {where}",
                 [APPROVED, YES, APPROVED_BY_SETTING, _now(), note, note, *values])
+            return int(done.rowcount or 0)
+
+    # The papers not downloaded yet that the screening left out and the setting approved: decided by it, or with its note.
+    _KEPT = ("status IN (?, ?, ?) AND decision = ? AND COALESCE(decided_by, '') != 'hand' "
+             "AND (decided_by = ? OR INSTR(why, ?) > 0)")
+
+    def _kept_values(self, note: str) -> List[Any]:
+        return [SCREENED, APPROVED, FAILED, YES, APPROVED_BY_SETTING, note]
+
+    def kept_waiting(self, note: str) -> int:
+        """How many papers withdraw_rejected would reject."""
+        with self._lock:
+            return int(self._db.execute(f"SELECT COUNT(*) AS n FROM candidates WHERE {self._KEPT}",
+                                        self._kept_values(note)).fetchone()["n"])
+
+    def withdraw_rejected(self, note: str) -> int:
+        """Undoes approve_rejected: the papers kept for download though the screening left them out (decided by that
+        setting, or `note` in their why) and not downloaded yet are rejected again. A yes set by a person stays. One
+        query. Returns how many papers were rejected."""
+        with self._lock, self._db:
+            done = self._db.execute(
+                "UPDATE candidates SET status = ?, decision = ?, decided_by = '', updated = ?, "
+                f"why = REPLACE(REPLACE(COALESCE(why, ''), '; ' || ?, ''), ?, '') WHERE {self._KEPT}",
+                [REJECTED, NO, _now(), note, note, *self._kept_values(note)])
             return int(done.rowcount or 0)
 
     def kept_rejected(self) -> Dict[str, int]:

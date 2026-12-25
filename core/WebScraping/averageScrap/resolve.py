@@ -31,7 +31,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Dict, Iterable, Iterator, List, Optional, Tuple
 from urllib.parse import urlsplit
 
 import requests
@@ -164,6 +164,9 @@ _PMC_LINK = re.compile(r"^https?://(?:(?:www\.)?ncbi\.nlm\.nih\.gov/pmc|pmc\.ncb
                        r"(?:articles?|pmc/articles)/(?:pmc/)?(?:PMC)?(\d+)\b", re.IGNORECASE)
 # The text-mining links of Elsevier and Wiley need their keys: the `elsevier` and `wiley` sources use them.
 _OWN_SOURCE = {"api.elsevier.com", "api.wiley.com"}
+# The lookups that send a key, by the variable that holds it.
+KEY_SERVICES = {"SEMANTIC_SCHOLAR_API_KEY": "Semantic Scholar", "CORE_API_KEY": "CORE", "ADS_API_TOKEN": "NASA ADS",
+                "SPRINGER_NATURE_OA_KEY": "Springer Nature", "OPENALEX_API_KEY": "OpenAlex"}
 _MAX_COPIES = 5   # repository pages tried for one paper
 _PATIENCE = 3     # lookups in a row a service may fail (too many requests, an error, no answer) before it is left alone
 # How long a service that failed _PATIENCE times running is left alone: then it is asked again. Left alone for the whole
@@ -214,18 +217,10 @@ class Resolver:
                  elsevier: Optional[Elsevier] = None, wiley: Optional[Wiley] = None):
         self.client, self.sources, self.contact = client, sources, contact
         self.elsevier, self.wiley = elsevier, wiley
-        key = os.environ.get("SEMANTIC_SCHOLAR_API_KEY", "").strip()
-        self._semantic_scholar_key = {"x-api-key": key} if key else None
+        self._read_keys()
         # Semantic Scholar's answers asked ahead for a whole download (prefetch): DOI -> its record, None when it does
         # not know the paper. A DOI not in it is asked on its own.
         self._s2_known: Dict[str, Optional[Dict[str, Any]]] = {}
-        key = os.environ.get("CORE_API_KEY", "").strip()
-        self._core_key = {"Authorization": f"Bearer {key}"} if key else None
-        self._springer_oa_key = os.environ.get("SPRINGER_NATURE_OA_KEY", "").strip()
-        key = os.environ.get("ADS_API_TOKEN", "").strip()
-        self._ads_token = {"Authorization": f"Bearer {key}"} if key else None
-        self._openalex_key = openalex_files.key()
-        self._openalex_budget = openalex_files.FreeBudget(client, self._openalex_key)
         self._warned_unpaywall = False
         # Why Unpaywall could not be asked, if so: no contact e-mail, or one it refuses (a made-up or
         # mistyped address — any real address gets the same answers). The window tells the user.
@@ -239,6 +234,28 @@ class Resolver:
         # The services that did not answer at all this run (down, not busy): a few minutes' wait will not bring
         # them back, so the papers only they refused are left for the next run (harvest.worth_waiting).
         self.down: set = set()
+
+    def _read_keys(self) -> None:
+        key = os.environ.get("SEMANTIC_SCHOLAR_API_KEY", "").strip()
+        self._semantic_scholar_key = {"x-api-key": key} if key else None
+        key = os.environ.get("CORE_API_KEY", "").strip()
+        self._core_key = {"Authorization": f"Bearer {key}"} if key else None
+        self._springer_oa_key = os.environ.get("SPRINGER_NATURE_OA_KEY", "").strip()
+        key = os.environ.get("ADS_API_TOKEN", "").strip()
+        self._ads_token = {"Authorization": f"Bearer {key}"} if key else None
+        key = openalex_files.key()
+        if key != getattr(self, "_openalex_key", None):  # (another key has its own daily budget)
+            self._openalex_key, self._openalex_budget = key, openalex_files.FreeBudget(self.client, key)
+
+    def follow_keys(self, contact: str, changed: Iterable[str]) -> None:
+        """API keys or the contact address changed during the download: they hold from the next lookup, and a service
+        left alone, or an address refused, for the old one is asked again."""
+        self._read_keys()
+        with self._lock:
+            for name in changed:
+                self._failed.pop(KEY_SERVICES.get(name, ""), None)
+            if contact != self.contact:
+                self.contact, self.email_problem, self._warned_unpaywall = contact, "", False
 
     def options(self, candidate: Candidate) -> Iterator[FetchOption]:
         self._local.refused = []

@@ -1145,6 +1145,37 @@ class WindowTests(WindowTest):
         self.assertTrue(any("skipped" in text for kind, text in self.asked if kind == "askyesno"))
         self.assertFalse(web.running())
         self.assertEqual(ledger.get("10.1000/far").decision, "no")
+        self.assertFalse(web.harvest.decisions_outdated())  # nor does the next search or download decide them again
+
+    def test_a_key_saved_brings_the_download_back_to_the_papers_given_up_on(self):
+        """Nothing else to download: the download starts all the same, for the papers of the publisher whose key was set."""
+        web = self.app.panel
+        self.job.fetch.sources = ["openalex", "wiley"]
+        with open(self.job_path, "w", encoding="utf-8") as f:
+            f.write(dump_job(self.job))
+        with mock.patch.dict(os.environ, {"WILEY_TDM_TOKEN": ""}):
+            web.load_job()
+            self.assertTrue(self.pump(until=lambda: not web.running()))
+            harvest = web._harvest()
+            for one in harvest.ledger.all():
+                harvest.ledger.update(one.key, status="rejected", decision="no", decided_by="hand")
+            harvest.ledger.add(Candidate(key="10.1002/x", doi="10.1002/x", title="X", status="closed", decision="yes"))
+            web.show_candidates()
+            started = []
+            with mock.patch.object(web, "_run", lambda work, *arguments: started.append(work)):
+                web.download()
+                self.assertEqual(started, [])  # nothing to download
+                os.environ["WILEY_TDM_TOKEN"] = "token"
+                web.download()
+                self.assertEqual(started, [web._download_work])
+            self.assertEqual(harvest.reopen_gained(), 1)
+            self.assertEqual(harvest.ledger.get("10.1002/x").status, "approved")
+
+    def test_keys_saved_during_a_step_are_said_to_be_followed(self):
+        web = self.app.panel
+        with mock.patch.object(web, "running", return_value=True):
+            web.settings_changed()
+        self.assertIn("the step under way follows them", web.status.get())
 
     def test_saving_the_same_setting_again_asks_nothing(self):
         web = self.app.panel

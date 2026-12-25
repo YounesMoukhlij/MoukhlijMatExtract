@@ -155,7 +155,9 @@ extraction.
   property words. Once the last keyword is asked, the slower sources end their searches of the keywords of the
   job; the added keywords they had not reached are left for the next run. The searches missed (a key refused, a
   slow or busy site, an error) are counted at the end and listed one by one, with the reason, in
-  `<the DOI list>.missed.csv`; the next run asks them again. It saves only the DOIs, in
+  `<the DOI list>.missed.csv`; the next run asks them again. The job file saved while it runs, or an API key, holds
+  for the run: what is added is asked, what is taken away is not, what is put back is asked all it missed. It saves
+  only the DOIs, in
   `search.doi_list` (`WebScraping/Fetch_DOIs/dois.csv`) — a wide net (tens of thousands of DOIs, many
   off topic). The window shows how many are saved, and when they were fetched.
 - **2 · Search** fetches no DOI itself: it searches with what is saved — the keywords, asked of each of
@@ -431,12 +433,20 @@ keeps its case, and is found however the text writes it: with spaces (`Li 7 La 3
 `<sub>` tags. It is also found inside a longer formula: `La3Zr2O12` finds `Li6.4Ga0.2La3Zr2O12`, so the part of a
 family's formula brings in its doped members.
 
-**Settings changed after a search.** A paper is screened once, when it is found. To decide again, with the
-settings of now, the papers screened before and not downloaded yet, press “Re-screen with the settings…” in the
-Candidates tab, or run `mme-web run --rescreen`. Use it after ticking “Also keep papers no free copy is known for”
-(`screen.propose_closed`), or after changing the words or the minimum score. A paper whose decision changes becomes a
-new proposal, fetched by the next “3 · Download”. A yes or no set by hand is decided again too; papers downloaded,
-failed or closed, and duplicates, are left as they are.
+**Settings changed after a search.** The ledger remembers the settings its papers were decided with. When they change —
+the words, the minimum score, the relevance score, the articles filter, “Also keep papers no free copy is known for”
+(`screen.propose_closed`), or an Elsevier or Wiley key — the papers not downloaded yet are decided again: at the end of
+the next search, when the next “3 · Download” starts, or at once in a download under way. So a filter turned off lets in
+all it had left out, and they are downloaded; one turned on leaves out those it does not want, also those in line. A yes
+or no set by hand stays; papers downloaded, failed or closed, and duplicates, are left as they are. To do it now, press
+“Re-screen with the settings…” in the Candidates tab, or run `mme-web run --rescreen`: a yes or no set by hand is then
+decided again too.
+
+**A download source turned on after papers were given up on.** The ledger also remembers the download sources that could
+be asked. One ticked, one whose key was set (Wiley's token, say), Elsevier's institutional token, or a larger “largest
+PDF” since: the papers given up on without it are tried again by the next “3 · Download”, or at the end of the one under
+way. A publisher's key brings back that publisher's papers only; a source that was off for a time, those given up on
+meanwhile.
 
 **The publisher's XML.** For open-access papers, Europe PMC gives the text as the publisher wrote it. It is saved beside
 the PDF (`10.1021_x.xml` next to `10.1021_x.pdf`), and the next extraction reads the text from it: powers of ten,
@@ -451,8 +461,8 @@ Elsevier's own XML is another format and is not read.
 starts, every paper the screening left out and not downloaded yet is approved for download, including those an
 earlier search rejected, and the download takes them. Their `why` ends with “rejected by the screening, kept for
 download”. A no you set by hand (in the table or typed in the review list), a duplicate, a retracted paper and, without
-`propose_closed`, a paper with no known free copy stay out. Untick it and press “Re-screen with the settings…” to let
-the score decide again for the papers not downloaded yet.
+`propose_closed`, a paper with no known free copy stay out. Untick it, and those not downloaded yet are left out again.
+Both hold for a download under way: the papers join it, or leave it.
 
 The window says where they are:
 - **“2 · Search does”** ends with “+ download the rejected too (Webscraping settings)”.
