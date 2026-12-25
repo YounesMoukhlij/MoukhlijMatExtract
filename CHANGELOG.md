@@ -104,6 +104,9 @@ published.
 - **The slow sites no longer hold up a search started again.** The keywords only they have still to answer wait in their
   own line, and the added keywords the most sites have still to answer come first: the fast sites get their new searches
   at once. While a keyword waits, the window says which sites are being asked.
+- **Fetch DOIs asks a source that refuses its key only once.** It asked it again at every keyword, each time refused.
+  It now says so once, with the service's own words (“You cannot consume this service”: the subscription of the key is
+  not approved yet), and goes on without it; the next run asks it again.
 - **Zenodo gives only papers on the subject.** It matches any one word of a keyword (“migration” brought papers on
   people moving abroad): the papers without most of the words are left out, and the search ends where the subject does.
 - **The words of a measurement alone no longer make a paper on the subject** (Crossref, Zenodo): for “Li3LuCl6
