@@ -438,6 +438,32 @@ class LiveSettingsTests(unittest.TestCase):
         self.assertEqual(sorted(asked[2:]), ["a", "b", "given-up"])
         self.assertEqual(self.download(lambda *asked: None)[0], [])  # once: the next download has nothing new
 
+    def test_a_paper_under_way_as_a_source_a_key_or_a_size_changes_is_asked_again_with_it(self):
+        """Another paper starts and follows the change while this one, asked without it, has not ended."""
+        for change in ("source", "key", "size"):
+            with self.subTest(change):
+                self.setUp()
+                path = self.keys_file(CORE_API_KEY="old")
+                self.job.fetch.sources[:] = ["openalex", "core"]
+                for name in ("a", "b"):
+                    self.paper(name)
+
+                def on_paper(name, number):
+                    if number != 1:
+                        return
+                    if change == "key":
+                        save_env({"CORE_API_KEY": "new"}, path)
+                        self.harvest.follow_keys()
+                    else:
+                        self.ways_during(1, **({"sources": ["openalex", "core", "crossref"]} if change == "source"
+                                               else {"max_pdf_mb": 100}))(name, number)
+                    self.harvest.follow_decisions()  # as the other paper does
+                error = "larger than 60 MB" if change == "size" else "none"
+                asked, _ = self.download(on_paper, lambda one, which: Outcome(one.key, CLOSED, error=error))
+                self.assertEqual(asked.count(asked[0]), 2)  # asked again, once
+                self.assertEqual(len(asked), 3)  # the other started with it: asked once
+                self.assertEqual(self.status(asked[0]), CLOSED)
+
     def test_a_publishers_key_brings_back_its_papers_only(self):
         path = self.keys_file()
         self.job.fetch.sources[:] = ["openalex", "wiley"]

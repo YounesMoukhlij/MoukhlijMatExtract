@@ -242,6 +242,8 @@ class Harvest:
         if self.ledger.note(DECIDED_WITH) is None:  # a new ledger, or one written before this was noted
             self.keep_decisions()
         self._replaced: set = set()  # the download sources whose key was replaced during the step
+        self._new_keys: List[str] = []  # the same, one after another, never emptied (_started_with)
+        self._started_with: Dict[str, Tuple[set, float, int]] = {}  # paper under way → what it could be asked with
         if self.ledger.note(ASKED_WITH) is None:
             self.ledger.set_note(ASKED_WITH, json.dumps({**self._ways(), "lost": {}}))
 
@@ -306,7 +308,9 @@ class Harvest:
             self.elsevier = Elsevier.from_env() if "elsevier" in on else None
         if "WILEY_TDM_TOKEN" in changed:
             self.wiley = Wiley.from_env() if "wiley" in on else None
-        self._replaced |= {source for source, key in NEEDS.items() if key in changed and os.environ.get(key)}
+        replaced = {source for source, key in NEEDS.items() if key in changed and os.environ.get(key)}
+        self._replaced |= replaced
+        self._new_keys += sorted(replaced)
         self._follow_contact()
         if self._resolver is not None:
             self._resolver.elsevier, self._resolver.wiley = self.elsevier, self.wiley
@@ -1006,6 +1010,21 @@ class Harvest:
             logging.info(f"{len(again):,} paper(s) not found before are tried again, now with: {', '.join(what)}.")
         return len(again)
 
+    def _starts(self, candidate: Candidate) -> None:
+        """Keeps the download sources and the largest PDF as they are when a paper starts (its first start counts)."""
+        now = self._ways()
+        self._started_with.setdefault(candidate.key, (set(now["sources"]), now["mb"], len(self._new_keys)))
+
+    def _missed_a_way(self, candidate: Candidate, error: str) -> bool:
+        """Whether a paper that ends without a PDF started before a source, a key or a larger size that may get it: it may
+        not have been asked with it, and reopen_gained has passed already."""
+        if candidate.key not in self._started_with:
+            return False
+        had, most, keys = self._started_with[candidate.key]
+        now = self._ways()
+        gained = (set(now["sources"]) - had) | (set(self._new_keys[keys:]) & set(now["sources"]))
+        return (now["mb"] > most and "larger than" in error) or any(_may_have(source, candidate) for source in gained)
+
     def keep_decisions(self) -> None:
         """The papers stay decided as they are, whatever the settings are now (a person said so, or a first run)."""
         self.ledger.set_note(DECIDED_WITH, self._screening_settings())
@@ -1180,6 +1199,7 @@ class Harvest:
         logging.info(f"Review list: {decided['approved']} approved, {decided['rejected']} rejected, "
                      f"{decided['waiting']} still waiting for a decision.")
         self._tried = set()
+        self._started_with = {}
         self._withdrawn = set()
         self.follow_keys()
         self._decided_for = (*self._decision_settings()[:-1], frozenset())
@@ -1503,6 +1523,11 @@ class Harvest:
                 if now is not None and now.status == REJECTED:
                     return  # rejected while it was under way (a setting changed): not a failed download
                 status = self._record(candidate, outcome, later)
+                if status in (CLOSED, FAILED) and self._missed_a_way(candidate, outcome.error):
+                    self.ledger.update(candidate.key, status=APPROVED, error="", attempts=0)
+                    self._tried.discard(candidate.key)  # joins the download under way again (fetch_joined)
+                    self._joining += 1
+                self._started_with.pop(candidate.key, None)
             missed += status in (CLOSED, FAILED)
             try:  # the paper's line in download_log.csv: what came of it, from where or why not, what to do
                 recorded = self.ledger.get(candidate.key) or candidate
@@ -1537,6 +1562,7 @@ class Harvest:
                     self._started_papers -= cap is not None and not resume
                     self._tried.discard(candidate.key)  # let in again during this download, it is taken then
                 return None
+            self._starts(candidate)
             return downloader.fetch(candidate, *resume)
 
         def run(candidate: Candidate, resume: Optional[Outcome] = None) -> Optional[Outcome]:
