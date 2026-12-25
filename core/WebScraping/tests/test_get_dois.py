@@ -425,6 +425,46 @@ class ParallelSourceTests(unittest.TestCase):
         self.assertIn("Waiting for the slower sources", out.getvalue())
         self.assertEqual(set(rows["10.1234/slow-k2"]["keywords"]), {"k2"})  # under its own keyword, however late
 
+    def test_a_slow_source_is_waited_for_on_the_base_keywords_only(self):
+        fast_done, asked = threading.Event(), []
+
+        def fast(keyword, limit, years):
+            if keyword == "e3":
+                fast_done.set()
+            return [paper(f"fast-{keyword}")]
+
+        def slow(keyword, limit, years):
+            asked.append(keyword)
+            self.assertTrue(fast_done.wait(10))
+            time.sleep(0.2)  # the fast source's last answer is taken in meanwhile
+            return [paper(f"slow-{keyword}")]
+        rows, used, searched, out = {}, {}, {}, io.StringIO()
+        with redirect_stdout(out), mock.patch.object(gd, "PATIENCE", 0.05), mock.patch.object(gd, "WAITING_SAID", 0):
+            added = gd.collect(rows, ["k1", "k2"], [("Slow", slow), ("Fast", fast)], 100, None, used=used,
+                               searched=searched, extra=["e1", "e2", "e3"])
+        self.assertEqual(asked, ["k1", "k2"])
+        self.assertEqual((added, used["left"]), (7, {"Slow": 3}))
+        self.assertNotIn(gd.search_key("Slow", "e1", None), searched)  # not done: the next run asks it
+        self.assertEqual((used["asked"], used["answered"]), (7, 7))
+        said = out.getvalue()
+        self.assertIn("3 searches of the extra keywords, not reached by the slower sources, are left for the next run: "
+                      "Slow (3)", said)
+        self.assertIn("0 of 2 done, left: Slow (2)   (new DOIs so far: 5)", said)
+        self.assertIn("1 of 2 done, left: Slow (1)   (new DOIs so far: 6)", said)  # said again as it goes
+        self.assertIn("3 of the extra keywords left for the next run", gd.watch_report(used, 0, len(rows)))
+
+    def test_the_watcher_asks_again_the_base_keywords_only_once_extra_ones_were_used(self):
+        import requests
+
+        def down(keyword, limit, years):
+            raise requests.Timeout("read timed out")
+        used = {}
+        with redirect_stdout(io.StringIO()):
+            gd.collect({}, ["k1"], [("Down", down), ("Up", source({"k1": ["a"], "e1": ["b"], "e2": ["c"]}))], 100, None,
+                       used=used, extra=["e1", "e2"])
+        self.assertEqual([keyword for _, _, keyword, _ in used["refused"]], ["k1"])
+        self.assertEqual(used["left"], {"Down": 2})
+
     def test_a_late_answer_never_goes_over_the_count(self):
         def slow(keyword, limit, years):
             time.sleep(0.3)

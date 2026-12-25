@@ -792,9 +792,10 @@ def collect(rows, keywords, sources, limit, years, count=None, extra=(), after_k
     The sources of a keyword are asked at the same time (each is another server, with its own pace), and their
     answers are added in the order of `sources`. A keyword does not wait for its slowest source: once one source has
     answered, the others have PATIENCE seconds more; one that needs longer goes on with its own line of keywords
-    (_Lane) while the search moves on, and its answers are added when they come. So a run takes as long as its slowest
-    source needs for its own searches, not the sum over the keywords of whichever was slowest. The threads work for
-    the step that runs the search: Pause holds them, Stop ends them.
+    (_Lane) while the search moves on, and its answers are added when they come. Once the last keyword is asked, the
+    slower sources end their searches of the base keywords; those of the extra ones they had not reached are left for
+    the next run (`used["left"]`: source -> how many), so that one slow source does not hold the run for days. The
+    threads work for the step that runs the search: Pause holds them, Stop ends them.
     A source that refused or did not answer (its retries spent) sits out REFUSED_REST seconds, then goes on with its
     line; after REFUSALS_IN_A_ROW, or when it says its limit is used up, its searches are left to the watcher."""
     used = used if used is not None else {}
@@ -861,6 +862,7 @@ class _Collection:
         self.refresh = refresh
         self.lanes = {}  # source -> _Lane
         self.added = 0
+        self.base = set()  # the base keywords: the slower sources are waited for on these only
 
     @property
     def enough(self):
@@ -868,6 +870,7 @@ class _Collection:
 
     def run(self, keywords, limit, extra):
         phases = [("base", list(keywords), limit), ("extra", list(extra), min(limit, EXTRA_PER_SOURCE))]
+        self.base = set(keywords)
         for phase, words, depth in phases:
             if not words or self.enough:
                 continue
@@ -893,7 +896,14 @@ class _Collection:
                 self.used[phase] = self.used.get(phase, 0) + 1
                 if self.after_keyword is not None:
                     self.after_keyword(phase, number, len(words))
-        self.catch_up()
+        if not self.enough:
+            self.leave_extra()
+            left = self.used.get("left")
+            if left:
+                print(f"\nEvery keyword was asked — {sum(left.values()):,} searches of the extra keywords, not reached by "
+                      f"the slower sources, are left for the next run: {_numbered(left)}")
+            self.catch_up()
+            self.leave_extra()  # an extra keyword refused meanwhile
         return self.added
 
     def keyword(self, keyword, depth, room):
@@ -977,6 +987,22 @@ class _Collection:
         """Leaves the searches waiting for a source to the watcher."""
         while lane.waiting:
             self.leave_to_watcher(lane.waiting.popleft())
+
+    def leave_extra(self):
+        """Leaves for the next run the searches of extra keywords a source has not reached, or refused: there may be
+        thousands, days of work for a slow source. They are not remembered as done, so the next run asks them."""
+        left = []
+        for lane in self.lanes.values():
+            left += [ask.name for ask in lane.waiting if ask.keyword not in self.base]
+            lane.waiting = deque(ask for ask in lane.waiting if ask.keyword in self.base)
+        refused = self.used.get("refused") or []
+        left += [name for name, _, keyword, _ in refused if keyword not in self.base]
+        if left:
+            self.used["refused"] = [search for search in refused if search[2] in self.base]
+            self.used["asked"] -= len(left)
+            counts = self.used.setdefault("left", {})
+            for name in left:
+                counts[name] = counts.get(name, 0) + 1
 
     def take(self, ask, room, late=False):
         """Adds the answer of a search to the list; returns how many new DOIs it gave."""
@@ -1095,11 +1121,13 @@ def recheck(rows, used, searched, years, count=None, added=0, after_round=None):
 
 def watch_report(used, before, total):
     """The watcher's report of a run of Fetch DOIs: keywords and searches checked, DOIs."""
-    still = len(used.get("refused") or [])
+    still, left = len(used.get("refused") or []), sum((used.get("left") or {}).values())
     return (f"\nWatcher report — keywords checked: {len(used.get('keywords') or ()):,}; searches (keyword × source): "
             f"{used.get('asked', 0):,} asked, {used.get('answered', 0):,} answered, "
             f"{used.get('later', 0):,} of them on a later try, {still:,} still refused (asked again next run), "
-            f"{used.get('skipped', 0):,} already done; DOIs: {used.get('given', 0):,} given by the sources, "
+            f"{used.get('skipped', 0):,} already done"
+            + (f", {left:,} of the extra keywords left for the next run" if left else "")
+            + f"; DOIs: {used.get('given', 0):,} given by the sources, "
             f"{total - before:,} new, {total:,} in the list.")
 
 
@@ -1264,6 +1292,7 @@ def main(argv=None):
               + (" The details not looked up yet are looked up by the next run." if unlooked else ""))
     elif args.count and added < args.count:
         print(f"\nOnly {added} new DOIs could be found (you asked for {args.count}): all {keywords_used} were used"
+              + (", but not by every source — run it again to go on with those left" if used.get("left") else "")
               + (" — run without --no-expand to try more keywords." if args.no_expand else "."))
     else:
         print(f"\n{added} new DOIs added" + (f" (you asked for {args.count})" if args.count else "")

@@ -95,6 +95,9 @@ published.
 - **Fetch DOIs says what it waits for.** Its keywords all asked, the window stayed on the last one while the slower
   sites ended their searches, as if it were stuck. It now says which sites it waits for, how many searches each has
   left and the time left.
+- **Fetch DOIs ends sooner.** Once the last keyword is asked, the slower sources only end their searches of the job's
+  own keywords; the added ones (topic and property words) they had not reached, or had refused, are left for the next
+  run, instead of holding this one for days.
 - **Zenodo gives only papers on the subject.** It matches any one word of a keyword (“migration” brought papers on
   people moving abroad): the papers without most of the words are left out, and the search ends where the subject does.
 - **The words of a measurement alone no longer make a paper on the subject** (Crossref, Zenodo): for “Li3LuCl6
