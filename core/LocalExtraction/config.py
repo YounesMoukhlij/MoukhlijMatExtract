@@ -25,7 +25,10 @@ NUM = rf'(?<![\d.±])(10\^[-−–]?\d+|10[-−–]\d(?!\d)|{_DECIMAL}){_UNCERTA
 # (a point for the multiplication sign).
 _TIMES_TEN = r'[xX×\*·⋅]\s*10(?:\^?\s?[-−–]\s?\d{1,2}(?!\d)|\^?\d+)'
 _POINT_TIMES_TEN = r'[1-9]\d*(?:\.\d+)?\.10\^?[-−–]\d{1,2}(?!\d)'
-NUM_MAGNITUDE = (rf'(?<![\d.±])(10\^[-−–]?\d+|10\s?[-−–]\s?\d{{1,2}}(?!\d)|{_POINT_TIMES_TEN}'
+# ... and a power with decimals, read off a logarithmic axis: "10−3.4 S/cm". With a caret, a minus sign or a hyphen, not
+# with a dash ("10–3.5" may be a range), and never of a smaller unit ("10-3.5 mS/cm").
+DECIMAL_POWER = r'10(?:\s?\^\s?[-−–]|[-−])\s?\d{1,2}\.\d{1,2}(?!\d)(?!\s*[mμµun]S)'
+NUM_MAGNITUDE = (rf'(?<![\d.±])({DECIMAL_POWER}|10\^[-−–]?\d+|10\s?[-−–]\s?\d{{1,2}}(?!\d)|{_POINT_TIMES_TEN}'
                  rf'|[-−]?\d+(?:\.\d+)?(?:\s*(?:[eE][-−+]?\d+|{_TIMES_TEN}))?){_UNCERTAINTY}')
 
 
@@ -39,8 +42,11 @@ def _per(numerator: str, denominator: str) -> str:
 
 
 # per centimetre, or per metre ("0.12 S m−1", SI units: 1 S/m = 0.01 S/cm)
-_SIEMENS_PER_CM = _per(r'(?:m|μ|µ|u)?S', r'c?m')
-_AREA_PER_SECOND = _per(r'c?m\^?2', r's(?:ec)?')
+_SIEMENS_PER_CM = _per(r'(?:m|μ|µ|u|n)?S', r'c?m')
+# (a simulation gives Å2/ps or nm2/ns, an NMR image mm2/s: see quantities._NEEDS_A_NAME)
+_AREA_PER_SECOND = _per(r'(?:(?:c|m|μ|µ|n)?m\^?2|Å\s?\^?2)', r'(?:n|p)?s(?:ec)?')
+# A resistivity, the inverse of a conductivity: "2.5 kΩ cm". Not an area resistance (Ω cm2) nor an inverse (Ω−1 cm−1).
+_OHM_CM = r'[kM]?\s?(?:Ω|[Oo]hms?)\s?[·⋅.\s*]?\s?c?m(?![\w²³^])(?!\s?[-−–]\s?[123])'
 # An energy of one hop: per particle (eV, meV) or per mole ("kJ/mol", "kJ mol−1", "kJ per mol").
 # Not an energy per atom or per length ("25 meV/atom" is a stability, "0.01 eV/Å" a force).
 _ENERGY = (rf'(?:meV|eV|{_per("k(?:J|cal)", "mol")}|k(?:J|cal)\s+per\s+mol)'
@@ -99,6 +105,7 @@ QUANTITY_VALUES = {
     "energy": rf'{NUM}\s*({_ENERGY})',
     "conductivity": rf'{NUM_MAGNITUDE}\s*({_SIEMENS_PER_CM})',
     "diffusion": rf'{NUM_MAGNITUDE}\s*({_AREA_PER_SECOND})',
+    "resistivity": rf'{NUM_MAGNITUDE}\s*({_OHM_CM})',
 }
 QUANTITY_PROPERTIES = EA_PROPERTIES + ("Ionic_Conductivity", "Electronic_Conductivity", "Diffusion_Coefficient")
 

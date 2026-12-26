@@ -43,7 +43,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from functools import lru_cache
 
-from LocalExtraction.chemistry import _VARIABLES, ChemistryEngine, _evaluate, _nominal
+from LocalExtraction.chemistry import _VARIABLES, ChemistryEngine, _evaluate, _nominal, dopant_suffix
 from LocalExtraction.species import ion_position
 
 from .about import UNCLASSIFIED
@@ -322,10 +322,12 @@ def composition(cell: str) -> dict[str, float | str]:
 
 def material_key(amounts: dict[str, float | str], formula: str) -> str:
     """What makes two rows one material: the composition when there is one (Li1.3Al0.3Ti1.7(PO4)3
-    and Li1.3Ti1.7Al0.3(PO4)3 are one), otherwise the formula as it is spelled."""
+    and Li1.3Ti1.7Al0.3(PO4)3 are one), otherwise the formula as it is spelled. A sample named after its parent
+    ("Ga-doped Li7La3Zr2O12", whose composition is written as the parent's) is a material of its own, as in the
+    ranking: its values are not the undoped compound's."""
     if amounts:
         return " ".join(f"{symbol}{round(amount, 4):g}" if isinstance(amount, float) else f"{symbol}[{''.join(amount.split())}]"
-                        for symbol, amount in sorted(amounts.items()))
+                        for symbol, amount in sorted(amounts.items())) + dopant_suffix(str(formula))
     return "formula:" + "".join(str(formula).split())
 
 

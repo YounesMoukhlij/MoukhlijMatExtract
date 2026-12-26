@@ -51,6 +51,20 @@ _INTERPHASE = frozenset({
     "NaF", "NaCl", "Na2O", "Na2CO3", "NaOH", "Na2S", "KF", "KCl",
     "CaF2", "CaO", "CaCO3", "MgF2", "MgO", "ZnF2", "ZnO",
 })
+# Salts that are dissolved in a liquid, a gel or a polymer, or melted: the conductivity given with one is the
+# solution's. The anion is known by its composition (LiTFSI is written LiN(SO2CF3)2, LiC2S2NO4F6, …), per one anion.
+_DISSOLVED_ANIONS = tuple({k: float(v) for k, v in anion.items()} for anion in (
+    {"P": 1, "F": 6}, {"As": 1, "F": 6}, {"Sb": 1, "F": 6}, {"B": 1, "F": 4}, {"Cl": 1, "O": 4},
+    {"C": 1, "F": 3, "S": 1, "O": 3},            # triflate
+    {"C": 2, "F": 6, "N": 1, "O": 4, "S": 2},    # TFSI
+    {"F": 2, "N": 1, "O": 4, "S": 2},            # FSI
+    {"B": 1, "C": 4, "O": 8}, {"B": 1, "C": 2, "F": 2, "O": 4},   # BOB, DFOB
+))
+_DISSOLVED_CATIONS = {"Li": 1, "Na": 1, "K": 1, "Rb": 1, "Cs": 1, "Ag": 1, "Mg": 2, "Ca": 2, "Zn": 2, "Al": 3}
+# ... and the simple salts of aqueous and molten electrolytes, by formula. (LiI and LiBr are left out: they are studied
+# as solid conductors.)
+_DISSOLVED = frozenset({"ZnSO4", "MgSO4", "Na2SO4", "K2SO4", "ZnCl2", "MgCl2", "CaCl2", "AlCl3", "MgBr2", "ZnBr2", "ZnI2",
+                        "NaBr", "NaI", "KBr", "KI", "NaNO3", "KNO3", "KOH", "Zn(NO3)2"})
 _MOLECULES = frozenset({"H2O", "CO2", "H2", "O2", "N2", "CH4", "CH4N2O", "NH3"})
 
 # A composite in the value's own clause: "the LTPO composite samples", "0.27 eV for the 50–50 sample", "in PEO".
@@ -68,6 +82,8 @@ _ENERGY_VALUE = re.compile(r'\d(?:\.\d+)?\s?(?:eV|meV|kJ\s?(?:/\s?mol|mol))')
 _RESPECTIVELY = re.compile(r'(?i)\brespectively\b')
 # "the Al-doped LLZO", "Al─N co-doped", "Ga-stabilized": the dopants a sentence names for a sample.
 _DOPED = re.compile(r'(?<![A-Za-z])((?:[A-Z][a-z]?)(?:\s?[─–/,-]\s?[A-Z][a-z]?)*)\s?[-‐─–]?\s?(?:co-?)?(?:doped|substituted|stabili[sz]ed)\b')
+# ... and "Ta:LLZO", "Ga:Li7La3Zr2O12".
+_DOPED_COLON = re.compile(r'(?<![A-Za-z:])([A-Z][a-z]?(?:\s?[,/]\s?[A-Z][a-z]?)*)\s?:\s?(?=LLZ|LLTO|LATP|LAGP|LPS|Li\d|Na\d)')
 _SYMBOLS = frozenset(
     "H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr "
     "Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt "
@@ -86,6 +102,19 @@ def _composition(formula: str, composition: Union[str, Composition, None]) -> Op
             pass
     found = ChemistryEngine.find_materials(formula) if formula and formula != "NONE" else []
     return found[0]["elements"] if len(found) == 1 else None
+
+
+def _dissolved(formula: str, amounts: Composition) -> bool:
+    """A salt of a liquid, gel or polymer electrolyte (LiPF6, NaClO4, Zn(CF3SO3)2), however it is spelled."""
+    if formula.replace(" ", "") in _DISSOLVED:
+        return True
+    cation = next((e for e in amounts if e in _DISSOLVED_CATIONS), None)
+    if cation is None or not all(isinstance(a, (int, float)) for a in amounts.values()) or not amounts[cation]:
+        return False
+    per_anion = _DISSOLVED_CATIONS[cation] * amounts[cation]  # that many anions balance the cations
+    rest = {e: a / per_anion for e, a in amounts.items() if e != cation}
+    return any(rest.keys() == anion.keys() and all(abs(rest[e] - n) < 0.01 for e, n in anion.items())
+               for anion in _DISSOLVED_ANIONS)
 
 
 def _clause(sentence: str, at: Optional[int]) -> str:
@@ -114,7 +143,8 @@ def _composite(formula: str, sentence: str, at: Optional[int]) -> bool:
 
 def _missing_dopant(amounts: Composition, sentence: str, at: Optional[int]) -> str:
     """The dopant a value's clause names that its formula lacks ("Al" of "the Al-doped LLZO" stored as Li7La3Zr2O12)."""
-    for m in _DOPED.finditer(_own_text(sentence, at)):
+    own = _own_text(sentence, at)
+    for m in (*_DOPED.finditer(own), *_DOPED_COLON.finditer(own)):
         named = [e for e in re.findall(r'[A-Z][a-z]?', m.group(1)) if e in _SYMBOLS]
         missing = [e for e in named if e not in amounts]
         if named and missing:
@@ -140,6 +170,8 @@ def material_scope(formula: str, composition: Union[str, Composition, None] = No
             return "a molecule, not a solid ion conductor"
         if canonical in _INTERPHASE:
             return "a simple salt or an interphase compound (LiF, Li2CO3 ...), not a candidate electrolyte"
+        if _dissolved(formula, amounts):
+            return "a salt of a liquid, gel or polymer electrolyte (LiPF6, NaClO4 ...), not a solid electrolyte"
         elements = set(amounts)
         if not elements & _ANION_FORMERS:
             return "a metal or an alloy (an electrode), not an electrolyte" if len(elements) > 1 else "a metal, not an electrolyte"
@@ -180,6 +212,8 @@ def _electrode_scope(formula: str, composition: Union[str, Composition, None], s
         return f"a molecule, not {what}"
     if canonical in _INTERPHASE:
         return f"a simple salt or an interphase compound (LiF, Li2CO3 ...), not {what}"
+    if _dissolved(formula, amounts):
+        return f"a salt of a liquid, gel or polymer electrolyte (LiPF6, NaClO4 ...), not {what}"
     elements = set(amounts)
     if domain == CATHODE:
         if not elements & _ANION_FORMERS:

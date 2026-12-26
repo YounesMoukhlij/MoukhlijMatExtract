@@ -32,6 +32,8 @@ import sys
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
+from .conditions import condition
+
 COLUMNS = ("measurement_id", "duplicate_of", "duplicate_kind", "n_papers", "original_paper")
 DROPPED = ("same paper", "cited")
 VALUE_COLUMNS = {"activation_energy": ("activation_energy_eV", False),
@@ -144,7 +146,7 @@ def mark(rows: Sequence[Dict[str, object]], prop: str, years: Optional[Dict[str,
         groups: List[Tuple[float, Optional[Tuple[float, float]], List[int]]] = []
         for index in sorted(indices, key=preference):
             row = out[index]
-            value, when = _number(row.get(column)), temperature(str(row.get("temperature", "")))
+            value, when = _number(row.get(column)), temperature(condition(row)[0])
             for first_value, first_when, members in groups:
                 if same_value(first_value, value, log) and _same_temperature(first_when, when):
                     members.append(index)
@@ -221,7 +223,7 @@ def report(folders: Sequence[Path], out: Optional[Path] = None) -> Dict[str, Dic
         if out is not None:
             Path(out).mkdir(parents=True, exist_ok=True)
             column = VALUE_COLUMNS[prop][0]
-            keep = ("database", "paper_id", "material_formula", column, "temperature", "transport_component",
+            keep = ("database", "paper_id", "material_formula", column, "temperature", "assumed_temperature", "transport_component",
                     "data_origin", "attribution", "page", "sentence")
             with open(Path(out) / f"duplicates_{prop}.csv", "w", encoding="utf-8-sig", newline="") as f:
                 writer = csv.DictWriter(f, fieldnames=["row_id", *COLUMNS, *keep], extrasaction="ignore")

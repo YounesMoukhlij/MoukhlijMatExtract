@@ -23,7 +23,7 @@ import re
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
-from .config import (COMPILED_EA_TERM, CONDUCTIVITY_TERM, DIFFUSION_TERM, ELECTRONIC_TERM, QUANTITY_VALUES)
+from .config import (COMPILED_EA_TERM, CONDUCTIVITY_TERM, DECIMAL_POWER, DIFFUSION_TERM, ELECTRONIC_TERM, QUANTITY_VALUES)
 
 Span = Tuple[int, int]
 
@@ -54,6 +54,18 @@ _OTHER_ENERGY = re.compile(
 _ELECTRONIC = re.compile(rf'(?i){ELECTRONIC_TERM}')
 _CONDUCTIVITY = re.compile(rf'(?i){CONDUCTIVITY_TERM}')
 _DIFFUSION = re.compile(rf'(?i){DIFFUSION_TERM}')
+# The resistivity of an ion conductor; "resistivity" alone is that of a metal or of water.
+_RESISTIVITY = re.compile(r'(?i)\b(electronic|electron|ionic|(?:Li|Na|K)?\+?[- ]?ion|electrolytes?|bulk|total|grain[- ]boundary)'
+                          r'\s+(?:\w+\s+)?resistivit(?:y|ies)\b')
+# Units that other quantities share (a thermal diffusivity, a viscosity, the diffusion of water in a tissue): a value
+# with one of them has to be named a diffusion coefficient, in a sentence that speaks of none of those.
+_NEEDS_A_NAME = re.compile(r'^(?:mm|[μµ]m|nm|Å)')
+_OTHER_DIFFUSION = re.compile(r'(?i)\bthermal|\bviscosit|\bapparent\s+diffusi|\bADC\b|\btissue|\bwater\s+(?:self-?)?diffusi|\bheat\b')
+# The error of the last digits, in brackets: "0.34(5) eV", "3.1(2) × 10−4 S/cm". It is passed over: the value before it
+# is the number. (Without this, "3.1(2) × 10−4" was read as 10−4.)
+_BRACKETED_ERROR = re.compile(r'(?<=\d)\(\d{1,2}\)(?=\s?(?:[xX×·⋅*]\s?10|[mk]?eV|k(?:J|cal)|[mμµun]?S\b|[cmnμµ]?m\s?\^?2|Å|[kM]?\s?Ω))')
+# "1014 Ω cm" is 10^14 with its superscript lost: which power it was is not known.
+_LOST_POWER = re.compile(r'10\d{1,2}')
 _ELECTRONIC_WORD = re.compile(r'(?i)\belectron(?:ic)?\b(?![\s-]+(?:micro|diffract|beam|dens))')
 
 _RESPECTIVELY = re.compile(r'(?i)\brespectively\b')
@@ -73,16 +85,18 @@ _NAMED_AFTER = re.compile(rf'(?i)^\s+(?:{_ADJECTIVE}[\s-]+){{0,2}}$')
 # "1.2 × 10−9" of "1.2 × 10−9 and 3.4 × 10−3 S/cm". Not the tail of a formula ("Li0.5FePO4 and")
 # or of a power of ten ("10−4 and").
 _DECIMAL_ITEM = r'\d+(?:\.\d+)?'
-_POWER_ITEM = (r'(?:10\^[-−–]?\d+|10[-−–]\d{1,2}(?!\d)'
+_POWER_ITEM = (rf'(?:{DECIMAL_POWER}|'
+               r'10\^[-−–]?\d+|10[-−–]\d{1,2}(?!\d)'
                r'|\d+(?:\.\d+)?(?:\s*(?:[eE][-−+]?\d+|[xX×\*·⋅]\s*10\^?\s?[-−–]?\s?\d+))?)')
-_LIST_ITEM = {"energy": _DECIMAL_ITEM, "conductivity": _POWER_ITEM, "diffusion": _POWER_ITEM}
+_LIST_ITEM = {"energy": _DECIMAL_ITEM, "conductivity": _POWER_ITEM, "diffusion": _POWER_ITEM, "resistivity": _POWER_ITEM}
 _LIST_SEPARATOR = r'(?:\s*,\s*(?:and\s+|or\s+)?|\s*;\s*|\s+(?:and|or|to|vs\.?|versus)\s+|\s*&\s*|\s*[–—-]\s*)'
 # A citation may follow each number: "10−9[45] and 10−13 S cm−1[46]".
 _CITATION = r'(?:\s?\[\d{1,3}(?:\s?[,–-]\s?\d{1,3})*\])'
 # Between two conductivities a minus sign is a range dash too ("0.3−0.5 mS/cm", "10−9−10−8 S/cm"):
 # there is no negative one, while "0.23−0.39 eV" may be 0.23 and −0.39.
 _SEPARATOR = {"energy": _LIST_SEPARATOR, "conductivity": rf'(?:{_LIST_SEPARATOR}|\s*−\s*)',
-              "diffusion": rf'(?:{_LIST_SEPARATOR}|\s*−\s*)'}
+              "diffusion": rf'(?:{_LIST_SEPARATOR}|\s*−\s*)',
+              "resistivity": rf'(?:{_LIST_SEPARATOR}|\s*−\s*)'}
 _SHARED_UNIT = {kind: re.compile(rf'(?<![\w.^×−–-])(?:{item}{_CITATION}?{_SEPARATOR[kind]})+$')
                 for kind, item in _LIST_ITEM.items()}
 # The value of a composition variable is no member of such a list: "for x = 0.25 and 7.5 mS/cm for x = 0.6".
@@ -123,6 +137,9 @@ def _terms(text: str, kind: str) -> List[Tuple[int, int, Optional[str]]]:
         found = [(m.start(), m.end(), ELECTRONIC) for m in _ELECTRONIC.finditer(text)]
         found += [(m.start(), m.end(), IONIC) for m in _CONDUCTIVITY.finditer(text)
                   if not any(s < m.end() and m.start() < e for s, e, _ in found)]
+    elif kind == "resistivity":
+        found = [(m.start(), m.end(), ELECTRONIC if m.group(1).lower().startswith("electron") else IONIC)
+                 for m in _RESISTIVITY.finditer(text)]
     else:
         found = [(m.start(), m.end(), DIFFUSION) for m in _DIFFUSION.finditer(text)]
     return sorted(found)
@@ -130,6 +147,12 @@ def _terms(text: str, kind: str) -> List[Tuple[int, int, Optional[str]]]:
 
 def _same_sentence(text: str, start: int, end: int) -> bool:
     return not _SENTENCE_BREAK.search(text, start, end)
+
+
+def without_errors(text: str, blank: str = "") -> str:
+    """`text` without the bracketed errors of its numbers ("3.1(2) × 10−4" -> "3.1 × 10−4"), each of their characters
+    replaced by `blank`."""
+    return _BRACKETED_ERROR.sub(lambda m: blank * len(m.group()), text)
 
 
 def _clean_term(term: str) -> str:
@@ -159,6 +182,7 @@ def find(text: str, previous: str = "") -> List[Quantity]:
     before it (it can say that an unnamed conductivity is the electronic one)."""
     found: List[Quantity] = []
     group = 0
+    printed, text = text, without_errors(text, " ")  # as long as it was: every place stays the same
     for kind, pattern in _VALUES.items():
         matches = list(pattern.finditer(text))
         if not matches:
@@ -218,7 +242,16 @@ def find(text: str, previous: str = "") -> List[Quantity]:
                         name, anchor = text[named[0]:named[1]], named[0]
                 elif term is not None and term[2] and first - term[1] <= _TERM_REACH:
                     props, name, anchor = [term[2]] * len(props), text[term[0]:term[1]], term[0]
+            elif kind == "resistivity":  # 1/ρ is the conductivity (the normalizer turns it over)
+                if term is None or first - term[1] > _NAME_REACH or _LOST_POWER.fullmatch(number):
+                    continue
+                props, name, anchor = [term[2]] * len(props), text[term[0]:term[1]], term[0]
             elif kind == "diffusion":
+                if _NEEDS_A_NAME.match(unit) and (
+                        _OTHER_DIFFUSION.search(text)
+                        or (number.startswith("10") and text[:start].endswith("("))  # a heading: "D (10−2 Å2 s−1)"
+                        or not (named_after or chained or (term is not None and first - term[1] <= _NAME_REACH))):
+                    continue
                 props = [DIFFUSION] * len(props)
                 if chained:
                     name, anchor = last.term, last.anchor[0]
@@ -242,11 +275,15 @@ def find(text: str, previous: str = "") -> List[Quantity]:
             if not chained:
                 group += 1
             name = _clean_term(name)
+            if printed != text:  # the room an error left in a number
+                number = re.sub(r"\s{2,}", " ", number)
+                numbers = [(re.sub(r"\s{2,}", " ", n), s, e) for n, s, e in numbers]
+            as_kind = "conductivity" if kind == "resistivity" else kind
             for (earlier, s, e), prop in zip(numbers, props):
                 if prop:
-                    found.append(Quantity(prop, kind, (earlier, unit), (s, e), (min(anchor, s), end), name, group))
+                    found.append(Quantity(prop, as_kind, (earlier, unit), (s, e), (min(anchor, s), end), name, group))
             if props[-1]:
-                last = Quantity(props[-1], kind, (number, unit), (start, end), (min(anchor, start), end), name, group)
+                last = Quantity(props[-1], as_kind, (number, unit), (start, end), (min(anchor, start), end), name, group)
                 found.append(last)
 
     found.sort(key=lambda q: q.span)

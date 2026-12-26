@@ -11,6 +11,11 @@ MIN_SPAN_K apart, both lines are fitted. The value is "consistent" when either f
 "inconsistent" when neither is, "not checkable" otherwise. "Room temperature" counts as 298.15 K, and only next to a
 measured temperature (the check says it was assumed).
 
+The check says which of the two lines the reported value is closest to: they differ by about kB·T (0.03 eV at 300 K),
+and few papers say which they drew. It gives the R² of that line, and, from four temperatures on, whether the slope
+changes along it (a phase transition, or the curved law of a glass or a polymer): one activation energy then does not
+describe the data. Points that lie on no line (R² below MIN_R2) are of different samples and check nothing.
+
 An inconsistent value is a value to look at, not a wrong one: the conductivities may be of another sample, a
 narrow range, or a curved plot. Nothing is changed or left out because of it.
 
@@ -28,10 +33,14 @@ from pathlib import Path
 from statistics import median
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from .conditions import condition
+
 K_B = 8.617333262e-5  # eV/K
 ROOM = 298.15
 MIN_SPAN_K = 20.0
 TOLERANCE_EV, TOLERANCE_SHARE = 0.05, 0.20
+MIN_R2 = 0.90
+LN_SIGMA_T, LN_SIGMA = "ln(σT)", "ln(σ)"
 CONSISTENT, INCONSISTENT, NOT_CHECKABLE = "consistent", "inconsistent", "not checkable"
 _KELVIN = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*K\s*$")
 
@@ -50,6 +59,9 @@ class Check:
     paper: str = ""
     material: str = ""
     reason: str = ""            # why it is not checkable
+    convention: str = ""        # the line the reported value is closest to: ln(σT) or ln(σ) against 1/T
+    r2: Optional[float] = None  # of that line
+    bend: Optional[Tuple[float, float]] = None  # (cold, hot) activation energies, where the slope changes along it
 
     def against(self, reported: float) -> "Check":
         """The same fits judged against another value (a person corrected the number)."""
@@ -59,16 +71,22 @@ class Check:
         closest = min((self.fit_sigma_T_eV, self.fit_sigma_eV), key=lambda e: abs(e - reported))
         tolerance = max(TOLERANCE_EV, TOLERANCE_SHARE * reported)
         return replace(self, status=CONSISTENT if abs(closest - reported) <= tolerance else INCONSISTENT,
-                       reported_eV=reported, fit_eV=closest)
+                       reported_eV=reported, fit_eV=closest,
+                       convention=LN_SIGMA_T if closest == self.fit_sigma_T_eV else LN_SIGMA)
 
     @property
     def text(self) -> str:
         if self.status == NOT_CHECKABLE:
             return f"not checkable ({self.reason or 'no conductivities of it at several temperatures in the paper'})"
         assumed = ", room temperature taken as 298 K" if self.room_assumed else ""
-        return (f"{self.status}: the paper's conductivities give {self.fit_eV:.2f} eV "
-                f"({self.points} temperatures, {self.t_min:.0f}–{self.t_max:.0f} K{assumed}); reported "
-                f"{self.reported_eV:.3g} eV")
+        line = f" from {self.convention}" if self.convention else ""
+        # Two points are always on a line: their R² says nothing.
+        quality = f", R² {self.r2:.3f}" if self.r2 is not None and self.points > 2 else ""
+        bend = (f"; the slope changes, from {self.bend[0]:.2f} eV in the cold half to {self.bend[1]:.2f} eV in the hot "
+                "one: one activation energy does not describe it") if self.bend else ""
+        return (f"{self.status}: the paper's conductivities give {self.fit_eV:.2f} eV{line} "
+                f"({self.points} temperatures, {self.t_min:.0f}–{self.t_max:.0f} K{quality}{assumed}); reported "
+                f"{self.reported_eV:.3g} eV{bend}")
 
 
 def kelvin(text: str) -> Tuple[Optional[float], bool]:
@@ -92,17 +110,42 @@ def _slope_eV(points: Sequence[Tuple[float, float]]) -> float:
     return -K_B * sxy / sxx
 
 
-def fit(points: Sequence[Tuple[float, float]]) -> Optional[Tuple[float, float]]:
-    """The activation energies (from ln σT, from ln σ) of conductivities given as (T in K, σ in S/cm); None when they
-    do not span two temperatures MIN_SPAN_K apart."""
+def _r2(points: Sequence[Tuple[float, float]]) -> float:
+    """The share of the spread of y that the straight line in x explains."""
+    mx, my = sum(x for x, _ in points) / len(points), sum(y for _, y in points) / len(points)
+    sxx, syy = sum((x - mx) ** 2 for x, _ in points), sum((y - my) ** 2 for _, y in points)
+    sxy = sum((x - mx) * (y - my) for x, y in points)
+    return 1.0 if syy == 0 or sxx == 0 else sxy * sxy / (sxx * syy)
+
+
+def _one_per_temperature(points: Sequence[Tuple[float, float]]) -> List[Tuple[float, float]]:
+    """A value repeated (abstract, text) counts once: one point per temperature."""
     by_t: Dict[float, List[Tuple[float, float]]] = defaultdict(list)
     for t, sigma in points:
         if t > 0 and sigma > 0:
             by_t[round(t, 1)].append((t, sigma))
-    if len(by_t) < 2 or max(by_t) - min(by_t) < MIN_SPAN_K:
+    return [(median(t for t, _ in pairs), median(s for _, s in pairs)) for _, pairs in sorted(by_t.items())]
+
+
+def line(points: Sequence[Tuple[float, float]], convention: str) -> Tuple[float, Optional[Tuple[float, float]]]:
+    """(R², the activation energies of the cold and of the hot half where they differ) of one of the two lines."""
+    drawn = [(1 / t, math.log(s * t if convention == LN_SIGMA_T else s)) for t, s in _one_per_temperature(points)]
+    bend = None
+    if len(drawn) >= 4:
+        cold, hot = drawn[:(len(drawn) + 1) // 2], drawn[len(drawn) // 2:]  # drawn is from cold to hot
+        halves = _slope_eV(cold), _slope_eV(hot)
+        spans = [1 / half[-1][0] - 1 / half[0][0] for half in (cold, hot)]
+        if min(spans) >= MIN_SPAN_K and abs(halves[0] - halves[1]) > max(TOLERANCE_EV, TOLERANCE_SHARE * max(halves)):
+            bend = halves
+    return _r2(drawn), bend
+
+
+def fit(points: Sequence[Tuple[float, float]]) -> Optional[Tuple[float, float]]:
+    """The activation energies (from ln σT, from ln σ) of conductivities given as (T in K, σ in S/cm); None when they
+    do not span two temperatures MIN_SPAN_K apart."""
+    one = _one_per_temperature(points)
+    if len(one) < 2 or one[-1][0] - one[0][0] < MIN_SPAN_K:
         return None
-    # A value repeated (abstract, text) counts once: one point per temperature.
-    one = [(median(t for t, _ in pairs), median(s for _, s in pairs)) for _, pairs in sorted(by_t.items())]
     sigma_t = _slope_eV([(1 / t, math.log(s * t)) for t, s in one])
     sigma = _slope_eV([(1 / t, math.log(s)) for t, s in one])
     return sigma_t, sigma
@@ -117,10 +160,16 @@ def judge(reported: float, points: Sequence[Tuple[float, float]], room_assumed: 
         return Check(NOT_CHECKABLE, reported, reason="its conductivities do not rise with temperature: likely of "
                                                      "different samples")
     closest = min((sigma_t, sigma), key=lambda e: abs(e - reported))
+    convention = LN_SIGMA_T if closest == sigma_t else LN_SIGMA
+    r2, bend = line(points, convention)
+    if r2 < MIN_R2:
+        return Check(NOT_CHECKABLE, reported, reason=f"its conductivities lie on no line (R² {r2:.2f}): likely of "
+                                                     "different samples")
     tolerance = max(TOLERANCE_EV, TOLERANCE_SHARE * reported)
     temperatures = [t for t, _ in points]
     return Check(CONSISTENT if abs(closest - reported) <= tolerance else INCONSISTENT, reported, closest, sigma_t,
-                 sigma, len({round(t, 1) for t in temperatures}), min(temperatures), max(temperatures), room_assumed)
+                 sigma, len({round(t, 1) for t in temperatures}), min(temperatures), max(temperatures), room_assumed,
+                 convention=convention, r2=r2, bend=bend)
 
 
 def _component(text: str) -> str:
@@ -140,7 +189,7 @@ def cross_check(folder: Path) -> Dict[str, Check]:
         return {}
     groups: Dict[Tuple[str, str, str], List[Tuple[float, float, bool]]] = defaultdict(list)
     for row in sigmas.to_dict("records"):
-        t, assumed = kelvin(row.get("temperature", ""))
+        t, assumed = kelvin(condition(row)[0])
         try:
             sigma = float(row.get("ionic_conductivity_S_cm", ""))
         except ValueError:

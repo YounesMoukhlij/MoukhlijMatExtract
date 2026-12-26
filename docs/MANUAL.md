@@ -386,7 +386,19 @@ yield an activation energy of their own. Both conventions are fitted: ln(σT) an
 value that neither fit matches within 0.05 eV (or 20 %) is flagged: the check "Arrhenius fit disagrees" beside
 the material, and `arrhenius_check` beside each value. Cited values and room temperature alone are not checked.
 `python -m LocalExtraction.arrhenius <database>` lists the disagreements. It flags a value to look at; it never
-removes one.
+removes one. It says which of the two lines the reported value is closest to (they differ by about 0.03 eV at room
+temperature), the R² of that line, and whether the slope changes along it. Conductivities that lie on no line (R² below
+0.90) are of different samples and check nothing.
+
+**The physics check.** The values one paper gives of one material are set against each other:
+- **Nernst–Einstein:** a conductivity and a diffusion coefficient at the same temperature give the density of mobile
+  ions, σ·kB·T/(q²·D). It has to be between 10^19 and 10^24 per cm³. Chemical diffusion coefficients are not compared.
+- **Prefactor:** an activation energy and the conductivity at room temperature give the σ0 of σT = σ0·exp(−Ea/kBT).
+  An attempt frequency of 10^13 Hz gives about 10^4.4 S·K/cm; between 10^0 and 10^10 is accepted.
+
+A value that no other of its paper agrees with is flagged, in the Verify tab and as `physics_check` in the ranking's
+`values.csv`. Either number may be the wrong one, so nothing is removed. The limits are conventions of this program,
+explained in `core/LocalExtraction/physics.py`. `python -m LocalExtraction.physics <database>` lists the flags.
 
 **Checking the values by hand — the Verify tab** (windows 1 and 2):
 - **What it shows:** every value with its sentence, beside the page of the PDF it was read from (the sentence marked
@@ -554,7 +566,9 @@ Each database folder holds linked tables, as CSV files, one workbook (`database.
 | `plausibility` | `in range`, or `check: <why>` (out of range; electrons; a material of another domain; a doped sample stored as its parent; an energy that is not of ion migration). The ranking leaves out `check:` values unless `--include-flagged` |
 | `needs_check` | `no`, or `yes: <reasons>`: the values most worth a person's look (unusual formula, material from another sentence, table text, low confidence …) |
 | `energy_kind` | activation energies only. `arrhenius` (long-range: impedance, molecular dynamics, PFG-NMR), `migration_barrier` (static barrier of one hop: NEB), `bvse`, `local_hop` (NMR relaxation, QENS), `vtf`, `rotation`, `charge_transfer`, `electron_transfer`, `reaction`, `unspecified`. Different kinds are different quantities |
-| `data_origin`, `attribution`, `transport_component`, `mobile_ion`, `temperature` | measured or computed, own or cited, bulk / grain boundary / total / surface, the moving ion, the temperature (range) |
+| `diffusion_kind` | diffusion coefficients only. `tracer`, `self` (NMR, molecular dynamics), `jump`, `chemical` (GITT, Warburg), `prefactor` (D0), `unspecified`. A chemical one holds the thermodynamic factor: never set it against the others |
+| `data_origin`, `attribution`, `transport_component`, `mobile_ion`, `temperature` | measured or computed, own or cited, bulk / grain boundary / total / surface, the moving ion, the temperature (range) the paper states |
+| `assumed_temperature`, `assumed_pressure` | the default taken when the paper states none; `NONE` when it does |
 | `basis` | for each answer above: `stated (…)` with the words, `paper (…)`, `assumed (…)` with the reason. `n_assumed` counts the assumed ones |
 | `material_link` | how the value was tied to its material. `paragraph_topic` and `previous_sentence` (taken from the context) are the least reliable |
 | `sentence`, `page`, `section`, `source` | where to check the value in the paper |

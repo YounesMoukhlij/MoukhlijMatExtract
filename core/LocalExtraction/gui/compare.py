@@ -11,6 +11,7 @@ from tkinter import ttk
 from typing import TYPE_CHECKING, Dict, List, Optional
 
 from ..compare import Group, Item, Key
+from ..conditions import shown
 from ..verification import ENERGY
 from . import layout, theme
 from .widgets import Table, WrapLabel
@@ -133,7 +134,7 @@ class CompareWindow(tk.Toplevel):
         for item in sorted(group.items, key=lambda i: i.at):
             row = self.view.rows[item.id]
             rows.append((item.id, [self._number(item.value), "far" if comparison.far(item.id) else "",
-                                   row.get("temperature", ""), item.phase or "–", "this work" if item.own else "cited",
+                                   shown(row), item.phase or "–", "this work" if item.own else "cited",
                                    self.view.verdict_of(item.id) or "–", row.get("page", ""), row.get("title", "")],
                          ("far",) if comparison.far(item.id) else ()))
         self.values.fill(rows)

@@ -264,8 +264,9 @@ matching sheets and JSON records) describe each value with the same columns.
 
 | Column | Meaning |
 |---|---|
-| `temperature` | In kelvin (`298.1 K`), `room temperature` when the paper gives no number, or — for an activation energy, which is the slope over a range — the range it was fitted over (`300-700 K`). `0 K` for a static (NEB, bond-valence) barrier. Processing temperatures ("sintered at 1200 °C") are not conditions |
-| `pressure` | In GPa (`0.005 GPa` for a 5 MPa stack pressure) or `ambient pressure`. Only a pressure of the measurement counts — a bare "10 GPa" is usually a modulus, and "cold-pressed at 300 MPa" is how the pellet was made |
+| `temperature` | What the paper gives, `NONE` when it gives nothing: in kelvin (`298.1 K`), `room temperature` when it says so without a number, or — for an activation energy, which is the slope over a range — the range it was fitted over (`300-700 K`). `0 K` for a static (NEB, bond-valence) barrier. Processing temperatures ("sintered at 1200 °C") are not conditions |
+| `pressure` | In GPa (`0.005 GPa` for a 5 MPa stack pressure) or `ambient pressure`. Only a pressure of the measurement counts — a bare "10 GPa" is usually a modulus, and "cold-pressed at 300 MPa" is how the pellet was made. `NONE` when the paper gives none |
+| `assumed_temperature`, `assumed_pressure` | The default taken when the paper gives none (see [No open answer](#no-open-answer)), `NONE` when it gives one. The rankings, the datasets and the checks read the stated value, else this one, and say which it was |
 | `data_origin` | `experimental` or `simulation` (DFT, AIMD/MD, NEB, ML predictions, …) |
 | `transport_component` | In the tables of the four transport quantities: `bulk`, `grain_boundary`, `surface` or `total`. "The total and bulk conductivities are 0.4 and 2.5 mS/cm" gives each value its own, in that order |
 | `mobile_ion` | In the tables of the four transport quantities: the species that moves — `Li+`, `Na+`, `K+`, `Ag+`, `Cu+`, `Mg2+`, `Zn2+`, `Ca2+`, `Al3+`, `H+`, `O2-`, `F-`, `electron`, or another element the sentence says moves (`Co` of a cathode's cross-diffusion). Read off the value's sentence ("Co diffusion", "electron transfer", "Na+ migration"), else from the material's composition and the ion the paper is about — `basis` says which |
@@ -311,7 +312,8 @@ To keep only what the paper itself states, drop the rows (or ignore the cells) w
 
 A value with a hole in its row cannot be filtered or compared, so for no value of a material is
 anything left open. After every level above has been tried, what is still open is answered with
-the likeliest value — and says `assumed`, with the reason:
+the likeliest value — and says `assumed`, with the reason. The temperature and the pressure taken this way stand in
+`assumed_temperature` and `assumed_pressure`; `temperature` and `pressure` hold only what the paper gives:
 
 | Still open | Answered with |
 |---|---|

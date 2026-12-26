@@ -16,9 +16,11 @@ from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Set,
 import pandas as pd
 
 from .chemistry import ChemistryEngine, common_radii
+from .conditions import CONDITIONS, split, split_columns
 from .models import ExtractedField, Material, PaperData, TableRecord, as_written
 from .provenance import extracted_with
 from .review import needs_check
+from .diffusion import PREFACTOR, diffusion_kind
 from .energy import energy_kind
 from .scope import DOMAINS, ELECTROLYTE, material_scope
 from .species import mobile_species, paper_ion, plausibility
@@ -55,7 +57,8 @@ TABLE_NAMES = ["papers", "materials", "properties", *(table for _, table, _, _ i
 NOT_RECORDED = "not recorded (written by an earlier version of MoukhlijMatExtract)"
 ADDED_BY_HAND = "not filled (a column added by hand)"
 # Columns a later version added that `upgrade` can work out for the rows an earlier version wrote.
-UPGRADABLE = {"extracted_with", "mobile_ion", "plausibility", "needs_check", "equation_basis", "energy_kind"}
+UPGRADABLE = {"extracted_with", "mobile_ion", "plausibility", "needs_check", "equation_basis", "energy_kind",
+              "assumed_temperature", "assumed_pressure", "diffusion_kind"}
 EARLIER_VERSION = "an earlier version of MoukhlijMatExtract (before the version was recorded with each paper)"
 # The rebuilds of a folder whose papers have not all been brought back yet (see `archive`).
 _PENDING_REBUILDS = "rebuild_pending.json"
@@ -77,12 +80,14 @@ def _position(sentence: str, raw_value: str) -> Optional[int]:
     at = sentence.find(number) if number and number not in ("NONE", "nan") else -1
     return at if at >= 0 else None
 
-_VALUE_CONTEXT = ["temperature", "pressure", "data_origin", "attribution", "n_assumed", "basis"]
+_VALUE_CONTEXT = ["temperature", "assumed_temperature", "pressure", "assumed_pressure", "data_origin", "attribution", "n_assumed", "basis"]
 _QUANTITY_COLUMNS = ["paper_id", "material_formula", "{value}", "reported_as", "extracted_from", "page", "plausibility",
                      "needs_check",
-                     "composition", "structure", "ionic_radii", "temperature", "pressure", "data_origin",
+                     "composition", "structure", "ionic_radii", "temperature", "assumed_temperature", "pressure",
+                     "assumed_pressure", "data_origin",
                      "transport_component", "mobile_ion", "attribution", "n_assumed", "basis", "confidence", "source", "section", "sentence", "raw_value",
                      "material_id", "material_link"]
+_KIND_COLUMN = {"activation_energy": "energy_kind", "diffusion_coefficient": "diffusion_kind"}
 # The columns of every table, so that a table with no row yet is still written with its header.
 COLUMNS: Dict[str, List[str]] = {
     "papers": ["paper_id", "filename", "title", "authors", "journal", "doi", "publication_year", "metadata_basis",
@@ -94,10 +99,11 @@ COLUMNS: Dict[str, List[str]] = {
     "properties": ["paper_id", "material_id", "material_formula", "composition", "structure", "ionic_radii",
                    "material_link", "category", "property_name", "raw_value", "normalized_value", "unit",
                    "extracted_from", "page", *_VALUE_CONTEXT, "confidence", "source", "section", "sentence"],
-    # The activation energy says, next to the paper's word for it, what kind of energy it is (energy.py).
+    # The activation energy says, next to the paper's word for it, what kind of energy it is (energy.py), and the
+    # diffusion coefficient which one it is (diffusion.py).
     **{table: [column for name in _QUANTITY_COLUMNS
                for column in ([value] if name == "{value}" else
-                              [name, "energy_kind"] if name == "needs_check" and table == "activation_energy" else [name])]
+                              [name, _KIND_COLUMN[table]] if name == "needs_check" and table in _KIND_COLUMN else [name])]
        for _, table, value, _ in QUANTITY_TABLES},
     "unassigned_values": ["paper_id", "category", "property_name", "raw_value", "normalized_value", "unit",
                           "extracted_from", "page", *_VALUE_CONTEXT, "confidence", "source", "section", "sentence"],
@@ -491,19 +497,18 @@ class StrictExporter:
             if (name.endswith(".csv") and name not in RECORD_FILES) or name in ("database.json", "database.xlsx"):
                 shutil.copy2(os.path.join(output_dir, name), os.path.join(kept, name))
         quantity = {table: (prop, value) for prop, table, value, _ in QUANTITY_TABLES}
-        frames = {name: read_table(os.path.join(output_dir, f"{name}.csv")) for name in lacking}
         # The ion each paper's values name most, as the extraction finds it for a new paper.
         sentences: Dict[str, List[str]] = {}
-        for table in quantity:
-            frame = frames.get(table)
-            if frame is None:
-                frame = read_table(os.path.join(output_dir, f"{table}.csv"))
+        needs_ions = any({"mobile_ion", "plausibility"} & set(missing) for missing in lacking.values())
+        for table in quantity if needs_ions else ():
+            frame = read_table(os.path.join(output_dir, f"{table}.csv"))
             if {"paper_id", "sentence"} <= set(frame.columns):
                 for pid, sentence in zip(frame["paper_id"], frame["sentence"]):
                     sentences.setdefault(str(pid), []).append(str(sentence))
         main_ions = {pid: paper_ion(found) for pid, found in sentences.items()}
         for name, missing in lacking.items():
-            frame = frames[name]
+            # One table at a time: the whole database does not have to fit in memory.
+            frame = cls._split_conditions(read_table(os.path.join(output_dir, f"{name}.csv")))
             if name == "papers" and "extracted_with" in missing:
                 frame["extracted_with"] = EARLIER_VERSION
             if name == "equations" and "equation_basis" in missing:
@@ -511,7 +516,7 @@ class StrictExporter:
             if name in quantity:
                 prop, value = quantity[name]
                 ions, notes = [], []
-                for _, row in frame.iterrows():
+                for _, row in frame.iterrows() if "mobile_ion" in missing else ():
                     formula = str(row.get("material_formula", "") or "")
                     ion, why = mobile_species(prop, str(row.get("sentence", "") or ""),
                                               "" if formula in ("NONE", "nan") else formula,
@@ -531,6 +536,12 @@ class StrictExporter:
                                             for reported, sentence, origin, raw in zip(
                                                 frame.get("reported_as", [""] * len(frame)), frame.get("sentence", [""] * len(frame)),
                                                 frame.get("data_origin", [""] * len(frame)), frame.get("raw_value", [""] * len(frame)))]
+                if "diffusion_kind" in missing and name == "diffusion_coefficient":
+                    kinds = [diffusion_kind(str(sentence), _position(str(sentence), str(raw)))
+                             for sentence, raw in zip(frame["sentence"], frame["raw_value"])]
+                    frame["diffusion_kind"] = [kind for kind, _ in kinds]
+                    if "basis" in frame.columns:
+                        frame["basis"] = [f"{basis} | kind: {why}" for basis, (_, why) in zip(frame["basis"], kinds)]
                 if "plausibility" in missing:
                     blank = [""] * len(frame)
                     notes = [material_scope(str(formula), str(composition), str(sentence), _position(str(sentence), str(raw)))
@@ -661,7 +672,7 @@ class StrictExporter:
         """Under which conditions the value holds. `component` (bulk / grain boundary / surface /
         total) only for the tables of a transport quantity, where it applies to every row."""
         return {
-            "temperature": f.temperature, "pressure": f.pressure, "data_origin": f.data_origin,
+            **cls._stated_and_assumed(f), "data_origin": f.data_origin,
             **({"transport_component": f.transport_component} if component else {}),
             "attribution": f.attribution,
             # How many of the answers above (and the structure) are defaults rather than read from the paper.
@@ -669,6 +680,25 @@ class StrictExporter:
                              and f.basis.get(name, "").startswith("assumed")),
             "basis": cls.basis_text(f),
         }
+
+    @staticmethod
+    def _stated_and_assumed(f: ExtractedField) -> Dict[str, str]:
+        """The temperature and the pressure the paper states, and the defaults taken where it states none, each in a
+        column of its own: a default never stands where a statement of the paper is looked for."""
+        columns: Dict[str, str] = {}
+        for name in CONDITIONS:
+            columns[name], columns[f"assumed_{name}"] = split(getattr(f, name), f"{name}: {f.basis.get(name, '')}", name)
+        return columns
+
+    @staticmethod
+    def _split_conditions(frame: pd.DataFrame) -> pd.DataFrame:
+        """The rows of an earlier version, whose defaults stand in `temperature` and `pressure`, in today's columns."""
+        if "basis" in frame.columns and "assumed_temperature" not in frame.columns:
+            found = split_columns({name: frame[name].tolist() for name in CONDITIONS if name in frame.columns},
+                                  frame["basis"].tolist())
+            for column, cells in found.items():
+                frame[column] = cells
+        return frame
 
     @staticmethod
     def source_text(f: ExtractedField) -> str:
@@ -832,6 +862,12 @@ class StrictExporter:
                         note = (material_scope(columns["material_formula"], columns["composition"], cls.sentence_of(c),
                                                _position(cls.sentence_of(c), str(c.raw_value)), domain)
                                 if prop in _SCOPED else "")
+                        diffusion = {}
+                        if prop == "Diffusion_Coefficient":
+                            diffusion["diffusion_kind"], c.basis["kind"] = diffusion_kind(
+                                cls.sentence_of(c), _position(cls.sentence_of(c), str(c.raw_value)))
+                            if diffusion["diffusion_kind"] == PREFACTOR:
+                                note = "; it is ".join(filter(None, (note, "the prefactor D0, not a diffusion coefficient")))
                         plausible = plausibility(prop, c.normalized_value, cls.species_of(c), c.reported_as, note)
                         tables[table].append({
                             "paper_id": pid, "material_formula": columns["material_formula"],
@@ -841,7 +877,7 @@ class StrictExporter:
                                                        columns["material_formula"]),
                             "reported_as": c.reported_as if c.reported_as != "NONE" else prop.replace("_", " ").lower(),
                             **({"energy_kind": c.energy_kind if c.energy_kind != "NONE" else "unspecified"}
-                               if table == "activation_energy" else {}),
+                               if table == "activation_energy" else diffusion),
                             **cls._part_columns(c),
                             "composition": columns["composition"], "structure": columns["structure"],
                             "ionic_radii": columns["ionic_radii"],
@@ -932,7 +968,7 @@ class StrictExporter:
         for name in TABLE_NAMES:
             path = os.path.join(archived, f"{name}.csv")
             old = read_table(path) if os.path.exists(path) else pd.DataFrame()
-            rows = old[old["paper_id"].isin(paper_ids)] if "paper_id" in old.columns else pd.DataFrame()
+            rows = self._split_conditions(old[old["paper_id"].isin(paper_ids)].copy()) if "paper_id" in old.columns else pd.DataFrame()
             frames[name] = self._strict_none(rows.reindex(columns=COLUMNS[name], fill_value=NOT_RECORDED)
                                              if len(rows) else pd.DataFrame(columns=COLUMNS[name]))
         brought = set(frames["papers"]["paper_id"])
@@ -1236,7 +1272,7 @@ class StrictExporter:
                 "source_label": f.source_label, "source_detail": f.source_detail, "cited_refs": f.cited_refs,
                 "material_id": f.material_id, "material_formula": f.material_formula,
                 "material_link": f.material_link, "structure": f.structure,
-                "temperature": f.temperature, "pressure": f.pressure,
+                **cls._stated_and_assumed(f),
                 "data_origin": f.data_origin, "data_origin_evidence": f.data_origin_evidence,
                 "reported_as": f.reported_as, "attribution": f.attribution, "mobile_ion": f.mobile_ion,
             }
@@ -1277,8 +1313,8 @@ class StrictExporter:
                     "material_id": r.material_id, "material_formula": r.material_formula,
                     "category": r.category, "property_name": r.property_name,
                     "value": r.property_value.normalized_value, "unit": r.property_value.unit,
-                    "structure": r.property_value.structure, "temperature": r.property_value.temperature,
-                    "pressure": r.property_value.pressure, "data_origin": r.property_value.data_origin,
+                    "structure": r.property_value.structure, **cls._stated_and_assumed(r.property_value),
+                    "data_origin": r.property_value.data_origin,
                     "transport_component": r.property_value.transport_component,
                     "confidence": round(r.confidence, 3), "extraction_method": r.extraction_method,
                     "extracted_from": r.property_value.source_type, "page": r.source_page,

@@ -15,6 +15,7 @@ from typing import Dict, Iterable, List, Optional, Sequence
 
 import pandas as pd
 
+from LocalExtraction.conditions import shown
 from LocalExtraction.fileurls import file_url, path_from_url
 
 from .about import COMPONENTS, ERROR_TYPES, ORIGINS, PROPERTIES, VERDICTS
@@ -97,7 +98,7 @@ def read_database(folder: Path) -> Database:
             "material": table.get("material_formula", ""), "value": table[column], "unit": unit,
             "component": table.get("transport_component", ""), "origin": table.get("data_origin", ""),
             "mobile_ion": table.get("mobile_ion", ""), "plausibility": table.get("plausibility", ""),
-            "temperature": table.get("temperature", ""), "attribution": table.get("attribution", ""),
+            "temperature": [shown(row) for row in table.to_dict("records")], "attribution": table.get("attribution", ""),
             "extracted_from": table.get("extracted_from", ""), "page": table.get("page", ""),
             "confidence": table.get("confidence", ""), "sentence": table.get("sentence", ""),
             "source": folder.name,
@@ -133,7 +134,7 @@ def _other_properties(folder: Path) -> pd.DataFrame:
         rows.append({"paper_id": row.get("paper_id", ""), "title": row.get("title", ""), "property": prop,
                      "material": row.get("material_formula", ""), "value": value, "unit": unit, "component": "",
                      "origin": row.get("data_origin", ""), "mobile_ion": "", "plausibility": "",
-                     "temperature": row.get("temperature", ""), "attribution": row.get("attribution", ""),
+                     "temperature": shown(row), "attribution": row.get("attribution", ""),
                      "extracted_from": row.get("extracted_from", ""), "page": row.get("page", ""),
                      "confidence": row.get("confidence", ""), "sentence": row.get("sentence", ""),
                      "source": folder.name})

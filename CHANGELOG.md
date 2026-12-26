@@ -11,6 +11,9 @@ published.
 
 ### Values read and ranked (December 2026)
 These change what an extraction reads and what a ranking gives.
+- The error in brackets after a number is passed over: “3.1(2) × 10−4 S/cm” is 3.1 × 10−4 (it was read as 10−4), and
+  “0.34(5) eV” is read. “10−9.7 cm2/s” is a power of ten (it was read as 7 and 10 cm2/s). nS/cm, named ionic or electronic
+  resistivities in Ω cm, and diffusion coefficients in mm2/s, µm2/s, nm2/ns or Å2/ps are read too.
 - “10−12 mS/cm” is the power of ten it is, no longer the range 10 to 12. “10–14 mS/cm”, with a dash, stays a range, and
   `needs_check` names the values where the two cannot be told apart.
 - A “±” or a “×” that the PDF lost is put back: “0.34  0.05 eV” is 0.34 ± 0.05 eV (the error was read as the value) and
@@ -29,6 +32,25 @@ These change what an extraction reads and what a ranking gives.
 - The checks by hand of the conductivities and of the diffusion coefficients count in the ranking and in the ML datasets,
   where “checked by hand only” let every one of them through.
 - The Arrhenius cross-check is about 5 times faster, with the same result.
+- **A physics check:** the conductivity, the diffusion coefficient and the activation energy a paper gives of one
+  material are set against each other, by the Nernst–Einstein relation and by the prefactor they imply. A value that none
+  agrees with is flagged (Verify tab, `physics_check` in `values.csv`, `python -m LocalExtraction.physics`).
+- The Arrhenius cross-check says which line it used, ln(σT) or ln(σ), with its R² and whether the slope changes along it.
+  Conductivities that lie on no line no longer judge a value.
+- **A diffusion coefficient says which one it is:** the new column `diffusion_kind` tells tracer, self, jump and chemical
+  diffusion apart, and a prefactor D0 is flagged. Older databases get the column from their own sentences.
+- The salts of liquid, gel and polymer electrolytes (LiPF6, LiTFSI, NaClO4, Zn(CF3SO3)2, …) are flagged and left out of
+  the rankings: the conductivity given with one is that of its solution. “Ta:LLZO” is read as a doped sample.
+- More energies that are not of an ion's migration are told apart and kept out of the rankings: the steps of a catalysed
+  reaction (water splitting, CO2 or N2 reduction), adatoms of a growing film, polarons, traps and dopant ionization, the
+  SEI and the charge-transfer resistance.
+- A doped sample whose composition the paper does not write (“Ga-doped Li7La3Zr2O12”) is a material of its own in the
+  classification, the ML datasets and the duplicate check, as it was in the ranking. It took the class and the key of
+  its parent, and so gave its values to it; it keeps the class.
+- **`temperature` and `pressure` hold only what the paper states.** The default taken when it states none is in two new
+  columns, `assumed_temperature` and `assumed_pressure`. A database of an earlier version is brought up to date from its
+  `basis` column, without reading a PDF. The windows and the exports write “(assumed)” after a default, and the ML
+  datasets have `temperature_basis`.
 
 ### Evaluation and documents (December 2026)
 - `mme-eval score` also gives precision, recall and F1 field by field; `mme-eval agree`, Cohen's kappa field by field.

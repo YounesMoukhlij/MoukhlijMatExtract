@@ -958,6 +958,8 @@ class App:
                         "dim")
             text.insert("end", f"{v.paper_title or v.paper_id} ({v.year}) {v.doi} — page {v.page}, {v.extracted_from}, "
                                f"from {v.database}\n", "dim")
+            if v.physics:
+                text.insert("end", f"Physics: {v.physics.removeprefix('check: ')}\n", "muted")
             if v.verification or v.arrhenius_text:
                 text.insert("end", " · ".join(filter(None, (f"checked by hand: {v.verification}" if v.verification else "",
                                                            f"Arrhenius: {v.arrhenius_text}" if v.arrhenius_text else "")))

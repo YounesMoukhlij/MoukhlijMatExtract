@@ -94,8 +94,13 @@ COLUMN: Dict[str, Tuple[str, str]] = {
     "unit": ("text", "The unit of normalized_value."),
     "value": ("text", "The value, in the unit of the unit column."),
     "temperature": ("text", "The temperature the value holds at: kelvin (298.1 K), room temperature, or the "
-                            "fitting range of an activation energy (300-700 K)."),
-    "pressure": ("text", "The pressure of the measurement (0.005 GPa) or ambient pressure."),
+                            "fitting range of an activation energy (300-700 K). NONE when the paper gives none."),
+    "assumed_temperature": ("text", "The temperature taken when the paper gives none (room temperature for a "
+                                    "conductivity, 0 K for a static calculation, …): a default, not a statement of the "
+                                    "paper. NONE when temperature is given. basis says why."),
+    "pressure": ("text", "The pressure of the measurement (0.005 GPa) or ambient pressure. NONE when the paper gives none."),
+    "assumed_pressure": ("text", "The pressure taken when the paper gives none (ambient pressure): a default, not a "
+                                 "statement of the paper. NONE when pressure is given."),
     "data_origin": ("experimental | simulation", "Measured, or computed (DFT, AIMD/MD, NEB, ML)."),
     "attribution": ("this work | cited", "A result of the paper itself, or one it quotes from another source."),
     "transport_component": ("bulk | grain_boundary | surface | total", "Which part of the sample the transport "
@@ -116,6 +121,10 @@ COLUMN: Dict[str, Tuple[str, str]] = {
                     "molecular dynamics), the static barrier of one hop (NEB), a bond-valence percolation barrier, local "
                     "ion motion (NMR relaxation), a VTF pseudo-activation energy, or no ion migration at all. Values of "
                     "different kinds are different quantities: compare like with like. basis says why (kind: …)."),
+    "diffusion_kind": ("tracer | self | jump | chemical | prefactor | unspecified",
+                       "Which diffusion coefficient it is: of a labelled atom, of the ion's random walk (NMR, molecular "
+                       "dynamics), from a jump rate, under a gradient (GITT, Warburg: it holds the thermodynamic factor), "
+                       "or the D0 of an Arrhenius law. Different kinds are different quantities. basis says why (kind: …)."),
     "n_assumed": ("integer", "How many of the context answers (structure, temperature, pressure, origin, "
                              "component, ion) are defaults rather than read from the paper."),
     "basis": ("text", "Where each context answer comes from — stated, context, caption of Figure 3, table, "

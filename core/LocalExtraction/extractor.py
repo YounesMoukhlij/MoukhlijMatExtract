@@ -159,6 +159,9 @@ _CITATION_ALONE = re.compile(r'^\s*(?:\[\d{1,3}(?:\s?[,–-]\s?\d{1,3})*\]'
                              r'|\(\s?[A-Z][A-Za-z-]+(?:\s+et\s+al\.?)?,?\s+(?:19|20)\d{2}[a-z]?\s?\))\s*[.,;:]?\s*$')
 # A piece of text that starts like this goes on with the sentence before it.
 _GOES_ON = re.compile(r'\s*[a-z]{2,}[\s,]')
+# A number cut in two after its bracketed error: "... of 3.1(2)" | "× 10−4 S cm−1".
+_ENDS_WITH_ERROR = re.compile(r'\d\(\d{1,2}\)\s*$')
+_POWER_ALONE = re.compile(r'\s*[xX×·⋅*]\s?10')
 _BASIS_QUOTE = 110  # characters of a statement kept in a value's basis
 # A sentence end hidden by a citation number run into it: "... conductors.9 The ...", "... by
 # doping with Cl.[22] Inorganic glasses ...", "... as high as 10 mS cm−1.86 The screened phase ...".
@@ -182,14 +185,36 @@ _NOT_MIGRATION = (
         # interface", "the PEO-LiTFSI|LATP interface exhibited ...", "the SEI and CT processes"
         r'|\binterfacial\s+(?:(?:Li|Na|K|Mg|Zn|Ca)\S{0,3}\s+|lithium\s+|sodium\s+|ions?\s+|ionic\s+)?(?:transfer|transport)\b'
         r'|\bthrough\s+the\s+(?:\w+\s+)?interfaces?\b|\S\|\S+(?:\s+\([^()]{1,12}\))?\s+interfaces?\b'
-        r'|\b(?:SEI|CEI|CT)\s+(?:and\s+(?:SEI|CEI|CT)\s+)?process(?:es)?\b')),
+        r'|\b(?:SEI|CEI|CT)\s+(?:and\s+(?:SEI|CEI|CT)\s+)?process(?:es)?\b'
+        # "the activation energy of SEI is 73.94 kJ/mol", "Ea,SEI", "the SEI resistance"
+        r'|\b(?:of|for|through|across)\s+(?:the\s+)?(?:SEI|CEI)\b|\bE\s?a\s?(?:,\s?(?:SEI|CEI|ct)|\s(?:SEI|CEI))\b'
+        r'|\b(?:SEI|CEI)\s+(?:resistance|layer|film)s?\b')),
     # A reaction only when its word is tied to the energy itself: "the nucleation activation energy", "the activation
     # energy of crystallization" — not "a decomposition temperature above 190 °C and a low activation energy".
     ("a reaction", re.compile(
         rf'(?i)\b{_REACTION}\s+(?:activation\s+)?(?:energ(?:y|ies)|barriers?|enthalp(?:y|ies))\b'
         rf'|\b(?:activation\s+energ(?:y|ies)|barriers?)\s+(?:of|for)\s+(?:the\s+)?(?:[\w-]+\s+){{0,2}}{_REACTION}')),
-    ("an electron transfer", re.compile(r'(?i)\belectron[\s-]transfer\b|\btransfer\s+of\s+electrons\b|\bwork\s+function\b')),
+    # ... or an electron's own motion: a small polaron, a trap, the ionization of a dopant, a semiconductor's slope.
+    ("an electron transfer", re.compile(
+        r'(?i)\belectron[\s-]transfer\b|\btransfer\s+of\s+electrons\b|\bwork\s+function\b|\bpolarons?\b|\bpolaronic\b'
+        r'|\b(?:electron|hole|charge|carrier|deep|shallow)[\s-]+trap(?:s|ping|ped)?\b|\btrap\s+(?:depth|level|state)s?\b'
+        r'|\b(?:thermal\s+|dopant\s+|donor\s+|acceptor\s+)?ioni[sz]ation\s+energ(?:y|ies)\b|\b(?:donor|acceptor)\s+levels?\b')),
 )
+# Words that say it wherever they stand in the sentence: a step of a catalysed reaction (water splitting, CO2 or N2
+# reduction), an atom moving on a growing film, a resistance of charge transfer. The value's own clause has to name no
+# motion of an ion.
+_ELSEWHERE = (
+    ("a reaction", re.compile(
+        r'\b(?:OER|HER|ORR|NRR|CO2RR|HOR)\b|(?<![A-Za-z])\*?(?:OOH|COOH|CHO|NNH|OH)\*|\*(?:OOH|COOH|CHO|NNH|OH)\b'
+        r'|(?i:\b(?:oxygen|hydrogen)[\s-](?:evolution|reduction|dissociation|oxidation|desorption|spillover)\b'
+        r'|\bwater[\s-](?:splitting|dissociation|oxidation|electrolysis)\b|\b(?:H2O?|O2|N2|CO2?|CH4|NH3)\s+(?:dissociation|activation|'
+        r'reduction|adsorption|desorption|oxidation)\b|\bformation\s+of\s+(?:CH4|CO|H2|NH3|methane|ammonia|hydrogen)\b'
+        r'|\b(?:electro|photo)?cataly(?:st|sts|tic|sis|zed|sed)\b|\bpotential[\s-]determining\s+step\b|\badatoms?\b)')),
+    ("an electron transfer", re.compile(r'(?i)\bsemiconducting\s+(?:behaviou?r|nature|character)'
+                                         r'|\benerg(?:y|ies)\s+(?:of|for)\s+(?:the\s+)?electronic\s+(?:conduct|transport)')),
+    ("an interfacial charge transfer", re.compile(r'(?<![A-Za-z])R\s?ct\b|(?i:\bcharge[\s-]transfer\s+resistances?\b)')),
+)
+_ION_MOVES = re.compile(r'(?i)\b(?:migrat|diffus|hop(?:s|ping)?\b|conduct|transport|percolat|jump)')
 # The part of a sentence that says what an energy is of: its clause up to the value, and a few words after it.
 _CLAUSE_START = re.compile(r'[.;,:]\s')
 _CLAUSE_END = re.compile(r'[.;,]\s|$')
@@ -524,7 +549,9 @@ class ExtractorEngine:
         for part in parts:
             # The splitter cuts "... of 12 mS/cm [5]." before the citation: it belongs to that sentence.
             # ... and after a formula that opens one: "Na2(CB9H10)(CB11H12)" | "with a conductivity of ...".
+            # ... and after the error of a number, before its power of ten.
             if sentences and (_CITATION_ALONE.match(part)
+                              or (_POWER_ALONE.match(part) and _ENDS_WITH_ERROR.search(sentences[-1]))
                               or (_GOES_ON.match(part) and cls._is_a_bare_name(sentences[-1], results["abbreviations"]))):
                 sentences[-1] = f"{sentences[-1]} {part.strip()}"
             else:
@@ -608,7 +635,10 @@ class ExtractorEngine:
         start = max((m.end() for m in _CLAUSE_START.finditer(sent, 0, anchor[0])), default=0)
         after = _CLAUSE_END.search(sent, anchor[1])
         end = min(after.start() if after else len(sent), anchor[1] + 80)
-        return next((what for what, pattern in _NOT_MIGRATION if pattern.search(sent, start, end)), "")
+        found = next((what for what, pattern in _NOT_MIGRATION if pattern.search(sent, start, end)), "")
+        if found or _ION_MOVES.search(sent, start, end):
+            return found
+        return next((what for what, pattern in _ELSEWHERE if pattern.search(sent)), "")
 
     @classmethod
     def _in_sentence(cls, field: ExtractedField, sent: str, spans: Sequence[Tuple[int, int]], kind: str,
@@ -1635,7 +1665,8 @@ class ExtractorEngine:
                              block: Dict[str, Any]) -> Optional[ExtractedField]:
         _, norm_type = SchemaConfig.SCHEMA[cat][prop]
         pattern = _CELL_MAGNITUDE_UNIT if norm_type in ("conductivity", "diffusion") else _CELL_NUM_UNIT
-        m = pattern.match(cell_value.strip())
+        cell = quantities.without_errors(cell_value.strip())
+        m = pattern.match(cell)
         if not m:
             return None
         value_str, unit_str = m.group(1), (m.group(2) or "").strip()
@@ -1647,7 +1678,7 @@ class ExtractorEngine:
             # never with a unit the normalizer keeps as it is ("25" under "(MPa)", "281 Wh/kg"), whose number would be
             # written as eV or S/cm. The cell's whole unit first ("12 mS cm −1", which the pattern stops at "mS"),
             # then the unit read, then the column's ("0.02 at 30 °C" under "(S/cm)").
-            rest = re.split(r"[(\[;,]|/-", cell_value.strip()[m.end(1):], maxsplit=1)[0].strip()
+            rest = re.split(r"[(\[;,]|/-", cell[m.end(1):], maxsplit=1)[0].strip()
             target = " " + CANONICAL_UNITS[norm_type]
             normalized = next((n for unit in dict.fromkeys(u for u in (rest, unit_str, header_unit) if u)
                                for n in [DataNormalizer.normalize((value_str, unit), norm_type)] if n.endswith(target)),

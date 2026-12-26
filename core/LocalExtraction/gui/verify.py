@@ -35,9 +35,10 @@ from tkinter import messagebox, ttk
 from typing import Callable, Dict, Optional, Sequence
 from urllib.parse import quote
 
-from .. import candidates, database, digitize, opinion, runcontrol
+from .. import candidates, database, digitize, opinion, physics, runcontrol
 from ..arrhenius import INCONSISTENT, NOT_CHECKABLE, cross_check
 from ..compare import Comparison, Place
+from ..conditions import condition, shown
 from ..verification import (CORRECT, CORRECTED, ELECTRONIC, ENERGY, IONIC, PROPERTIES, WRONG, Property, Verifications,
                             is_clean, pair, pairs, row_id)
 from . import busy, theme
@@ -87,6 +88,7 @@ class VerifyView(ttk.Frame):
         self._followed = 0
         self.store: Optional[Verifications] = None
         self.checks = {}
+        self.physics: Dict[str, str] = {}  # the values the rest of their paper does not agree with (physics.py)
         self._page_image = None
         self._reading: object = None  # the reading under way: an older one, ended, is not shown
         self._loaded = threading.Event()
@@ -362,12 +364,13 @@ class VerifyView(ttk.Frame):
         followed = store.follow(rows.values())
         return {"rows": rows, "pairs": paired, "store": store, "followed": followed,
                 "comparison": Comparison(rows, store.get, prop), "opinions": opinion.Opinions.of(folder, self._home, prop),
-                "checks": cross_check(folder) if prop is ENERGY else {}}
+                "checks": cross_check(folder) if prop is ENERGY else {}, "physics": physics.cross_check(folder, prop)}
 
     def _apply(self, prop: Property, read: dict) -> None:
         """The values read, into the list and its boxes (the main thread)."""
         self.prop, self.rows, self._pairs = prop, read["rows"], read["pairs"]
         self.store, self._followed, self.checks = read["store"], read["followed"], read["checks"]
+        self.physics = read["physics"]
         self.comparison, self.opinions = read["comparison"], read["opinions"]
         if self._asking is not None and self._asking.opinions.path == self.opinions.path:
             self.opinions = self._asking.opinions  # still being answered: the same ones
@@ -694,7 +697,7 @@ class VerifyView(ttk.Frame):
         arrhenius = "" if check is None or check.status == NOT_CHECKABLE else check.status
         flag = "!" if str(row.get("needs_check", "")).lower().startswith("yes") else ""
         return (key, [_MARK.get(state, flag), row.get("material_formula", ""), row.get(self.prop.column, ""),
-                      row.get("temperature", ""), row.get("energy_kind", ""), row.get("transport_component", ""), row.get("data_origin", ""),
+                      shown(row), row.get("energy_kind", ""), row.get("transport_component", ""), row.get("data_origin", ""),
                       row.get("attribution", ""), row.get("page", ""), state or "–",
                       self.opinions.get(key) if self.opinions is not None else "", arrhenius, row.get("title", ""),
                       self._behind[key][1].rank if key in self._behind else ""],
@@ -725,9 +728,10 @@ class VerifyView(ttk.Frame):
         self.details.insert("end", f"{row.get('material_formula')} — {row.get(self.prop.column)} {self.prop.unit}\n", "head")
         self.details.insert("end", f"page {row.get('page')} of “{row.get('title') or row.get('paper_id')}”"
                                    + (f" · doi {row['doi']}" if row.get("doi") else "") + "\n", "muted")
-        assumed = " (assumed, not stated)" if "temperature: assumed" in row.get("basis", "") else ""
+        temperature, by_default = condition(row)
+        assumed = " (assumed, not stated)" if by_default else ""
         said = [row.get("energy_kind") or "kind not given"] if self.prop is ENERGY else []
-        said += [f"{row.get('temperature') or 'no temperature'}{assumed}", row.get("transport_component", "")]
+        said += [f"{temperature or 'no temperature'}{assumed}", row.get("transport_component", "")]
         said += [row["mobile_ion"]] if self.prop is not ELECTRONIC and row.get("mobile_ion") else []
         said += [row.get("data_origin", ""), row.get("attribution", ""), row.get("family", ""),
                  f"confidence {row['confidence']}" if row.get("confidence") else ""]
@@ -743,6 +747,8 @@ class VerifyView(ttk.Frame):
             self.details.insert("end", f"The extraction asks for a look: {row['needs_check'][5:]}\n", "warn")
         if check is not None and check.status != NOT_CHECKABLE:
             self.details.insert("end", f"Arrhenius: {check.text}\n", "warn" if check.status == INCONSISTENT else "muted")
+        if key in self.physics:
+            self.details.insert("end", f"Physics: {self.physics[key].removeprefix('check: ')}\n", "warn")
         place = self.comparison.place(key) if self.comparison is not None else None
         if place is not None:
             self.details.insert("end", f"Other papers: {self.place_text(place)}\n", "far" if place.far else "muted")

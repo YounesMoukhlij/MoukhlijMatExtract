@@ -17,6 +17,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from pathlib import Path
 
+from LocalExtraction.chemistry import dopant_suffix, doping
+from LocalExtraction.conditions import condition, shown
 from LocalExtraction.exporter import article_title
 from LocalExtraction.species import recorded_ion
 
@@ -46,9 +48,6 @@ _CRYSTAL_SYSTEMS = ("cubic", "tetragonal", "orthorhombic", "monoclinic", "hexago
                     "rhombohedral", "triclinic")
 _DISORDERED = ("amorphous", "glass-ceramic", "glass", "glassy")
 _GREEK = {"α": "α", "alpha": "α", "β": "β", "ꞵ": "β", "beta": "β", "γ": "γ", "gamma": "γ", "δ": "δ", "delta": "δ"}
-# How the extraction names a doped sample whose composition the paper does not write (LocalExtraction/chemistry.py).
-_DOPED = re.compile(r"\s*(?:(\d+(?:\.\d+)?\s?(?:(?:at|mol)\s?)?%)\s+)?([A-Z][a-z]?(?:\s?[-,/]\s?[A-Z][a-z]?)*)[-\s]"
-                    r"(?:co-?)?(?:doped|substituted|stabili[sz]ed)\s")
 _GREEK_PHASE = re.compile(rf"({'|'.join(_GREEK)})(?:[\s\-−‐–]*(?:phase|form|type|polymorph))?", re.IGNORECASE)
 
 
@@ -91,15 +90,6 @@ def polymorph(structure: str) -> str:
     return ""
 
 
-def doping(formula: str) -> tuple[tuple[str, ...], str]:
-    """The dopants a sample is named with, and their amount when the paper writes it: "Ta-Al-doped Li7La3Zr2O12" →
-    (("Al", "Ta"), ""), "12.5% Zr-doped LiTaSiO5" → (("Zr",), "12.5%"). Nothing for a plain formula."""
-    named = _DOPED.match(formula)
-    if not named:
-        return (), ""
-    return tuple(sorted(set(re.findall(r"[A-Z][a-z]?", named.group(2))))), "".join((named.group(1) or "").split())
-
-
 def material_key(formula: str, composition: str = "") -> tuple[str, tuple[str, ...]]:
     """What makes two rows the same material, and the elements it is made of: the composition
     when the database gives it — Li1.3Al0.3Ti1.7(PO4)3 and Li1.3Ti1.7Al0.3(PO4)3 are one
@@ -118,9 +108,7 @@ def material_key(formula: str, composition: str = "") -> tuple[str, tuple[str, .
                 parts.append(f"{element}{round(float(amount), 4):g}")
             else:  # a variable composition: Na1-xLa1-xZrxCl4 has "1-x" of Na
                 parts.append(f"{element}[{''.join(str(amount).split())}]")
-        dopants, share = doping(formula)
-        added = f" + {f'{share} ' if share else ''}{'-'.join(dopants)}" if dopants else ""
-        return " ".join(parts) + added, tuple(sorted({*amounts, *dopants}))
+        return " ".join(parts) + dopant_suffix(formula), tuple(sorted({*amounts, *doping(formula)[0]}))
     spelled = "".join(formula.translate(_SUBSCRIPTS).split())
     elements = sorted({symbol for symbol in re.findall(r"[A-Z][a-z]?", spelled) if symbol in _ELEMENTS})
     return f"formula:{spelled}", tuple(elements)
@@ -181,7 +169,7 @@ def _load_database(path: Path, root: Path | None, claimed: dict[str, str], verif
     covered = {about["key"] for about in papers.values()}
     kept: dict[tuple, Measurement] = {}
     already_read = repeated = unreadable = marked_wrong = other_temperature = 0
-    from LocalExtraction import digitize
+    from LocalExtraction import digitize, physics
     from LocalExtraction.arrhenius import NOT_CHECKABLE, cross_check, kelvin
     from LocalExtraction.verification import Verifications, apply, of_table, row_id
     prop = of_table(quantity.table)
@@ -190,6 +178,7 @@ def _load_database(path: Path, root: Path | None, claimed: dict[str, str], verif
     digitized = digitize.values(folder, verifications) if energy else []
     checked = Verifications.of(folder, verifications, prop)  # the checks by hand (the Verify tab)
     arrhenius = cross_check(folder) if energy else {}
+    physical = physics.cross_check(folder, prop)
     for row in [*rows, *digitized]:
         identity = row_id(row, prop)
         verdict = checked.get(identity)
@@ -205,16 +194,18 @@ def _load_database(path: Path, root: Path | None, claimed: dict[str, str], verif
         if crystal or chemical:
             value = replace(value, crystal_family=crystal, chemical_family=chemical)
         if not energy:  # a conductivity: at room temperature only
-            temperature, assumed = kelvin(row.get("temperature") or "")
-            assumed = assumed or "temperature: assumed" in (row.get("basis") or "")
+            temperature, assumed = kelvin(condition(row)[0])
+            assumed = assumed or condition(row)[1]
             if temperature is None or not (assumed or room_temperature is None or room_temperature(temperature)):
                 other_temperature += 1
                 continue
-            value = replace(value, temperature_assumed="temperature: assumed" in (row.get("basis") or ""))
+            value = replace(value, temperature_assumed=condition(row)[1])
         test = arrhenius.get(identity)
         if test is not None and abs(test.reported_eV - value.energy_eV) > 1e-9:  # a corrected number: judged anew
             test = test.against(value.energy_eV)
         value = replace(value, value_id=identity, verification=verdict.verdict if verdict else "",
+                        # (a corrected number is another one: the check was of the number read)
+                        physics="" if verdict and prop.column in verdict.corrections else physical.get(identity, ""),
                         arrhenius=test.status if test and test.status != NOT_CHECKABLE else "",
                         arrhenius_text=test.text if test and test.status != NOT_CHECKABLE else "")
         covered.add(value.paper_key)
@@ -268,8 +259,9 @@ def _measurement(row: dict[str, str], papers: dict[str, dict[str, str]], databas
         material=formula, material_key=key, elements=elements, energy_eV=energy,
         reported_as=_cell(row, "reported_as") or quantity.name,
         structure=structure or NOT_REPORTED, polymorph=polymorph(structure),
-        temperature=_cell(row, "temperature") or NOT_REPORTED,
-        pressure=_cell(row, "pressure") or NOT_REPORTED,
+        # A conductivity says in temperature_assumed that its temperature is a default; an activation energy, here.
+        temperature=(shown(row) if quantity is ACTIVATION_ENERGY else condition(row)[0]) or NOT_REPORTED,
+        pressure=shown(row, "pressure") or NOT_REPORTED,
         data_origin=_cell(row, "data_origin") or NOT_REPORTED,
         transport_component=_cell(row, "transport_component") or NOT_REPORTED,
         attribution=_cell(row, "attribution") or NOT_REPORTED,

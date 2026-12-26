@@ -169,7 +169,7 @@ class ArrheniusTests(unittest.TestCase):
         self.assertEqual(arrhenius.judge(0.30, points).status, arrhenius.CONSISTENT)
         bad = arrhenius.judge(0.10, points)
         self.assertEqual(bad.status, arrhenius.INCONSISTENT)
-        self.assertIn("give 0.27 eV (4 temperatures, 298–373 K); reported 0.1 eV", bad.text)  # the nearer fit
+        self.assertIn("give 0.27 eV from ln(σ) (4 temperatures, 298–373 K, R² 1.000); reported 0.1 eV", bad.text)  # the nearer fit
         self.assertIsNone(arrhenius.fit([(298.15, 1e-4), (303.15, 2e-4)]))  # 5 K apart: no fit
 
     def test_a_database_is_checked_value_by_value(self):

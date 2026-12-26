@@ -201,6 +201,27 @@ def _with_dopants(text: str, results: List[Dict[str, Any]]) -> None:
                  raw=text[start:r["end"]], start=start)
 
 # Valid-looking element-symbol strings that are actually acronyms/units/methods, not materials.
+# How a doped sample whose composition the paper does not write is named (_with_dopants): "Ta-Al-doped Li7La3Zr2O12".
+_DOPED_NAME = re.compile(r"\s*(?:(\d+(?:\.\d+)?\s?(?:(?:at|mol)\s?)?%)\s+)?([A-Z][a-z]?(?:\s?[-,/]\s?[A-Z][a-z]?)*)[-\s]"
+                         r"(?:co-?)?(?:doped|substituted|stabili[sz]ed)\s")
+
+
+def doping(formula: str) -> Tuple[Tuple[str, ...], str]:
+    """The dopants a sample is named with, and their amount when the paper writes it: "Ta-Al-doped Li7La3Zr2O12" →
+    (("Al", "Ta"), ""), "12.5% Zr-doped LiTaSiO5" → (("Zr",), "12.5%"). Nothing for a plain formula."""
+    named = _DOPED_NAME.match(formula)
+    if not named:
+        return (), ""
+    return tuple(sorted(set(re.findall(r"[A-Z][a-z]?", named.group(2))))), "".join((named.group(1) or "").split())
+
+
+def dopant_suffix(formula: str) -> str:
+    """What a doped sample adds to the key of its parent (" + Ga"): its composition is written as the parent's, and
+    it must never be taken for the undoped compound."""
+    dopants, share = doping(formula)
+    return f" + {f'{share} ' if share else ''}{'-'.join(dopants)}" if dopants else ""
+
+
 ACRONYM_BLACKLIST = {
     "DFT", "XRD", "SEM", "TEM", "EDS", "EDX", "XPS", "FTIR", "EIS", "GITT", "CV", "PBE", "PBE0",
     "GGA", "LDA", "SCAN", "HSE", "NVT", "NPT", "NVE", "SOC", "PAW", "NEB", "VASP", "MSD", "RMSE",

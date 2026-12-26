@@ -34,6 +34,8 @@ from pathlib import Path
 from collections import Counter
 from typing import Dict, Iterable, List, Optional, Tuple
 
+from LocalExtraction.conditions import condition
+
 READY = "Ready for ML"
 CLASS_KINDS = (("crystal_structure", "crystal structure"), ("structure_families", "structure family"))
 ANY = "any"
@@ -450,7 +452,7 @@ def _why_not(row: Dict[str, str], s: Settings, prop: Property, low_T, high_T) ->
     if s.verified_only and not row.get("verification"):
         return "not checked by hand"
     if s.target != "Ea" and s.temperature != ANY:
-        low, high, room = temperature_K(row.get("temperature", ""))
+        low, high, room = temperature_K(condition(row)[0])
         if s.temperature.strip().lower() == "room":
             if not room:
                 return "not at room temperature"
@@ -491,7 +493,7 @@ def default_name(s: Settings, family: Family) -> str:
 
 
 VALUE_COLUMNS = ("material", "material_formula", "crystal_structure", "structure_family", "value", "unit", "log10_value",
-                 "transport_component", "component_basis", "data_origin", "attribution", "energy_kind", "mobile_ion", "temperature",
+                 "transport_component", "component_basis", "data_origin", "attribution", "energy_kind", "diffusion_kind", "mobile_ion", "temperature", "temperature_basis",
                  "temperature_K", "confidence", "plausibility", "needs_check", "verification", "paper_id", "title",
                  "page", "extracted_from", "sentence", "database", "measurement_id", "duplicate_kind",
                  "n_papers_reporting", "original_paper")
@@ -581,13 +583,15 @@ def written_counts(folder: Path) -> Dict[str, object]:
 
 def _value_row(row: Dict[str, str], prop: Property) -> Dict[str, str]:
     value = number(row.get(prop.column))
-    low, high, _ = temperature_K(row.get("temperature", ""))
+    taken, assumed = condition(row)
+    low, high, _ = temperature_K(taken)
     return {"material": material_of(row), "material_formula": row.get("material_formula", ""),
             "crystal_structure": row.get("crystal_structure", ""), "structure_family": row.get("structure_family", ""),
             "value": "" if value is None else f"{value:.6g}", "unit": prop.unit,
             "log10_value": f"{math.log10(value):.4f}" if prop.log and value and value > 0 else "",
             "transport_component": row.get("transport_component", ""), "component_basis": component_basis(row),
-            **{c: row.get(c, "") for c in ("data_origin", "attribution", "energy_kind", "temperature")},
+            **{c: row.get(c, "") for c in ("data_origin", "attribution", "energy_kind", "diffusion_kind")},
+            "temperature": taken, "temperature_basis": "assumed" if assumed else "stated" if taken else "",
             "mobile_ion": conducting_ion(row.get("mobile_ion", "")) or row.get("mobile_ion", ""),  # in one spelling
             "temperature_K": "" if low is None else f"{(low + high) / 2:.1f}",
             **{c: row.get(c, "") for c in ("confidence", "plausibility", "needs_check", "verification", "paper_id",

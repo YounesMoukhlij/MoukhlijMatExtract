@@ -33,6 +33,8 @@ from typing import Callable, Dict, Optional, Sequence
 
 import pandas as pd
 
+from LocalExtraction.conditions import condition, shown
+
 from .compare import max_matching, same_material
 
 # A curated database: where it is published, how to cite it, and how to read it into one shape.
@@ -271,7 +273,7 @@ def compare(reference: pd.DataFrame, output: Path, doi_of_file: Dict[str, str]) 
         doi = doi_of_paper.get(row["paper_id"])
         value = _float(row.get("ionic_conductivity_S_cm"))
         if doi and value:
-            ours[doi].append({**row, "_value": value, "_kelvin": _temperature_of(row.get("temperature"))})
+            ours[doi].append({**row, "_value": value, "_kelvin": _temperature_of(condition(row)[0])})
 
     reference = reference[reference["conductivity_S_cm"].notna() & (reference["doi"] != "")]
     reference = reference.assign(paper=[next((d for d in dois_of(x) if d in read), dois_of(x)[0])
@@ -302,13 +304,13 @@ def compare(reference: pd.DataFrame, output: Path, doi_of_file: Dict[str, str]) 
                 strict += gap <= STRICT
                 found = "material and value" + (" (within 2 %)" if gap <= STRICT else " (within 0.1 decade)")
                 out_rows.append({**e, "paper_read": True, "found": found, "extracted_formula": o["material_formula"],
-                                 "extracted_S_cm": o["_value"], "extracted_temperature": o.get("temperature", ""),
+                                 "extracted_S_cm": o["_value"], "extracted_temperature": shown(o),
                                  "decades_apart": round(gap, 4), "sentence": o.get("sentence", "")})
             elif same:
                 closest = min(same, key=lambda o: _decades(o["_value"], e["conductivity_S_cm"]))
                 out_rows.append({**e, "paper_read": True, "found": "material, another value",
                                  "extracted_formula": closest["material_formula"], "extracted_S_cm": closest["_value"],
-                                 "extracted_temperature": closest.get("temperature", ""),
+                                 "extracted_temperature": shown(closest),
                                  "decades_apart": round(_decades(closest["_value"], e["conductivity_S_cm"]), 4),
                                  "sentence": closest.get("sentence", "")})
             else:
@@ -424,8 +426,8 @@ def against(reference: pd.DataFrame, output: Path) -> pd.DataFrame:
     table = pd.read_csv(Path(output) / "ionic_conductivity.csv", dtype=str, keep_default_na=False)
     ours: Dict[str, list] = defaultdict(list)
     for r in table.to_dict("records"):
-        value, kelvin = _float(r.get("ionic_conductivity_S_cm")), _temperature_of(r.get("temperature"))
-        if value and value > 0 and kelvin is not None and ROOM[0] <= kelvin <= ROOM[1]:  # a stated room temperature
+        value, kelvin = _float(r.get("ionic_conductivity_S_cm")), _temperature_of(condition(r)[0])
+        if value and value > 0 and kelvin is not None and ROOM[0] <= kelvin <= ROOM[1]:  # room temperature, stated or taken as such
             ours[r.get("material_formula", "")].append((value, r.get("paper_id", "")))
     by_elements: Dict[frozenset, list] = defaultdict(list)  # compared only with the materials of the same elements
     for material in ours:
