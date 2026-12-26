@@ -84,12 +84,15 @@ def place(window: tk.Misc, size: Size, minsize: Optional[Size] = None, parent: O
 
 def over(window: tk.Toplevel, parent: tk.Misc) -> None:
     """A dialog as large as what it holds, over the window it belongs to and whole on the screen (Windows opens it in a
-    corner). Placed as soon as what it holds is there: call it when the dialog is made."""
-    def settle() -> None:
+    corner). Placed as soon as what it holds is there and that window is drawn (a question asked at the start comes
+    before it): call it when the dialog is made."""
+    def settle(tries: int = 60) -> None:
         try:
             window.update_idletasks()
             top = parent.winfo_toplevel()
-            if not top.winfo_ismapped():
+            if not top.winfo_viewable() or top.winfo_width() <= 1:
+                if tries:
+                    window.after(50, settle, tries - 1)
                 return
             width, height = window.winfo_reqwidth(), window.winfo_reqheight()
             x = top.winfo_rootx() + (top.winfo_width() - width) // 2

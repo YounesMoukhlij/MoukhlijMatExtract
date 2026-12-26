@@ -94,6 +94,23 @@ class PlaceTests(unittest.TestCase):
         middle = dialog.winfo_rootx() + dialog.winfo_width() // 2
         self.assertLessEqual(abs(middle - (self.root.winfo_rootx() + 400)), 40)
 
+    def test_a_dialog_asked_before_its_window_is_drawn_waits_for_it(self):
+        from mme.extraction.gui import layout
+        self.root.withdraw()
+        self.root.update()
+        dialog = tk.Toplevel(self.root)
+        with mock.patch.object(dialog, "geometry") as placed:
+            layout.over(dialog, self.root)
+            self.root.update()
+            placed.assert_not_called()
+            self.root.deiconify()
+            for _ in range(40):
+                self.root.update()
+                self.root.after(25)
+                if placed.called:
+                    break
+            placed.assert_called_once()
+
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")
 class HeadingTests(unittest.TestCase):
