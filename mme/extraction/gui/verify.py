@@ -613,6 +613,22 @@ class VerifyView(ttk.Frame):
         if here and self.set_var.get() == AI_DISAGREES:
             self.fill()
         self._ai_tell(ended)
+        self._ai_result(asking, ended)
+
+    def _ai_result(self, asking: "_Asking", ended: str) -> None:
+        """The window of the result: how many of the values asked about the model agrees with."""
+        from .result_card import BAD, DONE, GOOD, GREY, WARNING, Outcome, Stat, number
+        from .result_window import show_result
+        said = Counter(filter(None, (asking.opinions.get(key) for key in asking.answered)))
+        done = len(asking.answered)
+        show_result(self, Outcome(
+            "AI opinion finished" if not ended else "AI opinion stopped", WARNING if ended else DONE,
+            (f"{ended[0].upper()}{ended[1:]}. " if ended and ended != "stopped" else "")
+            + f"{number(done)} of {number(asking.total)} values answered. An opinion, not a check: look at the values it "
+              "disagrees with.",
+            [Stat(number(said[opinion.AGREES]), "agree", GOOD), Stat(number(said[opinion.DISAGREES]), "disagree", BAD),
+             Stat(number(said[opinion.UNSURE]), "can't tell", GREY)],
+            started=time.time() - (time.monotonic() - asking.began), step="AI opinion"))
 
     def stop_asking(self) -> None:
         if self._asking is not None:

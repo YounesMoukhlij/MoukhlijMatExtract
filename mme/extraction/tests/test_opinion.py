@@ -346,6 +346,8 @@ class Window(Base):
         self.assertTrue(view.wait_asked())
         self.assertEqual([view.table.tree.set(i, "ai") for i in self.ids], [DISAGREES, AGREES, AGREES])
         self.assertIn("2 agree, 1 disagree", view.ai_said.get())
+        result = view.winfo_toplevel()._mme_result.results["AI opinion"].outcome
+        self.assertEqual([s.value for s in result.stats], ["2", "1", "0"])
         self.assertEqual(str(view.ask_button.cget("state")), "disabled")
         view.set_var.set(self.verify.AI_DISAGREES)
         view.fill()

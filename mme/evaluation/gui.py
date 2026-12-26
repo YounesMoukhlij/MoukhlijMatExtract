@@ -21,6 +21,7 @@ import logging
 import os
 import re
 import threading
+import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -30,6 +31,8 @@ from mme.extraction.about import PROJECT_HOME
 from mme.extraction.gui import theme
 from mme.extraction.runcontrol import RunControl, StepStopped, bound
 from mme.extraction.gui.dialogs import Dialog
+from mme.extraction.gui.result_card import GREY, WARNING, Outcome, Stat, number
+from mme.extraction.gui.result_window import show_result
 from mme.extraction.gui.single import open_once
 from mme.extraction.gui.widgets import WrapLabel, open_path
 from mme.extraction.gui.window import fit_to_screen
@@ -346,7 +349,7 @@ class EvaluationDialog(Dialog):
         """Runs `work` on its own thread (reading the databases and the bootstrap take seconds) and gives its
         result to `done` on the window's thread; an error is shown, not raised. `step`: which one ("make", "score"):
         its settings changed meanwhile, it is made again with them instead of its result being shown."""
-        self._busy, self._step, self._said = True, step, ""
+        self._busy, self._step, self._said, self._started = True, step, "", time.time()
         self._control.clear()
         self.status.set(what + " …")
         self.configure(cursor="watch")
@@ -391,6 +394,8 @@ class EvaluationDialog(Dialog):
                 return
             if "stopped" in box:
                 self.status.set("Stopped. The PDFs already downloaded are kept: the next time starts from there.")
+                self._result(f"{what}: stopped", "The PDFs already downloaded are kept: the next time starts from there.",
+                             "Excel file", status=WARNING)
             elif "error" in box:
                 messagebox.showerror("Evaluate", str(box["error"]), parent=self)
             else:
@@ -398,6 +403,10 @@ class EvaluationDialog(Dialog):
             self._refresh()
 
         root.after(100, wait)
+
+    def _result(self, title: str, detail: str, step: str, stats=(), lines=(), actions=(), status: str = "done") -> None:
+        """The result of what has just ended, in the result window."""
+        show_result(self, Outcome(title, status, detail, list(stats), list(lines), list(actions), self._started, step=step))
 
     # ------------------------------------------------------------------
     def choose_workbook(self) -> None:
@@ -519,6 +528,17 @@ class EvaluationDialog(Dialog):
             lines.append("Next: open the Excel file and check the values (step 2); “open the PDF” in its Papers "
                          "sheet opens each paper's PDF on this computer.")
             self._write("Excel file made", "\n".join(lines))
+            notes = [f"Only {counts['papers']} papers could be drawn."] if counts["papers"] < count else []
+            if counts.get("lost"):
+                notes.append(f"{counts['lost']} paper(s) could not be downloaded again: others took their place.")
+            if counts.get("again"):
+                notes.append(f"{counts['again']} deleted PDF(s) were downloaded again.")
+            if kept:
+                notes.append(f"The old file is kept as {kept.name}.")
+            self._result("Excel file made", f"{workbook.name}. Next: open it and check the values (step 2).", "Excel file",
+                         [Stat(number(counts["papers"]), "papers drawn"), Stat(number(counts["values"]), "values to check"),
+                          Stat(number(counts["without_values"]), "papers with no value", GREY, "look for missed values")],
+                         notes, [("Open the Excel file", self.open_workbook)])
 
         self._in_background("Drawing the papers and writing the Excel file", work, done, step="make")
 
@@ -533,6 +553,7 @@ class EvaluationDialog(Dialog):
         def done(result) -> None:
             remember_workbook(self._key, workbook)
             self._show_scores(result[0], result[2].warnings)
+            self._scores_result(result[0])
 
         self._in_background("Computing the scores", lambda: score_sheet(workbook, scores, sources, seed=seed), done,
                             step="score")
@@ -543,7 +564,27 @@ class EvaluationDialog(Dialog):
         if second is None:
             return
         self._in_background("Comparing the two annotators", lambda: agree_sheets(first, second),
-                            lambda result: self._show_agreement(result, first, second))
+                            lambda result: (self._show_agreement(result, first, second), self._agreement_result(result)))
+
+    def _scores_result(self, metrics: dict) -> None:
+        from .steps import summary_rows
+        rows = summary_rows(metrics)
+        name, p, r, f, a = next((row for row in rows if row[0].endswith("all")), rows[0])
+        self._result("Scores computed", f"{metrics['papers']} papers checked: {metrics['gold']} values in them, "
+                     f"{metrics['extracted']} extracted. The report has the 95 % intervals and every error.", "Scores",
+                     [Stat(_pct(p), "precision", hint="of the values extracted, the share right"),
+                      Stat(_pct(r), "recall", hint="of the values in the papers, the share found right"), Stat(_pct(f), "F1"),
+                      *([Stat(_pct(a), "accuracy")] if a is not None else [])],
+                     [f"{row[0]}: precision {_pct(row[1])}, recall {_pct(row[2])}, F1 {_pct(row[3])}"
+                      for row in rows if row[0] != name],
+                     [("Open the report", lambda: open_path(str(self.scores / "report.md")))])
+
+    def _agreement_result(self, result: dict) -> None:
+        kappa = "–" if result["kappa"] is None else f"{result['kappa']:.3f}"
+        self._result("The two annotators compared", f"{result['papers']} papers done by both. κ: 1 is full agreement, 0 no more "
+                     "than chance.", "Agreement",
+                     [Stat(kappa, "Cohen's κ"), Stat(_pct(result["raw_agreement"]), "raw agreement"),
+                      Stat(number(result["rows"]), "values judged by both")])
 
     # ------------------------------------------------------------------
     def _write(self, title: str, text: str) -> None:

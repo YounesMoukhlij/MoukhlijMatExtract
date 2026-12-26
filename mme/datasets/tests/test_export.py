@@ -218,6 +218,9 @@ class WindowTests(ExportTests):
         folder = window.generate()
         self.assertTrue((folder / "dataset.csv").is_file())
         self.assertIn("Dataset written", window.result.get())
+        result = root._mme_result.results["ML datasets"].outcome
+        self.assertEqual([(s.value, s.label) for s in result.stats[:3]], [("2", "materials"), ("3", "values"), ("3", "papers")])
+        root._mme_result.destroy()
         window.choose_target("sigma")  # an earlier answer changed: the later steps go
         self.assertEqual(len(window.steps), 3)
         choices = [w.cget("text") for w in window.steps[2].winfo_children()]

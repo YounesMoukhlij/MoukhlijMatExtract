@@ -530,6 +530,11 @@ class App:
             button.configure(state="disabled")
         self.status.configure(text="Materials Project: reading the observed structures …")
         said: "queue.Queue" = queue.Queue()
+        started = time.time()
+
+        def result(title: str, status: str, detail: str, stats=(), lines=(), actions=()) -> None:
+            self.card.announce(Outcome(title, status, detail, list(stats), list(lines), list(actions), started,
+                                       step="Materials Project"))
 
         def work() -> None:
             try:
@@ -561,13 +566,24 @@ class App:
                     self.status.configure(text=f"Materials Project check not done: {why}")
                     if window is not None:
                         window.finished(None, why)
+                    result("Materials Project check not done", FAILED, why)
                     return
                 counts = message[1]
                 found = sum(counts.get(k, 0) for k in WITH_FAMILY)
                 self.status.configure(text=f"Materials Project: {found:,} materials have a family in their observed "
                                            f"structure — {_shown(folder / FILE)}")
                 from .materials_project import pending
-                if pending(folder):  # families found for materials without one: into their classes, at once
+                again = bool(pending(folder))
+                largest = sorted(counts.items(), key=lambda kv: -kv[1])
+                result("Materials Project check done", "done",
+                       f"The columns mp_family, mp_check … of all_materials.csv, and {FILE}, say what was found."
+                       + (" The materials are being classified again, so that the families found go into their classes."
+                          if again else ""),
+                       [Stat(number(sum(counts.values())), "materials checked"),
+                        Stat(number(found), "with a family", hint="in their observed structure")],
+                       [f"{word}: {number(n)}" for word, n in largest[:4]],
+                       [(f"Open {FILE}", lambda: open_path(str(folder / FILE)))])
+                if again:  # families found for materials without one: into their classes, at once
                     self.status.configure(text=self.status.cget("text") + " · classifying again so that they go into "
                                                                           "their classes …")
                     if window is not None:
@@ -575,13 +591,8 @@ class App:
                     self.write_files.set(True)
                     self.classify()
                     return
-                if window is not None:  # the window shows what was found; else, as before, a question
+                if window is not None:
                     window.finished(counts)
-                    return
-                lines = "\n".join(f"{n:>6,}   {k}" for k, n in sorted(counts.items(), key=lambda kv: -kv[1]))
-                if messagebox.askyesno(TITLE, f"The Materials Project check:\n\n{lines}\n\nIts columns are in "
-                                       f"all_materials.csv (mp_family, mp_check …). Open {FILE}?", parent=self.root):
-                    open_path(str(folder / FILE))
                 return
 
         threading.Thread(target=work, daemon=True, name="materials-project").start()
@@ -689,7 +700,7 @@ class App:
             return
         if result.error:
             self.status.configure(text=result.error)
-            self.card.show(Outcome("Classification not done", FAILED, result.error, started=self._started))
+            self.card.show(Outcome("Classification not done", FAILED, result.error, started=self._started, step="Classification"))
             return
         self.result = result
         self.refresh()
@@ -713,7 +724,7 @@ class App:
             (g for axis, g in groups.items() if axis != CRYSTAL_STRUCTURE), {})
         if not classified.materials:
             self.card.show(Outcome("Nothing to classify", NOTHING, "The databases hold no material yet.",
-                                   started=self._started))
+                                   started=self._started, step="Classification"))
             return
         in_family = sum(len(keys) for keys in crystal.values())
         stats = [Stat(number(len(classified.materials)), "materials classified"),
@@ -741,7 +752,8 @@ class App:
         detail = (f"From {', '.join(s.name for s in self.result.sources)}"
                   + (f"; the class folders are written into {_shown(self.result.written)}." if self.result.written
                      else "; nothing was written (the box above is unticked)."))
-        self.card.show(Outcome("Classification done", "done", detail, stats, highlights, actions, self._started))
+        self.card.show(Outcome("Classification done", "done", detail, stats, highlights, actions, self._started,
+                               step="Classification"))
 
     # ------------------------------------------------------------------
     # Showing it

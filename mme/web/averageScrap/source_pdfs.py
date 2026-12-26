@@ -22,6 +22,7 @@ import logging
 import os
 import shutil
 import sqlite3
+import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -119,14 +120,16 @@ def collect(listed: Dict[str, Dict[str, str]], database: Path, papers_folder: Pa
     before = {row["paper_id"]: row for row in _rows(out / REPORT)} if (out / REPORT).is_file() else {}
     out.mkdir(parents=True, exist_ok=True)
     finished: Dict[str, Dict[str, str]] = {}
+    counting = threading.Lock()  # two that end together: each is told its own number
 
     def one(paper_id: str, mine: Dict[str, str]) -> None:
         line = _one(paper_id, mine, known.get(paper_id), before.get(paper_id, {}), database, papers_folder, out, fetch)
-        finished[paper_id] = line
-        logging.info(f"[{len(finished)}/{len(listed)}] {paper_id}: {line['result']}"
-                     + (f" — {line['address']}" if line["result"] == MISSING else ""))
-        if progress is not None:
-            progress(len(finished), len(listed))
+        with counting:
+            finished[paper_id] = line
+            logging.info(f"[{len(finished)}/{len(listed)}] {paper_id}: {line['result']}"
+                         + (f" — {line['address']}" if line["result"] == MISSING else ""))
+            if progress is not None:
+                progress(len(finished), len(listed))
 
     pool = ThreadPoolExecutor(max_workers=max(1, workers))
     try:

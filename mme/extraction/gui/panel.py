@@ -19,7 +19,7 @@ from ..models import PaperData
 from .delete_outputs import delete_outputs_button
 from .outcomes import extraction_outcome, snapshot
 from .delete_pdfs import BUTTON_TEXT as DELETE_TEXT, offer_deletion
-from .result_card import DONE, Outcome, ResultCard, Stat, number
+from .result_card import DONE, FAILED, Outcome, ResultCard, Stat, number
 from .results import ResultsLine, pending_pdfs
 from .summary import Tally, final_line, final_summary, paper_line, summarize_paper
 from . import busy, theme
@@ -152,7 +152,7 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         self.evaluate_button.configure(state="disabled")
         self.progress.configure(maximum=max(self._total, 1), value=0)
         self._pace = Pace()  # the time left, once a few PDFs set the pace
-        self._step_failed = False
+        self._step_failed = ""
         self.tracker = Tracker("local", "Local extraction", [("extract", "Extracting the PDFs", "PDFs")],
                                controls={"pause": self.toggle_pause, "stop": self.stop,
                                          "paused": lambda: bool(getattr(self.stop_event, "paused", False))},
@@ -189,7 +189,7 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         except runcontrol.StepStopped:
             self.app.post(self.activity.write, "Stopped — what was finished is saved.")
         except Exception as error:  # the window must survive a failed run
-            self._step_failed = True
+            self._step_failed = f"{type(error).__name__}: {error}"
             logging.getLogger(__name__).exception("The local extraction failed")
             self.app.post(self.activity.write, f"The extraction failed: {type(error).__name__}: {error}")
         finally:
@@ -228,7 +228,7 @@ class LocalPanel(Pausable, ttk.LabelFrame):
 
     def _finished(self) -> None:
         if self.tracker is not None and self.tracker.ended is None:
-            self.tracker.finish("failed" if getattr(self, "_step_failed", False) else
+            self.tracker.finish("failed" if getattr(self, "_step_failed", "") else
                                 "stopped" if self.stop_event.is_set() else "done")
         style_running(self.status_label, False)
         show_stop_note(self.stop_note, self.tracker, False)
@@ -249,6 +249,11 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         output = self.output_dir
         self._run_shown = True
         stopped = self.stop_event.is_set()
+        if getattr(self, "_step_failed", ""):
+            self.card.show(Outcome("Extraction failed", FAILED, f"{self._step_failed}. The articles read before it are saved.",
+                                   actions=[("Show the log", lambda: self.book.select(self.activity))],
+                                   started=getattr(self, "_started", None), step="Extraction"))
+            return
         self.card.show(extraction_outcome(output, getattr(self, "_before", set()), failed=getattr(self, "_failed", 0),
                                           stopped=stopped, started=getattr(self, "_started", None),
                                           pdfs_pending=pending_pdfs(self.input_dir, output) if stopped else None,

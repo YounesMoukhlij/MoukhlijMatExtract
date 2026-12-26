@@ -636,11 +636,10 @@ get** in `to_download_by_hand.csv` (in the papers folder), the ones you can get 
 | Not found at the sources | Tried again by the next download; or get it by hand |
 | Site busy or not answering | Nothing: the next download tries it again by itself |
 
-**In the window**, a download that missed papers opens the window *Papers not downloaded
-automatically*: how many and why, the papers themselves (double-click one to open its page in your
+**In the window**, the result of a download says how many papers it missed; its button *Papers not
+downloaded (N)…* opens the window *Papers not downloaded automatically*: how many and why, the papers themselves (double-click one to open its page in your
 browser; select several and press *Open in browser*, or *Copy the links*), and buttons to open the list
-and the `by_hand/` folder. The result card of the download shows the count, and its button
-*Papers not downloaded (N)…* opens the same window for every download so far.
+and the `by_hand/` folder. It lists the papers of every download so far.
 
 Open a link, save the PDF into the **`by_hand/`** folder of the papers folder under any name, and run
 "3 · Download" again. Each PDF there is taken in when:

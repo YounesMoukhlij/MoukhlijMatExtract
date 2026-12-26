@@ -7,6 +7,7 @@ count of what will be kept, updated as they change — then ⑥ the big button t
 from __future__ import annotations
 
 import collections
+import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, ttk
@@ -334,6 +335,7 @@ class MLWindow:
 
     def generate(self) -> Optional[Path]:
         """Writes the datasets (one per mobile ion, or one of them all); returns the first, whose buttons are shown."""
+        started = time.time()
         try:
             self.folders = export.generate(self.settings(), self.home)
         except (ValueError, OSError) as error:
@@ -357,7 +359,26 @@ class MLWindow:
         folder = self.folder
         statistics_button(self.open_row, "5 · ML datasets",
                           lambda: (f"ml-{folder.name}", lambda: dataset_charts(folder)), side="left")
+        self._show_result(started)
         return self.folder
+
+    def _show_result(self, started: float) -> None:
+        """The window of the result: what the datasets hold, and their files."""
+        from mme.extraction.gui.result_card import GREY, Outcome, Stat, number
+        from mme.extraction.gui.result_window import show_result
+        counts, folder = [export.written_counts(f) for f in self.folders], self.folder
+        many = len(counts) > 1
+        stats = [Stat(number(len(counts)), "datasets", hint="one per mobile ion")] if many else []
+        stats += [Stat(number(sum(int(c[key]) for c in counts)), word, *look) for key, word, look in (
+            ("materials", "materials", ()), ("values", "values", ()), ("excluded", "values left out", (GREY, "see excluded.csv")))]
+        if not many:  # (a paper can be in several datasets: not added up)
+            stats.insert(2, Stat(number(int(counts[0]["papers"])), "papers"))
+        lines = [f"{c['ion']}: {number(int(c['materials']))} materials, {number(int(c['values']))} values" for c in counts]
+        show_result(self.root, Outcome(
+            f"{len(counts)} datasets written" if many else "Dataset written", detail=f"Saved in {folder.parent if many else folder}.",
+            stats=stats, highlights=lines, started=started, step="ML datasets", actions=[
+                ("Open the folder", lambda: open_path(folder.parent if many else folder)),
+                ("Open dataset.csv" + (" (the first)" if many else ""), lambda: open_path(folder / "dataset.csv"))]))
 
 
 def main(argv=None) -> int:

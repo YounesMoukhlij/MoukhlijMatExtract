@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import shutil
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -58,6 +59,18 @@ class WindowTests(unittest.TestCase):
 
     def rows(self) -> list[tuple]:
         return [self.app.table.item(i, "values") for i in self.app.table.get_children()]
+
+    def test_the_result_opens_in_a_window_once_rank_is_pressed_not_as_the_window_opens(self):
+        self.assertFalse(hasattr(self.root, "_mme_result"))
+        self.app.rank_button.invoke()
+        self.app.live.pending = True  # a setting changed meanwhile: ranked again, still what the person asked for
+        self.assertTrue(self.app.wait_ranked())
+        self.assertFalse(hasattr(self.root, "_mme_result"))
+        self.root.after(300, lambda: None)
+        end = time.monotonic() + 20
+        while not hasattr(self.root, "_mme_result") and time.monotonic() < end:
+            self.root.update()
+        self.assertIn("Ranking by", self.root._mme_result.results["Ranking"].outcome.title)
 
     def test_it_ranks_what_the_folder_holds_as_soon_as_it_opens_and_writes_nothing_yet(self):
         rows = self.rows()

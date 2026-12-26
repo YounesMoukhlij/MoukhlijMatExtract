@@ -104,7 +104,8 @@ class App:
         # An option changed while a ranking runs: ranked again with it once that ranking ends (mme/extraction/gui/live.py).
         from mme.extraction.gui.live import RerunOnChange
         self._last_write: bool | None = False
-        self.live = RerunOnChange(root, lambda: self._ranking, lambda: self.rank(write=self._last_write),
+        self._asked = False  # the ranking under way was asked for with the button: its result opens in a window
+        self.live = RerunOnChange(root, lambda: self._ranking, lambda: self.rank(write=self._last_write, asked=self._asked),
                                   say=lambda text: self.summary.set(text))
         self._build(list(sources) if sources else known + self._other_jobs, out_dir, ticked_missing=bool(sources))
         self.live.watch(*(getattr(self, name) for name in (
@@ -578,8 +579,10 @@ class App:
     # ------------------------------------------------------------------
     # The ranking
     # ------------------------------------------------------------------
-    def rank(self, write: bool | None = None) -> None:
-        """Ranks what the ticked folders hold; writes the files when asked (by default: as the box says)."""
+    def rank(self, write: bool | None = None, asked: bool | None = None) -> None:
+        """Ranks what the ticked folders hold; writes the files when asked (by default: as the box says). `asked`: by the
+        button (by default: `write` not given), not by the window itself as it opens."""
+        asked = write is None if asked is None else asked
         try:
             criteria = self.criteria()
         except CriteriaError as error:
@@ -614,7 +617,7 @@ class App:
         if not ensure_home(self.root, "The ranking"):  # the main folder deleted meanwhile: made again, or nothing done
             return
         self._ranking = True
-        self._last_write = write
+        self._last_write, self._asked, self._started = write, asked, time.time()
         # The criteria file is a setting too: saved again while it ranks, ranked again with it (finish).
         criteria_source = Path(self.criteria_path or criteria_file(self.quantity.key, self.domain_var.get()))
         criteria_stamp = _stamp(criteria_source)
@@ -747,11 +750,11 @@ class App:
         self._fill_about()
         self._front()
         self._buttons()
-        self.show_outcome()
+        self.show_outcome(ended=self._asked)
 
-    def show_outcome(self) -> None:
+    def show_outcome(self, ended: bool = False) -> None:
         """The card of the ranking: each component's ranking in a tile — how many materials, how many
-        superionic — and the best materials of each, with their articles."""
+        superionic — and the best materials of each, with their articles. `ended`: a ranking asked for has just ended."""
         if not self.selections:
             return
         stats, highlights = [], []
@@ -798,7 +801,7 @@ class App:
         self.card.show(Outcome(f"Ranking by {first.quantity.name} done — one ranking per mobile ion and component"
                                if ranked else "Nothing to rank",
                                "done" if ranked else NOTHING, self.summary.get(), stats if ranked else [],
-                               highlights[:6], actions))
+                               highlights[:6], actions, self._started if ended else None, step="Ranking"), bell=ended)
 
     def _buttons(self) -> None:
         """The file buttons: on when the ranking of the tab in front was written."""
