@@ -143,6 +143,9 @@ class WindowTests(unittest.TestCase):
         self.assertRegex(text, r"all\s+60\.0 %\s+60\.0 %\s+60\.0 %\s+42\.9 %")  # precision, recall, F1, accuracy
         metrics = json.loads((self.base / "Evaluation" / "scores_local" / "metrics.json").read_text())
         self.assertEqual(metrics["papers"], 4)
+        results = dialog._mme_result.results
+        self.assertEqual(results["Excel file"].outcome.stats[0].value, "4")
+        self.assertEqual([s.value for s in results["Scores"].outcome.stats], ["60.0 %", "60.0 %", "60.0 %", "42.9 %"])
 
         made = book.read_bytes()
         with mock.patch("mme.extraction.gui.dialogs.ask_choice", return_value=None) as asked:  # cancelled
@@ -183,6 +186,7 @@ class WindowTests(unittest.TestCase):
             dialog.stop_button.invoke()
             self._until(lambda: not dialog._busy)
         self.assertIn("Stopped", dialog.status.get())
+        self.assertIn("stopped", dialog._mme_result.results["Excel file"].outcome.title)
         self.assertEqual(str(dialog.stop_button["state"]), "disabled")
         self.assertFalse(dialog.workbook.exists())
         dialog.destroy()
