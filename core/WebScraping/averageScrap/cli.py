@@ -21,6 +21,7 @@ from LocalExtraction import runcontrol
 from LocalExtraction.about import CREDIT_TEXT, FULL_NAME, command_name, enter_project_home, found_here, print_banner, version_text
 from LocalExtraction.cli import rebuild_if_asked
 from LocalExtraction.exporter import UnreadableTable
+from LocalExtraction.models import NoLanguageModel
 
 from .about import DEFAULT_JOB, DEFAULT_OUTPUT, DESCRIPTION, output_of
 from .job import load_env
@@ -145,7 +146,7 @@ def run_web(args: argparse.Namespace) -> int:
             print(f"\n{runcontrol.STOPPED_BY_CTRL_C}")
             return 130
         return code
-    except UnreadableTable as error:  # nothing was written over: say which file, and how to go on
+    except (UnreadableTable, NoLanguageModel) as error:  # nothing was written over: say what is wrong
         logging.error(str(error))
         return 1
 

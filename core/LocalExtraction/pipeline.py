@@ -15,7 +15,7 @@ import pandas as pd
 
 from . import filestatus, fulltext, livesettings, metadata, runcontrol
 from .exporter import CATEGORY_FIELDS, StrictExporter, read_table
-from .extractor import ExtractorEngine, warn_if_no_language_model
+from .extractor import ExtractorEngine, require_language_model
 from .models import ExtractedField, PaperData
 from .parser import DocumentParser
 from .provenance import Run
@@ -404,7 +404,7 @@ class NaLiXPipeline:
         properties and require_material are read for each PDF too (set_options, during the step).
         """
         workers_now = max_workers if callable(max_workers) else (lambda: max_workers)
-        warn_if_no_language_model()
+        require_language_model()
         # 1. What the database holds, and what is left to extract (a rebuild under way included)
         run = Run("extraction", Path(self.output_dir), with_model=True, settings={
             "input": os.path.abspath(self.input_dir), "output": os.path.abspath(self.output_dir),
