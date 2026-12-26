@@ -123,7 +123,7 @@ def fit_headings(tree: ttk.Treeview) -> None:
         added = 0
         for column in columns:
             title = tree.heading(column, "text")
-            need, width = measure(title) + 18, int(tree.column(column, "width"))
+            need, width = measure(title) + 26, int(tree.column(column, "width"))
             if title and width < need:
                 tree.column(column, width=need)
                 added += need - width
@@ -131,7 +131,7 @@ def fit_headings(tree: ttk.Treeview) -> None:
         if added and stretching:
             widest = max(stretching, key=lambda c: int(tree.column(c, "width")))
             width = int(tree.column(widest, "width"))
-            floor = max(int(tree.column(widest, "minwidth")), measure(tree.heading(widest, "text")) + 18, width // 2)
+            floor = max(int(tree.column(widest, "minwidth")), measure(tree.heading(widest, "text")) + 26, width // 2)
             tree.column(widest, width=max(width - added, floor))
     except (tk.TclError, ValueError, TypeError):  # a table being closed: its columns stay as they are
         pass
