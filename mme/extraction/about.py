@@ -107,8 +107,9 @@ def require_tk(command: str) -> None:
     title_terminal()
     # Before the first window: the app menu macOS builds with it says “MME”, not “Python”.
     try:
-        from .gui.appname import _bundle_name, app_name, own_taskbar_button
+        from .gui.appname import _bundle_name, app_name, own_taskbar_button, sharp_text
         own_taskbar_button()
+        sharp_text()
         if sys.platform == "darwin":
             _bundle_name(app_name())
     except Exception:

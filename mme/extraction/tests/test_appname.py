@@ -39,5 +39,20 @@ class NameTests(unittest.TestCase):
             self.assertEqual(appname.app_name(), "MoukhlijMatExtract")
 
 
+class SharpTextTests(unittest.TestCase):
+    """Windows: the text at the size of a scaled screen. Tried in a Python of its own: a process can say it once."""
+
+    def test_nothing_is_asked_elsewhere(self):
+        self.assertFalse(appname.sharp_text("linux") or appname.sharp_text("darwin"))
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows")
+    def test_windows_agrees_and_the_window_keeps_its_measures(self):
+        import subprocess
+        script = ("from mme.extraction.gui.appname import sharp_text; import tkinter as tk; said = sharp_text(); "
+                  "root = tk.Tk(); print(said, round(root.winfo_fpixels('1i')))")
+        done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+        self.assertEqual(done.stdout.split(), ["True", "96"], done.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
