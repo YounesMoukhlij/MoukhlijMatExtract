@@ -163,6 +163,16 @@ search:
     - "Prussian blue analogue thin film ion diffusion"
     - "hexacyanoferrate aqueous battery activation energy"
 
+    # Machine learning, prediction and screening
+    - "Prussian blue analogue machine learning"
+    - "Prussian blue cathode machine learning sodium diffusion"
+    - "Prussian blue analogue machine learning interatomic potential"
+    - "hexacyanoferrate machine learning battery"
+    - "Prussian blue analogue neural network potential"
+    - "Prussian blue analogue high-throughput screening battery"
+    - "Prussian blue cathode deep learning"
+    - "Prussian blue analogue data-driven prediction"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,

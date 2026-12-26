@@ -24,6 +24,7 @@ published.
   each on its own: one request every 10.5 seconds. A Wiley paper whose turn has not come is looked for at the other
   sources first, so the rest of the list is not held up.
 - When Wiley answers “too many requests”, it is asked again after 10 minutes; it was left out for the rest of the run.
+- The 19 job files with no keyword on machine learning have eight each (prediction, interatomic potentials, screening).
 
 ### Evaluation: every paper can be drawn (December 2026)
 - “Make the Excel file” (Evaluate…, `mme-eval sheet`) draws from every paper with a recorded legal copy, no longer only

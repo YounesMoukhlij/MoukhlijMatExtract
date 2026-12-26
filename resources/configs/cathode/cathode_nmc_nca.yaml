@@ -183,6 +183,16 @@ search:
     - "LiNiO2 nudged elastic band lithium"
     - "LiNiO2 lithium diffusion coefficient first principles"
 
+    # Machine learning, prediction and screening
+    - "NMC cathode machine learning"
+    - "NMC lithium diffusion coefficient machine learning"
+    - "NMC811 machine learning interatomic potential"
+    - "layered oxide cathode machine learning lithium diffusion"
+    - "nickel-rich cathode machine learning dopant"
+    - "nickel-rich cathode deep learning"
+    - "NMC cathode neural network potential"
+    - "layered oxide cathode machine learning prediction"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,

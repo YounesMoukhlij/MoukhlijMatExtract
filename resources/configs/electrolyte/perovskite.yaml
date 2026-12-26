@@ -219,6 +219,16 @@ search:
     - "LLTO nudged elastic band migration barrier"
     - "sodium ion conducting perovskite conductivity"
 
+    # Machine learning, prediction and screening
+    - "LLTO machine learning"
+    - "LLTO machine learning interatomic potential lithium diffusion"
+    - "perovskite solid electrolyte machine learning"
+    - "perovskite lithium conductor machine learning conductivity prediction"
+    - "Li3xLa2/3-xTiO3 neural network potential"
+    - "LLTO deep learning grain boundary"
+    - "perovskite solid electrolyte high-throughput screening lithium"
+    - "perovskite lithium conductor machine learning activation energy"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,

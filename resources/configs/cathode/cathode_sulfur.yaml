@@ -185,6 +185,16 @@ search:
     - "sulfur copolymer cathode lithium transport"
     - "quasi-solid-state conversion sulfur kinetics"
 
+    # Machine learning, prediction and screening
+    - "lithium-sulfur battery machine learning"
+    - "sulfur cathode machine learning polysulfide"
+    - "lithium-sulfur machine learning catalyst screening"
+    - "lithium-sulfur machine learning interatomic potential"
+    - "Li2S machine learning lithium diffusion barrier"
+    - "lithium-sulfur battery deep learning"
+    - "polysulfide adsorption machine learning prediction"
+    - "sodium-sulfur battery machine learning"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,

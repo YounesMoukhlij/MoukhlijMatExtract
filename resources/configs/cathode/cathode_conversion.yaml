@@ -189,6 +189,16 @@ search:
     - "lithium-air battery Li2O2 conductivity"
     - "Li2O2 lithium vacancy migration"
 
+    # Machine learning, prediction and screening
+    - "conversion cathode machine learning"
+    - "FeF3 machine learning lithium"
+    - "metal fluoride cathode machine learning interatomic potential"
+    - "iron fluoride neural network potential lithiation"
+    - "Li2O2 machine learning potential"
+    - "conversion cathode deep learning"
+    - "conversion cathode high-throughput screening"
+    - "conversion cathode data-driven prediction"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
