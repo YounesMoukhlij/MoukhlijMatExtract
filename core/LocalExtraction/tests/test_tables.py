@@ -92,11 +92,48 @@ class HeaderTests(unittest.TestCase):
     def test_a_subscript_put_after_the_unit(self):
         self.assertEqual(ExtractorEngine._match_header_property("E (eV) a"), ("ELECTROCHEMICAL", "Activation_Energy"))
 
+    def test_the_prefactor_of_an_arrhenius_law_is_not_a_conductivity(self):
+        for header in ("σ 0 (S/cm)", "σ0 (S cm−1)", "σ ∞ (S/m)", "Pre-exponential factor σ (S/cm)"):
+            self.assertIsNone(ExtractorEngine._match_header_property(header), header)
+        for header in ("σ (S/cm)", "σ RT (S/cm)", "σ 0 at 220 °C", "Conductivity at 303K σ 0 (S cm−1)"):
+            self.assertEqual(ExtractorEngine._match_header_property(header),
+                             ("ELECTROCHEMICAL", "Ionic_Conductivity"), header)
+
     def test_the_column_of_the_materials(self):
         for header in ("Samples", "Sample name", "Nominal composition", "Chemical formula", "Electrolytes", "Compound"):
             self.assertTrue(_MATERIAL_HEADER.match(header), header)
         for header in ("x (pfu)", "Ea (eV)", "Synthesis", "Systematic error"):
             self.assertFalse(_MATERIAL_HEADER.match(header), header)
+
+
+def _block(headers, *rows):
+    return {"type": "Table", "headers": headers, "rows": [dict(zip(headers, row)) for row in rows], "caption": "Table 1",
+            "material_column": "NONE", "text": "Table 1", "page": 1, "section": "Results", "ref_number": "1"}
+
+
+class HeaderOnSeveralLinesTests(unittest.TestCase):
+    TABLE = _block(["Sample", "Bulk", "Bulk_2"], ["", "σ RT", "E a"], ["", "(S cm−1)", "(eV)"], ["", "±30%", ""],
+                   ["Li6PS5Cl", "1.2 × 10−3", "0.31"], ["Li6PS5Br", "8.0 × 10−4", "0.35"])
+
+    def test_the_lines_are_joined(self):
+        whole = ExtractorEngine._with_whole_header(self.TABLE)
+        self.assertEqual(whole["headers"], ["Sample", "Bulk σ RT (S cm−1)", "Bulk E a (eV)"])
+        self.assertEqual(whole["material_column"], "Sample")
+        self.assertEqual([row["Sample"] for row in whole["rows"]], ["Li6PS5Cl", "Li6PS5Br"])
+
+    def test_the_values_are_read_and_the_stored_table_stays_as_printed(self):
+        found = ExtractorEngine.extract_all([self.TABLE])
+        self.assertEqual([(f.material_formula, f.normalized_value) for f in found["ELECTROCHEMICAL"]["Ionic_Conductivity"]],
+                         [("Li6PS5Cl", "0.0012 S/cm"), ("Li6PS5Br", "0.0008 S/cm")])
+        self.assertEqual(found["tables"][0].headers, self.TABLE["headers"])
+
+    def test_any_other_table_stays_as_it_is(self):
+        for table in (_block(["Sample", "σ (S cm−1)"], ["", "at RT"], ["Li6PS5Cl", "1.2 × 10−3"]),  # already read
+                      _block(["Sample", "Cell"], ["", "a (Å)"], ["Li6PS5Cl", "9.86"]),               # no transport
+                      _block(["Sample", "Bulk"], ["", "σ (S cm−1)"], ["", "none"]),                  # no number at all
+                      _block(["Sample", "Bulk"], ["", "σ 0 (S cm−1)"], ["Li6PS5Cl", "3.3"]),         # a pre-factor
+                      _block(["Sample", "Bulk"], ["", "σ (S cm−1) 8.0 7.9 1.0"], ["Li6PS5Cl", "3.3"])):
+            self.assertIs(ExtractorEngine._with_whole_header(table), table)
 
 
 class HydrideTests(unittest.TestCase):

@@ -642,6 +642,9 @@ mme-eval gold                           # the annotated papers as a public datas
   median of your room-temperature conductivities is set against the median of theirs.
 - **What it gives:** how many of their materials your database holds, the share of those whose values agree
   within 0.1, 0.5 and 1 decade, and every material in `Evaluation/reference/against_<folder>.csv`.
+- **The same papers:** a second table takes only the curated entries whose very paper is in your database, and says how
+  many were found, with the same value or another (`same_papers_<folder>.csv`). This is the fairest measure of what the
+  extraction misses.
 - **What it does not give:** precision, since a curated database is not exhaustive.
 - **Values compared:** these databases record conductivities, not activation energies.
 

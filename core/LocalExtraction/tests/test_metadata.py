@@ -147,5 +147,27 @@ class CacheTests(unittest.TestCase):
         self.assertEqual((again.metadata["title"].normalized_value, again.provenance["openalex_id"]),
                          (WORK["display_name"], "W2990048788"))
 
+
+class OwnDoiTests(unittest.TestCase):
+    """The DOI kept when no service confirmed one: never that of a cited paper."""
+
+    def test_the_name_of_the_file_comes_before_a_doi_of_the_reference_list(self):
+        from LocalExtraction.pipeline import own_doi
+        self.assertEqual(own_doi("10.1021_acs.nanolett.5c02729.pdf", "10.1038/nmat3066"), "10.1021/acs.nanolett.5c02729")
+        self.assertEqual(own_doi("10.1021_acs.nanolett.5c02729.pdf", "NONE"), "10.1021/acs.nanolett.5c02729")
+        self.assertEqual(own_doi("10.1007_978-3-319-42913-7_67-1.pdf", "10.1038/432823a"), "10.1007/978-3-319-42913-7_67-1")
+
+    def test_a_name_that_lost_a_sign_gives_way_to_the_same_doi_printed_or_to_none(self):
+        from LocalExtraction.pipeline import own_doi
+        self.assertEqual(own_doi("10.1016_0167-2738_81_90244-7.pdf", "10.1016/0167-2738(81)90244-7"), "10.1016/0167-2738(81)90244-7")
+        self.assertEqual(own_doi("10.1016_0167-2738_81_90244-7.pdf", "10.1038/nmat3066"), "")
+
+    def test_without_such_a_name_only_the_first_page_is_believed(self):
+        from LocalExtraction.pipeline import own_doi
+        self.assertEqual(own_doi("my paper.pdf", "10.1038/nmat3066", "Title … doi:10.1038/nmat3066"), "10.1038/nmat3066")
+        self.assertEqual(own_doi("my paper.pdf", "10.1038/nmat3066", "Title and abstract"), "")
+        self.assertEqual(own_doi("my paper.pdf", "no DOI printed in the paper", "Title"), "")
+
+
 if __name__ == "__main__":
     unittest.main()

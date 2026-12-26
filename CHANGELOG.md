@@ -9,6 +9,12 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 The first public release. The sections below it, by date, are the development versions that led to it; they were never
 published.
 
+### Reading of tables (December 2026)
+- The pre-factor of an Arrhenius law (“σ 0 (S/cm)”, “pre-exponential factor”) is no longer read as an ionic
+  conductivity: it has the unit of one, but it is the limit at infinite temperature.
+- A table whose header is printed on several lines (“Bulk” above “σ RT” above “(S cm−1)”) is read. The table itself is
+  stored as it is printed. A table already read is read as before.
+
 ### Papers behind a result (December 2026)
 - `mme-web pdfs <values.csv of a ranking> --top 20` puts the PDFs of the best materials in one folder: copied, or downloaded
   again from the legal sources when they were deleted, with a report of what was not found.
@@ -20,6 +26,8 @@ published.
 - The guides no longer give an old number of search sources.
 
 ### Evaluation (December 2026)
+- `mme-eval reference --against <database>` also says how many entries of OBELiX and Liverpool were found in their very
+  papers, when the database has them.
 - The random draw and the 95 % intervals use the seed of the written protocol, 20261114, when none is given (it was 7). A
   workbook made before keeps its own seed. The intervals of a score made again can move a little; the scores do not.
 
@@ -30,6 +38,8 @@ published.
 
 ### Values read and ranked (December 2026)
 These change what an extraction reads and what a ranking gives.
+- When OpenAlex does not know a paper, or cannot be reached, its DOI is the one its file is named after, or one printed on
+  the first page: it could be that of a paper it cites. Reading a database again corrects those it has.
 - An ionic conductivity the paper states at 100 °C or more is flagged above 10 S/cm, no longer above 0.1 S/cm: 0.2 S/cm at
   300 °C is a normal value of Na3Zr2Si2PO12. `docs/LIMITATIONS.md` says what each limit rests on.
 - `python -m LocalExtraction.reread <database>` reads the stored sentences again with today's rules, without the PDFs, into

@@ -193,10 +193,23 @@ class _Result:
     counts: Dict[str, Counter] = field(default_factory=lambda: defaultdict(Counter))
 
 
+_NO_DOI = "no DOI printed in the paper"  # as an extraction writes it
+
+
 def _papers(folder: Path) -> Tuple[pd.DataFrame, Set[str], Set[str]]:
     """papers.csv with one row for each paper and `same_paper_as` filled, the ids it held twice, and the second files."""
-    from .pipeline import ArticlesByDoi
+    from .fulltext import READ
+    from .pipeline import ArticlesByDoi, own_doi
+    dois: Dict[str, str] = {}
     papers = read_table(str(folder / "papers.csv"))
+    if {"doi", "filename", "metadata_basis"} <= set(papers.columns):  # a DOI no service confirmed can be a cited paper's
+        before = dict(zip(papers["paper_id"], papers["doi"]))
+        from_xml = papers["extracted_with"].astype(str).str.contains(READ, regex=False) if "extracted_with" in papers \
+            else [False] * len(papers)  # the publisher's XML states the paper's own DOI
+        papers["doi"] = [
+            own_doi(name, doi) or _NO_DOI if basis.startswith("the PDF itself") and not xml else doi
+            for name, doi, basis, xml in zip(papers["filename"], papers["doi"], papers["metadata_basis"].astype(str), from_xml)]
+        dois = {pid: doi for pid, doi in zip(papers["paper_id"], papers["doi"]) if doi != before[pid]}
     twice = set(papers.loc[papers["paper_id"].duplicated(), "paper_id"])
     if twice:  # the reading that found the most materials first
         order = pd.to_numeric(papers.get("n_materials", 0), errors="coerce").fillna(0)
@@ -211,6 +224,7 @@ def _papers(folder: Path) -> Tuple[pd.DataFrame, Set[str], Set[str]]:
             articles.add(row)
     papers["same_paper_as"] = [new if new != "NONE" else old or "NONE" for new, old in zip(originals, papers["same_paper_as"])]
     second = set(papers.loc[~papers["same_paper_as"].isin(["NONE", NOT_RECORDED]), "paper_id"])
+    papers.attrs["dois"] = dois  # the DOIs corrected, for database.json and the report
     return papers, twice, second
 
 
@@ -361,7 +375,7 @@ def _summary(piece: pd.DataFrame, result: _Result) -> pd.DataFrame:
     return piece
 
 
-def _json(source: Path, target: Path, second: Set[str], result: _Result) -> None:
+def _json(source: Path, target: Path, second: Set[str], result: _Result, dois: Dict[str, str]) -> None:
     """database.json with the same changes, a paper at a time."""
     def follow(node: Any, pid: str) -> Any:
         if isinstance(node, list):
@@ -388,19 +402,23 @@ def _json(source: Path, target: Path, second: Set[str], result: _Result) -> None
             pid = paper.get("paper_id") or paper.get("filename")
             if pid in second or pid in seen:
                 continue
+            doi = (paper.get("metadata") or {}).get("doi")
+            if pid in dois and isinstance(doi, dict):
+                doi.update({k: dois[pid] for k in ("raw_value", "normalized_value", "sentence") if k in doi})
             text = json.dumps(follow(paper, pid), indent=2, ensure_ascii=False).replace("\n", "\n    ")
             out.write((",\n    " if seen else "\n    ") + text)
             seen.add(pid)
         out.write("\n  ]\n}" if seen else "]\n}")
 
 
-def _report(folder: Path, out: Path, papers: int, twice: Set[str], second: Set[str], result: _Result) -> str:
+def _report(folder: Path, out: Path, papers: int, twice: Set[str], second: Set[str], result: _Result, dois: int) -> str:
     changes = Counter((c["table"], c["change"]) for c in result.changes)
     kinds = (CORRECTED, REMOVED, MOVED, REPEATED, SECOND_FILE)
     lines = [f"# {folder.name}, its sentences read again", "",
              f"{datetime.now():%Y-%m-%d %H:%M} · {extracted_with()}", "",
              f"The database itself was not changed. This copy holds {papers:,} papers. {len(twice):,} of them were in the "
-             f"database twice; {len(second):,} are a second file of an article already there.", "",
+             f"database twice; {len(second):,} are a second file of an article already there. {dois:,} DOIs were corrected or "
+             "filled from the name of the file.", "",
              "| Values | before | after | in range before | in range after | " + " | ".join(kinds) + " |",
              "|---|" + "---|" * (4 + len(kinds))]
     for _, (table, _, _) in _TABLE_OF.items():
@@ -439,6 +457,7 @@ def reread(folder: Path, out: Optional[Path] = None, domain: str = ELECTROLYTE) 
     run = Run("reread", out, settings={"database": str(folder), "domain": domain}, with_model=True)
     state = _state_of(folder)
     papers, twice, second = _papers(folder)
+    dois = papers.attrs["dois"]
     logging.info(f"Reading the sentences of {len(papers):,} papers again…")
     kept, result = _reread_values(folder, twice, second, domain)
     for prop, (table, _, _) in _TABLE_OF.items():
@@ -453,7 +472,7 @@ def reread(folder: Path, out: Optional[Path] = None, domain: str = ELECTROLYTE) 
             _other_table(folder / f"{name}.csv", out / f"{name}.csv", name, twice, second, result)
     if (folder / "database.json").exists():
         logging.info("Writing database.json…")
-        _json(folder / "database.json", out / "database.json", second, result)
+        _json(folder / "database.json", out / "database.json", second, result, dois)
     with open(out / CHANGES, "w", encoding="utf-8-sig", newline="") as f:
         writer = csv.DictWriter(f, CHANGE_COLUMNS)
         writer.writeheader()
@@ -461,7 +480,7 @@ def reread(folder: Path, out: Optional[Path] = None, domain: str = ELECTROLYTE) 
     if _state_of(folder) != state:
         raise RuntimeError(f"{folder} changed while it was read (an extraction is running): run this again once it is over")
     (out / SOURCE).write_text(json.dumps({"database": str(folder.resolve()), "tables": state}, indent=2), encoding="utf-8")
-    text = _report(folder, out, len(papers), twice, second, result)
+    text = _report(folder, out, len(papers), twice, second, result, len(dois))
     run.finish({"papers": len(papers), **{f"values_{t}": sum(c.values()) for t, c in result.after.items()}})
     return text
 

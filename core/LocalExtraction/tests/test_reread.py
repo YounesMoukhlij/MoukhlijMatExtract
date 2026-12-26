@@ -66,6 +66,22 @@ def test_a_database_of_today_stays_as_it_is(database):
     assert files == {p.name: p.read_bytes() for p in database.iterdir() if p.is_file()}
 
 
+def test_the_doi_of_a_cited_paper_is_replaced_by_the_one_the_file_is_named_after(database):
+    name = "10.1021_acs.nanolett.5c02729.pdf"
+    for path in database.glob("*.csv"):
+        path.write_text(path.read_text(encoding="utf-8-sig").replace("a.pdf", name), encoding="utf-8-sig")
+    whole = database / "database.json"
+    whole.write_text(whole.read_text(encoding="utf-8").replace("a.pdf", name).replace("10.1234/a", "10.1038/nmat3066"), encoding="utf-8")
+    edit(database, "papers", lambda rows: [{**r, "doi": "10.1038/nmat3066", "metadata_basis": "the PDF itself (no OpenAlex work matches it)"}
+                                           if r["paper_id"] == name else r for r in rows])
+    text = reread.reread(database)
+    assert "1 DOIs were corrected" in text
+    own = "10.1021/acs.nanolett.5c02729"
+    assert {r["paper_id"]: r["doi"] for r in table(database / "reread", "papers")}[name] == own
+    copy = json.loads((database / "reread" / "database.json").read_text())
+    assert {p["paper_id"]: p["metadata"]["doi"]["normalized_value"] for p in copy["papers"]}[name] == own
+
+
 def test_a_value_is_corrected_everywhere(database):
     old, new = "The ionic conductivity of Li6PS5Cl is 3.1(2) × 10−4 S/cm.", 3.1e-4
     edit(database, "ionic_conductivity", set_cells(**{SIGMA: "0.0001"}, raw_value="10−4 S/cm", sentence=old))
