@@ -47,6 +47,29 @@ class PlaceTests(unittest.TestCase):
         self.assertLessEqual(w, uw)
         self.assertLessEqual(abs((2560 - w) // 2 - x), 2)  # centred across
 
+    def test_a_window_is_wider_where_the_text_is(self):
+        from mme.extraction.gui import layout
+        with screen(1600, 1000):
+            for wide, width in ((1.0, 1000), (1.2, 1200)):
+                with mock.patch.object(layout, "text_factor", return_value=wide):
+                    self.assertEqual(layout.fitted(self.root, (1000, 700)), (width, 700))
+        self.assertTrue(1.0 <= layout.text_factor(self.root) <= layout.WIDER)
+
+    def test_the_footer_never_stops_in_the_middle_of_a_word(self):
+        from mme.extraction.gui import design
+        design.footer(self.root).pack(fill="x")
+        words = self.root.winfo_children()[-1].words
+        whole = design._that_fits("one · two · three", words, 5000)
+        self.assertEqual(whole, "one · two · three")
+        self.assertEqual(design._that_fits("one · two · three", words, 1), "one")
+        for width in (1600, 900, 700):
+            self.root.geometry(f"{width}x80")
+            self.root.update()
+            shown = words.cget("text")
+            self.assertTrue(shown.startswith("MoukhlijMatExtract"))
+            self.assertTrue(design.PROMISE.endswith(shown.split(" · ")[-1]) or f"{shown.split(' · ')[-1]} · " in
+                            f"{shown.split(' · ')[0]} · GNU AGPL-3.0-or-later · {design.PROMISE}", shown)
+
     def test_a_dialog_opens_over_the_window_it_belongs_to(self):
         from mme.extraction.gui import layout
         self.root.geometry("800x600+300+200")
