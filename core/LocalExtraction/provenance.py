@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
+from LocalExtraction.safefile import put_in_place
 
 MANIFEST = "run_manifest.json"
 # The packages whose version can change what is extracted, ranked or classified.
@@ -192,5 +193,5 @@ def append(folder: Path, entry: Dict[str, Any]) -> Path:
     temporary.write_text(json.dumps({"about": "One entry per run of MoukhlijMatExtract on this folder: the "
                                                "settings, the environment and the files it left.",
                                      "runs": runs}, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
-    os.replace(temporary, path)
+    put_in_place(temporary, path)
     return path

@@ -25,6 +25,7 @@ from .energy import energy_kind
 from .scope import DOMAINS, ELECTROLYTE, material_scope
 from .species import mobile_species, paper_ion, plausibility
 from .study import technique
+from LocalExtraction.safefile import put_in_place
 
 # Characters XML (and therefore .xlsx) cannot store: the control characters, the lone surrogates and the two
 # non-characters U+FFFE / U+FFFF (PDF text sometimes holds them; openpyxl's own filter misses them, lxml refuses them).
@@ -368,7 +369,7 @@ def _write_atomically(path: str, write) -> None:
     file whole, never half a table."""
     part = path + ".part"
     write(part)
-    os.replace(part, path)
+    put_in_place(part, path)
 
 
 class StrictExporter:
@@ -1006,7 +1007,7 @@ class StrictExporter:
                     os.remove(part)
             raise
         for part, path in parts:
-            os.replace(part, path)
+            put_in_place(part, path)
         from .schema import write_csv  # what every column holds, next to the tables (schema imports this module)
         write_csv(self.output_dir)
 
@@ -1195,7 +1196,7 @@ class StrictExporter:
             if os.path.exists(part):
                 os.remove(part)
             raise
-        os.replace(part, path)
+        put_in_place(part, path)
 
     @staticmethod
     def _write_sheet(sheet, name: str, columns: List[str], pieces: Callable[[], Iterable[pd.DataFrame]]) -> None:

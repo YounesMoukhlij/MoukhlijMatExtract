@@ -11,6 +11,8 @@ published.
 
 ### Safety of the keys and of the files (December 2026)
 - No API key is written in a log, a report or an error message: the text of a failed request held its whole address.
+- The tables, the checks made by hand and the annotation workbook are on the disk before they take the place of the old
+  ones: a power cut leaves the old file or the new one, never an empty one.
 
 ### Values read and ranked (December 2026)
 These change what an extraction reads and what a ranking gives.

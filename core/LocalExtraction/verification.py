@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
+from LocalExtraction.safefile import put_in_place
 
 CORRECT, WRONG, CORRECTED = "correct", "wrong", "corrected"
 VERDICTS = (CORRECT, WRONG, CORRECTED)
@@ -277,7 +278,7 @@ class Verifications:
             writer = csv.DictWriter(f, fieldnames=self.prop.columns)
             writer.writeheader()
             writer.writerows(sorted(self._rows.values(), key=lambda r: (r["paper_id"], r["page"], r["value_id"])))
-        temporary.replace(self.path)
+        put_in_place(temporary, self.path)  # hours of checks by hand
 
 
 def apply(row: Dict[str, str], verdict: Optional[Verdict]) -> Optional[Dict[str, str]]:
