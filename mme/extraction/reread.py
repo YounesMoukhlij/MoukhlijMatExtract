@@ -47,6 +47,7 @@ from .extractor import _ROTATION, ExtractorEngine
 from .normalizer import DataNormalizer
 from .provenance import Run, extracted_with
 from .review import needs_check
+from .schema import write_csv
 from .scope import ELECTROLYTE, material_scope
 from .species import mobile_species, paper_ion, plausibility
 from .study import technique
@@ -509,6 +510,7 @@ def accept(folder: Path, out: Optional[Path] = None) -> Path:
         (out / name).unlink(missing_ok=True)
     if not any(out.iterdir()):
         out.rmdir()
+    write_csv(folder)  # data_dictionary.csv went with the files before it
     StrictExporter(str(folder)).export_excel()
     return kept
 

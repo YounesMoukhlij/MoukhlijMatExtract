@@ -143,6 +143,7 @@ def test_the_copy_takes_the_place_of_the_database_when_accepted(database):
     assert (kept / "ionic_conductivity.csv").read_bytes() == before
     assert {r["plausibility"] for r in table(database, "ionic_conductivity")} == {"in range"}
     assert not (database / "reread").exists() and (database / "database.xlsx").exists() and (database / reread.REPORT).exists()
+    assert (database / "data_dictionary.csv").exists()  # what every column holds stays next to the tables
 
 
 def test_a_database_that_grew_since_is_not_replaced(database):
