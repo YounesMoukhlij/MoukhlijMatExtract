@@ -9,6 +9,9 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 The first public release. The sections below it, by date, are the development versions that led to it; they were never
 published.
 
+### Safety of the keys and of the files (December 2026)
+- No API key is written in a log, a report or an error message: the text of a failed request held its whole address.
+
 ### Values read and ranked (December 2026)
 These change what an extraction reads and what a ranking gives.
 - `python -m LocalExtraction.reread <database>` reads the stored sentences again with today's rules, without the PDFs, into

@@ -13,6 +13,7 @@ from urllib.parse import unquote, urlsplit
 import requests
 
 from LocalExtraction import runcontrol  # waits that Pause holds and Stop ends
+from LocalExtraction.keysafe import hide_keys, without_keys
 from WebScraping.averageScrap import ratelimit  # the pace of a host shared by every process of the program
 
 PRODUCT = "MoukhlijMatExtract"
@@ -62,7 +63,7 @@ class HttpError(RuntimeError):
     """A request that ended in an error status."""
 
     def __init__(self, url: str, status: int, detail: str = ""):
-        super().__init__(f"HTTP {status} for {url}" + (f": {detail}" if detail else ""))
+        super().__init__(hide_keys(f"HTTP {status} for {url}" + (f": {detail}" if detail else "")))
         self.url, self.status = url, status
 
 
@@ -290,9 +291,9 @@ class PoliteClient:
             self._wait(host)
             try:
                 response = send()
-            except requests.RequestException:
+            except requests.RequestException as error:
                 if attempt == _MAX_ATTEMPTS:
-                    raise
+                    raise without_keys(error)
                 self._sleep(_backoff(attempt))
                 continue
             if response.status_code == 429:
