@@ -92,6 +92,13 @@ class HeaderTests(unittest.TestCase):
     def test_a_subscript_put_after_the_unit(self):
         self.assertEqual(ExtractorEngine._match_header_property("E (eV) a"), ("ELECTROCHEMICAL", "Activation_Energy"))
 
+    def test_the_prefactor_of_an_arrhenius_law_is_not_a_conductivity(self):
+        for header in ("σ 0 (S/cm)", "σ0 (S cm−1)", "σ ∞ (S/m)", "Pre-exponential factor σ (S/cm)"):
+            self.assertIsNone(ExtractorEngine._match_header_property(header), header)
+        for header in ("σ (S/cm)", "σ RT (S/cm)", "σ 0 at 220 °C", "Conductivity at 303K σ 0 (S cm−1)"):
+            self.assertEqual(ExtractorEngine._match_header_property(header),
+                             ("ELECTROCHEMICAL", "Ionic_Conductivity"), header)
+
     def test_the_column_of_the_materials(self):
         for header in ("Samples", "Sample name", "Nominal composition", "Chemical formula", "Electrolytes", "Compound"):
             self.assertTrue(_MATERIAL_HEADER.match(header), header)

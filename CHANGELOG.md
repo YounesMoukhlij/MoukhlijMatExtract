@@ -9,6 +9,10 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 The first public release. The sections below it, by date, are the development versions that led to it; they were never
 published.
 
+### Reading of tables (December 2026)
+- The pre-factor of an Arrhenius law (“σ 0 (S/cm)”, “pre-exponential factor”) is no longer read as an ionic
+  conductivity: it has the unit of one, but it is the limit at infinite temperature.
+
 ### Papers behind a result (December 2026)
 - `mme-web pdfs <values.csv of a ranking> --top 20` puts the PDFs of the best materials in one folder: copied, or downloaded
   again from the legal sources when they were deleted, with a report of what was not found.

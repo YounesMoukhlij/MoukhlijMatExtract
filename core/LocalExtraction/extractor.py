@@ -62,6 +62,11 @@ _WORKFLOW_STAGE_PATTERNS: List[Tuple[re.Pattern, str]] = [
 ]
 _EA_HEADER_REGEX = re.compile(r'(?i)^\s*E\s*_?\s*(?:a|act|m)\b')
 _SIGMA_HEADER_REGEX = re.compile(r'σ(?!\s?_?\s?e)')
+# The pre-factor of an Arrhenius law ("σ 0 (S/cm)", "σ∞", "Pre-exponential factor"): the limit at infinite temperature,
+# in the unit of a conductivity but not the conductivity of the material at any temperature. With a temperature in the
+# header ("σ 0 at 220 °C"), it is one.
+_PREFACTOR_HEADER = re.compile(r'σ\s?_?\s?[0o∞](?![\w.%])|(?i:pre-?\s?(?:exponential|factor))')
+_AT_TEMPERATURE = re.compile(r'\d\s?(?:[°◦º˚o]\s?C|K)\b')
 _VAR_TOKEN_REGEX = re.compile(r'\b([a-zA-Zσαβγμδρω∂][a-zA-Z0-9]{0,2})\b')
 _VAR_STOPWORDS = {"the", "of", "in", "is", "at", "to", "for", "and", "or", "eq", "we"}
 # The forms of an equation found by its "=" (ExtractorEngine._equation_form).
@@ -1651,12 +1656,13 @@ class ExtractorEngine:
             return ExtractorEngine._match_header_property(moved)
         if _EA_HEADER_REGEX.match(header):
             return "ELECTROCHEMICAL", "Activation_Energy"
+        prefactor = bool(_PREFACTOR_HEADER.search(header)) and not _AT_TEMPERATURE.search(header)
         # PDF tables often lose the spaces of a header ("Migrationenergybarrier(eV)").
         squeezed = re.sub(r'[\s_]+', '', header.lower())
         for keyword, cat, prop in _HEADER_PROPERTY_KEYWORDS:
             if keyword.replace(" ", "") in squeezed:
-                return cat, prop
-        if _SIGMA_HEADER_REGEX.search(header):
+                return None if prefactor and prop.endswith("_Conductivity") else (cat, prop)
+        if _SIGMA_HEADER_REGEX.search(header) and not prefactor:
             return "ELECTROCHEMICAL", "Ionic_Conductivity"
         return None
 
