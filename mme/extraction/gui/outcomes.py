@@ -42,7 +42,7 @@ def _short(title: str, limit: int = 90) -> str:
 def extraction_outcome(output_dir: str, before: Set[str], *, failed: int = 0, stopped: bool = False,
                        started: Optional[float] = None, pdfs_pending: Optional[int] = None,
                        actions: Optional[List[Tuple[str, Callable[[], None]]]] = None,
-                       prefix: str = "") -> Outcome:
+                       prefix: str = "", step: str = "Extraction") -> Outcome:
     """The card of an extraction into `output_dir`, `before` being `snapshot` of it before the run."""
     papers = database.table(output_dir, "papers")
     every = set(papers["paper_id"]) if "paper_id" in papers else set()
@@ -54,7 +54,8 @@ def extraction_outcome(output_dir: str, before: Set[str], *, failed: int = 0, st
     if not new and not failed:
         detail = (f"Every PDF is already in the database ({number(len(every))} article{'s' if len(every) != 1 else ''})."
                   if every else "There was no PDF to read.")
-        return Outcome("Nothing new to extract", NOTHING, prefix + detail, actions=list(actions or []), started=started)
+        return Outcome("Nothing new to extract", NOTHING, prefix + detail, actions=list(actions or []), started=started,
+                       step=step)
 
     stats = [Stat(number(len(new)), "articles read", hint=f"{number(len(every))} in the database")]
     highlights: List[str] = []
@@ -112,4 +113,4 @@ def extraction_outcome(output_dir: str, before: Set[str], *, failed: int = 0, st
         detail = f"{number(len(new))} new article{'s' if len(new) != 1 else ''} read into {output_dir}."
     if pdfs_pending:
         detail += f" {number(pdfs_pending)} PDF(s) are left to read."
-    return Outcome(title, status, prefix + detail, stats, highlights, list(actions or []), started)
+    return Outcome(title, status, prefix + detail, stats, highlights, list(actions or []), started, step=step)

@@ -11,7 +11,8 @@
     [ Open the workbook ]  [ Check the values (Verify) ]  [ Open the folder ]
 
 A window makes one card (`ResultCard`), placed where it should appear; `show(Outcome)` fills it and
-makes it appear, `hide()` takes it away (a new run hides it). The tiles wrap when the window narrows."""
+makes it appear, `hide()` takes it away (a new run hides it). The tiles wrap when the window narrows.
+A step that has just ended also opens its result in a window of its own (result_window.py)."""
 
 from __future__ import annotations
 
@@ -52,6 +53,7 @@ class Outcome:
     actions: List[Tuple[str, Callable[[], None]]] = field(default_factory=list)
     started: Optional[float] = None  # time.time() when the step began: the card says how long it took
     when: str = ""  # said in the corner in place of "finished HH:MM" (a card that no run made)
+    step: str = ""  # the step it is the result of: its tab in the result window (the title when empty)
 
 
 def number(n: int) -> str:
@@ -73,17 +75,21 @@ def took(seconds: float) -> str:
 
 
 class ResultCard(ttk.Frame):
-    """The card; hidden until `show`. `pack_options` say where it goes when shown."""
+    """The card; hidden until `show`. `pack_options` say where it goes when shown. `width`: what it will have, for the
+    tiles to be placed before it is drawn."""
 
-    def __init__(self, parent: tk.Misc, **pack_options):
-        super().__init__(parent, padding=(12, 8), relief="solid", borderwidth=1)
+    def __init__(self, parent: tk.Misc, closable: bool = True, width: int = 900, tile_width: int = _TILE_WIDTH,
+                 **pack_options):
+        super().__init__(parent, padding=(12, 8), relief="solid" if closable else "flat", borderwidth=1 if closable else 0)
+        self._closable, self._width, self._tile_width = closable, width, tile_width
         self._pack = {"fill": "x", "pady": (4, 8), **pack_options}
         self.outcome: Optional[Outcome] = None
         self._tiles: List[ttk.Frame] = []
         self._tile_area: Optional[ttk.Frame] = None
 
     # ------------------------------------------------------------------
-    def show(self, outcome: Outcome, bell: bool = True) -> None:
+    def show(self, outcome: Outcome, bell: bool = True, pack: bool = True) -> None:
+        """`bell`: a step has just ended — it is heard, and its result opens in a window too."""
         self.outcome = outcome
         for child in self.winfo_children():
             child.destroy()
@@ -97,7 +103,8 @@ class ResultCard(ttk.Frame):
         ttk.Label(titles, text=outcome.title, font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
         if outcome.detail:
             WrapLabel(titles, text=outcome.detail, foreground=GREY, justify="left").pack(fill="x", anchor="w")
-        ttk.Button(head, text="✕", width=2, command=self.hide).pack(side="right", anchor="n")
+        if self._closable:
+            ttk.Button(head, text="✕", width=2, command=self.hide).pack(side="right", anchor="n")
         when = outcome.when or datetime.now().strftime("finished %H:%M")
         if outcome.started is not None and not outcome.when:
             when += f" · took {took(time.time() - outcome.started)}"
@@ -108,7 +115,7 @@ class ResultCard(ttk.Frame):
             self._tile_area.pack(fill="x", pady=(8, 0))
             self._tiles = [self._tile(self._tile_area, stat) for stat in outcome.stats]
             self._tile_area.bind("<Configure>", lambda e: self._arrange(e.width))
-            self._arrange(self.winfo_width() or 900)
+            self._arrange(self.winfo_width() if self.winfo_width() > 1 else self._width)
 
         if outcome.highlights:
             lines = ttk.Frame(self)
@@ -124,21 +131,26 @@ class ResultCard(ttk.Frame):
                     row=index // _ACTIONS_PER_ROW, column=index % _ACTIONS_PER_ROW, sticky="w",
                     padx=(0 if index % _ACTIONS_PER_ROW == 0 else 6, 0), pady=(0, 4))
 
-        if not self.winfo_ismapped():
+        if pack and not self.winfo_ismapped():
             self.pack(**self._pack)
         if bell:
-            try:
-                self.bell()
-            except tk.TclError:
-                pass
+            self.announce(outcome)
+
+    def announce(self, outcome: Outcome) -> None:
+        """The result of a step that has just ended, heard and in its window; the card stays as it is."""
+        from .result_window import show_result
+        try:
+            self.bell()
+        except tk.TclError:
+            pass
+        show_result(self, outcome)
 
     def hide(self) -> None:
         if self.winfo_ismapped() or self.winfo_manager():
             self.pack_forget()
 
     # ------------------------------------------------------------------
-    @staticmethod
-    def _tile(parent: ttk.Frame, stat: Stat) -> ttk.Frame:
+    def _tile(self, parent: ttk.Frame, stat: Stat) -> ttk.Frame:
         tile = ttk.Frame(parent, padding=(10, 0, 10, 6), relief="groove", borderwidth=1)
         tk.Frame(tile, height=3, background=stat.accent or ACCENT).pack(fill="x", pady=(0, 4))
         line = ttk.Frame(tile)
@@ -146,14 +158,15 @@ class ResultCard(ttk.Frame):
         ttk.Label(line, text=stat.value, font=("TkDefaultFont", 18, "bold")).pack(side="left")
         ttk.Label(line, text=stat.label).pack(side="left", padx=(6, 0), anchor="s", pady=(0, 2))
         if stat.hint:
-            ttk.Label(tile, text=stat.hint, foreground=GREY, font=("TkDefaultFont", 10)).pack(anchor="w")
+            WrapLabel(tile, text=stat.hint, foreground=GREY, font=("TkDefaultFont", 10),
+                      wraplength=self._tile_width - 30).pack(fill="x", anchor="w")
         return tile
 
     def _arrange(self, width: int) -> None:
         """As many tiles on a line as the width holds; the rest go below."""
         if not self._tiles:
             return
-        columns = max(1, min(len(self._tiles), max(width, _TILE_WIDTH) // _TILE_WIDTH))
+        columns = max(1, min(len(self._tiles), max(width, self._tile_width) // self._tile_width))
         for index, tile in enumerate(self._tiles):
             tile.grid(row=index // columns, column=index % columns, sticky="nsew", padx=(0, 6), pady=(0, 6))
         for column in range(len(self._tiles)):

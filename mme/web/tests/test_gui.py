@@ -345,7 +345,12 @@ class WindowTests(WindowTest):
     def test_a_paper_not_downloaded_opens_the_window_of_the_papers_to_get_by_hand(self):
         from mme.web.averageScrap import by_hand
         from mme.web.averageScrap.gui.dialogs import MissedDialog
-        self.assertEqual(self.download_with(""), [])  # a window of its own, not a message box
+        self.assertEqual(self.download_with(""), [])  # said in the result window, not in a message box
+        result = self.app.panel.winfo_toplevel()._mme_result
+        shown = result.results["3 · Download"].outcome
+        self.assertIn(("1", "to get by hand"), [(stat.value, stat.label) for stat in shown.stats])
+        next(action for label, action in shown.actions if label == "Papers not downloaded (1)…")()
+        self.assertFalse(result.winfo_exists())  # closed: the list is in view
         dialog, = [w for w in self.app.panel.winfo_children() if isinstance(w, MissedDialog)]
         self.addCleanup(dialog.destroy)
         self.assertEqual(dialog.title(), "Papers not downloaded automatically")
@@ -644,6 +649,11 @@ class WindowTests(WindowTest):
             self.assertTrue(self.pump(until=lambda: "10.1000_chained.pdf" in self._extracted(), limit=120))
             self.assertTrue(self.pump(until=lambda: not web.running() and web.search_button.instate(["!disabled"])))
         self.assertEqual(harvest.ledger.get("10.1000/chained").status, "extracted")
+        # One window, a tab for each step that ended; the download's comes too although the extraction followed.
+        results = web.winfo_toplevel()._mme_result.results
+        self.assertEqual(list(results), ["2 · Search", "3 · Download", "4 · Extract"])
+        self.assertEqual(results["3 · Download"].outcome.stats[0].value, "2")  # it, and the one of setUp
+        self.assertEqual(web.card.outcome.step, "4 · Extract")
 
     def test_a_question_tk_cannot_show_over_the_window_is_asked_on_its_own_or_taken_as_no(self):
         """macOS: Tk's yes-or-no box can fail with an empty TclError when attached to the window (a crash report
@@ -747,6 +757,7 @@ class WindowTests(WindowTest):
                 self.assertTrue(self.pump(until=lambda: web.search_button.instate(["!disabled"]), limit=10))
                 self.assertFalse(web.running())
                 self.assertNotIn("Stopping", web.status.get())
+                self.assertEqual(web.card.outcome.title, "2 · Search stopped")  # its result, though it had none to give
                 for button in web._steps():
                     self.assertTrue(button.instate(["!disabled"]), button.cget("text"))
 

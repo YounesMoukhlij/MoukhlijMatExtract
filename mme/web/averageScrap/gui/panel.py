@@ -270,6 +270,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
 
         self.book = ttk.Notebook(self)
         self.card = ResultCard(host)  # what the last step did, above the tabs
+        self._result_due = False  # a step runs, and has not said its result yet
         self.stack.below(self.book, cards=[self.card])
         self.review = ttk.Frame(self.book, padding=(0, 6, 0, 0))
         WrapLabel(self.review, foreground="#6b7280", justify="left", text=CANDIDATES_INFO).pack(fill="x", pady=(0, 6))
@@ -967,6 +968,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         """Starts a step on its own thread; `_finished` puts the buttons back whatever happens."""
         self.stop_event.clear()
         self.card.hide()
+        self.card.outcome, self._result_due = None, True  # none yet: a step that ends without one gets it in _finished
         self.show_notice("")
         self._started, self._services, self._fetched_titles = time.time(), Counter(), []
         self._pace = Pace()  # the time left of the phase under way
@@ -990,9 +992,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
                 self._step_failed = True
                 logging.getLogger(__name__).exception("A step of the web scraping failed")
                 self.app.post(self.activity.write, f"This step failed: {type(error).__name__}: {error}")
-                self.app.post(self.card.show, Card("This step failed", CARD_FAILED, f"{type(error).__name__}: {error}",
+                self.app.post(self.card.show, Card(f"{self._step_name()} failed", CARD_FAILED, f"{type(error).__name__}: {error}",
                                                    actions=[("Show the log", lambda: self.book.select(self.activity))],
-                                                   started=self._started))
+                                                   started=self._started, step=self._step_name()))
             finally:
                 if unfollow is not None:
                     try:  # a last look: settings saved in the step's last second hold for what comes next
@@ -1019,6 +1021,10 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self._thread.start()
         self._buttons()
 
+    def _step_name(self) -> str:
+        """The step under way, as its button says it."""
+        return self.tracker.title.removeprefix("Web scraping · ") if self.tracker is not None else "This step"
+
     def _finished(self, papers: Optional[List[Candidate]] = None) -> None:
         self._working = False  # here, after what the step posted before (running(): its results are shown)
         if self.tracker is not None and self.tracker.ended is None:
@@ -1033,6 +1039,10 @@ class WebPanel(Pausable, ttk.LabelFrame):
             theme.unmark(button)
         self._buttons()
         self.show_candidates(papers=papers)
+        due, self._result_due = self._result_due, False
+        if due and self.card.outcome is None:  # stopped before it had anything to say
+            self.card.show(Card(f"{self._step_name()} stopped", WARNING, "What was finished is saved; the next run goes on "
+                                "from there.", started=self._started, step=self._step_name()))
         search_next, self._search_next = self._search_next and not self.stop_event.is_set(), False
         if search_next:
             self.after(50, lambda: self.search(chained=True))
@@ -1196,11 +1206,11 @@ class WebPanel(Pausable, ttk.LabelFrame):
                         "the searches already answered are skipped, the one cut short is run again.",
                         [Stat(number(added), "new papers", hint=f"{number(len(everything))} in the list"),
                          Stat(number(len(waiting)), "proposed", GOOD, "waiting to be downloaded")],
-                        self._pipeline_lines(), [("Search again", self.search), *actions], self._started)
+                        self._pipeline_lines(), [("Search again", self.search), *actions], self._started, step="2 · Search")
         if not added:
             return Card("Search finished — nothing new", NOTHING,
                         f"The searches gave no paper the list did not have ({number(len(everything))} in it). Change "
-                        "or add searches in “Search settings…”.", actions=actions, started=self._started)
+                        "or add searches in “Search settings…”.", actions=actions, started=self._started, step="2 · Search")
         return Card("Search finished", "done",
                     f"{number(added)} new paper{'s' if added != 1 else ''} found. The screening scored every paper and "
                     f"proposes {number(proposed)} for download: download them now — checking or changing the list in the "
@@ -1211,7 +1221,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
                      Stat(number(_count_lines(self._doi_txt())), "DOIs searched with", hint="saved by “1 · Fetch DOIs”"),
                      *self._watch_stats("search")],
                     [f"Best match: {c.title or c.key} ({c.year or 'year ?'}, score {c.score:g})" for c in best]
-                    + self._watch_lines() + self._pipeline_lines(), actions, self._started)
+                    + self._watch_lines() + self._pipeline_lines(), actions, self._started, step="2 · Search")
 
     # Re-screen ------------------------------------------------------------
     def rescreen(self) -> None:
@@ -1267,7 +1277,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
             [Stat(number(counts["proposed"]), "newly proposed", GOOD),
              Stat(number(counts["dropped"]), "no longer proposed", GREY),
              Stat(number(len(waiting)), "proposed in all", GOOD, "waiting to be downloaded")],
-            self._pipeline_lines(), actions, self._started))
+            self._pipeline_lines(), actions, self._started, step="Re-screen"))
 
     # Test again -------------------------------------------------------------
     def test_again(self) -> None:
@@ -1312,7 +1322,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.card.show(Card(
             "Papers to test again", "done" if total else NOTHING,
             f"{number(total)} paper(s) are back in line." + (" Press “3 · Download” to try them." if total else ""),
-            stats, self._pipeline_lines(), [("Download the papers in line", self.download)] if total else [], self._started))
+            stats, self._pipeline_lines(), [("Download the papers in line", self.download)] if total else [], self._started,
+            step="Test again"))
 
     # With DOIs --------------------------------------------------------------
     def results_extra(self) -> List[Tuple[str, str]]:
@@ -1492,6 +1503,11 @@ class WebPanel(Pausable, ttk.LabelFrame):
             listed = os.path.splitext(self._doi_csv())[0] + ".missed.csv"
             if os.path.exists(listed):
                 actions.append(("Show the missed searches", lambda: open_path(listed)))
+        if failed:
+            self.card.show(Card("Fetch DOIs failed", CARD_FAILED, "The DOIs could not be fetched: the log says why. The DOIs "
+                                f"already saved ({number(total)}) are kept.", stats, said, actions[1:], self._started,
+                                step="1 · Fetch DOIs"))
+            return
         self.card.show(Card(
             "Fetch DOIs stopped" if stopped else "DOIs fetched", status,
             f"{number(new)} new DOI(s) saved" + (f" (you asked for {number(asked)})" if asked else "")
@@ -1499,7 +1515,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
             + ("“2 · Search” starts now" if self._search_next else "Press “2 · Search”") + ": it searches with them "
               "and the saved keywords, and checks each DOI like the keyword results (OpenAlex record, abstract, "
               "topic score).",
-            stats, said, actions, self._started))
+            stats, said, actions, self._started, step="1 · Fetch DOIs"))
 
     # 3 · Download ---------------------------------------------------------
     def download(self, chained: bool = False) -> None:
@@ -1593,13 +1609,16 @@ class WebPanel(Pausable, ttk.LabelFrame):
         then_extract = self._then_extract_on  # as it is now: ticked or unticked during the download
         if then_extract and not self.stop_event.is_set() and (results.get(DOWNLOADED, 0)
                                                               or pending_pdfs(harvest.folder, output)):
+            self.app.post(self._show_download_card, dict(results), True)
             self.app.post(self._current, self.extract_button)  # the download goes on into the extraction
             self._extract_work(harvest, output, workers)
         else:  # nothing new to extract: the card says how the download went
             self._downloads = None
             self.app.post(self._show_download_card, dict(results))
 
-    def _show_download_card(self, results: Dict[str, int]) -> None:
+    def _show_download_card(self, results: Dict[str, int], extracting: bool = False) -> None:
+        """`extracting`: the extraction follows by itself — the result opens in its window only; the card is the
+        extraction's, once it ends."""
         got, failed, closed = results.get(DOWNLOADED, 0), results.get(FAILED, 0), results.get(CLOSED, 0)
         taken = getattr(self.harvest, "taken_in", 0) or 0  # PDFs of the by_hand folder taken in first
         stopped = self.stop_event.is_set()
@@ -1607,16 +1626,16 @@ class WebPanel(Pausable, ttk.LabelFrame):
             NOTHING if not got and not taken else "done"
         folder = self.job.fetch.folder if self.job else ""
         by_hand_count = len(self._hand_rows())
-        actions = [("Extract them", self.extract), ("See every paper of this download",
+        actions = [*([] if extracting else [("Extract them", self.extract)]), ("See every paper of this download",
                                                     lambda: (self.downloads.show(force=True), self.book.select(self.downloads))),
                    ("Open the papers folder", lambda: open_path(folder)), ("Show the log", lambda: self.book.select(self.activity))]
         if by_hand_count:
-            actions.insert(1, (f"Papers not downloaded ({number(by_hand_count)})…", self.show_missed))
-        self.card.show(Card(
+            actions.insert(0 if extracting else 1, (f"Papers not downloaded ({number(by_hand_count)})…", self.show_missed))
+        (self.card.announce if extracting else self.card.show)(Card(
             "Download stopped" if stopped else "Download finished",
             status, f"{number(got)} PDF(s) saved in {folder}."
             + (f" {number(taken)} PDF(s) of the by_hand folder taken in, their source recorded." if taken else "")
-            + (" Extract them next (“4 · Extract”)." if got or taken else ""),
+            + (" They are being extracted now." if extracting else " Extract them next (“4 · Extract”)." if got or taken else ""),
             [Stat(number(got), "downloaded", GOOD), Stat(number(failed), "failed", BAD, "tried again next time"),
              *([Stat(number(taken), "taken in by hand", GOOD, "from the by_hand folder")] if taken else []),
              Stat(number(closed), "no copy to be had", GREY),
@@ -1625,7 +1644,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
             ([self.notice.get()[2:]] if self.notice.get() else [])
             + [f"From {service}: {number(n)}" for service, n in self._services.most_common(3)]
             + [f"Saved: {title}" for title in self._fetched_titles[:2]] + self._watch_lines() + self._pipeline_lines(),
-            actions, self._started))
+            actions, self._started, step="3 · Download"))
 
     def _hand_rows(self, keys: Optional[set] = None) -> List[Dict[str, str]]:
         """The papers the downloads could not get (by_hand.missed_rows): those `keys` only when given."""
@@ -1714,28 +1733,23 @@ class WebPanel(Pausable, ttk.LabelFrame):
         return [line for line in self.harvest.watcher.report() if line.startswith("In total")]
 
     def _tell_missed(self, results: Dict[str, int], email_problem: str) -> None:
-        """A message when the download did not get every paper: the e-mail Unpaywall refused, if that is
-        why; else which papers have no legal copy, and what can still be done."""
+        """A question when the download did not get every paper because Unpaywall refused the e-mail. (How many papers are
+        missing, and the button to their list, are in the result of the download.)"""
         # The papers still waiting on a busy site are counted and listed too ("Site busy or not answering"): the
         # window and the download's own message then speak of the same papers.
         waiting = set(getattr(self.harvest, "waiting_keys", None) or ())
         missed = self._missed + [(key, FAILED) for key in sorted(waiting - {key for key, _ in self._missed})]
-        if not missed:
+        if not missed or not email_problem:
             return
         asked = sum(results.get(status, 0) for status in (DOWNLOADED, FAILED, CLOSED, "waiting")) or len(missed)
-        if email_problem:
-            email = self.job.email() if self.job is not None else ""
-            in_job_file = bool(self.job is not None and self.job.contact_email)
-            if messagebox.askyesno(
-                    "Your e-mail was refused" if email_problem == REFUSED_EMAIL else "No contact e-mail",
-                    f"{len(missed):,} of the {asked:,} paper(s) could not be downloaded.\n\n"
-                    f"{email_advice(email, email_problem, in_job_file)}\n\n"
-                    + ("Open the job file now?" if in_job_file else "Open “API keys…” now?"), parent=self):
-                open_path(self.job_file.get()) if in_job_file else self.app.open_keys()
-            return
-        keys = {key for key, _ in missed}
-        if self._hand_rows(keys):  # all got on a later round of the watcher: nothing to say
-            self.show_missed(keys, asked)
+        email = self.job.email() if self.job is not None else ""
+        in_job_file = bool(self.job is not None and self.job.contact_email)
+        if messagebox.askyesno(
+                "Your e-mail was refused" if email_problem == REFUSED_EMAIL else "No contact e-mail",
+                f"{len(missed):,} of the {asked:,} paper(s) could not be downloaded.\n\n"
+                f"{email_advice(email, email_problem, in_job_file)}\n\n"
+                + ("Open the job file now?" if in_job_file else "Open “API keys…” now?"), parent=self):
+            open_path(self.job_file.get()) if in_job_file else self.app.open_keys()
 
     # 4 · Extract ----------------------------------------------------------
     def extract(self) -> None:
@@ -1801,7 +1815,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         workbook = os.path.join(output, "database.xlsx")
         stopped = self.stop_event.is_set()
         self.card.show(extraction_outcome(
-            output, before, failed=getattr(self, "_failed", 0), stopped=stopped, started=self._started, prefix=prefix,
+            output, before, failed=getattr(self, "_failed", 0), stopped=stopped, started=self._started, prefix=prefix, step="4 · Extract",
             pdfs_pending=pending_pdfs(self.job.fetch.folder, output) if stopped and self.job else None,
             actions=[("Check the values (Verify)", self.open_verify),
                      ("Browse every table", self.results.browse),
