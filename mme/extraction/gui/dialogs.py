@@ -15,9 +15,11 @@ class Dialog(tk.Toplevel):
     def __init__(self, parent: tk.Misc, title: str, size: str = "", keep_awake: bool = True):
         super().__init__(parent)
         self.title(title)
+        from . import layout
         if size:  # fitted to the screen, over the window it belongs to
-            from . import layout
             layout.place(self, size, parent=parent)
+        else:
+            layout.over(self, parent)
         self.transient(parent.winfo_toplevel())
         self.bind("<Escape>", lambda event: self.destroy())
         self.body = ttk.Frame(self, padding=12)

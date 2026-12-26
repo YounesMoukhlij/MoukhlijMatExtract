@@ -84,6 +84,17 @@ class PlaceTests(unittest.TestCase):
         self.assertLessEqual(abs(y - (self.root.winfo_rooty() + 150)), 100)
 
 
+    def test_a_dialog_without_a_size_opens_over_its_window_too(self):
+        from mme.extraction.gui.dialogs import Dialog
+        self.root.geometry("800x600+300+200")
+        self.root.update()
+        dialog = Dialog(self.root, "A question")
+        ttk.Label(dialog.body, text="A few words").pack()
+        dialog.update()
+        middle = dialog.winfo_rootx() + dialog.winfo_width() // 2
+        self.assertLessEqual(abs(middle - (self.root.winfo_rootx() + 400)), 40)
+
+
 @unittest.skipUnless(has_screen(), "the window needs a screen")
 class HeadingTests(unittest.TestCase):
     def test_no_column_title_is_cut(self):

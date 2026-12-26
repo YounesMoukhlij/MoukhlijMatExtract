@@ -4,6 +4,7 @@
     place(window, size, minsize)   the size asked for, fitted to the screen (a little larger on a large one, never
                                    larger than what the menu bar and the dock or taskbar leave), centred — a dialog
                                    over the window it belongs to
+    over(window, parent)           a dialog as large as what it holds, over the window it belongs to
     minimum(window, width, height) a smallest size the screen can hold
     Stack(parent)                  controls above (built in `.host`, scrolling when short), tabs below (`.below`),
                                    a line to drag between them"""
@@ -79,6 +80,26 @@ def place(window: tk.Misc, size: Size, minsize: Optional[Size] = None, parent: O
     x = min(max(x, 0), max(screen_w - width, 0))
     y = min(max(y, 0), max(screen_h - height, 0))
     window.geometry(f"{width}x{height}+{x}+{y}")
+
+
+def over(window: tk.Toplevel, parent: tk.Misc) -> None:
+    """A dialog as large as what it holds, over the window it belongs to and whole on the screen (Windows opens it in a
+    corner). Placed as soon as what it holds is there: call it when the dialog is made."""
+    def settle() -> None:
+        try:
+            window.update_idletasks()
+            top = parent.winfo_toplevel()
+            if not top.winfo_ismapped():
+                return
+            width, height = window.winfo_reqwidth(), window.winfo_reqheight()
+            x = top.winfo_rootx() + (top.winfo_width() - width) // 2
+            y = top.winfo_rooty() + (top.winfo_height() - height) // 3
+            x = min(max(x, 0), max(window.winfo_screenwidth() - width, 0))
+            y = min(max(y, 0), max(window.winfo_screenheight() - height, 0))
+            window.geometry(f"+{x}+{y}")
+        except tk.TclError:  # closed already
+            pass
+    window.after_idle(settle)
 
 
 class Stack:
