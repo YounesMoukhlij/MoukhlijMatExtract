@@ -176,14 +176,17 @@ if os.name == "nt":  # Windows: a window drawn fully transparent is skipped by �
 
         def _tk_started(self, *args, **kwargs):
             """On the Windows runners of GitHub, starting Tk now and then fails with "Can't find a usable init.tcl"
-            (or tk.tcl) although the files are there — a different test each time, one in about a thousand windows.
+            (or tk.tcl), or "couldn't read file …/auto.tcl", although the files are there — a different test each time,
+            one in about a thousand windows.
             That failure, and only that one, is tried again (three times, a moment apart): any other error is raised."""
             import time
             for attempt in range(3):
                 try:
                     return _tk_init(self, *args, **kwargs)
                 except _tk.TclError as error:
-                    if "Can't find a usable" not in str(error) or attempt == 2:
+                    not_read = "Can't find a usable" in str(error) or (
+                        "couldn't read file" in str(error) and ".tcl" in str(error))
+                    if not not_read or attempt == 2:
                         raise
                     time.sleep(0.5)
 
