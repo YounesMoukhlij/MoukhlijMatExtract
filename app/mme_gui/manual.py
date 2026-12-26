@@ -54,6 +54,8 @@ COMMANDS: List[Command] = [
     Command("mme-web gui", "WebScraping", ("gui",), "2 · Web scraping", "the same, in its window", "make web-gui"),
     Command("mme-web update", "WebScraping", ("update",), "2 · Web scraping",
             "every job run before, searched for the papers published since", "make update"),
+    Command("mme-web pdfs", "WebScraping", ("pdfs",), "2 · Web scraping",
+            "the PDFs behind a ranking, in one folder", "make source-pdfs"),
     Command("mme-web coverage", "WebScraping", ("coverage",), "2 · Web scraping",
             "how far each job's papers went, and by publisher", "make coverage"),
     Command("mme-classify", "Classification", (), "3 · Classification",

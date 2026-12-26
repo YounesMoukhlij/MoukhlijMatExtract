@@ -71,6 +71,7 @@ INSTALLED: Dict[str, str] = {
     "web-anode": "mme web --job configs/anode/anode.yaml",
     "update": "mme web update",
     "coverage": "mme web coverage",
+    "source-pdfs": "mme web pdfs",
     "rank": "mme rank",
     "rank-gui": "mme rank gui",
     "rank-cathode": "mme rank --domain cathode --source WebScraping/web_output_cathode "
@@ -195,6 +196,10 @@ COMMANDS: Tuple[MakeCommand, ...] = (
                 "into WebScraping/coverage/.",
                 "To see what is missing and why (paywalled, refused, not found), and to report it in the article.",
                 "make coverage"),
+    MakeCommand("source-pdfs", "build", "Puts the PDFs behind a ranking in one folder: copied, or downloaded again from "
+                "the legal sources when they were deleted.",
+                "To check the best materials in their papers, and to keep those papers.",
+                "make source-pdfs LIST=SelectingTopMaterial/results/values.csv TOP=20"),
     # 3 · Use the database
     MakeCommand("rank", "use", "Ranks the materials by activation energy and sorts them into classes (Superionic, "
                 "Performant, Acceptable, Rejected), one ranking per mobile ion and transport component.",

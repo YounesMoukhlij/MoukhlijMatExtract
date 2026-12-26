@@ -26,7 +26,7 @@ from LocalExtraction.models import NoLanguageModel
 from .about import DEFAULT_JOB, DEFAULT_OUTPUT, DESCRIPTION, output_of
 from .job import load_env
 
-_COMMANDS = ("run", "gui", "coverage", "update")
+_COMMANDS = ("run", "gui", "coverage", "update", "pdfs")
 
 
 def _add_common(parser: argparse.ArgumentParser, job_default: Optional[str]) -> None:
@@ -51,7 +51,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         epilog=CREDIT_TEXT,
     )
     parser.add_argument("--version", action="version", version=version_text("mme-web"))
-    commands = parser.add_subparsers(dest="command", metavar="{run,gui}")
+    commands = parser.add_subparsers(dest="command", metavar="{run,gui,update,coverage,pdfs}")
 
     run = commands.add_parser("run", help="Search, review, fetch and extract into the job's results folder (the default)")
     _add_common(run, DEFAULT_JOB)
@@ -109,7 +109,46 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     reach.add_argument("--output", "-o", default=os.path.join("WebScraping", "coverage"),
                        help="Folder of the tables and the report (default: WebScraping/coverage)")
     reach.add_argument("--verbose", "-v", action="store_true", help="Enable debug-level logging")
+
+    pdfs = commands.add_parser("pdfs", help="The PDFs behind a ranking or a list of papers, in one folder: copied, or "
+                                             "downloaded again from the legal sources when they were deleted")
+    pdfs.add_argument("list", metavar="LIST", help="A CSV with a paper_id column: the values.csv of a ranking, or your own")
+    pdfs.add_argument("--top", type=int, metavar="N", help="Only the papers of the N best materials (the rank column)")
+    pdfs.add_argument("--job", default=DEFAULT_JOB, help=f"Job file: its papers folder and its download sources "
+                                                         f"(default: {DEFAULT_JOB})")
+    pdfs.add_argument("--output", "-o", default=None, help="The database the papers are in (default: the job's own)")
+    pdfs.add_argument("--folder", default=None, help="Where to put the PDFs (default: source_pdfs/ in the database)")
+    pdfs.add_argument("--verbose", "-v", action="store_true", help="Enable debug-level logging")
     return parser.parse_args(argv)
+
+
+def _source_pdfs(args: argparse.Namespace) -> int:
+    """mme-web pdfs: the PDFs behind a result (source_pdfs.py)."""
+    from pathlib import Path
+
+    from .about import starter_job
+    from .job import load_job
+    from .source_pdfs import run
+    args.list = found_here(args.list)
+    if args.job != DEFAULT_JOB:
+        args.job = found_here(args.job)
+    enter_project_home("web")
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
+                        format="%(asctime)s [%(levelname)s] %(message)s", datefmt="%H:%M:%S")
+    print_banner(f"{FULL_NAME} · Source PDFs", DESCRIPTION)
+    load_env()
+    args.job = starter_job(args.job)
+    try:
+        job = load_job(args.job)
+        with runcontrol.ctrl_c_stops("Source PDFs"):
+            return run(Path(args.list), Path(args.output or output_of(args.job)), job,
+                       Path(args.folder) if args.folder else None, args.top)
+    except runcontrol.StepStopped:
+        print(f"\n{runcontrol.STOPPED_BY_CTRL_C}")
+        return 130
+    except (OSError, ValueError) as error:  # NoList among them
+        logging.error(str(error))
+        return 2
 
 
 def run_web(args: argparse.Namespace) -> int:
@@ -191,6 +230,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _coverage(args)
     if args.command == "update":
         return _update_all(args)
+    if args.command == "pdfs":
+        return _source_pdfs(args)
     # A job or DOI list named on the command line (never the default job): found before the move into the home folder.
     if args.job != DEFAULT_JOB:
         args.job = found_here(args.job)

@@ -9,6 +9,10 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 The first public release. The sections below it, by date, are the development versions that led to it; they were never
 published.
 
+### Papers behind a result (December 2026)
+- `mme-web pdfs <values.csv of a ranking> --top 20` puts the PDFs of the best materials in one folder: copied, or downloaded
+  again from the legal sources when they were deleted, with a report of what was not found.
+
 ### Speed and documents (December 2026)
 - The answers of the local model are added to their file one by one; the whole file was written again for each.
 - The pages of a PDF that cannot hold a table (nothing drawn on them, no “Table” in their text) are no longer read for

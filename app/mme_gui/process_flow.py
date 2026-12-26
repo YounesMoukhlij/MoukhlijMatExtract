@@ -110,7 +110,7 @@ STEPS: Tuple[Step, ...] = (
     Step("download", "build", "3 · Download", "Web scraping › 3 · Download (then Options › “Get the rest with my browser…”)",
          "Downloads the legal copies: open access, and the publishers' services with your keys.",
          "Legal sources only; what has no free copy goes to a list for you to get by hand.", "web",
-         make=("web-fetch", "coverage")),
+         make=("web-fetch", "coverage", "source-pdfs")),
     Step("extract", "build", "4 · Extract", "Web scraping › 4 · Extract",
          "Extracts the downloaded PDFs into the job's database (web_output_<job>).",
          "The same extraction as for your own PDFs, page and sentence recorded for each value.", "web",
