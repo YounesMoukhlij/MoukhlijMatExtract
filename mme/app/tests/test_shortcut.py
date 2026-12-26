@@ -4,7 +4,6 @@
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,7 +14,7 @@ from mme.app import hub, shortcut
 
 class ShortcutTests(unittest.TestCase):
     def setUp(self):
-        self.base = Path(tempfile.mkdtemp()) / "Zoé d'Arc & Co"
+        self.base = Path(tempfile.mkdtemp()) / "Zoé d'Arc & Co 電池 يونس"
         self.base.mkdir()
         self.addCleanup(shutil.rmtree, self.base.parent, True)
 
@@ -36,23 +35,34 @@ class ShortcutTests(unittest.TestCase):
     def test_a_real_windows_shortcut(self):
         made = shortcut.build("win32", self.base, self.base / "icons")
         self.assertTrue(made.is_file())
+        plain = self.base.parent / "plain.lnk"  # (WScript.Shell cannot read a path in another alphabet)
+        shutil.copy(made, plain)
         read = "$l = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LNK); $l.TargetPath; $l.Arguments"
-        said = subprocess.run(["powershell.exe", "-NoProfile", "-Command", read], env={**os.environ, "LNK": str(made)},
+        said = subprocess.run(["powershell.exe", "-NoProfile", "-Command", read], env={**os.environ, "LNK": str(plain)},
                               capture_output=True, text=True).stdout.splitlines()
         self.assertTrue(Path(said[0]).is_file(), said)
         self.assertEqual((Path(said[0]).name.lower(), said[1]), ("pythonw.exe", "-m mme.app"))
 
-    def test_windows_gets_the_paths_apart_from_the_script(self):
-        run = mock.Mock(return_value=subprocess.CompletedProcess([], 0, "", ""))
-        shortcut.build("win32", self.base, self.base / "icons", sys.executable, run)
-        self.assertEqual(run.call_args.kwargs["env"]["MME_LNK_FOLDERS"], str(self.base))
-        self.assertNotIn(str(self.base), " ".join(run.call_args.args[0]))
+    @unittest.skipUnless(os.name == "nt", "the folders of Windows")
+    def test_the_start_menu_and_the_desktop_are_found(self):
+        from mme.app import windows_link
+        self.assertTrue(windows_link.folder("Desktop").is_dir())
+        self.assertEqual(windows_link.folder("Programs").name, "Programs")
+
+    def test_windows_gets_one_in_the_start_menu_and_one_on_the_desktop(self):
+        from mme.app import windows_link
+        with mock.patch.object(windows_link, "folder", side_effect=lambda name: self.base / name), \
+                mock.patch.object(windows_link, "write") as write:
+            made = shortcut.build("win32", icons=self.base / "icons")
+        self.assertEqual([call.args[0].parent.name for call in write.call_args_list], ["Programs", "Desktop"])
+        self.assertEqual(made, self.base / "Programs" / "MoukhlijMatExtract.lnk")
         self.assertTrue((self.base / "icons" / "MoukhlijMatExtract.ico").is_file())
 
     def test_a_windows_that_refuses_is_said(self):
-        run = mock.Mock(return_value=subprocess.CompletedProcess([], 1, "", "Access\n denied"))
-        with self.assertRaisesRegex(RuntimeError, "Access denied"):
-            shortcut.build("win32", self.base, self.base / "icons", run=run)
+        from mme.app import windows_link
+        with mock.patch.object(windows_link, "write", side_effect=OSError("Access denied")), \
+                self.assertRaisesRegex(RuntimeError, "Access denied"):
+            shortcut.build("win32", self.base, self.base / "icons")
 
     def test_install_app_makes_it_elsewhere_than_on_a_mac(self):
         for platform in ("win32", "linux"):

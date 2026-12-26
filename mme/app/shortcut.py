@@ -2,7 +2,7 @@
 """MoukhlijMatExtract among the programs of Windows and of a Linux desktop, as macapp.py does on macOS: an entry with
 the program's own name and icon, which opens the main window without a terminal.
 
-  - Windows: MoukhlijMatExtract in the Start menu and on the Desktop (.lnk, made with the system's own PowerShell).
+  - Windows: MoukhlijMatExtract in the Start menu and on the Desktop (.lnk, windows_link.py).
   - Linux:   MoukhlijMatExtract among the applications (~/.local/share/applications/moukhlijmatextract.desktop).
 
 The entry holds no copy of the program: it runs this Python, in its environment, so updating the program updates it.
@@ -12,33 +12,15 @@ from __future__ import annotations
 
 import os
 import shutil
-import subprocess
 import sys
 from pathlib import Path
-from typing import Callable, List, Optional
-
-from mme.extraction.about import NO_CONSOLE
+from typing import Optional
 
 from .macapp import NAME
 
 DESKTOP_FILE = "moukhlijmatextract.desktop"
 COMMENT = "Extract, rank and classify battery-materials data from scientific papers"
 _ICONS = Path.home() / ".moukhlijmatextract" / "app"
-
-# The paths go through the environment, not into the script: no quote or accent in them can break it.
-_POWERSHELL = """$ErrorActionPreference = 'Stop'
-$shell = New-Object -ComObject WScript.Shell
-foreach ($folder in $env:MME_LNK_FOLDERS.Split('|')) {
-  if ($folder -eq 'Desktop' -or $folder -eq 'Programs') { $folder = [Environment]::GetFolderPath($folder) }
-  if (-not $folder) { continue }
-  $link = $shell.CreateShortcut((Join-Path $folder $env:MME_LNK_NAME))
-  $link.TargetPath = $env:MME_LNK_PYTHON
-  $link.Arguments = '-m mme.app'
-  $link.WorkingDirectory = $env:MME_LNK_HOME
-  $link.IconLocation = $env:MME_LNK_ICON
-  $link.Description = $env:MME_LNK_COMMENT
-  $link.Save()
-}"""
 
 
 def applications() -> Path:
@@ -87,29 +69,31 @@ def _without_console(python: str) -> str:
     return str(quiet) if quiet.is_file() else python
 
 
-def _on_windows(python: str, target: Path, icons: Path, folders: List[str], run: Callable) -> Path:
+def _on_windows(python: str, folder: Optional[Path], icons: Path) -> Path:
     from PIL import Image
 
     from mme.extraction.gui.design import ICON
+
+    from . import windows_link
     icons.mkdir(parents=True, exist_ok=True)
     icon = icons / f"{NAME}.ico"
     with Image.open(ICON) as drawing:
         drawing.save(icon, sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
-    told = {"MME_LNK_FOLDERS": "|".join(folders), "MME_LNK_NAME": target.name, "MME_LNK_PYTHON": _without_console(python),
-            "MME_LNK_HOME": str(Path.home()), "MME_LNK_ICON": str(icon), "MME_LNK_COMMENT": COMMENT}
-    done = run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", _POWERSHELL],
-               env={**os.environ, **told}, capture_output=True, text=True, errors="replace", timeout=60, **NO_CONSOLE)
-    if done.returncode != 0:
-        why = " ".join((done.stderr or "").split())[:300]
-        raise RuntimeError(f"Windows did not make the shortcut ({why or 'no reason given'}). Start the program with mme-gui.")
-    return target
+    try:
+        folders = [folder] if folder is not None else [windows_link.folder("Programs"), windows_link.folder("Desktop")]
+        links = [Path(where) / f"{NAME}.lnk" for where in folders]
+        for link in links:
+            windows_link.write(link, _without_console(python), "-m mme.app", str(Path.home()), str(icon), COMMENT)
+    except OSError as error:
+        raise RuntimeError(f"Windows did not make the shortcut ({error}). Start the program with mme-gui.") from error
+    return links[0]
 
 
 def build(platform: str = sys.platform, folder: Optional[Path] = None, icons: Optional[Path] = None,
-          python: Optional[str] = None, run: Callable = subprocess.run) -> Path:
+          python: Optional[str] = None) -> Path:
     """Makes the entry (replacing one already there); returns its path. `folder`: elsewhere than the menu (tests)."""
     python, icons = python or sys.executable, icons or _ICONS
-    target = place(platform) if folder is None else Path(folder) / place(platform).name
     if platform == "win32":
-        return _on_windows(python, target, icons, ["Programs", "Desktop"] if folder is None else [str(folder)], run)
+        return _on_windows(python, folder, icons)
+    target = place(platform) if folder is None else Path(folder) / place(platform).name
     return _on_linux(python, target, icons)
