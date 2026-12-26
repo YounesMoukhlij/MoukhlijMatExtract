@@ -33,12 +33,11 @@ from LocalExtraction.gui.single import open_once
 from LocalExtraction.gui.widgets import WrapLabel, open_path
 from LocalExtraction.gui.window import fit_to_screen
 
-from .about import DEFAULT_DIR
+from .about import DEFAULT_DIR, SEED
 from .score import FIELD_WORDS
 
 _QUIET = "#8c8c8c"
 _BOLD = ("TkDefaultFont", 11, "bold")
-_SEED = 7  # mme-eval's default seed, for the draw and for the bootstrap
 _CHOICES = "window_choices.json"  # in the Evaluation folder: the workbook last used for each results folder
 
 
@@ -174,7 +173,7 @@ class EvaluationDialog(Dialog):
         self.folder_button = ttk.Button(setup, text="Choose…", command=self.choose_folder)
         self.folder_button.grid(row=1, column=2, sticky="e", pady=(4, 0))
         ttk.Label(setup, text="Random seed:").grid(row=2, column=0, sticky="w", pady=(4, 0))
-        self.seed = tk.IntVar(value=_SEED)
+        self.seed = tk.IntVar(value=SEED)
         ttk.Spinbox(setup, from_=0, to=2 ** 31 - 1, width=12, textvariable=self.seed).grid(
             row=2, column=1, sticky="w", padx=6, pady=(4, 0))
         WrapLabel(setup, text="One file per annotator (a name alone, such as annotation_A, goes in the Evaluation "

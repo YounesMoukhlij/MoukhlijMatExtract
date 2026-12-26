@@ -27,7 +27,7 @@ from LocalExtraction.about import version
 from LocalExtraction.provenance import Run
 
 from . import baseline
-from .about import PROPERTIES
+from .about import PROPERTIES, SEED
 from .properties import order
 from .score import (AnnotationError, Item, comparison_text, evaluate, extracted_from_databases, paired_difference,
                     predictions_from_csv, read_annotation)
@@ -77,7 +77,7 @@ def _transport_only(annotation):
 
 
 def run(gold: Path, out: Path, sources: Optional[Sequence[Path]] = None, tools: Sequence[str] = (),
-        with_baseline: bool = True, seed: int = 7) -> Dict[str, object]:
+        with_baseline: bool = True, seed: int = SEED) -> Dict[str, object]:
     """Scores every system and writes the benchmark. Returns {"systems": {name: metrics}, "differences": …,
     "paths": {…}, "notes": [...]}. Raises AnnotationError for a workbook that cannot be scored."""
     annotation = _transport_only(read_annotation(Path(gold)))

@@ -13,6 +13,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from LocalExtraction.about import PROJECT_HOME, version
 from LocalExtraction.provenance import Run
 
+from .about import SEED
+
 # The log of an earlier downloader: a paper it records as coming from a shadow library is not drawn.
 EARLIER_LOG = PROJECT_HOME / "WebScraping" / "papers" / "scrape_log.csv"
 
@@ -36,7 +38,7 @@ class WorkbookExists(FileExistsError):
     """The workbook is already there (it may hold checks) and nothing was said about it: keep it or delete it."""
 
 
-def make_sheet(sources: Sequence[Path], out: Path, papers: int = 60, seed: int = 7,
+def make_sheet(sources: Sequence[Path], out: Path, papers: int = 60, seed: int = SEED,
                legal_only: bool = True, existing: Optional[str] = None) -> Dict[str, object]:
     """Draws `papers` papers at random from the databases in `sources` and writes the workbook `out`.
     Only the papers with a legal copy recorded (or the user's own PDFs) are drawn unless `legal_only` is False.
@@ -71,7 +73,7 @@ def make_sheet(sources: Sequence[Path], out: Path, papers: int = 60, seed: int =
     return counts
 
 
-def score_sheet(gold: Path, out: Path, sources: Optional[Sequence[Path]] = None, seed: int = 7):
+def score_sheet(gold: Path, out: Path, sources: Optional[Sequence[Path]] = None, seed: int = SEED):
     """Scores the annotated workbook `gold` into the folder `out` (report.md, metrics.json, errors.csv).
     With `sources`, the values now in those results folders are scored (a newer extraction) instead of
     those the workbook was made from. Returns (metrics, paths, annotation, the values scored, a label of them).

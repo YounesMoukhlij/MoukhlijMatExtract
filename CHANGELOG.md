@@ -9,6 +9,10 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 The first public release. The sections below it, by date, are the development versions that led to it; they were never
 published.
 
+### Evaluation (December 2026)
+- The random draw and the 95 % intervals use the seed of the written protocol, 20261114, when none is given (it was 7). A
+  workbook made before keeps its own seed. The intervals of a score made again can move a little; the scores do not.
+
 ### Safety of the keys and of the files (December 2026)
 - No API key is written in a log, a report or an error message: the text of a failed request held its whole address.
 - The tables, the checks made by hand and the annotation workbook are on the disk before they take the place of the old

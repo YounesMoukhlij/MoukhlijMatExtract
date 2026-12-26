@@ -448,6 +448,19 @@ class CommandTests(unittest.TestCase):
         self.assertFalse((self.base / "home").exists())
 
 
+
+class SeedTests(unittest.TestCase):
+    def test_the_default_seed_is_the_one_of_the_protocol(self):
+        import inspect
+        import re
+        from Evaluation import benchmark, steps
+        from Evaluation.about import SEED
+        protocol = Path(__file__).resolve().parents[3] / "docs" / "EVALUATION_PROTOCOL.md"
+        self.assertEqual(set(re.findall(r"seed (\d+)", protocol.read_text(encoding="utf-8"))), {str(SEED)})
+        for call in (steps.make_sheet, steps.score_sheet, benchmark.run, score.evaluate, score.from_marks):
+            self.assertEqual(inspect.signature(call).parameters["seed"].default, SEED, call.__name__)
+
+
 if __name__ == "__main__":
     unittest.main()
 

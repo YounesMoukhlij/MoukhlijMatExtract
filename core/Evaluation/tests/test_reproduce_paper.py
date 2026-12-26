@@ -46,7 +46,7 @@ class ReproducePaperTests(unittest.TestCase):
         self.assertEqual(summary["activation_energy"]["papers"], "3")
         self.assertTrue((out / "tables" / "duplicates.csv").is_file())
         env = json.loads((out / "environment.json").read_text())
-        self.assertEqual(env["seeds"]["bootstrap"], 7)
+        self.assertEqual(env["seeds"]["bootstrap"], 20261114)
         self.assertIn("web_output/activation_energy.csv", env["inputs"])
         self.assertTrue(env["packages"])
         self.assertEqual([name for name, _ in self.calls], ["ranking", "classification"])
@@ -64,7 +64,7 @@ class ReproducePaperTests(unittest.TestCase):
         names = [name for name, _ in self.calls]
         self.assertEqual(names, ["ranking", "classification", "evaluation-score", "evaluation-benchmark"])
         bench = self.calls[-1][1]
-        self.assertEqual(bench[bench.index("--seed") + 1], "7")
+        self.assertEqual(bench[bench.index("--seed") + 1], "20261114")
         self.assertIn("CDE=cde.csv", bench)
 
     def test_no_data_is_said(self):

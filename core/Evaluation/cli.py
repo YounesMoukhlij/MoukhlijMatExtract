@@ -18,7 +18,7 @@ from typing import Optional, Sequence
 from LocalExtraction.about import command_name, enter_project_home, version, version_text
 from LocalExtraction.provenance import Run
 
-from .about import DEFAULT_DIR, DEFAULT_SCORES, DEFAULT_SHEET, DEFAULT_SOURCES, NAME
+from .about import DEFAULT_DIR, DEFAULT_SCORES, DEFAULT_SHEET, DEFAULT_SOURCES, NAME, SEED
 
 EPILOG = ("Typical use: mme-eval sheet → annotate Evaluation/annotation.xlsx (its Guide sheet says how) → "
           "mme-eval score. After changing the program and extracting again: mme-eval score --source "
@@ -51,7 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
                             "LocalExtraction/local_output and WebScraping/web_output, whichever exist)")
     sheet.add_argument("--papers", "-n", type=_positive, default=60, metavar="N",
                        help="How many papers to draw (default: 60; 50–100 is usual for a publication)")
-    sheet.add_argument("--seed", type=int, default=7, help="Seed of the random draw (default: 7)")
+    sheet.add_argument("--seed", type=int, default=SEED, help="Seed of the random draw (default: %(default)s)")
     sheet.add_argument("--out", "-o", type=Path, default=DEFAULT_SHEET, metavar="FILE",
                        help="Workbook to write (default: Evaluation/annotation.xlsx)")
     replace = sheet.add_mutually_exclusive_group()
@@ -77,7 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
                             "workbook was made from")
     score.add_argument("--out", "-o", type=Path, default=DEFAULT_SCORES, metavar="DIR",
                        help="Folder of the report (default: Evaluation/scores)")
-    score.add_argument("--seed", type=int, default=7, help="Seed of the bootstrap (default: 7)")
+    score.add_argument("--seed", type=int, default=SEED, help="Seed of the bootstrap (default: %(default)s)")
     score.add_argument("--predictions", "-p", nargs="+", action="extend", type=Path, metavar="CSV",
                        help="Other tools' values for the same papers (ChemDataExtractor, …), each a CSV with "
                             "paper_id, property, material, value [, unit, component, origin, confidence]: scored the "
@@ -108,7 +108,7 @@ def build_parser() -> argparse.ArgumentParser:
     benchmark.add_argument("--no-baseline", action="store_true", help="Leave the keyword baseline out")
     benchmark.add_argument("--out", "-o", type=Path, default=DEFAULT_DIR / "benchmark", metavar="DIR",
                            help="Folder of the benchmark (default: Evaluation/benchmark)")
-    benchmark.add_argument("--seed", type=int, default=7, help="Seed of the bootstrap (default: 7)")
+    benchmark.add_argument("--seed", type=int, default=SEED, help="Seed of the bootstrap (default: %(default)s)")
 
     gold = commands.add_parser(
         "gold", help="Package the annotated papers as a public gold-standard dataset (Zenodo-ready)",
