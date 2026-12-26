@@ -54,6 +54,7 @@ class DrawTests(unittest.TestCase):
         for n, title, kind in ((1, "Lithium batteries", "article"), (2, "Children's games", "article"),
                                (3, "Sodium-ion conductors", "report"), (4, "Solid-state batteries", "review")):
             ledger.add(Candidate(key=f"10.1/p{n}", doi=f"10.1/p{n}", title=title, work_type=kind))
+        ledger.close()  # Windows deletes no file that is open
         self.job = mock.Mock()
         self.job.fetch.folder = "papers"
 

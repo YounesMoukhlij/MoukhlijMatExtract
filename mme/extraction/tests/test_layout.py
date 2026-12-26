@@ -77,8 +77,9 @@ class PlaceTests(unittest.TestCase):
         dialog = tk.Toplevel(self.root)
         layout.place(dialog, (400, 300), parent=self.root)
         dialog.update_idletasks()
-        x, y = (int(v) for v in dialog.geometry().split("+")[1:])
-        self.assertLessEqual(abs(x - (self.root.winfo_rootx() + 200)), 40)
+        size, x, y = dialog.geometry().split("+")
+        width, x, y = int(size.split("x")[0]), int(x), int(y)
+        self.assertLessEqual(abs(x + width // 2 - (self.root.winfo_rootx() + 400)), 40)  # their middles
         # (a third of the way down, 50 above the middle; the title bar of Windows or Linux comes on top of it)
         self.assertLessEqual(abs(y - (self.root.winfo_rooty() + 150)), 100)
 
