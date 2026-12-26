@@ -18,6 +18,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from LocalExtraction.exporter import article_title
+from LocalExtraction.species import recorded_ion
 
 from .criteria import ACTIVATION_ENERGY, QUANTITIES, Quantity
 from .models import NOT_REPORTED, DatabaseReport, Measurement
@@ -279,7 +280,8 @@ def _measurement(row: dict[str, str], papers: dict[str, dict[str, str]], databas
         extracted_from=_cell(row, "extracted_from", "source_type") or NOT_REPORTED,
         page=_cell(row, "page") or NOT_REPORTED, source=_cell(row, "source") or NOT_REPORTED,
         section=_cell(row, "section") or NOT_REPORTED, sentence=_cell(row, "sentence") or NOT_REPORTED,
-        mobile_ion=_cell(row, "mobile_ion") or "Li+", plausibility=_cell(row, "plausibility") or "in range",
+        mobile_ion=recorded_ion(row["mobile_ion"], row.get("basis")) if "mobile_ion" in row else "Li+",
+        plausibility=_cell(row, "plausibility") or "in range",
         energy_kind=_cell(row, "energy_kind") or "")
 
 

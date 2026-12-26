@@ -25,7 +25,7 @@ from .about import (CREDIT_TEXT, command_name, DEFAULT_INPUT, DEFAULT_OUTPUT, DE
 					enter_project_home, print_banner, version_text)
 from . import runcontrol
 from .exporter import StrictExporter, UnreadableTable
-from .models import PaperData
+from .models import NoLanguageModel, PaperData
 
 _COMMANDS = ("extract", "gui")
 
@@ -150,7 +150,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 			print(f"\n{runcontrol.STOPPED_BY_CTRL_C}")
 			return 130
 		return code
-	except UnreadableTable as error:  # nothing was written over: say which file, and how to go on
+	except (UnreadableTable, NoLanguageModel) as error:  # nothing was written over: say what is wrong, and how to go on
 		logging.error(str(error))
 		return 1
 

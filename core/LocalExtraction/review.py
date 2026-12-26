@@ -27,6 +27,8 @@ from typing import List
 _LOW_CONFIDENCE = 0.4
 _FROM_ELSEWHERE = {"previous_sentence", "paragraph_topic"}
 # A number standing on its own: not the subscript of a formula ("Li6PS5Cl") nor part of a word.
+# "10-12 mS cm-1": the same dash in the number and in the unit, so it can be a range (10 to 12) or a power of ten.
+_RANGE_OR_POWER = re.compile(r"(?<![\d.])10\s?([-–])\s?\d{2}(?!\d)\s?[mμµu]S\s?(?:/|c?m\s?\1)")
 _STANDALONE_NUMBER = re.compile(r"(?<![A-Za-z\d.])\d+(?:\.\d+)?(?![A-Za-z\d])")
 _WORD = re.compile(r"[A-Za-z]{4,}")
 _DOPED = re.compile(r"(?i)\b(?:doped|co-?doped|substituted|stabili[sz]ed)\b|\bdoping\b")
@@ -64,6 +66,8 @@ def reasons(plausibility: str, confidence, material_link: str, sentence: str, fo
         found.append("material from another sentence")
     text = str(sentence or "")
     numbers = len(_STANDALONE_NUMBER.findall(text))
+    if _RANGE_OR_POWER.search(text):
+        found.append("range or power of ten")
     if numbers >= 8 and len(_WORD.findall(text)) < numbers:
         found.append("table text")
     try:

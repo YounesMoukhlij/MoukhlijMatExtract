@@ -47,6 +47,27 @@ _VANISHED_TIMES = re.compile(r'(?<![\w.,/^×·−–-])(\d+(?:\.\d+)?)\s{1,3}(?=
                              r'(?:[mμµ]?S\b|Ω|ohm|cm\s?2|cm²|m\s?2\b|m²))')
 
 
+# ... or lose it with its spaces: "2.210-5 S/cm" is 2.2 × 10−5 S/cm, not 2.21 (read as 2.210 to 5 otherwise).
+_GLUED_TIMES = re.compile(r'(?<![\w.,/^×·−–-])(\d\.\d{1,2}?)(?=10\s?[-−–]\s?\d{1,2}(?!\d)\s?'
+                          r'(?:[mμµ]?S\s?(?:/|·|c?m\b|c?m\s?[-−–])|cm\s?2|cm²|m\s?2\s?(?:/|s)|m²))')
+# A "±" lost the same way: "an activation energy of 0.34  0.05 eV" is 0.34 ± 0.05 eV, not 0.05 eV. Only two decimal
+# numbers with as many decimals, side by side before a unit MME reads (see _plus_minus for the rest).
+_VANISHED_PLUS_MINUS = re.compile(
+    r'(?<![\w.,/^×·−–-])(\d+\.(\d+))\s{1,3}(\d+\.(\d+))'
+    r'(?=\s?(?:[mk]?eV\b|k(?:J|cal)\b|[mμµ]?S\s?(?:/|·|c?m\b|c?m\s?[-−–])))')
+_VARIABLE_BEFORE = re.compile(r'(?<![A-Za-z])[xyzδn]\s?[=≈]\s?$')
+
+
+def _plus_minus(match: "re.Match") -> str:
+    """The value and its error with the sign between them, when the second number can be an error: as many decimals,
+    and a quarter of the first at most. "x = 0.5 0.05 eV" (a composition, then a value) stays."""
+    value, error = match.group(1), match.group(3)
+    if len(match.group(2)) != len(match.group(4)) or not 0 < float(error) <= float(value) / 4 \
+            or _VARIABLE_BEFORE.search(match.string, max(0, match.start() - 8), match.start()):
+        return match.group(0)
+    return f"{value} ± {error}"
+
+
 # A decimal comma (French, German, Spanish theses and papers): "7,4.10-4 S/cm", "0,29 mS/cm", "Ea=0,33eV". Read as
 # it stands, the comma splits one number in two, and each half passes for a value of its own ("7,4.10-4 S/cm" was 7
 # S/cm and 4.10-4 S/cm). Turned into a point only where it can be nothing else: before a power of ten or the unit of
@@ -189,7 +210,8 @@ def mend_units(text: str) -> str:
 def normalize_scientific_text(text: str) -> str:
     """NFKC-normalizes text while preserving Greek letters, sub/superscripts, and symbols, and
     restores a minus sign the PDF's font lost (see _LOST_MINUS) or hid (_OVERLINE), a
-    multiplication sign it misprinted (_LOST_TIMES, _CONTROL_TIMES) or lost (_VANISHED_TIMES) and the formulas whose subscripts it set apart
+    multiplication sign it misprinted (_LOST_TIMES, _CONTROL_TIMES) or lost (_VANISHED_TIMES, _GLUED_TIMES), a "±" it
+    lost (_VANISHED_PLUS_MINUS) and the formulas whose subscripts it set apart
     (_SPACED_FORMULA), and a decimal comma before a power of ten or a unit (_DECIMAL_COMMA)."""
     if not text:
         return text
@@ -197,6 +219,7 @@ def normalize_scientific_text(text: str) -> str:
     text = _CONTROL_TIMES.sub(" × ", text)
     text = _OVERLINE.sub("-", _SOFT_HYPHEN_AT_BREAK.sub("-", text)).replace(_SOFT_HYPHEN, "")
     text = _VANISHED_TIMES.sub(r"\1 × ", _LOST_TIMES.sub(" × ", mend_decimal_commas(text)))
+    text = _VANISHED_PLUS_MINUS.sub(_plus_minus, _GLUED_TIMES.sub(r"\1 × ", text))
     return join_spaced_formulas(mend_units(text))
 
 
@@ -280,6 +303,16 @@ def _readings(raw: str) -> List[float]:
         return []
     range_like = _RANGE_LIKE.match(_fold_number(raw))
     return [num, float(range_like.group(1))] if range_like else [num]
+
+
+# The unit of a conductivity in thousandths or millionths of a siemens.
+_MILLISIEMENS = re.compile(r'\s*[mμµu]S')
+
+
+def _is_milli_range(value: str, unit: str) -> bool:
+    """Whether "10−NN" before a unit in mS or µS is a range ("10–20 mS/cm") rather than a power of ten ("10−12 mS/cm",
+    the electronic conductivity of a good insulator). The minus sign says a power; a dash says a range."""
+    return bool(_MILLISIEMENS.match(unit)) and _UNICODE_MINUS not in str(value)
 
 
 # ---------------------------------------------------------------------------
@@ -403,9 +436,8 @@ class DataNormalizer:
         unit_str = raw_match[1] if len(raw_match) > 1 and raw_match[1] else ""
         readings = _readings(value_str)
         if len(readings) == 2 and norm_type in ('conductivity', 'diffusion'):
-            # "10–20 mS/cm" is a range: nobody writes a power of ten that small in millisiemens.
-            # "10−13 S/cm" is a power of ten: no solid conducts 13 S/cm.
-            readings = readings[::-1] if re.match(r'\s*[mμµu]S', unit_str) else readings[:1]
+            # "10−13 S/cm" is a power of ten: no solid conducts 13 S/cm. In millisiemens the dash decides.
+            readings = readings[::-1] if _is_milli_range(value_str, unit_str) else readings[:1]
         for num in readings:
             normalized = cls._convert(num, unit_str, norm_type)
             if normalized != "NONE":

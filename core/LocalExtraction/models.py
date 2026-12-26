@@ -24,6 +24,10 @@ def as_written(raw: Any) -> str:
     return text
 
 
+class NoLanguageModel(RuntimeError):
+    """The spaCy model is not installed: an extraction would tie fewer values to their material, and to others."""
+
+
 @dataclass
 class ExtractedField:
     """A single extracted datum with full provenance.

@@ -26,7 +26,7 @@ from pathlib import Path
 import pandas as pd
 
 from LocalExtraction.exporter import COLUMNS, article_title
-from LocalExtraction.species import conducting_ion, ion_position
+from LocalExtraction.species import conducting_ion, ion_position, recorded_ion
 
 from .about import ALL_VALUES, CRYSTAL_STRUCTURE, RESULTS, STRUCTURE_FAMILIES, UNCLASSIFIED
 from .classify import (BY_COMPOSITION_TYPE, COMPONENT_WORDS, COMPONENTS, NO_FAMILY, Material, classify_the_rest,
@@ -54,12 +54,13 @@ class Source:
 
 def ion_of(frame: pd.DataFrame) -> pd.Series:
     """The conducting ion of each row of a table of values (LocalExtraction.species.conducting_ion): "" for a value no
-    conducting ion carries (electrons, Co). A database of an earlier version, which does not record it, is taken to be
-    of Li+ — as the extraction does when nothing names the ion, and as the ranking reads it."""
+    conducting ion carries (electrons, Co) or whose ion nothing names. A database of an earlier version, which has no such
+    column, is taken to be of Li+, as the ranking reads it."""
     if "mobile_ion" not in frame:
         return pd.Series("Li+", index=frame.index, dtype=object)
-    said = frame["mobile_ion"].astype(str).str.strip()
-    return said.map(lambda s: "Li+" if s.casefold() in ("", "none", "nan") else conducting_ion(s))
+    basis = frame["basis"] if "basis" in frame else [""] * len(frame)
+    return pd.Series([conducting_ion(recorded_ion(ion, why)) for ion, why in zip(frame["mobile_ion"], basis)],
+                     index=frame.index, dtype=object)
 
 
 def _table(folder: Path, name: str) -> pd.DataFrame:

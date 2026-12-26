@@ -52,6 +52,20 @@ class RankingTests(TemporaryFolder):
         self.assertEqual(ions_in([], Filters()), [LI])  # nothing at all: one (empty) ranking says so
 
 
+class UnknownIonTests(TemporaryFolder):
+    def test_a_value_whose_ion_nothing_names_is_in_no_ranking(self):
+        """Neither one the extraction leaves without an ion, nor one an earlier version called Li+ for want of a name."""
+        from SelectingTopMaterial.loader import load
+        guess = "ion: assumed (no conducting ion is named or in the formula; Li+ is the usual one of solid electrolytes)"
+        database = write_database(self.tmp / "db", [
+            row("Li6PS5Cl", 0.22, mobile_ion=LI), row("La2Zr2O7", 0.06, mobile_ion=LI, basis=guess, material_id="MAT_2"),
+            row("SrTiO3", 0.07, mobile_ion="NONE", material_id="MAT_3")], columns=[*COLUMNS, "mobile_ion", "basis"])
+        values, _ = load([database])
+        self.assertEqual({v.material: v.mobile_ion for v in values}, {"Li6PS5Cl": LI, "La2Zr2O7": "", "SrTiO3": ""})
+        ranked = select_each(values, Criteria.load(), bootstrap=0)
+        self.assertEqual([m.material for s in ranked.values() for m in s.materials], ["Li6PS5Cl"])
+
+
 class CommandTests(TemporaryFolder):
     def setUp(self):
         super().setUp()

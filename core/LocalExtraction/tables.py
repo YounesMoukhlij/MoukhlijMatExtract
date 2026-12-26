@@ -25,20 +25,18 @@ Word = Dict[str, Any]
 def _lines(words: Sequence[Word]) -> List[List[Word]]:
     """The words grouped into printed lines: a word belongs to the line whose middle it overlaps (a
     subscript, a superscript, sits a little lower or higher on the same line)."""
-    lines: List[List[Word]] = []
+    grown: List[List[Any]] = []  # [top, bottom, its words] of each line, the bounds kept as words join it
     for word in sorted(words, key=lambda w: (round(w["top"]), w["x0"])):
         middle = (word["top"] + word["bottom"]) / 2
-        for line in lines:
-            top, bottom = min(w["top"] for w in line), max(w["bottom"] for w in line)
-            if top - 0.5 <= middle <= bottom + 0.5:
-                line.append(word)
+        for line in grown:
+            if line[0] - 0.5 <= middle <= line[1] + 0.5:
+                line[0], line[1] = min(line[0], word["top"]), max(line[1], word["bottom"])
+                line[2].append(word)
                 break
         else:
-            lines.append([word])
-    for line in lines:
-        line.sort(key=lambda w: w["x0"])
-    lines.sort(key=lambda line: min(w["top"] for w in line))
-    return lines
+            grown.append([word["top"], word["bottom"], [word]])
+    grown.sort(key=lambda line: line[0])
+    return [sorted(line[2], key=lambda w: w["x0"]) for line in grown]
 
 
 def _cells(line: Sequence[Word], gap: float) -> List[Tuple[float, float, str]]:

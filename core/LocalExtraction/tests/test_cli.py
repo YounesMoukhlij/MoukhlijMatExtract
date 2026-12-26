@@ -33,6 +33,20 @@ class GateTests(unittest.TestCase):
         window = cli.parse_args(["gui", "--output", "elsewhere"])
         self.assertEqual((window.command, window.input, window.output), ("gui", DEFAULT_INPUT, "elsewhere"))
 
+    def test_no_extraction_without_the_language_model(self):
+        from LocalExtraction import extractor
+        from LocalExtraction.models import NoLanguageModel
+        with mock.patch.object(extractor, "NLP_MODEL", "no language model (blank English, sentence splitter only)"), \
+                self.assertRaisesRegex(NoLanguageModel, "spacy download en_core_web_sm"):
+            extractor.require_language_model()
+        with mock.patch.object(extractor, "NLP_MODEL", "en_core_web_sm 3.8.0"):
+            extractor.require_language_model()
+        with mock.patch.object(cli, "run_extraction", side_effect=NoLanguageModel("not installed")), \
+                mock.patch.object(cli, "is_outdated", return_value=False), redirect_stdout(io.StringIO()), \
+                self.assertLogs(level="ERROR") as said:
+            self.assertEqual(cli.main(["extract", "--input", "x", "--output", "y"]), 1)
+        self.assertIn("not installed", said.output[0])
+
     def test_without_a_command_it_extracts(self):
         seen = []
         # (whatever database the folder these tests run in happens to hold is not their subject)

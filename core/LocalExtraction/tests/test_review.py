@@ -28,6 +28,10 @@ class NeedsCheckTests(unittest.TestCase):
                          "yes: out of range; material from another sentence; low confidence")
         # a series, a formula's subscripts, a sentence naming the material plainly: no reason
         self.assertEqual(needs_check("in range", 0.8, "proximity", "s", "Li7-xLa3Zr2-xTaxO12"), "no")
+        for text in ("AlCl3 conducts 10–15 mS/cm.", "AlCl3 conducts 10-15 mS cm-1."):
+            self.assertEqual(needs_check("in range", 0.8, "proximity", text, "AlCl3"), "yes: range or power of ten")
+        for text in ("LGPS conducts 10–14 mS cm−1.", "Li3N leaks 10−12 mS/cm.", "LGPS conducts 5–12 mS/cm."):
+            self.assertEqual(needs_check("in range", 0.8, "proximity", text, "Li3N"), "no")
         self.assertEqual(needs_check("in range", 0.8, "proximity", "Li10GeP2S12 and Li6PS5Cl: 12 and 3 mS/cm.", "Li10GeP2S12"), "no")
 
 

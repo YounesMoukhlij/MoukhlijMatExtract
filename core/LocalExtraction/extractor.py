@@ -17,29 +17,27 @@ from .context import (AMBIENT_PRESSURE, EXPERIMENTAL, NEARBY, ROOM_TEMPERATURE, 
                      is_room_temperature, not_a_result, origin_of, pairs_off, preceding_values, pressure_point,
                      structure_near, structures_of, table_context, temperature_point, temperature_range,
                      value_context, without_type_labels)
-from .models import (EquationRecord, ExtractedField, FigureRecord, Material, Relation, TableRecord, WorkflowStep,
-                     as_written)
+from .models import (EquationRecord, ExtractedField, FigureRecord, Material, NoLanguageModel, Relation, TableRecord,
+                     WorkflowStep, as_written)
 from .normalizer import CANONICAL_UNITS, DataNormalizer
 from .energy import energy_kind
 from .species import mobile_species, paper_ion
 from .study import DYNAMIC, LOCAL_PROBE, STATIC, Study, is_quoted, names_interface, technique
 from .transport import classify_transport, classify_transport_contexts, components_in_order
 
-# SciSpaCy is preferred for scientific literature; falls back to the general English model.
+# One model for everybody: another one splits sentences and parses them differently, so the same PDF would give
+# other values on another computer. Without it the code still loads (`--version`, the windows), but no extraction
+# starts (require_language_model).
 # Loaded once at import time and shared read-only across ThreadPoolExecutor workers — spaCy's
 # documented pattern (inference calls don't mutate the shared pipeline). Only the sentence
 # boundaries and the dependency tree are used, so the entity recogniser and the lemmatiser — half
 # of the running time — are left out; neither changes a sentence or a parse.
 _UNUSED_COMPONENTS = ["ner", "lemmatizer"]
 try:
-    nlp = spacy.load("en_core_sci_sm", exclude=_UNUSED_COMPONENTS)
+    nlp = spacy.load("en_core_web_sm", exclude=_UNUSED_COMPONENTS)
 except OSError:
-    try:
-        nlp = spacy.load("en_core_web_sm", exclude=_UNUSED_COMPONENTS)
-    except OSError:
-        nlp = spacy.blank("en")
-        if "sentencizer" not in nlp.pipe_names:
-            nlp.add_pipe("sentencizer")
+    nlp = spacy.blank("en")
+    nlp.add_pipe("sentencizer")
 # The model used, recorded with every paper it reads (papers.csv, extracted_with): another model splits
 # sentences and parses them differently, so the same PDF can give other values.
 if nlp.meta.get("name", "").startswith("core_"):
@@ -48,12 +46,11 @@ else:
     NLP_MODEL = "no language model (blank English, sentence splitter only)"
 
 
-def warn_if_no_language_model() -> None:
-    """Said when an extraction starts — not when the code is loaded (`--version`, `--help`)."""
+def require_language_model() -> None:
+    """Asked when an extraction starts — not when the code is loaded (`--version`, `--help`)."""
     if NLP_MODEL.startswith("no language model"):
-        logging.warning("No spaCy language model is installed: sentences are split by punctuation only and "
-                        "fewer values are tied to their material. Install one with: python -m spacy download "
-                        "en_core_web_sm")
+        raise NoLanguageModel("The language model is not installed, and without it the values read would be other ones. "
+                              "Install it, then start again: python -m spacy download en_core_web_sm")
 
 _HAS_PARSER = "parser" in nlp.pipe_names or "senter" in nlp.pipe_names
 

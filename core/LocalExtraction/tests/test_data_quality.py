@@ -16,7 +16,7 @@ from LocalExtraction.extractor import ExtractorEngine
 from LocalExtraction.models import PaperData, as_written
 from LocalExtraction.normalizer import join_spaced_formulas, normalize_scientific_text
 from LocalExtraction.ranking import Ranker
-from LocalExtraction.species import mobile_species, plausibility, stated_species
+from LocalExtraction.species import mobile_species, plausibility, recorded_ion, stated_species
 
 
 def extract(*paragraphs):
@@ -106,8 +106,16 @@ class SpeciesTests(unittest.TestCase):
         self.assertIn("the one this paper is about", basis)
         self.assertEqual(mobile_species("Electronic_Conductivity", "It is 1e-9 S/cm.", "Li7La3Zr2O12")[0], "electron")
         species, basis = mobile_species("Ionic_Conductivity", "It is 1e-4 S/cm.", "")
-        self.assertEqual(species, "Li+")
-        self.assertTrue(basis.startswith("assumed"))
+        self.assertEqual(species, "NONE")  # never Li+ because it is the usual one
+        self.assertTrue(basis.startswith("not stated"))
+        self.assertEqual(plausibility("Ionic_Conductivity", "1e-4", "NONE"), "in range")
+
+    def test_the_ion_an_earlier_version_guessed_is_no_ion(self):
+        guess = "component: stated | ion: assumed (no conducting ion is named or in the formula; Li+ is the usual one)"
+        self.assertEqual(recorded_ion("Li+", guess), "")
+        self.assertEqual(recorded_ion("Li+", "ion: assumed (the only conducting-ion element of Li3N)"), "Li+")
+        self.assertEqual([recorded_ion(v) for v in ("NONE", "", None, float("nan"), "Na+", "electron")],
+                         ["", "", "", "", "Na+", "electron"])
 
     def test_plausibility(self):
         self.assertEqual(plausibility("Activation_Energy", "0.30 eV", "Li+"), "in range")

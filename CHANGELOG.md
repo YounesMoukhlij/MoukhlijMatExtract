@@ -9,6 +9,18 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 The first public release. The sections below it, by date, are the development versions that led to it; they were never
 published.
 
+### Values read and ranked (December 2026)
+These change what an extraction reads and what a ranking gives.
+- “10−12 mS/cm” is the power of ten it is, no longer the range 10 to 12. “10–14 mS/cm”, with a dash, stays a range, and
+  `needs_check` names the values where the two cannot be told apart.
+- A “±” or a “×” that the PDF lost is put back: “0.34  0.05 eV” is 0.34 ± 0.05 eV (the error was read as the value) and
+  “2.210-5 S/cm” is 2.2 × 10−5 S/cm.
+- A value whose mobile ion neither the paper nor the formula names is of no ion (`mobile_ion` NONE), where it was taken
+  for Li+. The values an earlier version called Li+ for that reason are left out of the Li+ rankings and datasets too.
+- No extraction starts without the spaCy model `en_core_web_sm`, and no other model is used: the same PDF gives the same
+  values on every computer.
+- The lines of a table are found about 19 times faster, with the same result.
+
 ### Evaluation and documents (December 2026)
 - `mme-eval score` also gives precision, recall and F1 field by field; `mme-eval agree`, Cohen's kappa field by field.
 - The documents say what the program does: bootstrap intervals only, no calibration scores, the current commands,

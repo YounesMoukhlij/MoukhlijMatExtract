@@ -183,6 +183,10 @@ def read_rows(family: Family, target: str) -> List[Dict[str, str]]:
             rows = list(csv.DictReader(f))
     except OSError:
         return []
+    from LocalExtraction.species import recorded_ion
+    for row in rows:
+        if "mobile_ion" in row:
+            row["mobile_ion"] = recorded_ion(row["mobile_ion"], row.get("basis"))
     if family.kind == "database":
         classes = classification(family)
         if classes.available:
