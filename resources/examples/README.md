@@ -35,7 +35,7 @@ copied and shared with this attribution. They are included unchanged.
 ## What comes out
 
 `expected_values.csv` lists the activation energies and conductivities this version extracts from the two
-papers. The tests (`LocalExtraction/tests/test_demo.py`) extract the papers again and compare.
+papers. The tests (`mme/extraction/tests/test_demo.py`) extract the papers again and compare.
 
 The list is what the program gives, not a corrected answer: it shows its strengths and its limits on
 real papers.

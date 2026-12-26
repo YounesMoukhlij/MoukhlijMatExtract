@@ -175,8 +175,8 @@ A rebuild (`--rebuild`) first moves the present database to `<output>/previous_<
 Each value keeps its sentence, so today's rules can be applied to all of them:
 
 ```
-python -m LocalExtraction.reread <results folder>            # writes a copy in <results folder>/reread/
-python -m LocalExtraction.reread <results folder> --accept   # the copy takes the database's place
+python -m mme.extraction.reread <results folder>            # writes a copy in <results folder>/reread/
+python -m mme.extraction.reread <results folder> --accept   # the copy takes the database's place
 ```
 
 - The first command changes nothing in the database. In the copy, `reread_report.md` counts the values before and after,
@@ -400,7 +400,7 @@ material: `--all-values`, or *Strict* unticked in the window, ranks every value 
 yield an activation energy of their own. Both conventions are fitted: ln(σT) and ln σ against 1/T. A reported
 value that neither fit matches within 0.05 eV (or 20 %) is flagged: the check "Arrhenius fit disagrees" beside
 the material, and `arrhenius_check` beside each value. Cited values and room temperature alone are not checked.
-`python -m LocalExtraction.arrhenius <database>` lists the disagreements. It flags a value to look at; it never
+`python -m mme.extraction.arrhenius <database>` lists the disagreements. It flags a value to look at; it never
 removes one. It says which of the two lines the reported value is closest to (they differ by about 0.03 eV at room
 temperature), the R² of that line, and whether the slope changes along it. Conductivities that lie on no line (R² below
 0.90) are of different samples and check nothing.
@@ -413,7 +413,7 @@ temperature), the R² of that line, and whether the slope changes along it. Cond
 
 A value that no other of its paper agrees with is flagged, in the Verify tab and as `physics_check` in the ranking's
 `values.csv`. Either number may be the wrong one, so nothing is removed. The limits are conventions of this program,
-explained in `core/LocalExtraction/physics.py`. `python -m LocalExtraction.physics <database>` lists the flags.
+explained in `mme/extraction/physics.py`. `python -m mme.extraction.physics <database>` lists the flags.
 
 **Checking the values by hand — the Verify tab** (windows 1 and 2):
 - **What it shows:** every value with its sentence, beside the page of the PDF it was read from (the sentence marked
@@ -751,7 +751,7 @@ Every option of each: [COMMANDS.md](COMMANDS.md).
 | A small window with the program's name says “Please wait” | the program is busy with the step it names; it goes away by itself when that is done |
 | “Nothing new to extract”, and a PDF is damaged or incomplete | every other PDF is already in the database; delete the file it names, and the next download gets it again |
 | A small window says “Stopping — saving the work” | you pressed Stop (or Ctrl-C): what was finished is being saved; wait until it goes away, a large database can take a minute |
-| The web search finds few papers | `mme-web run --check`; add API keys where you have them (see `core/WebScraping/averageScrap/README.md`) |
+| The web search finds few papers | `mme-web run --check`; add API keys where you have them (see `mme/web/averageScrap/README.md`) |
 | "The database … was written by an earlier version" | answer the question it asks: bring it up to date, or `--rebuild` |
 | A value looks wrong | its `sentence` and `page` show where it was read; `basis` shows what was assumed |
 | Stop a long run | Ctrl-C or the window's Stop: what is done is kept, and the next run goes on from there |

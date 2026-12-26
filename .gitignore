@@ -12,21 +12,21 @@ docs/*
 # Articles: someone else's copyright, not for a repository (and this one is public).
 # Every PDF anywhere in the project, and the folders papers are put or downloaded into.
 *.pdf
-core/LocalExtraction/papers/*
-!core/LocalExtraction/papers/.gitkeep
-core/WebScraping/papers/
+mme/extraction/papers/*
+!mme/extraction/papers/.gitkeep
+mme/web/papers/
 
 # Everything the programs write: run them to make it again
-core/LocalExtraction/local_output/
-core/WebScraping/web_output/
-core/SelectingTopMaterial/results/
-core/Classification/crystal_structure/
-core/Classification/structure_families/
-core/Classification/all_materials.csv
-core/Classification/.*.writing/
-core/WebScraping/Fetch_DOIs/dois.csv
-core/WebScraping/Fetch_DOIs/dois.txt
-core/WebScraping/Fetch_DOIs/dois.searched.json
+mme/extraction/local_output/
+mme/web/web_output/
+mme/ranking/results/
+mme/classification/crystal_structure/
+mme/classification/structure_families/
+mme/classification/all_materials.csv
+mme/classification/.*.writing/
+mme/web/Fetch_DOIs/dois.csv
+mme/web/Fetch_DOIs/dois.txt
+mme/web/Fetch_DOIs/dois.searched.json
 
 # Build artifacts (upload these with twine, never commit them)
 dist/

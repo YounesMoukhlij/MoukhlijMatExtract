@@ -6,32 +6,32 @@ hand. How to use the commands, in order, and how to reproduce a result: [MANUAL.
 
 | Command | Same as | make | What it does |
 |---|---|---|---|
-| [`mme`](#mme) | `python -m mme_gui.commands` | `make help` | every command in one: mme help, mme commands, mme <part> … |
-| [`mme-gui`](#mme-gui) | `python -m mme_gui` | `make gui` | opens the main window: one button per part |
-| [`mme-local`](#mme-local) | `python -m LocalExtraction extract` | `make local` | reads your PDFs into a database |
-| [`mme-local gui`](#mme-local-gui) | `python -m LocalExtraction gui` | `make local-gui` | the same, in its window |
-| [`mme-dois`](#mme-dois) | `python -m WebScraping.Fetch_DOIs.get_dois` | `make doi` | 1 · Fetch DOIs: collects the DOIs of the topic |
-| [`mme-web`](#mme-web) | `python -m WebScraping run` | `make web` | search, review, download and extract |
-| [`mme-web gui`](#mme-web-gui) | `python -m WebScraping gui` | `make web-gui` | the same, in its window |
-| [`mme-web update`](#mme-web-update) | `python -m WebScraping update` | `make update` | every job run before, searched for the papers published since |
-| [`mme-web pdfs`](#mme-web-pdfs) | `python -m WebScraping pdfs` | `make source-pdfs` | the PDFs behind a ranking, in one folder |
-| [`mme-web coverage`](#mme-web-coverage) | `python -m WebScraping coverage` | `make coverage` | how far each job's papers went, and by publisher |
-| [`mme-classify`](#mme-classify) | `python -m Classification` | `make classify` | sorts the materials by crystal and structure family |
-| [`mme-classify gui`](#mme-classify-gui) | `python -m Classification gui` | `make classify-gui` | the same, in its window |
-| [`mme-rank`](#mme-rank) | `python -m SelectingTopMaterial` | `make rank` | ranks the materials by activation energy |
-| [`mme-rank gui`](#mme-rank-gui) | `python -m SelectingTopMaterial gui` | `make rank-gui` | the same, in its window |
-| [`mme-ml-export`](#mme-ml-export) | `python -m MLDataset` | `make ml-export` | prepares a dataset for machine learning into Ready for ML/ |
-| [`mme-ml-export gui`](#mme-ml-export-gui) | `python -m MLDataset gui` | `make ml-gui` | the same, step by step in its window |
-| [`mme-eval sheet`](#mme-eval-sheet) | `python -m Evaluation sheet` | `make eval-sheet` | draws papers, writes the workbook to annotate |
-| [`mme-eval score`](#mme-eval-score) | `python -m Evaluation score` | `make eval-score` | precision, recall, F1 against the annotations |
-| [`mme-eval agree`](#mme-eval-agree) | `python -m Evaluation agree` | `make eval-agree` | agreement of two annotators |
-| [`mme-eval benchmark`](#mme-eval-benchmark) | `python -m Evaluation benchmark` | `make eval-benchmark` | MME against a keyword baseline and other tools, same papers |
-| [`mme-eval gold`](#mme-eval-gold) | `python -m Evaluation gold` | `make eval-gold` | the annotated papers as a public gold-standard dataset |
-| [`mme-eval reference`](#mme-eval-reference) | `python -m Evaluation reference` | `make eval-reference` | recall against curated databases (OBELiX, Liverpool) |
+| [`mme`](#mme) | `python -m mme.app.commands` | `make help` | every command in one: mme help, mme commands, mme <part> … |
+| [`mme-gui`](#mme-gui) | `python -m mme.app` | `make gui` | opens the main window: one button per part |
+| [`mme-local`](#mme-local) | `python -m mme.extraction extract` | `make local` | reads your PDFs into a database |
+| [`mme-local gui`](#mme-local-gui) | `python -m mme.extraction gui` | `make local-gui` | the same, in its window |
+| [`mme-dois`](#mme-dois) | `python -m mme.web.Fetch_DOIs.get_dois` | `make doi` | 1 · Fetch DOIs: collects the DOIs of the topic |
+| [`mme-web`](#mme-web) | `python -m mme.web run` | `make web` | search, review, download and extract |
+| [`mme-web gui`](#mme-web-gui) | `python -m mme.web gui` | `make web-gui` | the same, in its window |
+| [`mme-web update`](#mme-web-update) | `python -m mme.web update` | `make update` | every job run before, searched for the papers published since |
+| [`mme-web pdfs`](#mme-web-pdfs) | `python -m mme.web pdfs` | `make source-pdfs` | the PDFs behind a ranking, in one folder |
+| [`mme-web coverage`](#mme-web-coverage) | `python -m mme.web coverage` | `make coverage` | how far each job's papers went, and by publisher |
+| [`mme-classify`](#mme-classify) | `python -m mme.classification` | `make classify` | sorts the materials by crystal and structure family |
+| [`mme-classify gui`](#mme-classify-gui) | `python -m mme.classification gui` | `make classify-gui` | the same, in its window |
+| [`mme-rank`](#mme-rank) | `python -m mme.ranking` | `make rank` | ranks the materials by activation energy |
+| [`mme-rank gui`](#mme-rank-gui) | `python -m mme.ranking gui` | `make rank-gui` | the same, in its window |
+| [`mme-ml-export`](#mme-ml-export) | `python -m mme.datasets` | `make ml-export` | prepares a dataset for machine learning into Ready for ML/ |
+| [`mme-ml-export gui`](#mme-ml-export-gui) | `python -m mme.datasets gui` | `make ml-gui` | the same, step by step in its window |
+| [`mme-eval sheet`](#mme-eval-sheet) | `python -m mme.evaluation sheet` | `make eval-sheet` | draws papers, writes the workbook to annotate |
+| [`mme-eval score`](#mme-eval-score) | `python -m mme.evaluation score` | `make eval-score` | precision, recall, F1 against the annotations |
+| [`mme-eval agree`](#mme-eval-agree) | `python -m mme.evaluation agree` | `make eval-agree` | agreement of two annotators |
+| [`mme-eval benchmark`](#mme-eval-benchmark) | `python -m mme.evaluation benchmark` | `make eval-benchmark` | MME against a keyword baseline and other tools, same papers |
+| [`mme-eval gold`](#mme-eval-gold) | `python -m mme.evaluation gold` | `make eval-gold` | the annotated papers as a public gold-standard dataset |
+| [`mme-eval reference`](#mme-eval-reference) | `python -m mme.evaluation reference` | `make eval-reference` | recall against curated databases (OBELiX, Liverpool) |
 
 ## mme
 
-*Every command* — every command in one: mme help, mme commands, mme <part> …. Same as `python -m mme_gui.commands`; with make: `make help`.
+*Every command* — every command in one: mme help, mme commands, mme <part> …. Same as `python -m mme.app.commands`; with make: `make help`.
 
 ```text
 usage: mme [-h] [--version] {help,commands,gui,local,web,dois,rank,classify,eval,ml-export} ...
@@ -43,15 +43,14 @@ positional arguments:
   {help,commands,gui,local,web,dois,rank,classify,eval,ml-export}
     help                Every command at a glance, with the typical runs
     commands            Every command with all of its options
-    gui                 Runs mme_gui (mme-gui); add --help for its options
-    local               Runs LocalExtraction (mme-local); add --help for its options
-    web                 Runs WebScraping (mme-web); add --help for its options
-    dois                Runs WebScraping.Fetch_DOIs.get_dois (mme-dois); add --help for its
-                        options
-    rank                Runs SelectingTopMaterial (mme-rank); add --help for its options
-    classify            Runs Classification (mme-classify); add --help for its options
-    eval                Runs Evaluation (mme-eval); add --help for its options
-    ml-export           Runs MLDataset (mme-ml-export); add --help for its options
+    gui                 Runs mme.app (mme-gui); add --help for its options
+    local               Runs mme.extraction (mme-local); add --help for its options
+    web                 Runs mme.web (mme-web); add --help for its options
+    dois                Runs mme.web.Fetch_DOIs.get_dois (mme-dois); add --help for its options
+    rank                Runs mme.ranking (mme-rank); add --help for its options
+    classify            Runs mme.classification (mme-classify); add --help for its options
+    eval                Runs mme.evaluation (mme-eval); add --help for its options
+    ml-export           Runs mme.datasets (mme-ml-export); add --help for its options
 
 options:
   -h, --help            show this help message and exit
@@ -60,7 +59,7 @@ options:
 
 ## mme-gui
 
-*The one window* — opens the main window: one button per part. Same as `python -m mme_gui`; with make: `make gui`.
+*The one window* — opens the main window: one button per part. Same as `python -m mme.app`; with make: `make gui`.
 
 ```text
 usage: mme-gui [-h] [--version] [--install-app]
@@ -76,7 +75,7 @@ options:
 
 ## mme-local
 
-*1 · Local extraction* — reads your PDFs into a database. Same as `python -m LocalExtraction extract`; with make: `make local`.
+*1 · Local extraction* — reads your PDFs into a database. Same as `python -m mme.extraction extract`; with make: `make local`.
 
 ```text
 usage: mme-local extract [-h] [--input INPUT] [--output OUTPUT] [--workers WORKERS] [--verbose]
@@ -104,7 +103,7 @@ options:
 
 ## mme-local gui
 
-*1 · Local extraction* — the same, in its window. Same as `python -m LocalExtraction gui`; with make: `make local-gui`.
+*1 · Local extraction* — the same, in its window. Same as `python -m mme.extraction gui`; with make: `make local-gui`.
 
 ```text
 usage: mme-local gui [-h] [--input INPUT] [--output OUTPUT] [--workers WORKERS] [--verbose]
@@ -130,7 +129,7 @@ options:
 
 ## mme-dois
 
-*2 · Web scraping* — 1 · Fetch DOIs: collects the DOIs of the topic. Same as `python -m WebScraping.Fetch_DOIs.get_dois`; with make: `make doi`.
+*2 · Web scraping* — 1 · Fetch DOIs: collects the DOIs of the topic. Same as `python -m mme.web.Fetch_DOIs.get_dois`; with make: `make doi`.
 
 ```text
 usage: mme-dois [-h] [--version] [--count N] [--job JOB] [--max MAX] [--out OUT] [--refresh]
@@ -161,7 +160,7 @@ options:
 
 ## mme-web
 
-*2 · Web scraping* — search, review, download and extract. Same as `python -m WebScraping run`; with make: `make web`.
+*2 · Web scraping* — search, review, download and extract. Same as `python -m mme.web run`; with make: `make web`.
 
 ```text
 usage: mme-web run [-h] [--job JOB] [--output OUTPUT] [--workers WORKERS] [--verbose]
@@ -219,7 +218,7 @@ options:
 
 ## mme-web gui
 
-*2 · Web scraping* — the same, in its window. Same as `python -m WebScraping gui`; with make: `make web-gui`.
+*2 · Web scraping* — the same, in its window. Same as `python -m mme.web gui`; with make: `make web-gui`.
 
 ```text
 usage: mme-web gui [-h] [--job JOB] [--output OUTPUT] [--workers WORKERS] [--verbose]
@@ -239,7 +238,7 @@ options:
 
 ## mme-web update
 
-*2 · Web scraping* — every job run before, searched for the papers published since. Same as `python -m WebScraping update`; with make: `make update`.
+*2 · Web scraping* — every job run before, searched for the papers published since. Same as `python -m mme.web update`; with make: `make update`.
 
 ```text
 usage: mme-web update [-h] [--yes] [--all] [--workers WORKERS] [--verbose]
@@ -257,7 +256,7 @@ options:
 
 ## mme-web pdfs
 
-*2 · Web scraping* — the PDFs behind a ranking, in one folder. Same as `python -m WebScraping pdfs`; with make: `make source-pdfs`.
+*2 · Web scraping* — the PDFs behind a ranking, in one folder. Same as `python -m mme.web pdfs`; with make: `make source-pdfs`.
 
 ```text
 usage: mme-web pdfs [-h] [--top N] [--job JOB] [--output OUTPUT] [--folder FOLDER] [--verbose]
@@ -278,7 +277,7 @@ options:
 
 ## mme-web coverage
 
-*2 · Web scraping* — how far each job's papers went, and by publisher. Same as `python -m WebScraping coverage`; with make: `make coverage`.
+*2 · Web scraping* — how far each job's papers went, and by publisher. Same as `python -m mme.web coverage`; with make: `make coverage`.
 
 ```text
 usage: mme-web coverage [-h] [--output OUTPUT] [--verbose]
@@ -291,7 +290,7 @@ options:
 
 ## mme-classify
 
-*3 · Classification* — sorts the materials by crystal and structure family. Same as `python -m Classification`; with make: `make classify`.
+*3 · Classification* — sorts the materials by crystal and structure family. Same as `python -m mme.classification`; with make: `make classify`.
 
 ```text
 usage: mme-classify [-h] [--version] [--source DIR [DIR ...]] [--out DIR] [--force]
@@ -321,7 +320,7 @@ The window: mme-classify gui. MoukhlijMatExtract (MME) — Created by Younes Mou
 
 ## mme-classify gui
 
-*3 · Classification* — the same, in its window. Same as `python -m Classification gui`; with make: `make classify-gui`.
+*3 · Classification* — the same, in its window. Same as `python -m mme.classification gui`; with make: `make classify-gui`.
 
 ```text
 usage: mme-classify gui [-h] [--source DIR [DIR ...]] [--out DIR] [--no-write]
@@ -341,7 +340,7 @@ MoukhlijMatExtract (MME) — Created by Younes Moukhlij.
 
 ## mme-rank
 
-*4 · Ranking* — ranks the materials by activation energy. Same as `python -m SelectingTopMaterial`; with make: `make rank`.
+*4 · Ranking* — ranks the materials by activation energy. Same as `python -m mme.ranking`; with make: `make rank`.
 
 ```text
 usage: mme-rank [-h] [--source DIR [DIR ...]] [--rank-by {activation-energy,ionic-conductivity}]
@@ -464,7 +463,7 @@ Younes Moukhlij.
 
 ## mme-rank gui
 
-*4 · Ranking* — the same, in its window. Same as `python -m SelectingTopMaterial gui`; with make: `make rank-gui`.
+*4 · Ranking* — the same, in its window. Same as `python -m mme.ranking gui`; with make: `make rank-gui`.
 
 ```text
 usage: mme-rank gui [-h] [--source DIR [DIR ...]]
@@ -489,7 +488,7 @@ options:
 
 ## mme-ml-export
 
-*5 · ML datasets* — prepares a dataset for machine learning into Ready for ML/. Same as `python -m MLDataset`; with make: `make ml-export`.
+*5 · ML datasets* — prepares a dataset for machine learning into Ready for ML/. Same as `python -m mme.datasets`; with make: `make ml-export`.
 
 ```text
 usage: mme-ml-export [-h] [--version] [--list] [--settings SETTINGS] [--family FAMILY]
@@ -552,7 +551,7 @@ export --family NASICON --target Ea --ion all · mme-ml-export gui
 
 ## mme-ml-export gui
 
-*5 · ML datasets* — the same, step by step in its window. Same as `python -m MLDataset gui`; with make: `make ml-gui`.
+*5 · ML datasets* — the same, step by step in its window. Same as `python -m mme.datasets gui`; with make: `make ml-gui`.
 
 ```text
 usage: mme-ml-export gui [-h] [--version]
@@ -569,7 +568,7 @@ MoukhlijMatExtract (MME) — Created by Younes Moukhlij.
 
 ## mme-eval sheet
 
-*Evaluation* — draws papers, writes the workbook to annotate. Same as `python -m Evaluation sheet`; with make: `make eval-sheet`.
+*Evaluation* — draws papers, writes the workbook to annotate. Same as `python -m mme.evaluation sheet`; with make: `make eval-sheet`.
 
 ```text
 usage: mme-eval sheet [-h] [--source DIR [DIR ...]] [--papers N] [--seed SEED] [--out FILE]
@@ -602,7 +601,7 @@ reference. MoukhlijMatExtract (MME) — Created by Younes Moukhlij.
 
 ## mme-eval score
 
-*Evaluation* — precision, recall, F1 against the annotations. Same as `python -m Evaluation score`; with make: `make eval-score`.
+*Evaluation* — precision, recall, F1 against the annotations. Same as `python -m mme.evaluation score`; with make: `make eval-score`.
 
 ```text
 usage: mme-eval score [-h] [--gold FILE] [--source DIR [DIR ...]] [--out DIR] [--seed SEED]
@@ -635,7 +634,7 @@ reference. MoukhlijMatExtract (MME) — Created by Younes Moukhlij.
 
 ## mme-eval agree
 
-*Evaluation* — agreement of two annotators. Same as `python -m Evaluation agree`; with make: `make eval-agree`.
+*Evaluation* — agreement of two annotators. Same as `python -m mme.evaluation agree`; with make: `make eval-agree`.
 
 ```text
 usage: mme-eval agree [-h] first second
@@ -658,7 +657,7 @@ reference. MoukhlijMatExtract (MME) — Created by Younes Moukhlij.
 
 ## mme-eval benchmark
 
-*Evaluation* — MME against a keyword baseline and other tools, same papers. Same as `python -m Evaluation benchmark`; with make: `make eval-benchmark`.
+*Evaluation* — MME against a keyword baseline and other tools, same papers. Same as `python -m mme.evaluation benchmark`; with make: `make eval-benchmark`.
 
 ```text
 usage: mme-eval benchmark [-h] [--gold FILE] [--source DIR [DIR ...]] [--tool NAME=CSV]
@@ -691,7 +690,7 @@ reference. MoukhlijMatExtract (MME) — Created by Younes Moukhlij.
 
 ## mme-eval gold
 
-*Evaluation* — the annotated papers as a public gold-standard dataset. Same as `python -m Evaluation gold`; with make: `make eval-gold`.
+*Evaluation* — the annotated papers as a public gold-standard dataset. Same as `python -m mme.evaluation gold`; with make: `make eval-gold`.
 
 ```text
 usage: mme-eval gold [-h] [--gold FILE] [--second FILE] [--name NAME] [--out DIR]
@@ -717,7 +716,7 @@ reference. MoukhlijMatExtract (MME) — Created by Younes Moukhlij.
 
 ## mme-eval reference
 
-*Evaluation* — recall against curated databases (OBELiX, Liverpool). Same as `python -m Evaluation reference`; with make: `make eval-reference`.
+*Evaluation* — recall against curated databases (OBELiX, Liverpool). Same as `python -m mme.evaluation reference`; with make: `make eval-reference`.
 
 ```text
 usage: mme-eval reference [-h] [--db {liverpool,obelix} [{liverpool,obelix} ...]] [--no-fetch]

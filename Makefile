@@ -4,7 +4,7 @@
 #   make <part>-help          the command's own help (make local-help, make web-help, make rank-help, ...)
 #
 # An option is given as NAME=value after the target, named after the option it sets:
-#   make local WORKERS=8 OFFLINE=1          ->  python -m LocalExtraction extract --workers 8 --offline
+#   make local WORKERS=8 OFFLINE=1          ->  python -m mme.extraction extract --workers 8 --offline
 #   make rank COMPONENT="grain boundary" TOP=20 FORMAT="csv html"
 # A switch (an option without a value) is on with NAME=1. Only what is written on the make command line
 # counts: a variable of the same name in your shell (SOURCE, JOB, TOP, ...) is not taken by mistake.
@@ -96,7 +96,7 @@ help:
 	@echo "  make install        create .venv/, install requirements.txt, the project and the language model"
 	@echo "  make install-locked the same, with the exact versions of requirements.lock (to reproduce published results)"
 	@echo "  make lock           write requirements.lock: the exact versions of this venv"
-	@echo "  make dictionary     rewrite docs/DATA_DICTIONARY.md (every column of the database) from core/LocalExtraction/schema.py"
+	@echo "  make dictionary     rewrite docs/DATA_DICTIONARY.md (every column of the database) from mme/extraction/schema.py"
 	@echo "  make demo           the worked example: two open-access papers through every step -> resources/examples/output/"
 	@echo "  make test          every test        K=<words> (-k)  TESTS=<files or folders>  VERBOSE=1  FAST=1 (-x)  ARGS=<more pytest options>"
 	@echo "  make hooks         turn on the git hook that runs every test before each git push (git push --no-verify skips it)"
@@ -106,9 +106,9 @@ help:
 	@echo "  make manual         every command at a glance, with the typical runs (= mme help)"
 	@echo ""
 	@echo "The one window"
-	@echo "  make gui            python -m mme_gui: one button per part"
+	@echo "  make gui            python -m mme.app: one button per part"
 	@echo ""
-	@echo "1 · Local extraction (python -m LocalExtraction)"
+	@echo "1 · Local extraction (python -m mme.extraction)"
 	@echo "  make local          extract the PDFs of LocalExtraction/papers"
 	@echo "                      INPUT=<folder> OUTPUT=<folder> WORKERS=<n> VERBOSE=1 OFFLINE=1 REBUILD=1"
 	@echo "                      DOMAIN=electrolyte|cathode|anode (what the papers are about; one output folder per domain)"
@@ -119,7 +119,7 @@ help:
 	@echo "                      DATABASE=<results folder> OUT=<folder> DOMAIN=<domain> ACCEPT=1 (the copy takes its place)"
 	@echo "  make local-gui      the same, in a window       INPUT= OUTPUT= WORKERS= VERBOSE=1 OFFLINE=1"
 	@echo ""
-	@echo "2 · Web scraping (python -m WebScraping)"
+	@echo "2 · Web scraping (python -m mme.web)"
 	@echo "  make doi            1 · Fetch DOIs: the job's keywords asked for DOIs, saved in the DOI list"
 	@echo "                      COUNT=<new DOIs, else until Ctrl-C> JOB=<job file> MAX=<results per source per keyword>"
 	@echo "                      OUT=<list.csv> REFRESH=1 NO_EXPAND=1 KEYWORDS='\"solid electrolyte\" \"LLZO garnet\"'"
@@ -142,11 +142,11 @@ help:
 	@echo "  make web-cathode    the whole run for cathodes: configs/cathode/cathode.yaml -> WebScraping/web_output_cathode (every web option)"
 	@echo "  make web-anode      the whole run for anodes:   configs/anode/anode.yaml -> WebScraping/web_output_anode (every web option)"
 	@echo ""
-	@echo "3 · Classification (python -m Classification)"
+	@echo "3 · Classification (python -m mme.classification)"
 	@echo "  make classify       classify the materials by structure     SOURCE='<folder> <folder>' OUT=<folder> FORCE=1 MATERIALS_PROJECT=1"
 	@echo "  make classify-gui   the window                    SOURCE= OUT= NO_WRITE=1"
 	@echo ""
-	@echo "4 · Ranking (python -m SelectingTopMaterial)"
+	@echo "4 · Ranking (python -m mme.ranking)"
 	@echo "  make rank           rank the materials by activation energy (RANK_BY=ionic-conductivity: by conductivity)"
 	@echo "                      SOURCE='<folder> <folder>' OUT=<folder> CRITERIA=<file.toml> POLICY=consensus|optimistic|conservative"
 	@echo "                      BY_PHASE=1 ORIGIN=experimental|simulation ATTRIBUTION=this-work|cited"
@@ -160,7 +160,7 @@ help:
 	@echo "  make rank-cathode   rank WebScraping/web_output_cathode with the cathode criteria -> SelectingTopMaterial/results_cathode"
 	@echo "  make rank-anode     rank WebScraping/web_output_anode with the anode criteria -> SelectingTopMaterial/results_anode"
 	@echo ""
-	@echo "Evaluation — how accurate is the extraction? (python -m Evaluation)"
+	@echo "Evaluation — how accurate is the extraction? (python -m mme.evaluation)"
 	@echo "  make eval-sheet     draw papers at random, write the workbook to annotate (Evaluation/annotation.xlsx)"
 	@echo "                      SOURCE='<folder> <folder>' PAPERS=<n, default 60> SEED=<n> OUT=<file.xlsx>"
 	@echo "                      FORCE=1 (keep the old workbook, renamed with the date) DELETE_OLD=1 (delete it)"
@@ -211,13 +211,13 @@ lock:
 	@echo "Wrote requirements.lock ($$(grep -vc '^#' requirements.lock) packages)"
 
 dictionary:
-	@$(PYTHON) -m LocalExtraction.schema
+	@$(PYTHON) -m mme.extraction.schema
 
 demo:
 	@echo "The worked example: two CC BY papers (resources/examples/README.md) -> resources/examples/output/"
-	$(PYTHON) -m LocalExtraction extract -i "$(CURDIR)/resources/examples/papers" -o "$(CURDIR)/resources/examples/output/database" --offline
-	$(PYTHON) -m SelectingTopMaterial --source "$(CURDIR)/resources/examples/output/database" --all-values --out "$(CURDIR)/resources/examples/output/ranking"
-	$(PYTHON) -m Classification --source "$(CURDIR)/resources/examples/output/database" --out "$(CURDIR)/resources/examples/output/classes"
+	$(PYTHON) -m mme.extraction extract -i "$(CURDIR)/resources/examples/papers" -o "$(CURDIR)/resources/examples/output/database" --offline
+	$(PYTHON) -m mme.ranking --source "$(CURDIR)/resources/examples/output/database" --all-values --out "$(CURDIR)/resources/examples/output/ranking"
+	$(PYTHON) -m mme.classification --source "$(CURDIR)/resources/examples/output/database" --out "$(CURDIR)/resources/examples/output/classes"
 
 test:
 	$(PYTHON) -m pytest $(TEST_OPTS)
@@ -235,119 +235,119 @@ clean:
 	echo "Removed $$found __pycache__ folder(s), $$left left."
 
 version:
-	@$(PYTHON) -m mme_gui --version
+	@$(PYTHON) -m mme.app --version
 
 commands:
-	@$(PYTHON) -m mme_gui.commands commands --markdown --output docs/COMMANDS.md
+	@$(PYTHON) -m mme.app.commands commands --markdown --output docs/COMMANDS.md
 
 manual:
-	@$(PYTHON) -m mme_gui.commands help
+	@$(PYTHON) -m mme.app.commands help
 
 # ---- The one window ---------------------------------------------------------------------------------
 gui:
-	@$(PYTHON) -m mme_gui $(GUI_OPTS)
+	@$(PYTHON) -m mme.app $(GUI_OPTS)
 
 # ---- 1 · Local extraction ---------------------------------------------------------------------------
 local:
-	$(PYTHON) -m LocalExtraction extract $(LOCAL_OPTS) $(call switch,REBUILD,--rebuild)
+	$(PYTHON) -m mme.extraction extract $(LOCAL_OPTS) $(call switch,REBUILD,--rebuild)
 
 local-rebuild:
-	$(PYTHON) -m LocalExtraction extract $(LOCAL_OPTS) --rebuild
+	$(PYTHON) -m mme.extraction extract $(LOCAL_OPTS) --rebuild
 
 # DATABASE=<results folder> OUT=<folder of the copy> DOMAIN=<domain> ACCEPT=1
 reread:
-	$(PYTHON) -m LocalExtraction.reread $(call quote,$(DATABASE)) $(call opt,OUT,--out) $(call opt,DOMAIN,--domain) $(call switch,ACCEPT,--accept)
+	$(PYTHON) -m mme.extraction.reread $(call quote,$(DATABASE)) $(call opt,OUT,--out) $(call opt,DOMAIN,--domain) $(call switch,ACCEPT,--accept)
 
 local-gui:
-	$(PYTHON) -m LocalExtraction gui $(LOCAL_OPTS)
+	$(PYTHON) -m mme.extraction gui $(LOCAL_OPTS)
 
 local-cathode:
-	$(PYTHON) -m LocalExtraction extract --domain cathode --input LocalExtraction/papers_cathode \
+	$(PYTHON) -m mme.extraction extract --domain cathode --input LocalExtraction/papers_cathode \
 	    --output LocalExtraction/output_cathode $(LOCAL_OPTS) $(call switch,REBUILD,--rebuild)
 
 local-anode:
-	$(PYTHON) -m LocalExtraction extract --domain anode --input LocalExtraction/papers_anode \
+	$(PYTHON) -m mme.extraction extract --domain anode --input LocalExtraction/papers_anode \
 	    --output LocalExtraction/output_anode $(LOCAL_OPTS) $(call switch,REBUILD,--rebuild)
 
 # ---- 2 · Web scraping -------------------------------------------------------------------------------
 doi:
-	$(PYTHON) -m WebScraping.Fetch_DOIs.get_dois $(DOI_OPTS)
+	$(PYTHON) -m mme.web.Fetch_DOIs.get_dois $(DOI_OPTS)
 
 web:
-	$(PYTHON) -m WebScraping run $(WEB_OPTS)
+	$(PYTHON) -m mme.web run $(WEB_OPTS)
 
 web-check:
-	$(PYTHON) -m WebScraping run --check $(call opt,JOB,--job) $(call opt,OUTPUT,--output) $(call opt,PROBE_DOI,--probe-doi) $(call switch,VERBOSE,--verbose)
+	$(PYTHON) -m mme.web run --check $(call opt,JOB,--job) $(call opt,OUTPUT,--output) $(call opt,PROBE_DOI,--probe-doi) $(call switch,VERBOSE,--verbose)
 
 web-fetch:
-	$(PYTHON) -m WebScraping run --stage fetch $(WEB_COMMON) $(call switch,YES,--yes) $(call opt,LIMIT,--limit) $(call switch,REBUILD,--rebuild)
+	$(PYTHON) -m mme.web run --stage fetch $(WEB_COMMON) $(call switch,YES,--yes) $(call opt,LIMIT,--limit) $(call switch,REBUILD,--rebuild)
 
 web-extract:
-	$(PYTHON) -m WebScraping run --stage extract $(WEB_COMMON) $(call switch,REBUILD,--rebuild)
+	$(PYTHON) -m mme.web run --stage extract $(WEB_COMMON) $(call switch,REBUILD,--rebuild)
 
 web-dois:
-	$(PYTHON) -m WebScraping run $(WEB_COMMON) $(if $(call given,DOIS),$(WEB_DOIS),--dois) $(call switch,YES,--yes) $(call opt,LIMIT,--limit)
+	$(PYTHON) -m mme.web run $(WEB_COMMON) $(if $(call given,DOIS),$(WEB_DOIS),--dois) $(call switch,YES,--yes) $(call opt,LIMIT,--limit)
 
 web-gui:
-	$(PYTHON) -m WebScraping gui $(WEB_COMMON)
+	$(PYTHON) -m mme.web gui $(WEB_COMMON)
 
 update:
-	$(PYTHON) -m WebScraping update $(call switch,YES,--yes) $(call switch,ALL,--all) $(call opt,WORKERS,--workers) $(call switch,VERBOSE,--verbose)
+	$(PYTHON) -m mme.web update $(call switch,YES,--yes) $(call switch,ALL,--all) $(call opt,WORKERS,--workers) $(call switch,VERBOSE,--verbose)
 
 coverage:
-	$(PYTHON) -m WebScraping coverage $(call opt,OUTPUT,--output) $(call switch,VERBOSE,--verbose)
+	$(PYTHON) -m mme.web coverage $(call opt,OUTPUT,--output) $(call switch,VERBOSE,--verbose)
 
 # LIST=<values.csv of a ranking> TOP=<n> JOB=<job file> OUTPUT=<database> FOLDER=<folder>
 source-pdfs:
-	$(PYTHON) -m WebScraping pdfs $(call quote,$(LIST)) $(call opt,TOP,--top) $(call opt,JOB,--job) $(call opt,OUTPUT,--output) $(call opt,FOLDER,--folder) $(call switch,VERBOSE,--verbose)
+	$(PYTHON) -m mme.web pdfs $(call quote,$(LIST)) $(call opt,TOP,--top) $(call opt,JOB,--job) $(call opt,OUTPUT,--output) $(call opt,FOLDER,--folder) $(call switch,VERBOSE,--verbose)
 
 web-cathode:
-	$(PYTHON) -m WebScraping run --job configs/cathode/cathode.yaml --output WebScraping/web_output_cathode $(WEB_OPTS)
+	$(PYTHON) -m mme.web run --job configs/cathode/cathode.yaml --output WebScraping/web_output_cathode $(WEB_OPTS)
 
 web-anode:
-	$(PYTHON) -m WebScraping run --job configs/anode/anode.yaml --output WebScraping/web_output_anode $(WEB_OPTS)
+	$(PYTHON) -m mme.web run --job configs/anode/anode.yaml --output WebScraping/web_output_anode $(WEB_OPTS)
 
 # ---- 4 · Ranking ------------------------------------------------------------------------------------
 rank:
-	$(PYTHON) -m SelectingTopMaterial $(RANK_OPTS)
+	$(PYTHON) -m mme.ranking $(RANK_OPTS)
 
 rank-gui:
-	$(PYTHON) -m SelectingTopMaterial gui $(RANK_GUI_OPTS)
+	$(PYTHON) -m mme.ranking gui $(RANK_GUI_OPTS)
 
 rank-cathode:
-	$(PYTHON) -m SelectingTopMaterial --domain cathode --source WebScraping/web_output_cathode \
+	$(PYTHON) -m mme.ranking --domain cathode --source WebScraping/web_output_cathode \
 	    --out SelectingTopMaterial/results_cathode $(RANK_OPTS)
 
 rank-anode:
-	$(PYTHON) -m SelectingTopMaterial --domain anode --source WebScraping/web_output_anode \
+	$(PYTHON) -m mme.ranking --domain anode --source WebScraping/web_output_anode \
 	    --out SelectingTopMaterial/results_anode $(RANK_OPTS)
 
 # ---- 3 · Classification -----------------------------------------------------------------------------
 classify:
-	$(PYTHON) -m Classification $(CLASSIFY_OPTS)
+	$(PYTHON) -m mme.classification $(CLASSIFY_OPTS)
 
 classify-gui:
-	$(PYTHON) -m Classification gui $(CLASSIFY_GUI_OPTS)
+	$(PYTHON) -m mme.classification gui $(CLASSIFY_GUI_OPTS)
 
 # ---- Evaluation --------------------------------------------------------------------------------------
 eval-sheet:
-	$(PYTHON) -m Evaluation sheet $(EVAL_SHEET_OPTS)
+	$(PYTHON) -m mme.evaluation sheet $(EVAL_SHEET_OPTS)
 
 eval-score:
-	$(PYTHON) -m Evaluation score $(EVAL_SCORE_OPTS)
+	$(PYTHON) -m mme.evaluation score $(EVAL_SCORE_OPTS)
 
 eval-reference:
-	$(PYTHON) -m Evaluation reference $(EVAL_REF_OPTS)
+	$(PYTHON) -m mme.evaluation reference $(EVAL_REF_OPTS)
 
 eval-benchmark:
-	$(PYTHON) -m Evaluation benchmark $(EVAL_BENCH_OPTS)
+	$(PYTHON) -m mme.evaluation benchmark $(EVAL_BENCH_OPTS)
 
 eval-gold:
-	$(PYTHON) -m Evaluation gold $(EVAL_GOLD_OPTS)
+	$(PYTHON) -m mme.evaluation gold $(EVAL_GOLD_OPTS)
 
 eval-agree:
 	@test -n "$(FIRST)" -a -n "$(SECOND)" || { echo "make eval-agree FIRST=<a.xlsx> SECOND=<b.xlsx>"; exit 2; }
-	$(PYTHON) -m Evaluation agree $(call quote,$(FIRST)) $(call quote,$(SECOND))
+	$(PYTHON) -m mme.evaluation agree $(call quote,$(FIRST)) $(call quote,$(SECOND))
 
 # ---- The article ------------------------------------------------------------------------------------
 paper:
@@ -355,32 +355,32 @@ paper:
 
 # ---- Each command's own help ------------------------------------------------------------------------
 gui-help:
-	@$(PYTHON) -m mme_gui --help
+	@$(PYTHON) -m mme.app --help
 local-help:
-	@$(PYTHON) -m LocalExtraction extract --help
+	@$(PYTHON) -m mme.extraction extract --help
 local-gui-help:
-	@$(PYTHON) -m LocalExtraction gui --help
+	@$(PYTHON) -m mme.extraction gui --help
 web-help:
-	@$(PYTHON) -m WebScraping run --help
+	@$(PYTHON) -m mme.web run --help
 web-gui-help:
-	@$(PYTHON) -m WebScraping gui --help
+	@$(PYTHON) -m mme.web gui --help
 doi-help:
-	@$(PYTHON) -m WebScraping.Fetch_DOIs.get_dois --help
+	@$(PYTHON) -m mme.web.Fetch_DOIs.get_dois --help
 rank-help:
-	@$(PYTHON) -m SelectingTopMaterial --help
+	@$(PYTHON) -m mme.ranking --help
 rank-gui-help:
-	@$(PYTHON) -m SelectingTopMaterial gui --help
+	@$(PYTHON) -m mme.ranking gui --help
 classify-help:
-	@$(PYTHON) -m Classification --help
+	@$(PYTHON) -m mme.classification --help
 classify-gui-help:
-	@$(PYTHON) -m Classification gui --help
+	@$(PYTHON) -m mme.classification gui --help
 eval-help:
-	@$(PYTHON) -m Evaluation --help; echo; $(PYTHON) -m Evaluation sheet --help; echo; \
-	 $(PYTHON) -m Evaluation score --help; echo; $(PYTHON) -m Evaluation agree --help; echo; \
-	 $(PYTHON) -m Evaluation benchmark --help; echo; $(PYTHON) -m Evaluation gold --help; echo; \
-	 $(PYTHON) -m Evaluation reference --help
+	@$(PYTHON) -m mme.evaluation --help; echo; $(PYTHON) -m mme.evaluation sheet --help; echo; \
+	 $(PYTHON) -m mme.evaluation score --help; echo; $(PYTHON) -m mme.evaluation agree --help; echo; \
+	 $(PYTHON) -m mme.evaluation benchmark --help; echo; $(PYTHON) -m mme.evaluation gold --help; echo; \
+	 $(PYTHON) -m mme.evaluation reference --help
 mme-help:
-	@$(PYTHON) -m mme_gui.commands --help
+	@$(PYTHON) -m mme.app.commands --help
 
 .PHONY: demo reread help ml-export ml-gui app install install-locked lock dictionary commands manual test hooks clean version gui local local-rebuild local-gui \
         local-cathode local-anode web-cathode web-anode rank-cathode rank-anode mme-help \
@@ -394,10 +394,10 @@ test demo reread dictionary commands manual gui local local-rebuild local-gui lo
 
 # ---- 5 · ML datasets ----------------------------------------------------------------------------------
 ml-export:  ## a dataset for machine learning: make ml-export FAMILY=garnet TARGET=Ea COMPONENT=bulk ORIGIN=experimental
-	$(PYTHON) -m MLDataset $(ML_OPTS)
+	$(PYTHON) -m mme.datasets $(ML_OPTS)
 
 ml-gui:  ## the ML datasets window
-	$(PYTHON) -m MLDataset gui
+	$(PYTHON) -m mme.datasets gui
 
 app:  ## macOS: ~/Applications/MoukhlijMatExtract.app, the main window with its own name and icon in the Dock
-	$(PYTHON) -m mme_gui --install-app
+	$(PYTHON) -m mme.app --install-app

@@ -37,11 +37,10 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
-for _group in ("app", "export", "core"):  # the packages are in core/, export/ and app/
-    if str(ROOT / _group) not in sys.path:
-        sys.path.insert(0, str(ROOT / _group))
+if str(ROOT) not in sys.path:  # the package mme/, also without an install
+    sys.path.insert(0, str(ROOT))
 
-from Evaluation.about import SEED  # noqa: E402
+from mme.evaluation.about import SEED  # noqa: E402
 
 PROPERTIES = {"activation_energy": ("activation_energy_eV", "eV"),
               "ionic_conductivity": ("ionic_conductivity_S_cm", "S/cm"),
@@ -115,7 +114,7 @@ def _number(text) -> Optional[float]:
 
 def tables(inputs: Sequence[Path], out: Path) -> Dict[str, List[Dict]]:
     """database_summary.csv and duplicates.csv; returns the values of each property, marked."""
-    from LocalExtraction import duplicates
+    from mme.extraction import duplicates
     years = duplicates.years_of(inputs)
     summary, dup_rows, marked_by = [], [], {}
     for prop, (column, unit) in PROPERTIES.items():
@@ -160,7 +159,7 @@ def figures(marked_by: Dict[str, List[Dict]], out: Path) -> List[str]:
         import matplotlib.pyplot as plt
     except ImportError:
         return []
-    from LocalExtraction.duplicates import is_duplicate
+    from mme.extraction.duplicates import is_duplicate
     made = []
     folder = out / "figures"
     folder.mkdir(parents=True, exist_ok=True)
@@ -187,8 +186,8 @@ def figures(marked_by: Dict[str, List[Dict]], out: Path) -> List[str]:
         plt.close(fig)
         made.append("activation_energy.png")
 
-    from LocalExtraction.conditions import condition
-    from MLDataset.export import temperature_K
+    from mme.extraction.conditions import condition
+    from mme.datasets.export import temperature_K
     conductivities = [v for r in measured("ionic_conductivity") if temperature_K(condition(r)[0])[2]
                       for v in [_number(r["ionic_conductivity_S_cm"])] if v and 1e-12 < v < 1]
     if conductivities:
@@ -209,9 +208,8 @@ def figures(marked_by: Dict[str, List[Dict]], out: Path) -> List[str]:
 def run_step(name: str, args: List[str], logs: Path) -> Dict[str, object]:
     """Runs a command of the program with this Python; its output goes to logs/<name>.log."""
     logs.mkdir(parents=True, exist_ok=True)
-    packages = os.pathsep.join(str(ROOT / group) for group in ("core", "export", "app"))  # also without an install
     env = {**os.environ, "PYTHONHASHSEED": "0", "MPLBACKEND": "Agg",
-           "PYTHONPATH": os.pathsep.join(p for p in (packages, os.environ.get("PYTHONPATH", "")) if p)}
+           "PYTHONPATH": os.pathsep.join(p for p in (str(ROOT), os.environ.get("PYTHONPATH", "")) if p)}
     started = time.time()
     with open(logs / f"{name}.log", "w", encoding="utf-8") as log:
         log.write("$ python " + " ".join(args) + "\n\n")  # (the log keeps the full paths)
@@ -226,7 +224,7 @@ def annotated(gold: Optional[Path]) -> bool:
     if not gold or not gold.is_file():
         return False
     try:
-        from Evaluation.score import AnnotationError, read_annotation
+        from mme.evaluation.score import AnnotationError, read_annotation
         return bool(read_annotation(gold).done)
     except Exception:
         return False
@@ -259,8 +257,8 @@ def results_text(env: Dict, inputs: Sequence[Path], steps: List[Dict], made_figu
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    from Evaluation.about import DEFAULT_SHEET, DEFAULT_SOURCES
-    from LocalExtraction.about import PROJECT_HOME
+    from mme.evaluation.about import DEFAULT_SHEET, DEFAULT_SOURCES
+    from mme.extraction.about import PROJECT_HOME
     parser = argparse.ArgumentParser(prog="make paper", description="Every table and figure of the article, made "
                                      "again from the data, with the environment recorded.")
     parser.add_argument("--data", nargs="+", type=Path, metavar="DIR",
@@ -289,14 +287,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     print(f"  tables and {len(made_figures)} figures")
     sources = [str(p) for p in inputs]
     steps, skipped = [], []
-    plan = [("ranking", ["-m", "SelectingTopMaterial", "--source", *sources, "--out", str(out / "ranking"),
+    plan = [("ranking", ["-m", "mme.ranking", "--source", *sources, "--out", str(out / "ranking"),
                          "--no-color", "--quiet"]),
-            ("classification", ["-m", "Classification", "--source", *sources, "--out", str(out / "classification"),
+            ("classification", ["-m", "mme.classification", "--source", *sources, "--out", str(out / "classification"),
                                 "--force"])]
     if annotated(gold):
-        plan.append(("evaluation-score", ["-m", "Evaluation", "score", "--gold", str(gold), "--out",
+        plan.append(("evaluation-score", ["-m", "mme.evaluation", "score", "--gold", str(gold), "--out",
                                           str(out / "evaluation" / "scores"), "--seed", str(SEED)]))
-        bench = ["-m", "Evaluation", "benchmark", "--gold", str(gold), "--out", str(out / "evaluation" / "benchmark"),
+        bench = ["-m", "mme.evaluation", "benchmark", "--gold", str(gold), "--out", str(out / "evaluation" / "benchmark"),
                  "--seed", str(SEED)]
         for tool in args.tool:
             bench += ["--tool", tool]

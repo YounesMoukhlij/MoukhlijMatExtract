@@ -109,7 +109,7 @@ From then on, pushing a tag `vX.Y.Z`:
 - builds and checks with `twine check --strict`;
 - uploads to TestPyPI, then to PyPI once you approve.
 
-`mme_gui/tests/test_release.py` checks that the version is the same in `pyproject.toml` and `CITATION.cff`.
+`mme/app/tests/test_release.py` checks that the version is the same in `pyproject.toml` and `CITATION.cff`.
 
 ## 7 · Open choices before the first upload
 
