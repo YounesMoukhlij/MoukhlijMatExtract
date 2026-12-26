@@ -35,6 +35,7 @@ from typing import Callable, Dict, FrozenSet, Iterable, List, Optional, Sequence
 from urllib.parse import urlsplit
 
 from . import runcontrol
+from .about import NO_CONSOLE
 from .chemistry import ChemistryEngine
 from .safefile import put_in_place, replace
 from .verification import CORRECTED, DIFFUSION, ELECTRONIC, ENERGY, IONIC, WRONG, Property, Verifications, row_id
@@ -128,7 +129,7 @@ def _graphics() -> float:
         return 0.0
     try:
         said = subprocess.run([program, "--query-gpu=memory.total", "--format=csv,noheader,nounits"], timeout=10,
-                              capture_output=True, text=True, check=True).stdout
+                              capture_output=True, text=True, check=True, **NO_CONSOLE).stdout
         return sum(float(line) for line in said.split()) * 1.048576 / 1000  # MiB → GB
     except (OSError, ValueError, subprocess.SubprocessError):
         return 0.0

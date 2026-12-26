@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]  # the folder that holds the package 
 _BLUE = "#1f5f99"
 
 
+from mme.extraction.about import NO_CONSOLE
 from mme.extraction.gui.single import once
 
 
@@ -270,11 +271,10 @@ def help_text(command: Command, timeout: float = 90) -> Tuple[bool, str]:
     env = dict(os.environ, COLUMNS="100", NO_COLOR="1", PYTHONIOENCODING="utf-8",
                MME_AS_COMMAND="1")  # each help names its mme-* command, as a user types it
     env["PYTHONPATH"] = os.pathsep.join(p for p in (str(ROOT), os.environ.get("PYTHONPATH", "")) if p)
-    extra = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
     try:
         done = subprocess.run([sys.executable, "-P", "-m", command.module, *command.args, "--help"],
                               capture_output=True, text=True, encoding="utf-8", errors="replace",
-                              timeout=timeout, env=env, cwd=str(ROOT), stdin=subprocess.DEVNULL, **extra)
+                              timeout=timeout, env=env, cwd=str(ROOT), stdin=subprocess.DEVNULL, **NO_CONSOLE)
     except subprocess.TimeoutExpired:
         return False, f"It did not answer within {timeout:.0f} s."
     except (OSError, subprocess.SubprocessError) as error:

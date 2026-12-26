@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
+from mme.extraction.about import NO_CONSOLE
 from mme.extraction.safefile import put_in_place, replace
 
 MANIFEST = "run_manifest.json"
@@ -48,7 +49,7 @@ def git_commit() -> Dict[str, Any]:
     try:
         def git(*args: str) -> str:
             return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, timeout=5,
-                                  check=True).stdout.strip()
+                                  check=True, **NO_CONSOLE).stdout.strip()
         return {"commit": git("rev-parse", "HEAD"), "uncommitted_changes": bool(git("status", "--porcelain"))}
     except (OSError, subprocess.SubprocessError):
         return {}

@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import subprocess
 import sys
 import threading
@@ -26,6 +25,8 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import commondialog, ttk
 from typing import Callable, List, Optional, Tuple
+
+from ..about import NO_CONSOLE
 
 DELAY_S = 0.4      # quicker than this, nothing is shown
 _BEAT_MS = 100
@@ -99,7 +100,7 @@ class Helper:
     def start(self) -> None:
         if self.process is not None or self.failed:
             return
-        options = ({"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {"start_new_session": True})
+        options = NO_CONSOLE or {"start_new_session": True}
         try:
             self.process = subprocess.Popen([sys.executable, "-I", str(_HELPER)], stdin=subprocess.PIPE,
                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **options)

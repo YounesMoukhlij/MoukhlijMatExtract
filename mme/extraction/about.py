@@ -3,6 +3,7 @@
 reads and writes unless told otherwise."""
 
 import os
+import subprocess
 import sys
 import textwrap
 from pathlib import Path
@@ -42,6 +43,10 @@ ABOUT_AUTHOR = (
     "materials research."
 )
 CITE_TEXT = f"If you use {ABBREVIATION} in your research, please cite it (CITATION.cff in the repository)."
+
+
+# For subprocess: on Windows, a tool the program starts from its window (git, nvidia-smi) opens no black console window.
+NO_CONSOLE = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)} if os.name == "nt" else {}
 
 
 def command_name(command: str, module: str) -> str:
