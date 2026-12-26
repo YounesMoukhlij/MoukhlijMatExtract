@@ -214,7 +214,7 @@ class LongCellTests(unittest.TestCase):
         default; the program lifts that limit as soon as it is loaded, for every part that reads a CSV file."""
         import subprocess
         import sys
-        script = "import csv, LocalExtraction; print(csv.field_size_limit() > 10_000_000)"
+        script = "import csv, mme.extraction; print(csv.field_size_limit() > 10_000_000)"
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))  # the repository
         done = subprocess.run([sys.executable, "-c", script], cwd=root, capture_output=True, text=True, timeout=120)
         self.assertEqual(done.stdout.strip(), "True", done.stderr[-400:])
