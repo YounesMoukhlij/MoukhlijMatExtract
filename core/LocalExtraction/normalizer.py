@@ -262,7 +262,7 @@ def _fold_number(raw: str) -> str:
 
 # A power of ten printed without a coefficient: "10-4" (the superscript is lost in PDF text),
 # "10^-4", "10^4". A plain "104" never gets here — it parses as a number first.
-_BARE_POWER = re.compile(r'^10\^?(-?\d+)$')
+_BARE_POWER = re.compile(r'^10\^?(-?\d+|-\d{1,2}\.\d{1,2})$')
 # "5.10-9": a point where the multiplication sign was.
 _POINT_FOR_TIMES = re.compile(r'^(\d+(?:\.\d+)?)\.10\^?(-\d{1,2})$')
 # ... which, without a caret and with two digits, is written exactly like a range ("10-20").
@@ -281,7 +281,7 @@ def _parse_scientific_number(raw: str) -> Optional[float]:
         try:
             if pointed:
                 return float(pointed.group(1)) * 10.0 ** int(pointed.group(2))
-            return 10.0 ** int(power.group(1)) if power else None
+            return 10.0 ** float(power.group(1)) if power else None
         except OverflowError:
             return None
     try:
@@ -339,6 +339,9 @@ def _units() -> "pint.UnitRegistry":
 # SCHEMA patterns and controlled by this same codebase.
 UNIT_ALIASES = {
     'S/cm': 'S/cm', 'mS/cm': 'mS/cm', 'μS/cm': 'microsiemens/cm', 'uS/cm': 'microsiemens/cm',
+    'nS/cm': 'nanosiemens/cm', 'nS/m': 'nanosiemens/m',
+    'mm2/s': 'mm**2/s', 'μm2/s': 'micrometer**2/s', 'µm2/s': 'micrometer**2/s', 'nm2/s': 'nm**2/s',
+    'nm2/ns': 'nm**2/ns', 'nm2/ps': 'nm**2/ps', 'Å2/ns': 'angstrom**2/ns', 'Å2/ps': 'angstrom**2/ps', 'Å2/s': 'angstrom**2/s',
     'S/m': 'S/m', 'mS/m': 'mS/m', 'μS/m': 'microsiemens/m', 'uS/m': 'microsiemens/m', 'µS/m': 'microsiemens/m',
     'cm2/s': 'cm**2/s', 'cm^2/s': 'cm**2/s', 'cm2/?s': 'cm**2/s', 'm2/s': 'm**2/s', 'm^2/s': 'm**2/s',
     'eV': 'eV', 'meV': 'meV', 'eV/atom': 'eV', 'meV/atom': 'meV', 'eV/f.u.': 'eV',
@@ -378,6 +381,10 @@ def _canonical_unit(unit: str) -> str:
     # Two unit symbols with a separator between them, so a lone "cm-1" (a wavenumber) is kept.
     unit = re.sub(r'^(\S+?)(?:\s*[·⋅.]\s*|\s+)([A-Za-z]+)\s*\^?\s*-?\s*1$', r'\1/\2', unit)
     return re.sub(r'/sec$', '/s', unit)
+
+
+# A resistivity, read as the conductivity it is the inverse of.
+_RESISTIVITY_UNIT = re.compile(r'([kM]?)\s?(?:Ω|[Oo]hms?)\s?[·⋅.\s*]?\s?(c?m)')
 
 
 # Canonical per-category output unit (a valid pint unit expression).
@@ -463,6 +470,12 @@ class DataNormalizer:
         if norm_type not in CANONICAL_UNITS:
             return "NONE"
 
+        ohms = _RESISTIVITY_UNIT.fullmatch(unit_str.strip()) if norm_type == 'conductivity' else None
+        if ohms:
+            if num <= 0:
+                return "NONE"
+            num = 1.0 / (num * {"": 1.0, "k": 1e3, "M": 1e6}[ohms.group(1)])
+            unit_str = f"S/{ohms.group(2)}"
         unit_str = _canonical_unit(unit_str)
         pint_unit = UNIT_ALIASES.get(unit_str, unit_str)
         if not pint_unit:

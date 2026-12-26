@@ -11,6 +11,9 @@ published.
 
 ### Values read and ranked (December 2026)
 These change what an extraction reads and what a ranking gives.
+- The error in brackets after a number is passed over: “3.1(2) × 10−4 S/cm” is 3.1 × 10−4 (it was read as 10−4), and
+  “0.34(5) eV” is read. “10−9.7 cm2/s” is a power of ten (it was read as 7 and 10 cm2/s). nS/cm, named ionic or electronic
+  resistivities in Ω cm, and diffusion coefficients in mm2/s, µm2/s, nm2/ns or Å2/ps are read too.
 - “10−12 mS/cm” is the power of ten it is, no longer the range 10 to 12. “10–14 mS/cm”, with a dash, stays a range, and
   `needs_check` names the values where the two cannot be told apart.
 - A “±” or a “×” that the PDF lost is put back: “0.34  0.05 eV” is 0.34 ± 0.05 eV (the error was read as the value) and

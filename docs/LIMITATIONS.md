@@ -91,9 +91,13 @@ indication until an annotation replaces them.
   the quantities the rules are built for (activation energies and ionic conductivities are ranked); other
   properties (`properties.csv`) are extracted on a best-effort basis. The evaluation workbook lists them too, but
   no precision has been measured for them.
-- **Units.** Energies in eV, meV, kJ/mol, kcal/mol; conductivities in S/cm, mS/cm, µS/cm, S/m, mS/m, µS/m and
-  inverse ohms (Ω⁻¹ cm⁻¹, mho/cm); diffusion coefficients in cm²/s and m²/s. A value in another unit, or
-  with its unit only in a figure axis, is not read.
+- **Units.** Energies in eV, meV, kJ/mol, kcal/mol; conductivities in S/cm, mS/cm, µS/cm, nS/cm, the same
+  per metre, and inverse ohms (Ω⁻¹ cm⁻¹, mho/cm); a resistivity in Ω cm or kΩ cm when it is called ionic, electronic, bulk,
+  total, grain-boundary or of the electrolyte (its inverse is kept); diffusion coefficients in cm²/s and m²/s, and
+  in mm²/s, µm²/s, nm²/s, nm²/ns or Å²/ps (…) when the sentence names them so and speaks of no heat, viscosity or water.
+  The error in brackets of "0.34(5) eV" is passed over, and "10−3.4 S/cm" is read as a power.
+  Not read: a logarithm ("log σ = −3.4"), a product σT (S K cm⁻¹), an activation energy in kelvins or joules, S/dm, and
+  a value with its unit only in a figure axis.
 - **Composition series.** "Li6+xP1-xGexS5I", and mixtures such as "xLi2S–(100−x)P2S5" or
   "(100−x)(0.75Li2S·0.25P2S5)·xLiBH4", are resolved to one compound when the sentence (or the one before
   it) fixes x, when the paper's own label of the series comes with x, when a sentence pairs several values

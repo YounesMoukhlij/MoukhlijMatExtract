@@ -159,6 +159,9 @@ _CITATION_ALONE = re.compile(r'^\s*(?:\[\d{1,3}(?:\s?[,–-]\s?\d{1,3})*\]'
                              r'|\(\s?[A-Z][A-Za-z-]+(?:\s+et\s+al\.?)?,?\s+(?:19|20)\d{2}[a-z]?\s?\))\s*[.,;:]?\s*$')
 # A piece of text that starts like this goes on with the sentence before it.
 _GOES_ON = re.compile(r'\s*[a-z]{2,}[\s,]')
+# A number cut in two after its bracketed error: "... of 3.1(2)" | "× 10−4 S cm−1".
+_ENDS_WITH_ERROR = re.compile(r'\d\(\d{1,2}\)\s*$')
+_POWER_ALONE = re.compile(r'\s*[xX×·⋅*]\s?10')
 _BASIS_QUOTE = 110  # characters of a statement kept in a value's basis
 # A sentence end hidden by a citation number run into it: "... conductors.9 The ...", "... by
 # doping with Cl.[22] Inorganic glasses ...", "... as high as 10 mS cm−1.86 The screened phase ...".
@@ -546,7 +549,9 @@ class ExtractorEngine:
         for part in parts:
             # The splitter cuts "... of 12 mS/cm [5]." before the citation: it belongs to that sentence.
             # ... and after a formula that opens one: "Na2(CB9H10)(CB11H12)" | "with a conductivity of ...".
+            # ... and after the error of a number, before its power of ten.
             if sentences and (_CITATION_ALONE.match(part)
+                              or (_POWER_ALONE.match(part) and _ENDS_WITH_ERROR.search(sentences[-1]))
                               or (_GOES_ON.match(part) and cls._is_a_bare_name(sentences[-1], results["abbreviations"]))):
                 sentences[-1] = f"{sentences[-1]} {part.strip()}"
             else:
@@ -1660,7 +1665,8 @@ class ExtractorEngine:
                              block: Dict[str, Any]) -> Optional[ExtractedField]:
         _, norm_type = SchemaConfig.SCHEMA[cat][prop]
         pattern = _CELL_MAGNITUDE_UNIT if norm_type in ("conductivity", "diffusion") else _CELL_NUM_UNIT
-        m = pattern.match(cell_value.strip())
+        cell = quantities.without_errors(cell_value.strip())
+        m = pattern.match(cell)
         if not m:
             return None
         value_str, unit_str = m.group(1), (m.group(2) or "").strip()
@@ -1672,7 +1678,7 @@ class ExtractorEngine:
             # never with a unit the normalizer keeps as it is ("25" under "(MPa)", "281 Wh/kg"), whose number would be
             # written as eV or S/cm. The cell's whole unit first ("12 mS cm −1", which the pattern stops at "mS"),
             # then the unit read, then the column's ("0.02 at 30 °C" under "(S/cm)").
-            rest = re.split(r"[(\[;,]|/-", cell_value.strip()[m.end(1):], maxsplit=1)[0].strip()
+            rest = re.split(r"[(\[;,]|/-", cell[m.end(1):], maxsplit=1)[0].strip()
             target = " " + CANONICAL_UNITS[norm_type]
             normalized = next((n for unit in dict.fromkeys(u for u in (rest, unit_str, header_unit) if u)
                                for n in [DataNormalizer.normalize((value_str, unit), norm_type)] if n.endswith(target)),
