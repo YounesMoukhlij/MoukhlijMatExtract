@@ -20,6 +20,7 @@ from .conditions import CONDITIONS, split, split_columns
 from .models import ExtractedField, Material, PaperData, TableRecord, as_written
 from .provenance import extracted_with
 from .review import needs_check
+from .diffusion import PREFACTOR, diffusion_kind
 from .energy import energy_kind
 from .scope import DOMAINS, ELECTROLYTE, material_scope
 from .species import mobile_species, paper_ion, plausibility
@@ -57,7 +58,7 @@ NOT_RECORDED = "not recorded (written by an earlier version of MoukhlijMatExtrac
 ADDED_BY_HAND = "not filled (a column added by hand)"
 # Columns a later version added that `upgrade` can work out for the rows an earlier version wrote.
 UPGRADABLE = {"extracted_with", "mobile_ion", "plausibility", "needs_check", "equation_basis", "energy_kind",
-              "assumed_temperature", "assumed_pressure"}
+              "assumed_temperature", "assumed_pressure", "diffusion_kind"}
 EARLIER_VERSION = "an earlier version of MoukhlijMatExtract (before the version was recorded with each paper)"
 # The rebuilds of a folder whose papers have not all been brought back yet (see `archive`).
 _PENDING_REBUILDS = "rebuild_pending.json"
@@ -86,6 +87,7 @@ _QUANTITY_COLUMNS = ["paper_id", "material_formula", "{value}", "reported_as", "
                      "assumed_pressure", "data_origin",
                      "transport_component", "mobile_ion", "attribution", "n_assumed", "basis", "confidence", "source", "section", "sentence", "raw_value",
                      "material_id", "material_link"]
+_KIND_COLUMN = {"activation_energy": "energy_kind", "diffusion_coefficient": "diffusion_kind"}
 # The columns of every table, so that a table with no row yet is still written with its header.
 COLUMNS: Dict[str, List[str]] = {
     "papers": ["paper_id", "filename", "title", "authors", "journal", "doi", "publication_year", "metadata_basis",
@@ -97,10 +99,11 @@ COLUMNS: Dict[str, List[str]] = {
     "properties": ["paper_id", "material_id", "material_formula", "composition", "structure", "ionic_radii",
                    "material_link", "category", "property_name", "raw_value", "normalized_value", "unit",
                    "extracted_from", "page", *_VALUE_CONTEXT, "confidence", "source", "section", "sentence"],
-    # The activation energy says, next to the paper's word for it, what kind of energy it is (energy.py).
+    # The activation energy says, next to the paper's word for it, what kind of energy it is (energy.py), and the
+    # diffusion coefficient which one it is (diffusion.py).
     **{table: [column for name in _QUANTITY_COLUMNS
                for column in ([value] if name == "{value}" else
-                              [name, "energy_kind"] if name == "needs_check" and table == "activation_energy" else [name])]
+                              [name, _KIND_COLUMN[table]] if name == "needs_check" and table in _KIND_COLUMN else [name])]
        for _, table, value, _ in QUANTITY_TABLES},
     "unassigned_values": ["paper_id", "category", "property_name", "raw_value", "normalized_value", "unit",
                           "extracted_from", "page", *_VALUE_CONTEXT, "confidence", "source", "section", "sentence"],
@@ -533,6 +536,12 @@ class StrictExporter:
                                             for reported, sentence, origin, raw in zip(
                                                 frame.get("reported_as", [""] * len(frame)), frame.get("sentence", [""] * len(frame)),
                                                 frame.get("data_origin", [""] * len(frame)), frame.get("raw_value", [""] * len(frame)))]
+                if "diffusion_kind" in missing and name == "diffusion_coefficient":
+                    kinds = [diffusion_kind(str(sentence), _position(str(sentence), str(raw)))
+                             for sentence, raw in zip(frame["sentence"], frame["raw_value"])]
+                    frame["diffusion_kind"] = [kind for kind, _ in kinds]
+                    if "basis" in frame.columns:
+                        frame["basis"] = [f"{basis} | kind: {why}" for basis, (_, why) in zip(frame["basis"], kinds)]
                 if "plausibility" in missing:
                     blank = [""] * len(frame)
                     notes = [material_scope(str(formula), str(composition), str(sentence), _position(str(sentence), str(raw)))
@@ -853,6 +862,12 @@ class StrictExporter:
                         note = (material_scope(columns["material_formula"], columns["composition"], cls.sentence_of(c),
                                                _position(cls.sentence_of(c), str(c.raw_value)), domain)
                                 if prop in _SCOPED else "")
+                        diffusion = {}
+                        if prop == "Diffusion_Coefficient":
+                            diffusion["diffusion_kind"], c.basis["kind"] = diffusion_kind(
+                                cls.sentence_of(c), _position(cls.sentence_of(c), str(c.raw_value)))
+                            if diffusion["diffusion_kind"] == PREFACTOR:
+                                note = "; it is ".join(filter(None, (note, "the prefactor D0, not a diffusion coefficient")))
                         plausible = plausibility(prop, c.normalized_value, cls.species_of(c), c.reported_as, note)
                         tables[table].append({
                             "paper_id": pid, "material_formula": columns["material_formula"],
@@ -862,7 +877,7 @@ class StrictExporter:
                                                        columns["material_formula"]),
                             "reported_as": c.reported_as if c.reported_as != "NONE" else prop.replace("_", " ").lower(),
                             **({"energy_kind": c.energy_kind if c.energy_kind != "NONE" else "unspecified"}
-                               if table == "activation_energy" else {}),
+                               if table == "activation_energy" else diffusion),
                             **cls._part_columns(c),
                             "composition": columns["composition"], "structure": columns["structure"],
                             "ionic_radii": columns["ionic_radii"],

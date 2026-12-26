@@ -29,6 +29,8 @@ These change what an extraction reads and what a ranking gives.
 - The checks by hand of the conductivities and of the diffusion coefficients count in the ranking and in the ML datasets,
   where “checked by hand only” let every one of them through.
 - The Arrhenius cross-check is about 5 times faster, with the same result.
+- **A diffusion coefficient says which one it is:** the new column `diffusion_kind` tells tracer, self, jump and chemical
+  diffusion apart, and a prefactor D0 is flagged. Older databases get the column from their own sentences.
 - The salts of liquid, gel and polymer electrolytes (LiPF6, LiTFSI, NaClO4, Zn(CF3SO3)2, …) are flagged and left out of
   the rankings: the conductivity given with one is that of its solution. “Ta:LLZO” is read as a doped sample.
 - More energies that are not of an ion's migration are told apart and kept out of the rankings: the steps of a catalysed

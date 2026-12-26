@@ -554,6 +554,7 @@ Each database folder holds linked tables, as CSV files, one workbook (`database.
 | `plausibility` | `in range`, or `check: <why>` (out of range; electrons; a material of another domain; a doped sample stored as its parent; an energy that is not of ion migration). The ranking leaves out `check:` values unless `--include-flagged` |
 | `needs_check` | `no`, or `yes: <reasons>`: the values most worth a person's look (unusual formula, material from another sentence, table text, low confidence …) |
 | `energy_kind` | activation energies only. `arrhenius` (long-range: impedance, molecular dynamics, PFG-NMR), `migration_barrier` (static barrier of one hop: NEB), `bvse`, `local_hop` (NMR relaxation, QENS), `vtf`, `rotation`, `charge_transfer`, `electron_transfer`, `reaction`, `unspecified`. Different kinds are different quantities |
+| `diffusion_kind` | diffusion coefficients only. `tracer`, `self` (NMR, molecular dynamics), `jump`, `chemical` (GITT, Warburg), `prefactor` (D0), `unspecified`. A chemical one holds the thermodynamic factor: never set it against the others |
 | `data_origin`, `attribution`, `transport_component`, `mobile_ion`, `temperature` | measured or computed, own or cited, bulk / grain boundary / total / surface, the moving ion, the temperature (range) the paper states |
 | `assumed_temperature`, `assumed_pressure` | the default taken when the paper states none; `NONE` when it does |
 | `basis` | for each answer above: `stated (…)` with the words, `paper (…)`, `assumed (…)` with the reason. `n_assumed` counts the assumed ones |

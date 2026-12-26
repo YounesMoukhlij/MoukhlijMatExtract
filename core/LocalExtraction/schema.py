@@ -121,6 +121,10 @@ COLUMN: Dict[str, Tuple[str, str]] = {
                     "molecular dynamics), the static barrier of one hop (NEB), a bond-valence percolation barrier, local "
                     "ion motion (NMR relaxation), a VTF pseudo-activation energy, or no ion migration at all. Values of "
                     "different kinds are different quantities: compare like with like. basis says why (kind: …)."),
+    "diffusion_kind": ("tracer | self | jump | chemical | prefactor | unspecified",
+                       "Which diffusion coefficient it is: of a labelled atom, of the ion's random walk (NMR, molecular "
+                       "dynamics), from a jump rate, under a gradient (GITT, Warburg: it holds the thermodynamic factor), "
+                       "or the D0 of an Arrhenius law. Different kinds are different quantities. basis says why (kind: …)."),
     "n_assumed": ("integer", "How many of the context answers (structure, temperature, pressure, origin, "
                              "component, ion) are defaults rather than read from the paper."),
     "basis": ("text", "Where each context answer comes from — stated, context, caption of Figure 3, table, "

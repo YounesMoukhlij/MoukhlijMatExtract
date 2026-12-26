@@ -213,6 +213,7 @@ The diffusion coefficients, one numeric column in cm²/s.
 | `page` | integer | The page of the PDF. |
 | `plausibility` | text | “in range”, or “check: …” for a value outside the range known for ion conductors or carried by another species than a conducting ion (left out of the ranking by default). |
 | `needs_check` | text | “no”, or “yes: …” with why a person should look at the value: out of range, unusual formula, doped sample, material from another sentence, table text, low confidence. A pointer to the values most worth checking, not a verdict (see docs/LIMITATIONS.md). |
+| `diffusion_kind` | tracer | self | jump | chemical | prefactor | unspecified | Which diffusion coefficient it is: of a labelled atom, of the ion's random walk (NMR, molecular dynamics), from a jump rate, under a gradient (GITT, Warburg: it holds the thermodynamic factor), or the D0 of an Arrhenius law. Different kinds are different quantities. basis says why (kind: …). |
 | `composition` | JSON | Element amounts of the material, elements in alphabetical order. |
 | `structure` | text | Crystal system, structure family, polymorph, space group (cubic \| garnet \| Ia-3d); else the kind of compound (thiophosphate, oxide, …). |
 | `ionic_radii` | JSON | Shannon ionic radius (Å) of each ion, from the composition (charge-balanced, six-fold coordination): {"Li+": 0.76, …}. |

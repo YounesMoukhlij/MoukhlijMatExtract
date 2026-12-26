@@ -493,7 +493,7 @@ def default_name(s: Settings, family: Family) -> str:
 
 
 VALUE_COLUMNS = ("material", "material_formula", "crystal_structure", "structure_family", "value", "unit", "log10_value",
-                 "transport_component", "component_basis", "data_origin", "attribution", "energy_kind", "mobile_ion", "temperature", "temperature_basis",
+                 "transport_component", "component_basis", "data_origin", "attribution", "energy_kind", "diffusion_kind", "mobile_ion", "temperature", "temperature_basis",
                  "temperature_K", "confidence", "plausibility", "needs_check", "verification", "paper_id", "title",
                  "page", "extracted_from", "sentence", "database", "measurement_id", "duplicate_kind",
                  "n_papers_reporting", "original_paper")
@@ -590,7 +590,7 @@ def _value_row(row: Dict[str, str], prop: Property) -> Dict[str, str]:
             "value": "" if value is None else f"{value:.6g}", "unit": prop.unit,
             "log10_value": f"{math.log10(value):.4f}" if prop.log and value and value > 0 else "",
             "transport_component": row.get("transport_component", ""), "component_basis": component_basis(row),
-            **{c: row.get(c, "") for c in ("data_origin", "attribution", "energy_kind")},
+            **{c: row.get(c, "") for c in ("data_origin", "attribution", "energy_kind", "diffusion_kind")},
             "temperature": taken, "temperature_basis": "assumed" if assumed else "stated" if taken else "",
             "mobile_ion": conducting_ion(row.get("mobile_ion", "")) or row.get("mobile_ion", ""),  # in one spelling
             "temperature_K": "" if low is None else f"{(low + high) / 2:.1f}",

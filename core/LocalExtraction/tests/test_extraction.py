@@ -861,6 +861,8 @@ class PipelineTests(unittest.TestCase):
             if not name.endswith(".csv"):
                 continue
             table = pd.read_csv(os.path.join(out, name), dtype=str, keep_default_na=False)
+            if "diffusion_kind" in table.columns:  # the sentence does not say which coefficient it is: neither do we
+                self.assertEqual(table.pop("diffusion_kind").tolist(), ["unspecified"])
             self.assertFalse(without_conditions(self, table).isin(open_cells).any().any(), (name, table.to_dict("records")))
         papers = pd.read_csv(os.path.join(out, "papers.csv"), dtype=str, keep_default_na=False)
         self.assertEqual((papers.source_service[0], papers.metadata_basis[0]),
