@@ -141,12 +141,24 @@ neither is any paper the log of an earlier downloader records as coming from a s
 
 The `confidence` column is a heuristic score, not a calibrated probability. On 60 values read by hand
 (2026-11-09) it separated right from wrong values only weakly (mean 0.66 for right values, 0.56 for wrong
-ones). The `plausibility` column flags values outside the range known for ion conductors, or carried by
+ones). The `plausibility` column flags values outside the range usual for ion conductors, or carried by
 electrons rather than an ion. The `needs_check` column says "yes", with the reasons, for a value worth a
 look: out of range, unusual formula, doped sample, material from another sentence, table text, low
 confidence. On those 60 values it flagged 4 of 12 wrong ones and 11 of 39 right ones; on the web database,
 about a third of the values. It points at the values most worth checking, not a verdict: no value is
 removed for a flag, and an unflagged value can be wrong.
+
+**The limits are conventions of this program**, chosen to catch misreadings; no paper sets them. What they rest on:
+
+| Limit | Why there | What it can flag wrongly |
+|---|---|---|
+| Activation energy 0.05–1.5 eV | Twice the thermal energy at room temperature (0.026 eV), and a barrier that leaves no measurable conduction there | An insulator studied hot (above 1.5 eV) |
+| Ionic conductivity up to 0.1 S/cm | Three times the 0.032 S/cm of Na2.88Sb0.88W0.12S4, called the highest at room temperature in 2019 ([Hayashi et al.](https://doi.org/10.1038/s41467-019-13178-2)) | The best Ag+ and Cu+ conductors |
+| … up to 10 S/cm when 100 °C or more is stated | Nernst-Einstein gives 6.5 S/cm at 300 °C for 2 × 10²² ions per cm³ moving as fast as in a liquid (10⁻⁴ cm²/s) | — |
+| Ionic conductivity from 1e-12 S/cm, electronic 1e-14–1e4 S/cm, diffusion 1e-16–1e-3 cm²/s | Wide on purpose: about what a laboratory measures, up to a good electronic conductor and beyond a liquid | Values computed or extrapolated to low temperature |
+
+The classes of the ranking (`criteria*.toml`: below 0.25 eV, above 1 mS/cm, …) are conventions too. A study that uses
+them says so, or sets its own in a copy of the file (`--criteria`).
 
 ## 6 · Platforms
 

@@ -103,7 +103,7 @@ The activation energies (migration barriers, Ea, …), one numeric column in eV.
 | `reported_as` | text | The paper's own word for the quantity (activation energy, Ea, migration barrier, …). |
 | `extracted_from` | Text | Table | Figure | The part of the paper the value was read from (a figure: its caption; plotted points are not read). |
 | `page` | integer | The page of the PDF. |
-| `plausibility` | text | “in range”, or “check: …” for a value outside the range known for ion conductors or carried by another species than a conducting ion (left out of the ranking by default). |
+| `plausibility` | text | “in range”, or “check: …” for a value outside the range usual for ion conductors or carried by another species than a conducting ion (left out of the ranking by default). |
 | `needs_check` | text | “no”, or “yes: …” with why a person should look at the value: out of range, unusual formula, doped sample, material from another sentence, table text, low confidence. A pointer to the values most worth checking, not a verdict (see docs/LIMITATIONS.md). |
 | `energy_kind` | arrhenius | migration_barrier | bvse | local_hop | vtf | rotation | charge_transfer | electron_transfer | reaction | unspecified | What kind of energy an activation energy is: the Arrhenius slope of long-range transport (impedance, molecular dynamics), the static barrier of one hop (NEB), a bond-valence percolation barrier, local ion motion (NMR relaxation), a VTF pseudo-activation energy, or no ion migration at all. Values of different kinds are different quantities: compare like with like. basis says why (kind: …). |
 | `composition` | JSON | Element amounts of the material, elements in alphabetical order. |
@@ -140,7 +140,7 @@ The ionic conductivities, one numeric column in S/cm.
 | `reported_as` | text | The paper's own word for the quantity (activation energy, Ea, migration barrier, …). |
 | `extracted_from` | Text | Table | Figure | The part of the paper the value was read from (a figure: its caption; plotted points are not read). |
 | `page` | integer | The page of the PDF. |
-| `plausibility` | text | “in range”, or “check: …” for a value outside the range known for ion conductors or carried by another species than a conducting ion (left out of the ranking by default). |
+| `plausibility` | text | “in range”, or “check: …” for a value outside the range usual for ion conductors or carried by another species than a conducting ion (left out of the ranking by default). |
 | `needs_check` | text | “no”, or “yes: …” with why a person should look at the value: out of range, unusual formula, doped sample, material from another sentence, table text, low confidence. A pointer to the values most worth checking, not a verdict (see docs/LIMITATIONS.md). |
 | `composition` | JSON | Element amounts of the material, elements in alphabetical order. |
 | `structure` | text | Crystal system, structure family, polymorph, space group (cubic \| garnet \| Ia-3d); else the kind of compound (thiophosphate, oxide, …). |
@@ -176,7 +176,7 @@ The electronic conductivities, one numeric column in S/cm.
 | `reported_as` | text | The paper's own word for the quantity (activation energy, Ea, migration barrier, …). |
 | `extracted_from` | Text | Table | Figure | The part of the paper the value was read from (a figure: its caption; plotted points are not read). |
 | `page` | integer | The page of the PDF. |
-| `plausibility` | text | “in range”, or “check: …” for a value outside the range known for ion conductors or carried by another species than a conducting ion (left out of the ranking by default). |
+| `plausibility` | text | “in range”, or “check: …” for a value outside the range usual for ion conductors or carried by another species than a conducting ion (left out of the ranking by default). |
 | `needs_check` | text | “no”, or “yes: …” with why a person should look at the value: out of range, unusual formula, doped sample, material from another sentence, table text, low confidence. A pointer to the values most worth checking, not a verdict (see docs/LIMITATIONS.md). |
 | `composition` | JSON | Element amounts of the material, elements in alphabetical order. |
 | `structure` | text | Crystal system, structure family, polymorph, space group (cubic \| garnet \| Ia-3d); else the kind of compound (thiophosphate, oxide, …). |
@@ -212,7 +212,7 @@ The diffusion coefficients, one numeric column in cm²/s.
 | `reported_as` | text | The paper's own word for the quantity (activation energy, Ea, migration barrier, …). |
 | `extracted_from` | Text | Table | Figure | The part of the paper the value was read from (a figure: its caption; plotted points are not read). |
 | `page` | integer | The page of the PDF. |
-| `plausibility` | text | “in range”, or “check: …” for a value outside the range known for ion conductors or carried by another species than a conducting ion (left out of the ranking by default). |
+| `plausibility` | text | “in range”, or “check: …” for a value outside the range usual for ion conductors or carried by another species than a conducting ion (left out of the ranking by default). |
 | `needs_check` | text | “no”, or “yes: …” with why a person should look at the value: out of range, unusual formula, doped sample, material from another sentence, table text, low confidence. A pointer to the values most worth checking, not a verdict (see docs/LIMITATIONS.md). |
 | `diffusion_kind` | tracer | self | jump | chemical | prefactor | unspecified | Which diffusion coefficient it is: of a labelled atom, of the ion's random walk (NMR, molecular dynamics), from a jump rate, under a gradient (GITT, Warburg: it holds the thermodynamic factor), or the D0 of an Arrhenius law. Different kinds are different quantities. basis says why (kind: …). |
 | `composition` | JSON | Element amounts of the material, elements in alphabetical order. |

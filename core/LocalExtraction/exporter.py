@@ -552,10 +552,9 @@ class StrictExporter:
                              for formula, composition, sentence, raw in zip(
                                  frame.get("material_formula", blank), frame.get("composition", blank),
                                  frame.get("sentence", blank), frame.get("raw_value", blank))]
-                    frame["plausibility"] = [plausibility(prop, number, ion, reported, note)
-                                             for number, ion, reported, note in zip(frame.get(value, blank),
-                                                                                    frame["mobile_ion"],
-                                                                                    frame.get("reported_as", blank), notes)]
+                    frame["plausibility"] = [plausibility(prop, *row) for row in zip(
+                        frame.get(value, blank), frame["mobile_ion"], frame.get("reported_as", blank), notes,
+                        frame.get("temperature", blank))]
                 if "needs_check" in missing:
                     frame["needs_check"] = [needs_check(row.get("plausibility", ""), row.get("confidence", ""),
                                                         row.get("material_link", ""), row.get("sentence", ""),
@@ -872,7 +871,8 @@ class StrictExporter:
                                 cls.sentence_of(c), _position(cls.sentence_of(c), str(c.raw_value)))
                             if diffusion["diffusion_kind"] == PREFACTOR:
                                 note = "; it is ".join(filter(None, (note, "the prefactor D0, not a diffusion coefficient")))
-                        plausible = plausibility(prop, c.normalized_value, cls.species_of(c), c.reported_as, note)
+                        plausible = plausibility(prop, c.normalized_value, cls.species_of(c), c.reported_as, note,
+                                                 c.temperature)
                         tables[table].append({
                             "paper_id": pid, "material_formula": columns["material_formula"],
                             number: float(c.normalized_value.split(" ", 1)[0]),

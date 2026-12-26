@@ -5,6 +5,9 @@
 # them is rejected. Change the numbers here, not in the code — or keep this file and point the program at another
 # one:  python -m SelectingTopMaterial --criteria my_criteria.toml
 #
+# These limits are conventions of this program, not values set by a publication: a study that uses them says so, or
+# sets and justifies its own.
+#
 # Numbers are written with a point; powers of ten as 1e-3 (= 0.001 S/cm = 1 mS/cm).
 
 quantity = "ionic_conductivity"
