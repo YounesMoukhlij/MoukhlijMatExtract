@@ -9,6 +9,10 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 The first public release. The sections below it, by date, are the development versions that led to it; they were never
 published.
 
+### Speed and documents (December 2026)
+- The answers of the local model are added to their file one by one; the whole file was written again for each.
+- The guides no longer give an old number of search sources.
+
 ### Evaluation (December 2026)
 - The random draw and the 95 % intervals use the seed of the written protocol, 20261114, when none is given (it was 7). A
   workbook made before keeps its own seed. The intervals of a score made again can move a little; the scores do not.

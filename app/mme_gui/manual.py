@@ -108,7 +108,7 @@ MoukhlijMatExtract of your home folder (~/MoukhlijMatExtract), whatever folder y
 
 • 1 · Local extraction — put your own PDFs in  ~/MoukhlijMatExtract/LocalExtraction/papers/ , then
   open this part. It reads them into a database at  LocalExtraction/local_output/ .
-• 2 · Web scraping — find papers in the open sources (OpenAlex, arXiv, Crossref and twenty-two more):
+• 2 · Web scraping — find papers in the open sources (OpenAlex, arXiv, Crossref and dozens more):
     - 1 · Fetch DOIs — collects the DOIs of the topic from every search source of the job and saves them.
     - 2 · Search — searches with the saved keywords and the saved DOIs, and proposes the papers worth
       reading; review them in the table.

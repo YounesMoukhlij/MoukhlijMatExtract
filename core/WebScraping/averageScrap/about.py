@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 DESCRIPTION = (
-    "Searches the literature online (OpenAlex, arXiv, Crossref and twenty-two more), keeps the papers worth reading, fetches a legal "
+    "Searches the literature online (OpenAlex, arXiv, Crossref and dozens more), keeps the papers worth reading, fetches a legal "
     "copy of each and extracts materials and their activation energies, conductivities and diffusion "
     "coefficients from it."
 )
