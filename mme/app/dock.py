@@ -120,13 +120,18 @@ def add(app: Optional[Path] = None, build: Optional[Callable[[], Path]] = None,
 
 
 def offer(root, delay_ms: int = 0) -> None:
-    """The small window that asks. Waits while another window is open over the main one (a question about the
-    main folder, a part), so that two questions never pile up."""
+    """The small window that asks, once the main window is free (when_free)."""
+    when_free(root, lambda: _dialog(root), delay_ms)
+
+
+def when_free(root, then: Callable[[], object], delay_ms: int = 0) -> None:
+    """Runs `then` once no other window is open over the main one (a question about the main folder, a part), so
+    that two questions never pile up."""
     import tkinter as tk
 
     def busy() -> bool:
         try:
-            return any(isinstance(child, tk.Toplevel) and child.winfo_ismapped() for child in root.winfo_children())
+            return getattr(root, "_mme_asking", False) or any(isinstance(child, tk.Toplevel) and child.winfo_ismapped() for child in root.winfo_children())
         except tk.TclError:
             return True
 
@@ -139,7 +144,7 @@ def offer(root, delay_ms: int = 0) -> None:
         if busy():
             root.after(2000, show)
             return
-        _dialog(root)
+        then()
     root.after(delay_ms, show)
 
 

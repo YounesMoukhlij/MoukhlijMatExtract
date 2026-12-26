@@ -224,8 +224,12 @@ def warn_if_missing(root) -> None:
     if level not in ("missing", "configs"):
         return
     question = "Create it now?" if level == "missing" else "Make the missing job files again now?"
-    if messagebox.askyesno("MoukhlijMatExtract", f"{text}\n\n{question}", icon="warning", parent=root):
-        restore(root)
+    root._mme_asking = True  # the other windows of the start wait for the answer (dock.when_free)
+    try:
+        if messagebox.askyesno("MoukhlijMatExtract", f"{text}\n\n{question}", icon="warning", parent=root):
+            restore(root)
+    finally:
+        root._mme_asking = False
     refresh = getattr(root, "_mme_folder_refresh", None)
     if refresh is not None:
         refresh()
@@ -332,6 +336,9 @@ def build(root):
     root._mme_manual = add_manual_button(top, root)
     root._mme_manual.pack(side="right")
     ttk.Button(top, text="About & methods", command=about).pack(side="right", padx=(0, 8))
+    from . import cautions  # what to be careful of on this system; shown at the start too, until told not to
+    ttk.Button(top, text="Good to know", command=lambda: _once(
+        "cautions", "“Good to know”", root, lambda: cautions.open_window(root))).pack(side="right", padx=(0, 8))
 
     ttk.Label(frame, style="Muted.TLabel",
               text="Pick a step. Each opens in its own window; the pipeline runs left to right — "
@@ -667,6 +674,8 @@ def main(argv=None) -> None:
     build(root)
     root.after(300, lambda: announce_website(root))  # the website: how to use it, an overview (7 s, or its ✕)
     root.after(600, lambda: warn_if_missing(root))  # the folder or its job files missing: said, and offered to be made
+    from . import cautions
+    cautions.show_at_start(root, delay_ms=1500)
     from . import dock  # not in the Dock, or the menu, yet? offered, once the other questions are answered
     if dock.should_offer():
         dock.offer(root, delay_ms=2500)
