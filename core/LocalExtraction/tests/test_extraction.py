@@ -61,11 +61,13 @@ def materials(text, abbreviations=None):
 
 def without_conditions(test, table):
     """The table without its temperature and pressure columns, once each row has been seen to have each of them
-    stated by the paper or assumed (in a column of its own), and never both."""
+    stated by the paper or assumed (in a column of its own), and never both — nor `same_paper_as`, whose NONE is an
+    answer: the paper is no second file of another."""
     for name in ("temperature", "pressure"):
         if name in table.columns:
             test.assertTrue(((table[name] == "NONE") != (table[f"assumed_{name}"] == "NONE")).all(), table.to_dict("records"))
-    return table.drop(columns=["temperature", "assumed_temperature", "pressure", "assumed_pressure"], errors="ignore")
+    return table.drop(columns=["temperature", "assumed_temperature", "pressure", "assumed_pressure", "same_paper_as"],
+                      errors="ignore")
 
 
 class OneActivationEnergyTests(unittest.TestCase):

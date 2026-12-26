@@ -43,10 +43,11 @@ TODO = {
     DAMAGED: "Delete this PDF: the next “3 · Download” of the web part gets it again. For a PDF of your own, put "
              "a good copy in its place. Until then it is tried again by every extraction.",
     FAILED: "Nothing at first: it is tried again by the next extraction. If it fails again, the log has the error.",
-    COPY: "Nothing: the same file as another PDF of the folder, read once. The copy can be deleted.",
+    COPY: "Nothing: the same file, or the same article, as another PDF, read once. The copy can be deleted.",
 }
 GONE = "Deleted from the folder."
 SAME_FILE = "the same file as "  # why a copy is one, then the paper it is a copy of
+SAME_ARTICLE = "another file of the article "
 _TIME = "%Y-%m-%d %H:%M:%S"
 
 

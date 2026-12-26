@@ -2,6 +2,7 @@
 
 import concurrent.futures
 import hashlib
+import html
 import logging
 import os
 import re
@@ -14,6 +15,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Set
 import pandas as pd
 
 from . import filestatus, fulltext, livesettings, metadata, runcontrol
+from .duplicates import is_a_copy
 from .exporter import CATEGORY_FIELDS, StrictExporter, read_table
 from .extractor import ExtractorEngine, require_language_model
 from .models import ExtractedField, PaperData
@@ -44,6 +46,45 @@ def file_sha256(path: str) -> str:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+class ArticlesByDoi:
+    """The articles of a database by their DOI, to tell a second file of one of them: the German and the international
+    edition of Angewandte Chemie, an article saved under its title and under its DOI. The first file read keeps the
+    values; the second is recorded in papers.csv with `same_paper_as`, and gives none — counted twice, one measurement
+    would be two that agree."""
+
+    def __init__(self, rows: Iterable[Dict[str, str]] = ()):
+        self._known: Dict[str, List[Dict[str, str]]] = {}
+        for row in rows:
+            self.add(row)
+
+    @staticmethod
+    def _names_one_article(doi: str, title: str, journal: str) -> bool:
+        """Not the DOI of a book (its ISBN: every chapter has it), nor a front matter titled like its journal."""
+        return doi.startswith("10.") and "/978-" not in doi and not _same_title(title, journal)
+
+    def add(self, row: Dict[str, str]) -> None:
+        if is_a_copy(row):
+            return
+        doi = (row.get("doi") or "").strip().lower()
+        if self._names_one_article(doi, row.get("title", ""), row.get("journal", "")):
+            self._known.setdefault(doi, []).append({k: str(row.get(k) or "") for k in ("paper_id", "title", "n_materials")})
+
+    def original_of(self, row: Dict[str, str]) -> str:
+        """The paper id of the article this paper is another file of; "" when there is none. A file in which no
+        material was read (a first page alone, say) is no original for one that has some."""
+        for known in self._known.get((row.get("doi") or "").strip().lower(), []):
+            if known["paper_id"] != row.get("paper_id") and _same_title(known["title"], row.get("title", "")) \
+                    and (known["n_materials"] not in ("", "0") or str(row.get("n_materials", "0")) in ("", "0")):
+                return known["paper_id"]
+        return ""
+
+
+def _row_of(paper: PaperData) -> Dict[str, str]:
+    """What ArticlesByDoi needs of a paper just read, as papers.csv would have it."""
+    said = {key: paper.metadata[key].normalized_value for key in ("title", "doi", "journal") if paper.metadata.get(key)}
+    return {**said, "title": html.unescape(said.get("title", "")), "paper_id": paper.pid, "n_materials": str(len(paper.materials))}
 
 
 def _same_title(a: str, b: str) -> bool:
@@ -416,6 +457,7 @@ class NaLiXPipeline:
         status = self.status = filestatus.ExtractionStatus(self.output_dir, self.input_dir, self.properties)
         self.errors = {}
         work = self.plan(known, rebuilt_from)
+        articles = ArticlesByDoi(known.to_dict("records") if work else ())
 
         if not work:
             self._save_status(status)
@@ -483,8 +525,18 @@ class NaLiXPipeline:
                             logging.info(f"{filename} is a new copy of a paper already in the database: its rows replace the earlier ones.")
                         elif item.namesakes:
                             logging.info(f"{filename}: the database already has another paper of that name; this one is {r.paper_id}.")
+                        row = _row_of(r)
+                        original = articles.original_of(row)
+                        if original:
+                            r = PaperData(filename=r.filename, metadata=r.metadata, origin=r.origin, paper_id=r.pid,
+                                          provenance={**r.provenance, "same_paper_as": original})
+                            status.copy(filename, item.path, f"{filestatus.SAME_ARTICLE}{original} (the same DOI and title)")
+                            logging.info(f"{filename} is another file of an article already in the database "
+                                         f"({original}): its values are not counted twice.")
+                        else:
+                            articles.add(row)
+                            status.extracted(filename, item.path, r)
                         pending.append(r)
-                        status.extracted(filename, item.path, r)
                     else:
                         result = status.failed(filename, item.path, self.errors.pop(filename, None))
                         logging.warning(f"No data extracted from {filename} ({'the file is damaged' if result == filestatus.DAMAGED else 'parse/extraction failed'}).")

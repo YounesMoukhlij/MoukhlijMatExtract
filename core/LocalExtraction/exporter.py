@@ -58,7 +58,7 @@ NOT_RECORDED = "not recorded (written by an earlier version of MoukhlijMatExtrac
 ADDED_BY_HAND = "not filled (a column added by hand)"
 # Columns a later version added that `upgrade` can work out for the rows an earlier version wrote.
 UPGRADABLE = {"extracted_with", "mobile_ion", "plausibility", "needs_check", "equation_basis", "energy_kind",
-              "assumed_temperature", "assumed_pressure", "diffusion_kind"}
+              "assumed_temperature", "assumed_pressure", "diffusion_kind", "same_paper_as"}
 EARLIER_VERSION = "an earlier version of MoukhlijMatExtract (before the version was recorded with each paper)"
 # The rebuilds of a folder whose papers have not all been brought back yet (see `archive`).
 _PENDING_REBUILDS = "rebuild_pending.json"
@@ -92,7 +92,7 @@ _KIND_COLUMN = {"activation_energy": "energy_kind", "diffusion_coefficient": "di
 COLUMNS: Dict[str, List[str]] = {
     "papers": ["paper_id", "filename", "title", "authors", "journal", "doi", "publication_year", "metadata_basis",
                "n_materials", "n_relations", "n_references", "origin", "source_service", "source_url", "license",
-               "retrieved_at", "file_sha256", "openalex_id", "extracted_with"],
+               "retrieved_at", "file_sha256", "openalex_id", "extracted_with", "same_paper_as"],
     "materials": ["paper_id", "material_id", "raw_formula", "normalized_formula", "elements", "elements_basis", "structure",
                   "structure_basis", "ionic_radii", "ionic_radii_basis", "is_known_alias", "confidence", "extracted_from",
                   "page", "section"],
@@ -511,6 +511,8 @@ class StrictExporter:
             frame = cls._split_conditions(read_table(os.path.join(output_dir, f"{name}.csv")))
             if name == "papers" and "extracted_with" in missing:
                 frame["extracted_with"] = EARLIER_VERSION
+            if name == "papers" and "same_paper_as" in missing:
+                frame["same_paper_as"] = "NONE"  # both files of an article keep their values until they are read again
             if name == "equations" and "equation_basis" in missing:
                 frame = _equation_rows(frame)
             if name in quantity:
@@ -813,6 +815,7 @@ class StrictExporter:
                     "source_service", "source_url", "license", "retrieved_at", "file_sha256", "openalex_id")},
                 # The version and language model that read it: a database grows over many runs.
                 "extracted_with": extracted_with() + (f" · {provenance['read_from']}" if provenance.get("read_from") else ""),
+                "same_paper_as": provenance.get("same_paper_as", "NONE"),
             })
 
             for m in paper.materials:

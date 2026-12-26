@@ -59,6 +59,9 @@ COLUMN: Dict[str, Tuple[str, str]] = {
     "extracted_with": ("text", "The software version and the spaCy language model that read the paper (and the "
                                "git commit, from a source checkout); “text from the publisher's XML” and its "
                                "checksum when the text was read from it instead of the PDF."),
+    "same_paper_as": ("text", "For a second file of an article the database already has (the same DOI and title): the "
+                              "paper_id of the first. The second file has no value in any table, so that the article "
+                              "counts once. NONE for every other paper."),
     "material_id": ("text", "The material within its paper (MAT_1, MAT_2, …)."),
     "raw_formula": ("text", "The material as the paper writes it."),
     "normalized_formula": ("text", "One spelling per composition: elements from the least to the most "
