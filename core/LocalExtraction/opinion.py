@@ -36,6 +36,7 @@ from urllib.parse import urlsplit
 
 from . import runcontrol
 from .chemistry import ChemistryEngine
+from .safefile import put_in_place
 from .verification import CORRECTED, DIFFUSION, ELECTRONIC, ENERGY, IONIC, WRONG, Property, Verifications, row_id
 
 FOLDER = "AI opinions"
@@ -422,9 +423,13 @@ class Opinions:
     def __init__(self, path: Path, prop: Property = ENERGY):
         self.path, self.prop = Path(path), prop
         self._rows: Dict[str, Dict[str, str]] = {}
+        self._whole = False  # has this run rewritten the file yet?
         if self.path.is_file():
             with open(self.path, encoding="utf-8-sig", newline="") as f:
-                for row in csv.DictReader(f):
+                rows = list(csv.DictReader(f))  # a value answered twice: the last answer is the one kept
+                if not self.path.read_bytes().endswith(b"\n"):
+                    rows = rows[:-1]  # the last line was cut by a crash: that value is asked again
+                for row in rows:
                     if row.get("value_id") and row.get("opinion") in (AGREES, DISAGREES, UNSURE):
                         self._rows[row["value_id"]] = {c: row.get(c, "") or "" for c in COLUMNS}
 
@@ -456,8 +461,18 @@ class Opinions:
             "paper_id": row.get("paper_id", ""), "page": row.get("page", ""),
             "material_formula": row.get("material_formula", ""), "value": row.get(self.prop.column, ""),
             "question": asked.text}
-        self._save()
+        self._add(self._rows[key])
         return opinion
+
+    def _add(self, row: Dict[str, str]) -> None:
+        """The answer at the end of the file: writing every answer again for each new one took longer and longer. The
+        first answer of a run writes the file whole, which leaves out the answers replaced and a line cut by a crash."""
+        if not self._whole or not self.path.is_file():
+            self._save()
+            self._whole = True
+            return
+        with open(self.path, "a", encoding="utf-8", newline="") as f:
+            csv.DictWriter(f, fieldnames=COLUMNS).writerow(row)
 
     def _save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -466,7 +481,7 @@ class Opinions:
             writer = csv.DictWriter(f, fieldnames=COLUMNS)
             writer.writeheader()
             writer.writerows(self._rows.values())
-        temporary.replace(self.path)
+        put_in_place(temporary, self.path)
 
 
 @dataclass(frozen=True)

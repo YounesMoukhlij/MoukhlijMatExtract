@@ -9,8 +9,30 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 The first public release. The sections below it, by date, are the development versions that led to it; they were never
 published.
 
+### Speed and documents (December 2026)
+- The answers of the local model are added to their file one by one; the whole file was written again for each.
+- The pages of a PDF that cannot hold a table (nothing drawn on them, no “Table” in their text) are no longer read for
+  one, and a page leaves the memory once read. The tables found are the same.
+- The guides no longer give an old number of search sources.
+
+### Evaluation (December 2026)
+- The random draw and the 95 % intervals use the seed of the written protocol, 20261114, when none is given (it was 7). A
+  workbook made before keeps its own seed. The intervals of a score made again can move a little; the scores do not.
+
+### Safety of the keys and of the files (December 2026)
+- No API key is written in a log, a report or an error message: the text of a failed request held its whole address.
+- The tables, the checks made by hand and the annotation workbook are on the disk before they take the place of the old
+  ones: a power cut leaves the old file or the new one, never an empty one.
+
 ### Values read and ranked (December 2026)
 These change what an extraction reads and what a ranking gives.
+- `python -m LocalExtraction.reread <database>` reads the stored sentences again with today's rules, without the PDFs, into
+  a copy with a report and the list of changes; `--accept` puts the copy in the database's place.
+- “4,2 × 10−4 S/cm” and “0,34 eV”, with a decimal comma, are read.
+- An article counts once: a second file of an article the database has (the same DOI and title: the German and the
+  international edition of Angewandte Chemie) is recorded in `papers.csv` with `same_paper_as`, and gives no values.
+- A power of ten whose number was not read is no value: “7.25 ∙10−4 S/cm” and “(4.25 ± 0.15) × 10−5 S/cm” are read whole
+  (they were 10−4 and 10−5), and the “× 10−4” of a column title is left out.
 - The error in brackets after a number is passed over: “3.1(2) × 10−4 S/cm” is 3.1 × 10−4 (it was read as 10−4), and
   “0.34(5) eV” is read. “10−9.7 cm2/s” is a power of ten (it was read as 7 and 10 cm2/s). nS/cm, named ionic or electronic
   resistivities in Ω cm, and diffusion coefficients in mm2/s, µm2/s, nm2/ns or Å2/ps are read too.

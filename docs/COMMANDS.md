@@ -564,7 +564,7 @@ options:
                         Results folder(s) to draw from, the most trusted first (default:
                         LocalExtraction/local_output and WebScraping/web_output, whichever exist)
   --papers, -n N        How many papers to draw (default: 60; 50–100 is usual for a publication)
-  --seed SEED           Seed of the random draw (default: 7)
+  --seed SEED           Seed of the random draw (default: 20261114)
   --out, -o FILE        Workbook to write (default: Evaluation/annotation.xlsx)
   --force               Replace an existing workbook; the old one is kept as <name>.<date>.xlsx
   --delete-old          Replace an existing workbook and delete the old one (and the checks in it)
@@ -598,7 +598,7 @@ options:
                         Score the values now in these results folders (a newer run) instead of
                         those the workbook was made from
   --out, -o DIR         Folder of the report (default: Evaluation/scores)
-  --seed SEED           Seed of the bootstrap (default: 7)
+  --seed SEED           Seed of the bootstrap (default: 20261114)
   --predictions, -p CSV [CSV ...]
                         Other tools' values for the same papers (ChemDataExtractor, …), each a CSV
                         with paper_id, property, material, value [, unit, component, origin,
@@ -659,7 +659,7 @@ options:
                         confidence]); repeat for several
   --no-baseline         Leave the keyword baseline out
   --out, -o DIR         Folder of the benchmark (default: Evaluation/benchmark)
-  --seed SEED           Seed of the bootstrap (default: 7)
+  --seed SEED           Seed of the bootstrap (default: 20261114)
 
 Typical use: mme-eval sheet → annotate Evaluation/annotation.xlsx (its Guide sheet says how) →
 mme-eval score. After changing the program and extracting again: mme-eval score --source

@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
+from .duplicates import is_a_copy
+
 csv.field_size_limit(2 ** 31 - 1)  # a sentence or a table cell can be long
 
 KINDS = ("bar", "barh", "hist", "funnel", "grouped", "line", "donut")
@@ -136,7 +138,7 @@ def database_charts(folder: Path, what: str = "") -> List[Chart]:
     """The charts of a database (a results folder of 1 · Local extraction or 2 · Web scraping). `what` names it in
     the notes ("the web database of garnet_nasicon"). [] when the folder holds no database yet."""
     folder = Path(folder)
-    papers = rows(folder / "papers.csv")
+    papers = [p for p in rows(folder / "papers.csv") if not is_a_copy(p)]
     tables = {label: rows(folder / name) for label, name, _ in PROPERTY_FILES}
     if not papers and not any(tables.values()):
         return []

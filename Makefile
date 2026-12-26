@@ -115,6 +115,8 @@ help:
 	@echo "  make local-cathode  the PDFs of LocalExtraction/papers_cathode -> LocalExtraction/output_cathode (DOMAIN=cathode)"
 	@echo "  make local-anode    the PDFs of LocalExtraction/papers_anode -> LocalExtraction/output_anode (DOMAIN=anode)"
 	@echo "  make local-rebuild  extract every PDF again (the present database is moved to <output>/previous_<date>/)"
+	@echo "  make reread         read the sentences of a database again with today's rules, into a copy (no PDF needed)"
+	@echo "                      DATABASE=<results folder> OUT=<folder> DOMAIN=<domain> ACCEPT=1 (the copy takes its place)"
 	@echo "  make local-gui      the same, in a window       INPUT= OUTPUT= WORKERS= VERBOSE=1 OFFLINE=1"
 	@echo ""
 	@echo "2 · Web scraping (python -m WebScraping)"
@@ -250,6 +252,10 @@ local:
 local-rebuild:
 	$(PYTHON) -m LocalExtraction extract $(LOCAL_OPTS) --rebuild
 
+# DATABASE=<results folder> OUT=<folder of the copy> DOMAIN=<domain> ACCEPT=1
+reread:
+	$(PYTHON) -m LocalExtraction.reread $(call quote,$(DATABASE)) $(call opt,OUT,--out) $(call opt,DOMAIN,--domain) $(call switch,ACCEPT,--accept)
+
 local-gui:
 	$(PYTHON) -m LocalExtraction gui $(LOCAL_OPTS)
 
@@ -370,7 +376,7 @@ eval-help:
 mme-help:
 	@$(PYTHON) -m mme_gui.commands --help
 
-.PHONY: demo help ml-export ml-gui app install install-locked lock dictionary commands manual test hooks clean version gui local local-rebuild local-gui \
+.PHONY: demo reread help ml-export ml-gui app install install-locked lock dictionary commands manual test hooks clean version gui local local-rebuild local-gui \
         local-cathode local-anode web-cathode web-anode rank-cathode rank-anode mme-help \
         doi web web-check web-fetch web-extract \
         web-dois web-gui coverage update rank rank-gui classify classify-gui gui-help local-help local-gui-help web-help \
@@ -378,7 +384,7 @@ mme-help:
         eval-agree eval-benchmark eval-gold eval-reference eval-help paper
 
 # Every target that runs the program first makes sure .venv knows the package as it is now ($(STAMP)).
-test demo dictionary commands manual gui local local-rebuild local-gui local-cathode local-anode doi web web-check web-fetch web-extract web-dois web-gui coverage update web-cathode web-anode rank rank-gui rank-cathode rank-anode classify classify-gui eval-sheet eval-score eval-reference eval-agree eval-benchmark eval-gold paper: | $(STAMP)
+test demo reread dictionary commands manual gui local local-rebuild local-gui local-cathode local-anode doi web web-check web-fetch web-extract web-dois web-gui coverage update web-cathode web-anode rank rank-gui rank-cathode rank-anode classify classify-gui eval-sheet eval-score eval-reference eval-agree eval-benchmark eval-gold paper: | $(STAMP)
 
 # ---- 5 · ML datasets ----------------------------------------------------------------------------------
 ml-export:  ## a dataset for machine learning: make ml-export FAMILY=garnet TARGET=Ea COMPONENT=bulk ORIGIN=experimental

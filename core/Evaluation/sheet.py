@@ -16,10 +16,12 @@ from typing import Dict, Iterable, List, Optional, Sequence
 import pandas as pd
 
 from LocalExtraction.conditions import shown
+from LocalExtraction.duplicates import is_a_copy
 from LocalExtraction.fileurls import file_url, path_from_url
 
 from .about import COMPONENTS, ERROR_TYPES, ORIGINS, PROPERTIES, VERDICTS
 from . import properties as props
+from LocalExtraction.safefile import put_in_place
 
 MISSED_ROWS = 400  # blank rows of the Missed sheet, with their drop-down lists
 
@@ -88,6 +90,8 @@ def read_database(folder: Path) -> Database:
     """The papers and the extracted values of one results folder (local_output, web_output, …)."""
     folder = Path(folder)
     papers = _read(folder / "papers.csv")
+    if "same_paper_as" in papers:  # a second file of an article has no value of its own: it is not drawn
+        papers = papers[[not is_a_copy(row) for row in papers.to_dict("records")]]
     frames = []
     for prop, (column, unit, _log) in PROPERTIES.items():
         table = _read(folder / f"{prop}.csv")
@@ -380,7 +384,7 @@ def write(path: Path, sheets: Dict[str, pd.DataFrame], about: Dict[str, str]) ->
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".part")
     book.save(temporary)
-    temporary.replace(path)  # never a half-written workbook
+    put_in_place(temporary, path)  # never a half-written workbook
 
 
 def _cell(value):

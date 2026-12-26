@@ -161,7 +161,7 @@ extraction.
   `search.doi_list` (`WebScraping/Fetch_DOIs/dois.csv`) — a wide net (tens of thousands of DOIs, many
   off topic). The window shows how many are saved, and when they were fetched.
 - **2 · Search** fetches no DOI itself: it searches with what is saved — the keywords, asked of each of
-  the 25 search sources, and the saved DOIs. Its steps, shown under the buttons (▶ under way, ✓ done):
+  the job's search sources, and the saved DOIs. Its steps, shown under the buttons (▶ under way, ✓ done):
   ① keywords in the sources → ② check the new papers and the saved DOIs — each DOI new to the project
   gets its OpenAlex record (abstract, open copies) — → ③ score them all on the topic and propose those
   with a legal copy known. A DOI not looked up yet (the search stopped first) is not scored on its bare
@@ -187,7 +187,7 @@ asked again, to find the papers published since (`--refresh`: now).
 1. **Discover** — every query in the job is asked of every search source (`search.sources`, see
    [Where papers are searched for](#where-papers-are-searched-for)): OpenAlex (journals, arXiv and
    ChemRxiv alike; it also says whether and where a legal open-access copy exists, and flags
-   retractions), arXiv and the twenty-three others. A list of DOIs / links / arXiv ids you already know
+   retractions), arXiv and all the others. A list of DOIs / links / arXiv ids you already know
    can be added (`search.ids_file`), and the DOI list of Fetch DOIs is taken in (`search.doi_list`, see
    [Two ways in: keywords and DOIs](#two-ways-in-keywords-and-dois)). Then what was found is completed: a paper another source found is
    looked up in OpenAlex (its open copies, a retraction), and a paper whose record came without an

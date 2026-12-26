@@ -63,7 +63,16 @@ _NEEDS_A_NAME = re.compile(r'^(?:mm|[μµ]m|nm|Å)')
 _OTHER_DIFFUSION = re.compile(r'(?i)\bthermal|\bviscosit|\bapparent\s+diffusi|\bADC\b|\btissue|\bwater\s+(?:self-?)?diffusi|\bheat\b')
 # The error of the last digits, in brackets: "0.34(5) eV", "3.1(2) × 10−4 S/cm". It is passed over: the value before it
 # is the number. (Without this, "3.1(2) × 10−4" was read as 10−4.)
-_BRACKETED_ERROR = re.compile(r'(?<=\d)\(\d{1,2}\)(?=\s?(?:[xX×·⋅*]\s?10|[mk]?eV|k(?:J|cal)|[mμµun]?S\b|[cmnμµ]?m\s?\^?2|Å|[kM]?\s?Ω))')
+_BRACKETED_ERROR = re.compile(r'(?<=\d)\s?\(\d{1,2}\)(?=\s?[xX×·⋅*]\s?10)|(?<=\d)\(\d{1,2}\)(?=\s?(?:[xX×·⋅*]\s?10|[mk]?eV|k(?:J|cal)|[mμµun]?S\b|[cmnμµ]?m\s?\^?2|Å|[kM]?\s?Ω))')
+# Other signs PDFs have for "×" and "·" ("7.25 ∙10−4 S/cm").
+_TIMES_SIGNS = str.maketrans("∙•∗✕⨯", "··*××")
+# A decimal comma: "4,2 × 10−4 S/cm", "0,34 eV". A list has a space after its commas.
+_DECIMAL_COMMA = re.compile(r'(?<![\d.,])(\d{1,2}),(?=\d{1,3}\s?[xX×·⋅*]\s?10)|(?<![\d.,])(0),(?=\d{1,3}\s?(?:[mk]?eV|[mμµun]?S\b))')
+# A power of ten whose number was not read ("1.2 β × 10−3 S/cm"), or that is the factor of a column ("σ (× 10−4 S/cm)").
+_FACTOR = re.compile(r'(?:[×·⋅*]|(?<![A-Za-z])[xX])\s*$')
+# ... and one whose number stands in brackets: "(4.25 ± 0.15) × 10−5 S/cm", "(1.6–2.0) × 10−4 S/cm".
+_BRACKETED = re.compile(r'[(\[]\s*(?:\d+(?:\.\d+)?\s*[-−–]\s*)?(?P<number>\d+(?:\.\d+)?)\s*'
+                        r'(?:(?:±|\+/-|\+-)\s*\d+(?:\.\d+)?\s*)?[)\]]\s*[xX×·⋅*]\s*$')
 # "1014 Ω cm" is 10^14 with its superscript lost: which power it was is not known.
 _LOST_POWER = re.compile(r'10\d{1,2}')
 _ELECTRONIC_WORD = re.compile(r'(?i)\belectron(?:ic)?\b(?![\s-]+(?:micro|diffract|beam|dens))')
@@ -151,7 +160,8 @@ def _same_sentence(text: str, start: int, end: int) -> bool:
 
 def without_errors(text: str, blank: str = "") -> str:
     """`text` without the bracketed errors of its numbers ("3.1(2) × 10−4" -> "3.1 × 10−4"), each of their characters
-    replaced by `blank`."""
+    replaced by `blank`, and with one sign for "×", one for "·" and a point for a decimal comma."""
+    text = _DECIMAL_COMMA.sub(lambda m: f"{m.group(1) or m.group(2)}.", text.translate(_TIMES_SIGNS))
     return _BRACKETED_ERROR.sub(lambda m: blank * len(m.group()), text)
 
 
@@ -199,6 +209,11 @@ def find(text: str, previous: str = "") -> List[Quantity]:
                 if not (power or mantissa.group(2)):
                     continue  # the uncertainty of a value that was not read
                 number, start = mantissa.group(1) + (mantissa.group(2) or power.group()), mantissa.start()
+            elif number.startswith("10") and _FACTOR.search(text[:start]):
+                in_brackets = _BRACKETED.search(text[:start])
+                if not in_brackets or kind == "energy":
+                    continue
+                number, start = f"{in_brackets['number']} × {number}", in_brackets.start("number")
             # The numbers before it that borrow its unit.
             shared = _SHARED_UNIT[kind].search(text[:start])
             listed = re.sub(_CITATION, lambda m: " " * len(m.group()), shared.group()) if shared else ""

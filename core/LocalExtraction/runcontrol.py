@@ -481,6 +481,8 @@ def _send_until_stopped(original: Callable, session, request, kwargs) -> object:
 def install() -> None:
     """Every web request of this program pauses with its step and waits for the internet."""
     global _installed
+    from LocalExtraction.keysafe import guard_requests
+    guard_requests()  # with or without the waits: no key in the text of an error
     if _installed or os.environ.get("MME_NO_NET_WAIT"):
         return
     import requests

@@ -1,6 +1,6 @@
 # WebScraping/__init__.py
 """Project 2 of MoukhlijMatExtract — the web side (averageScrap/): search the open sources (OpenAlex,
-arXiv, Crossref and twenty-two more), keep the papers worth reading, fetch their legal open-access copies,
+arXiv, Crossref and dozens more), keep the papers worth reading, fetch their legal open-access copies,
 extract them. The PDFs go into WebScraping/papers/, the database into WebScraping/web_output/.
 
     python -m WebScraping            from the terminal

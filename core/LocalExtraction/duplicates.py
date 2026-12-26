@@ -47,6 +47,12 @@ _ONE = re.compile(r"(-?\d+(?:\.\d+)?)\s*(K|°C|C)\b")
 _RANGE = re.compile(r"(-?\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(-?\d+(?:\.\d+)?)\s*(K|°C|C)\b")
 
 
+def is_a_copy(paper: Dict[str, object]) -> bool:
+    """Whether a row of papers.csv is another file of an article the database has (it holds no value of its own)."""
+    said = str(paper.get("same_paper_as") or "NONE")
+    return said not in ("NONE", "nan") and not said.startswith("not recorded")
+
+
 def is_duplicate(row: Dict[str, object]) -> bool:
     return str(row.get("duplicate_kind", "")) in DROPPED
 

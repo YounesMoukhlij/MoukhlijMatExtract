@@ -13,9 +13,10 @@ from contextlib import redirect_stdout
 import pandas as pd
 import pymupdf
 
+from LocalExtraction import filestatus
 from LocalExtraction.exporter import ADDED_BY_HAND, TABLE_NAMES, StrictExporter, UnreadableTable, read_table
 from LocalExtraction.models import ExtractedField, PaperData
-from LocalExtraction.pipeline import NaLiXPipeline
+from LocalExtraction.pipeline import ArticlesByDoi, NaLiXPipeline
 
 TEXT = ("Abstract. {formula} has an activation energy of {energy} eV and an ionic conductivity of 3 mS/cm at 25 C. "
         "doi: {doi}\n")
@@ -67,6 +68,34 @@ class AppendTests(unittest.TestCase):
         first, second = files.values()
         for name in first:
             self.assertEqual(first[name], second[name], name)
+
+    def test_a_second_file_of_an_article_gives_no_values(self):
+        """The German and the international edition of one article: the same DOI and title, two files."""
+        title = "First paper on argyrodite conductors"
+        make_pdf(os.path.join(self.pdfs, "anie.pdf"), title)
+        self.assertEqual(self.run_pipeline(), 1)
+        make_pdf(os.path.join(self.pdfs, "ange.pdf"), title)
+        with open(os.path.join(self.pdfs, "ange.pdf"), "ab") as f:
+            f.write(b"\n% another file")
+        make_pdf(os.path.join(self.pdfs, "other.pdf"), "Another paper with the DOI of the first", energy="0.44")
+        self.assertEqual(self.run_pipeline(), 2)
+        said = dict(zip(self.table("papers")["paper_id"], self.table("papers")["same_paper_as"]))
+        self.assertEqual(said, {"anie.pdf": "NONE", "ange.pdf": "anie.pdf", "other.pdf": "NONE"})
+        self.assertEqual(sorted(self.table("activation_energy")["activation_energy_eV"].astype(float)), [0.30, 0.44])
+        status = {row["file"]: row["result"] for row in filestatus.read(self.out)}
+        self.assertEqual(status["ange.pdf"], filestatus.COPY)
+        self.assertEqual(self.run_pipeline(), 0)  # known by its file: never read again
+
+    def test_what_is_no_second_file_of_an_article(self):
+        article = {"paper_id": "a", "doi": "10.1002/anie.1", "title": "A fast lithium ion conductor", "n_materials": "2"}
+        known = ArticlesByDoi([article])
+        self.assertEqual(known.original_of({**article, "paper_id": "b", "doi": "10.1002/ANIE.1"}), "a")
+        self.assertEqual(known.original_of(article), "")
+        self.assertEqual(known.original_of({**article, "paper_id": "b", "title": "Another title of an article"}), "")
+        # the chapters of a book share its DOI; a first page alone is no original for the whole article
+        chapter = {**article, "doi": "10.1007/978-94-007-0693-4", "title": "Materials chemistry of solids"}
+        self.assertEqual(ArticlesByDoi([chapter]).original_of({**chapter, "paper_id": "b"}), "")
+        self.assertEqual(ArticlesByDoi([{**article, "n_materials": "0"}]).original_of({**article, "paper_id": "b"}), "")
 
     def test_a_pdf_already_extracted_is_said_and_skipped(self):
         make_pdf(os.path.join(self.pdfs, "a.pdf"), "First paper on argyrodite conductors")

@@ -25,6 +25,7 @@ from .energy import energy_kind
 from .scope import DOMAINS, ELECTROLYTE, material_scope
 from .species import mobile_species, paper_ion, plausibility
 from .study import technique
+from LocalExtraction.safefile import put_in_place
 
 # Characters XML (and therefore .xlsx) cannot store: the control characters, the lone surrogates and the two
 # non-characters U+FFFE / U+FFFF (PDF text sometimes holds them; openpyxl's own filter misses them, lxml refuses them).
@@ -58,7 +59,7 @@ NOT_RECORDED = "not recorded (written by an earlier version of MoukhlijMatExtrac
 ADDED_BY_HAND = "not filled (a column added by hand)"
 # Columns a later version added that `upgrade` can work out for the rows an earlier version wrote.
 UPGRADABLE = {"extracted_with", "mobile_ion", "plausibility", "needs_check", "equation_basis", "energy_kind",
-              "assumed_temperature", "assumed_pressure", "diffusion_kind"}
+              "assumed_temperature", "assumed_pressure", "diffusion_kind", "same_paper_as"}
 EARLIER_VERSION = "an earlier version of MoukhlijMatExtract (before the version was recorded with each paper)"
 # The rebuilds of a folder whose papers have not all been brought back yet (see `archive`).
 _PENDING_REBUILDS = "rebuild_pending.json"
@@ -92,7 +93,7 @@ _KIND_COLUMN = {"activation_energy": "energy_kind", "diffusion_coefficient": "di
 COLUMNS: Dict[str, List[str]] = {
     "papers": ["paper_id", "filename", "title", "authors", "journal", "doi", "publication_year", "metadata_basis",
                "n_materials", "n_relations", "n_references", "origin", "source_service", "source_url", "license",
-               "retrieved_at", "file_sha256", "openalex_id", "extracted_with"],
+               "retrieved_at", "file_sha256", "openalex_id", "extracted_with", "same_paper_as"],
     "materials": ["paper_id", "material_id", "raw_formula", "normalized_formula", "elements", "elements_basis", "structure",
                   "structure_basis", "ionic_radii", "ionic_radii_basis", "is_known_alias", "confidence", "extracted_from",
                   "page", "section"],
@@ -368,7 +369,7 @@ def _write_atomically(path: str, write) -> None:
     file whole, never half a table."""
     part = path + ".part"
     write(part)
-    os.replace(part, path)
+    put_in_place(part, path)
 
 
 class StrictExporter:
@@ -511,6 +512,8 @@ class StrictExporter:
             frame = cls._split_conditions(read_table(os.path.join(output_dir, f"{name}.csv")))
             if name == "papers" and "extracted_with" in missing:
                 frame["extracted_with"] = EARLIER_VERSION
+            if name == "papers" and "same_paper_as" in missing:
+                frame["same_paper_as"] = "NONE"  # both files of an article keep their values until they are read again
             if name == "equations" and "equation_basis" in missing:
                 frame = _equation_rows(frame)
             if name in quantity:
@@ -813,6 +816,7 @@ class StrictExporter:
                     "source_service", "source_url", "license", "retrieved_at", "file_sha256", "openalex_id")},
                 # The version and language model that read it: a database grows over many runs.
                 "extracted_with": extracted_with() + (f" · {provenance['read_from']}" if provenance.get("read_from") else ""),
+                "same_paper_as": provenance.get("same_paper_as", "NONE"),
             })
 
             for m in paper.materials:
@@ -1003,7 +1007,7 @@ class StrictExporter:
                     os.remove(part)
             raise
         for part, path in parts:
-            os.replace(part, path)
+            put_in_place(part, path)
         from .schema import write_csv  # what every column holds, next to the tables (schema imports this module)
         write_csv(self.output_dir)
 
@@ -1192,7 +1196,7 @@ class StrictExporter:
             if os.path.exists(part):
                 os.remove(part)
             raise
-        os.replace(part, path)
+        put_in_place(part, path)
 
     @staticmethod
     def _write_sheet(sheet, name: str, columns: List[str], pieces: Callable[[], Iterable[pd.DataFrame]]) -> None:

@@ -17,7 +17,7 @@ whichever exist; or any databases given with --data) it writes, into paper/ (or 
                                 version, the hash of requirements.lock, the seeds, the inputs' checksums
   RESULTS.md                    what was made, from what, by which command; what was skipped and why
 
-Seeds are fixed (bootstrap 7) and PYTHONHASHSEED=0 for the commands run: the same data and the same environment give the
+Seeds are fixed (bootstrap 20261114, the protocol's) and PYTHONHASHSEED=0 for the commands run: the same data and the same environment give the
 same files. Each step's output is in logs/<step>.log; a failed step is reported, the others still run."""
 
 from __future__ import annotations
@@ -41,7 +41,8 @@ for _group in ("app", "export", "core"):  # the packages are in core/, export/ a
     if str(ROOT / _group) not in sys.path:
         sys.path.insert(0, str(ROOT / _group))
 
-SEED = 7
+from Evaluation.about import SEED  # noqa: E402
+
 PROPERTIES = {"activation_energy": ("activation_energy_eV", "eV"),
               "ionic_conductivity": ("ionic_conductivity_S_cm", "S/cm"),
               "electronic_conductivity": ("electronic_conductivity_S_cm", "S/cm"),

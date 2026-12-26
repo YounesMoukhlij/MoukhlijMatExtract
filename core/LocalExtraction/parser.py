@@ -3,7 +3,7 @@
 import datetime
 import logging
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import pymupdf as fitz
 import pdfplumber
@@ -75,6 +75,8 @@ class DocumentParser:
         self.current_section = "Metadata/Header"
         self._in_references = False
         self._reference_lines: List[str] = []
+        self._pages = 0
+        self._without_table: Set[int] = set()  # the pages that cannot hold a table (_can_hold_a_table)
 
     def parse(self) -> Tuple[Dict[str, str], List[Dict[str, Any]], List[str]]:
         """Returns structured metadata, a list of contextual blocks, and split reference entries."""
@@ -94,10 +96,13 @@ class DocumentParser:
 
         blocks: List[Dict[str, Any]] = []
         first_page_text, last_page_text = "", ""
+        self._pages = doc.page_count
 
         for page_num, page in enumerate(doc, start=1):
             runcontrol.check()  # page by page: Pause holds the reading here, Stop ends it
             text = self._extract_reading_order_text(page)
+            if not self._can_hold_a_table(page):
+                self._without_table.add(page_num)
 
             # Trigger OCR if the page appears to be a scanned image
             if len(text.strip()) < 50:
@@ -360,6 +365,14 @@ class DocumentParser:
     # ------------------------------------------------------------------
     # Tables: structure-preserving (schema section 8), not flattened to joined strings.
     # ------------------------------------------------------------------
+    @staticmethod
+    def _can_hold_a_table(page: "fitz.Page") -> bool:
+        """A table is found by its ruling lines, or under its “Table N” caption: a page with nothing drawn on it and
+        without that word has none. Reading tables takes most of the time of an extraction, and this is half the pages."""
+        if "table" in "".join(page.get_text().split()).lower():  # “T able”, as some PDFs space it, too
+            return True
+        return any("text" not in kind and "image" not in kind for kind, *_ in page.get_bboxlog())
+
     def _extract_tables(self, existing_blocks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         captions_by_page: Dict[int, List[Dict[str, Any]]] = {}
         for b in existing_blocks:
@@ -369,8 +382,11 @@ class DocumentParser:
         blocks = []
         try:
             with pdfplumber.open(self.filepath) as pdf:
+                without = self._without_table if len(pdf.pages) == self._pages else set()  # the two readers count alike
                 for page_idx, page in enumerate(pdf.pages, 1):
                     runcontrol.check()
+                    if page_idx in without:
+                        continue
                     ruled = page.find_tables()
                     for t_idx, found in enumerate(ruled, 1):
                         block = self._build_table_block(found.extract(), page_idx, t_idx, captions_by_page.get(page_idx, []))
@@ -389,6 +405,7 @@ class DocumentParser:
                         if block:
                             block["table_number"] = number.upper()
                             blocks.append(block)
+                    page.close()  # its lines and letters leave the memory: a drawn figure can have 400,000 of them
         except Exception as e:
             logging.warning(f"Table extraction failed for {self.filepath} via pdfplumber: {e}")
 

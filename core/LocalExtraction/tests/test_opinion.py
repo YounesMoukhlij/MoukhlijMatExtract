@@ -212,6 +212,24 @@ class Asking(Base):
         self.assertEqual(sorted(p.name for p in (self.home / "AI opinions").iterdir()),
                          ["db.activation_energy.csv", "settings.json"])
 
+    def test_an_answer_is_added_without_writing_the_others_again(self):
+        self.fake.answer = self.reads
+        with mock.patch.object(Opinions, "_save", autospec=True, side_effect=Opinions._save) as whole:
+            self.assertEqual(self.ask(), "")
+        self.assertEqual(whole.call_count, 1)  # the first answer of the run; the two others are added after it
+        self.assertEqual(self.opinions.path.read_text(encoding="utf-8").count("value_id"), 1)
+
+    def test_a_line_cut_by_a_crash_is_asked_again_and_the_file_is_whole_again(self):
+        self.fake.answer = self.reads
+        self.ask()
+        path = self.opinions.path
+        whole = path.read_bytes()
+        path.write_bytes(whole[:-30])
+        self.assertEqual(len(Opinions.of(self.db, self.home)), 2)
+        self.assertEqual(self.ask(), "")
+        kept = Opinions.of(self.db, self.home)
+        self.assertEqual([kept.get(i) for i in self.ids], [DISAGREES, AGREES, AGREES])
+
     def test_an_answer_out_of_the_list_is_no_opinion(self):
         self.fake.answer = lambda body: {"quantity": QUANTITY, "material": "Unobtainium"}
         self.assertEqual(self.ask(), "")

@@ -63,6 +63,7 @@ if not __package__:  # run as a script (python core/WebScraping/Fetch_DOIs/get_d
     sys.path[0:0] = [str(Path(__file__).resolve().parents[3] / group) for group in ("core", "export", "app")]
 
 from LocalExtraction import runcontrol  # noqa: E402
+from LocalExtraction.keysafe import without_keys  # noqa: E402
 from LocalExtraction.livesettings import FileWatch  # noqa: E402
 from WebScraping.averageScrap import ratelimit  # noqa: E402  (a host's pace shared by every process of the program)
 from WebScraping.averageScrap.sources.common import mentions_most  # noqa: E402
@@ -273,7 +274,10 @@ def get(url, params=None, headers=None):
             response.close()
             runcontrol.sleep(wait)
             continue
-        response.raise_for_status()
+        try:
+            response.raise_for_status()
+        except requests.HTTPError as error:
+            raise without_keys(error)  # its text is the address, key included
         return response
 
 

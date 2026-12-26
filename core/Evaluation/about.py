@@ -41,3 +41,6 @@ ERROR_TYPES = (
     "duplicate",                 # the same value of the same material listed twice
     "other",
 )
+# The seed of the draw of the papers and of the 95 % intervals, wherever none is given: the one of the written protocol
+# (docs/EVALUATION_PROTOCOL.md). A workbook made before keeps its own, written on its About sheet.
+SEED = 20261114

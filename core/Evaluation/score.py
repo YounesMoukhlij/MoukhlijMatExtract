@@ -33,7 +33,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import pandas as pd
 
-from .about import PROPERTIES, VERDICTS
+from .about import PROPERTIES, SEED, VERDICTS
 from . import properties as props
 from .compare import max_matching, same_material, same_value, to_database_unit
 from .sheet import read_database
@@ -292,7 +292,7 @@ def predictions_from_csv(path: Path, annotation: Annotation) -> List[Item]:
 
 
 def paired_difference(annotation: Annotation, first: List[Item], second: List[Item], level: str = "record",
-                      seed: int = 7, rounds: int = BOOTSTRAP) -> Dict[str, Optional[float]]:
+                      seed: int = SEED, rounds: int = BOOTSTRAP) -> Dict[str, Optional[float]]:
     """F1(first) − F1(second) on the same papers, with its 95 % interval and the share of resamplings where
     the second is at least as good (a one-sided p-value): the papers are resampled together for both."""
     scored = props.order([*annotation.props(), *(i.prop for i in (*first, *second))])
@@ -450,7 +450,7 @@ def _from_marks(c: Counter) -> Dict[str, Optional[float]]:
     return scores
 
 
-def from_marks(annotation: Annotation, seed: int = 7, rounds: int = BOOTSTRAP) -> Dict[str, Dict]:
+def from_marks(annotation: Annotation, seed: int = SEED, rounds: int = BOOTSTRAP) -> Dict[str, Dict]:
     """For each property and overall ("all"): the papers, the values judged and missed, TP, FP, FN, precision, recall,
     F1 and accuracy from the annotator's marks, each with its 95 % bootstrap interval (the papers are resampled, since
     the values of one paper are not independent)."""
@@ -525,7 +525,7 @@ def _marks_interval(rows: List[Counter], seed: int, rounds: int, score_of=_from_
     return result
 
 
-def evaluate(annotation: Annotation, extracted: Optional[List[Item]] = None, seed: int = 7) -> Dict:
+def evaluate(annotation: Annotation, extracted: Optional[List[Item]] = None, seed: int = SEED) -> Dict:
     """Every number of the report, as a dict (written to metrics.json)."""
     # The marks judge the values the workbook was made from: the scores from the marks are theirs alone, never those
     # of a newer run or of another tool, which are scored by pairing their values with the reference values.

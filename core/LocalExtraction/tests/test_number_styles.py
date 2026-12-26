@@ -16,6 +16,11 @@ def read(sentence):
     ("The activation energy of Li3PS4 is 0.34(5) eV.", "Activation_Energy", 0.34),
     ("The activation energy of Li3PS4 is 10.89(4) kJ mol−1.", "Activation_Energy", 0.1129),
     ("Li7La3Zr2O12 has an ionic conductivity of 3.1(2) × 10−4 S cm−1.", "Ionic_Conductivity", 3.1e-4),
+    ("LLZTO reaches a conductivity of 7.25 ∙10-4 S/cm at 25 °C.", "Ionic_Conductivity", 7.25e-4),
+    ("The ionic conductivity of LAGP reaches 4,2∙10-4 S/cm at room temperature.", "Ionic_Conductivity", 4.2e-4),
+    ("The activation energy of Li3PS4 is 0,34 eV.", "Activation_Energy", 0.34),
+    ("It has a partial electronic conductivity of 5 (1) × 10−10 S cm−1.", "Electronic_Conductivity", 5e-10),
+    ("The conductivity of Li3PS4 is (4.25 ± 0.15) × 10−5 S cm−1.", "Ionic_Conductivity", 4.25e-5),
     ("The conductivity of LiFePO4 amounts to 1.2(1)·10−10 S cm−1.", "Ionic_Conductivity", 1.2e-10),
     ("The ionic conductivity of Li3PS4 is 10^−3.4 S/cm.", "Ionic_Conductivity", 10 ** -3.4),
     ("The ionic conductivity of Li3PS4 is 10−3.4 S/cm.", "Ionic_Conductivity", 10 ** -3.4),
@@ -35,7 +40,16 @@ def test_a_list_of_powers_with_decimals():
     assert values == pytest.approx([10 ** -10.54, 10 ** -7.21], rel=1e-3)
 
 
+def test_a_range_in_brackets_shares_its_power():
+    values = [v for _, v in read("The conductivity of these sulfides can reach (1.6−2.0) × 10−4 S/cm.")]
+    assert values == pytest.approx([1.6e-4, 2.0e-4])
+
+
 @pytest.mark.parametrize("sentence", [
+    "Sample, relative density (%), σ (× 10−4 S cm−1), Ea (eV)",  # the factor of a column
+    "The ionic conductivity (x10-7 S/cm) 1.05 0.39 2.7",
+    "The conductivity is 1.2 β × 10−3 S cm−1 at room temperature.",  # the number was not read whole
+    "× 10−8 S cm−1 for ω-Li9InP4 at 298 K",
     "The thermal diffusivity of Li3PS4 is 0.5 mm2/s.",
     "The diffusion coefficient follows from a viscosity of 2 mm2/s.",
     "The spot covered 5 µm2/s of the film.",

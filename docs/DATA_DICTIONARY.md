@@ -31,6 +31,7 @@ One row per paper: its bibliographic record, where the file came from, and what 
 | `file_sha256` | hex | SHA-256 of the PDF: the same file under two names is one paper. |
 | `openalex_id` | text | The paper's OpenAlex id (W…), when found. |
 | `extracted_with` | text | The software version and the spaCy language model that read the paper (and the git commit, from a source checkout); “text from the publisher's XML” and its checksum when the text was read from it instead of the PDF. |
+| `same_paper_as` | text | For a second file of an article the database already has (the same DOI and title): the paper_id of the first. The second file has no value in any table, so that the article counts once. NONE for every other paper. |
 
 ## `materials.csv`
 
