@@ -17,6 +17,8 @@ def read(sentence):
     ("The activation energy of Li3PS4 is 10.89(4) kJ mol−1.", "Activation_Energy", 0.1129),
     ("Li7La3Zr2O12 has an ionic conductivity of 3.1(2) × 10−4 S cm−1.", "Ionic_Conductivity", 3.1e-4),
     ("LLZTO reaches a conductivity of 7.25 ∙10-4 S/cm at 25 °C.", "Ionic_Conductivity", 7.25e-4),
+    ("The ionic conductivity of LAGP reaches 4,2∙10-4 S/cm at room temperature.", "Ionic_Conductivity", 4.2e-4),
+    ("The activation energy of Li3PS4 is 0,34 eV.", "Activation_Energy", 0.34),
     ("It has a partial electronic conductivity of 5 (1) × 10−10 S cm−1.", "Electronic_Conductivity", 5e-10),
     ("The conductivity of Li3PS4 is (4.25 ± 0.15) × 10−5 S cm−1.", "Ionic_Conductivity", 4.25e-5),
     ("The conductivity of LiFePO4 amounts to 1.2(1)·10−10 S cm−1.", "Ionic_Conductivity", 1.2e-10),

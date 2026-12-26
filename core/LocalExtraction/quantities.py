@@ -66,6 +66,8 @@ _OTHER_DIFFUSION = re.compile(r'(?i)\bthermal|\bviscosit|\bapparent\s+diffusi|\b
 _BRACKETED_ERROR = re.compile(r'(?<=\d)\s?\(\d{1,2}\)(?=\s?[xX×·⋅*]\s?10)|(?<=\d)\(\d{1,2}\)(?=\s?(?:[xX×·⋅*]\s?10|[mk]?eV|k(?:J|cal)|[mμµun]?S\b|[cmnμµ]?m\s?\^?2|Å|[kM]?\s?Ω))')
 # Other signs PDFs have for "×" and "·" ("7.25 ∙10−4 S/cm").
 _TIMES_SIGNS = str.maketrans("∙•∗✕⨯", "··*××")
+# A decimal comma: "4,2 × 10−4 S/cm", "0,34 eV". A list has a space after its commas.
+_DECIMAL_COMMA = re.compile(r'(?<![\d.,])(\d{1,2}),(?=\d{1,3}\s?[xX×·⋅*]\s?10)|(?<![\d.,])(0),(?=\d{1,3}\s?(?:[mk]?eV|[mμµun]?S\b))')
 # A power of ten whose number was not read ("1.2 β × 10−3 S/cm"), or that is the factor of a column ("σ (× 10−4 S/cm)").
 _FACTOR = re.compile(r'(?:[×·⋅*]|(?<![A-Za-z])[xX])\s*$')
 # ... and one whose number stands in brackets: "(4.25 ± 0.15) × 10−5 S/cm", "(1.6–2.0) × 10−4 S/cm".
@@ -158,8 +160,9 @@ def _same_sentence(text: str, start: int, end: int) -> bool:
 
 def without_errors(text: str, blank: str = "") -> str:
     """`text` without the bracketed errors of its numbers ("3.1(2) × 10−4" -> "3.1 × 10−4"), each of their characters
-    replaced by `blank`."""
-    return _BRACKETED_ERROR.sub(lambda m: blank * len(m.group()), text.translate(_TIMES_SIGNS))
+    replaced by `blank`, and with one sign for "×", one for "·" and a point for a decimal comma."""
+    text = _DECIMAL_COMMA.sub(lambda m: f"{m.group(1) or m.group(2)}.", text.translate(_TIMES_SIGNS))
+    return _BRACKETED_ERROR.sub(lambda m: blank * len(m.group()), text)
 
 
 def _clean_term(term: str) -> str:

@@ -150,6 +150,9 @@ COMMANDS: Tuple[MakeCommand, ...] = (
                 "previous_<date>/.",
                 "After updating the program: the new rules apply to every paper, and the old results stay to compare.",
                 "make local-rebuild"),
+    MakeCommand("reread", "build", "Reads the sentences of a database again with today's rules, into a copy; no PDF is "
+                "needed.", "After updating the program, when the PDFs are gone: compare the copy, then accept it.",
+                "make reread DATABASE=WebScraping/web_output"),
     MakeCommand("local-cathode", "build", "Extracts LocalExtraction/papers_cathode into output_cathode, with the "
                 "cathode rules.", "Cathode papers kept apart from the electrolytes, each with its own database.",
                 "make local-cathode"),

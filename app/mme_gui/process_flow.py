@@ -89,7 +89,7 @@ STEPS: Tuple[Step, ...] = (
          "Reads the PDFs you put in LocalExtraction/papers and extracts their materials and values.",
          "When you already have the papers: put them in the folder and press Start. Only new PDFs are read again.",
          "local",
-         make=("local", "local-gui", "local-rebuild", "local-cathode", "local-anode")),
+         make=("local", "local-gui", "local-rebuild", "reread", "local-cathode", "local-anode")),
     Step("job", "build", "Choose a job", "Web scraping › Job file · Search settings… · API keys…",
          "The job: the keywords, the years, the sources to search; your API keys for the publishers.",
          "One job per topic (garnet, NASICON …), each with its own papers and its own database.", "web",

@@ -11,6 +11,9 @@ published.
 
 ### Values read and ranked (December 2026)
 These change what an extraction reads and what a ranking gives.
+- `python -m LocalExtraction.reread <database>` reads the stored sentences again with today's rules, without the PDFs, into
+  a copy with a report and the list of changes; `--accept` puts the copy in the database's place.
+- “4,2 × 10−4 S/cm” and “0,34 eV”, with a decimal comma, are read.
 - An article counts once: a second file of an article the database has (the same DOI and title: the German and the
   international edition of Angewandte Chemie) is recorded in `papers.csv` with `same_paper_as`, and gives no values.
 - A power of ten whose number was not read is no value: “7.25 ∙10−4 S/cm” and “(4.25 ± 0.15) × 10−5 S/cm” are read whole
