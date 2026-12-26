@@ -26,7 +26,7 @@ python -m mme.web gui  # just the Web scraping window
 ```
 
 It asks for your contact e-mail first, then shows **2 · Search → 3 · Download → 4 · Extract**, the
-candidates to review, and a results card after each step. **Pause** holds a step (what is under way
+candidates to review. When a step ends, a window opens with its result. **Pause** holds a step (what is under way
 finishes first); **Stop** ends it, and the next run goes on where it stopped. When the internet goes, the
 step says so and waits for it to come back.
 

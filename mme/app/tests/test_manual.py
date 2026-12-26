@@ -78,7 +78,7 @@ class GuideTests(unittest.TestCase):
                        "Local extraction", "Web scraping", "Ranking", "Classification"):
             self.assertIn(needed, manual.GUIDE, needed)
         # … and the features a newcomer would not find alone.
-        for needed in ("Search settings", "Pause", "main results folder", "results card", "Delete outputs",
+        for needed in ("Search settings", "Pause", "main results folder", "A window opens with its result", "Delete outputs",
                        "skipped"):
             self.assertIn(needed, manual.GUIDE, needed)
 

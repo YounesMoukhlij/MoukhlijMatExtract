@@ -19,6 +19,16 @@ published.
 - After this update: run `pip install -e .` once in the project folder (`make` does it by itself), and `make app` for the
   Mac app. A script of yours that imported `LocalExtraction` imports `mme.extraction`.
 
+### The result of each step, in a window (December 2026)
+- When a step ends — Fetch DOIs, search, download, extraction, re-screen, “Test again”, classification, the Materials
+  Project check, ranking, ML datasets, the evaluation, the AI opinion — a window opens with its result: the numbers, the
+  main findings, the buttons for what comes next. Finished, stopped or failed, it says so.
+- Steps that follow one another share the window, a tab each: a download followed by its extraction shows both. The next
+  step does not wait for it to be closed.
+- The list of the papers not downloaded opens from the result of the download (“Papers not downloaded…”), no longer by
+  itself.
+- An extraction that failed is said to have failed; it was said to have found nothing new.
+
 ### macOS, Windows and Ubuntu (December 2026)
 - “Good to know”, in the main window: what to be careful of on Windows, Ubuntu or macOS before a long step, and what is
   missing on this computer (Tesseract, free space …). Shown at the start until told not to, and by its button.
