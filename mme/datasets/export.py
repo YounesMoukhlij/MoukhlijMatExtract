@@ -24,7 +24,6 @@ from __future__ import annotations
 import csv
 import json
 import math
-import os
 import re
 import shutil
 import statistics
@@ -35,6 +34,7 @@ from collections import Counter
 from typing import Dict, Iterable, List, Optional, Tuple
 
 from mme.extraction.conditions import condition
+from mme.extraction.safefile import put_folder_in_place
 
 READY = "Ready for ML"
 CLASS_KINDS = (("crystal_structure", "crystal structure"), ("structure_families", "structure family"))
@@ -554,9 +554,7 @@ def _generate_one(settings: Settings, family: Family, root: Path, out: Optional[
     (staging / "settings.json").write_text(json.dumps({**asdict(settings), "name": name, **_about()}, indent=2,
                                                       ensure_ascii=False), encoding="utf-8")
     (staging / "README.md").write_text(_datasheet(settings, family, prop, chosen, name, elsewhere), encoding="utf-8")
-    if target.exists():
-        shutil.rmtree(target)
-    staging.replace(target)
+    put_folder_in_place(staging, target)
     return target
 
 

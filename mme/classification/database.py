@@ -26,6 +26,7 @@ from pathlib import Path
 import pandas as pd
 
 from mme.extraction.exporter import COLUMNS, article_title
+from mme.extraction.safefile import put_folder_in_place
 from mme.extraction.species import conducting_ion, ion_position, recorded_ion
 
 from .about import ALL_VALUES, CRYSTAL_STRUCTURE, RESULTS, STRUCTURE_FAMILIES, UNCLASSIFIED
@@ -329,16 +330,6 @@ def titled(frame: pd.DataFrame, titles: dict[str, str]) -> pd.DataFrame:
     return frame
 
 
-def _put_in_place(staging: Path, target: Path) -> None:
-    """The folder just written, whole, in the place of the previous one."""
-    old = target.with_name(f".{target.name}.old")
-    shutil.rmtree(old, ignore_errors=True)
-    if target.exists():
-        target.rename(old)
-    staging.rename(target)
-    shutil.rmtree(old, ignore_errors=True)
-
-
 def _remove_earlier_layout(out_dir: Path) -> None:
     """The class folders earlier versions wrote beside by_property/ (crystal_structure/, structure_families/), whose
     tables are in by_property/<axis>/<class>/all_values/ now. Only a folder the classification wrote (its summary.csv
@@ -424,7 +415,7 @@ def write(classified: Classified, out_dir: Path, branches: Callable[[Path], obje
         _workbook(staging / f"{axis}.xlsx", summaries[axis], sheets, by_component)
     if branches is not None:
         branches(results)
-    _put_in_place(results, out_dir / RESULTS)
+    put_folder_in_place(results, out_dir / RESULTS)
 
     every = titled(pd.DataFrame(list(rows.values())), titles)
     every = every.sort_values(["crystal_structure", "structure_family", "material"],
