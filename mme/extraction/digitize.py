@@ -27,6 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Dict, Iterator, List, Optional, Sequence, Tuple
 
+from . import safefile
 from .arrhenius import K_B
 from .verification import CORRECT, ENERGY, FOLDER, Verifications, row_id
 
@@ -227,7 +228,7 @@ def _save(path: Path, rows: List[Dict[str, str]]) -> None:
         writer = csv.DictWriter(f, fieldnames=COLUMNS)
         writer.writeheader()
         writer.writerows(sorted(rows, key=lambda r: (r["paper_id"], r["page"], r["value_id"])))
-    temporary.replace(path)
+    safefile.replace(temporary, path)
 
 
 # ---------------------------------------------------------------------- what is there to digitize

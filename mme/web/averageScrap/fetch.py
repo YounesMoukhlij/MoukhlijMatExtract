@@ -22,7 +22,7 @@ from urllib.parse import urljoin, urlsplit
 
 import requests
 
-from mme.extraction import runcontrol
+from mme.extraction import runcontrol, safefile
 
 from mme.web.averageScrap.http import Disallowed, PoliteClient
 from mme.web.averageScrap.ids import file_stem
@@ -385,7 +385,7 @@ class Downloader:
         part = path + ".part"
         with open(part, "wb") as f:
             f.write(data)
-        os.replace(part, path)  # the PDF appears whole or not at all
+        safefile.replace(part, path)  # the PDF appears whole or not at all
         sha256 = hashlib.sha256(data).hexdigest()
         record.update({"key": candidate.key, "sha256": sha256, "bytes": len(data), "copied_from": known.path,
                        "copied_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
@@ -487,7 +487,7 @@ def save_copy(folder: str, candidate: Candidate, option: FetchOption, data: byte
         part = path + ".part"
         with open(part, "wb") as f:
             f.write(data)
-        os.replace(part, path)  # the PDF appears whole or not at all
+        safefile.replace(part, path)  # the PDF appears whole or not at all
     sha256 = hashlib.sha256(data).hexdigest()
     retrieved = datetime.now(timezone.utc).isoformat(timespec="seconds")
     # A file already in the folder keeps its own record of where it came from, when it has one.

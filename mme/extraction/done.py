@@ -12,10 +12,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable, Optional, Sequence
+
+from . import safefile
 
 STAMP = ".mme_done.json"
 
@@ -80,4 +81,4 @@ def mark_done(folder: Path, step: str, print_: str, written: Iterable[Path]) -> 
     temporary = path.with_name(path.name + ".tmp")
     with open(temporary, "w", encoding="utf-8") as f:
         json.dump(stamps, f, indent=2)
-    os.replace(temporary, path)
+    safefile.replace(temporary, path)

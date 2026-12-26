@@ -33,6 +33,7 @@ from typing import Callable, Dict, Optional, Sequence
 
 import pandas as pd
 
+from mme.extraction import safefile
 from mme.extraction.conditions import condition, shown
 
 from .compare import max_matching, same_material
@@ -110,7 +111,7 @@ def download(name: str, folder: Path, refresh: bool = False, get: Optional[Calla
             data = get(url)
         part = path.with_name(path.name + ".part")
         part.write_bytes(data)
-        part.replace(path)
+        safefile.replace(part, path)
         (target / "SOURCE.txt").write_text(
             f"{DATABASES[name]['name']}\nDownloaded {datetime.now(timezone.utc):%Y-%m-%d} from {url}\n"
             f"License: {DATABASES[name]['license']}\nCite: {DATABASES[name]['citation']}\n", encoding="utf-8")

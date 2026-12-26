@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import platform
 import subprocess
 import sys
@@ -22,7 +21,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
-from mme.extraction.safefile import put_in_place
+from mme.extraction.safefile import put_in_place, replace
 
 MANIFEST = "run_manifest.json"
 # The packages whose version can change what is extracted, ranked or classified.
@@ -189,7 +188,7 @@ def append(folder: Path, entry: Dict[str, Any]) -> Path:
             runs = json.loads(path.read_text(encoding="utf-8")).get("runs", [])
         except (OSError, ValueError):
             broken = path.with_name(f"{MANIFEST}.unreadable-{datetime.now():%Y%m%d%H%M%S}")
-            os.replace(path, broken)  # kept, not lost
+            replace(path, broken)  # kept, not lost
     runs.append(entry)
     temporary = path.with_name(path.name + ".part")
     temporary.write_text(json.dumps({"about": "One entry per run of MoukhlijMatExtract on this folder: the "

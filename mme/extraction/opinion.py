@@ -36,7 +36,7 @@ from urllib.parse import urlsplit
 
 from . import runcontrol
 from .chemistry import ChemistryEngine
-from .safefile import put_in_place
+from .safefile import put_in_place, replace
 from .verification import CORRECTED, DIFFUSION, ELECTRONIC, ENERGY, IONIC, WRONG, Property, Verifications, row_id
 
 FOLDER = "AI opinions"
@@ -179,7 +179,7 @@ class Settings:
         folder.mkdir(parents=True, exist_ok=True)
         temporary = folder / "settings.json.part"
         temporary.write_text(json.dumps(asdict(self), indent=2) + "\n", encoding="utf-8")
-        temporary.replace(folder / "settings.json")
+        replace(temporary, folder / "settings.json")
 
     @property
     def name(self) -> str:

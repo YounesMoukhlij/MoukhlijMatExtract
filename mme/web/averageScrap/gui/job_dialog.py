@@ -21,6 +21,7 @@ import weakref
 from tkinter import filedialog, messagebox, ttk
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
+from mme.extraction import safefile
 from mme.extraction.config import SchemaConfig
 from mme.extraction.gui import layout
 from mme.extraction.gui.dialogs import Dialog
@@ -586,7 +587,7 @@ def write_job(parent: tk.Misc, path: str, text: str, title: str = TITLE) -> bool
         part = path + ".part"
         with open(part, "w", encoding="utf-8") as f:
             f.write(text)
-        os.replace(part, path)
+        safefile.replace(part, path)
     except OSError as error:
         messagebox.showerror(title, f"The settings could not be saved:\n{error}", parent=parent)
         return False

@@ -32,7 +32,7 @@ from typing import Any, Dict, Optional, Tuple
 
 import requests
 
-from . import runcontrol
+from . import runcontrol, safefile
 
 OPENALEX = "https://api.openalex.org/works"
 CROSSREF = "https://api.crossref.org/works"
@@ -256,4 +256,4 @@ class Cache:
             partial = self.path + ".part"
             with open(partial, "w", encoding="utf-8") as f:
                 json.dump(self._entries, f, indent=1, ensure_ascii=False, sort_keys=True)
-            os.replace(partial, self.path)
+            safefile.replace(partial, self.path)

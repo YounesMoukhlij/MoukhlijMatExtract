@@ -48,6 +48,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
+from mme.extraction import safefile
 from .about import UNCLASSIFIED
 from .classify import _ANIONS, _MOBILE, NO_FAMILY  # the mobile cations and the anions, counted as classify.py does
 
@@ -201,7 +202,7 @@ class Lookup:
         part = self.cache_path.with_name(self.cache_path.name + ".part")
         with gzip.open(part, "wt", encoding="utf-8") as f:
             json.dump(self.cache, f)
-        part.replace(self.cache_path)
+        safefile.replace(part, self.cache_path)
 
     def _get(self, params: Dict[str, str]) -> List[dict]:
         self.asked += 1
@@ -800,7 +801,7 @@ def _write(path: Path, columns: Iterable[str], rows: List[Dict[str, object]]) ->
         writer = csv.DictWriter(f, fieldnames=list(columns), extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
-    part.replace(path)
+    safefile.replace(part, path)
 
 
 def identified(out_dir: Optional[Path]) -> Dict[str, Tuple[str, str]]:

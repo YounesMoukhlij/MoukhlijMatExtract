@@ -1559,7 +1559,11 @@ class Harvest:
         folder already is left out, so the list shrinks as the PDFs come in. Returns how many papers it lists
         (0: the file is removed)."""
         rows = by_hand.missed_rows(self.folder, self.ledger)
-        by_hand.write_hand_list(self.hand_list_path, rows)
+        try:
+            by_hand.write_hand_list(self.hand_list_path, rows)
+        except OSError as error:  # open in Excel (Windows), a full disk: said, the downloads are not lost for it
+            logging.warning(f"The list of the papers to get by hand could not be written: {error}")
+            return len(rows)
         if rows:
             counts = Counter(row["reason"] for row in rows)
             logging.info(f"{len(rows)} paper(s) not downloaded automatically — "

@@ -1,12 +1,16 @@
 """A saved file is on the disk before it takes the old one's place."""
 
+import contextlib
 import os
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from mme.extraction.exporter import _write_atomically
+from mme.extraction import safefile
 from mme.extraction.safefile import put_in_place
 
 
@@ -40,6 +44,137 @@ class SafeFile(unittest.TestCase):
             with self.assertRaises(OSError):
                 _write_atomically(str(self.path), lambda part: Path(part).write_text("new", encoding="utf-8"))
         self.assertEqual(self.path.read_text(encoding="utf-8"), "old")
+
+
+@contextlib.contextmanager
+def open_in_excel(path):
+    """The file held as Windows holds one that a program has open: really, there; elsewhere, the two calls that Windows
+    refuses are refused."""
+    path = str(path)
+    if os.name == "nt":
+        with open(path, "rb"):
+            yield
+        return
+    replace, rename = os.replace, os.rename
+
+    def refused(call):
+        def moved(source, target):
+            for one in (str(source), str(target)):
+                if one == path or (os.path.isdir(one) and path.startswith(one + os.sep)):
+                    raise PermissionError(13, "The process cannot access the file because it is being used by another process")
+            return call(source, target)
+        return moved
+    with mock.patch.object(safefile, "WINDOWS", True), mock.patch("os.replace", refused(replace)), \
+            mock.patch("os.rename", refused(rename)):
+        yield
+
+
+class OpenInExcel(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.base = Path(folder.name)
+
+    def file(self, name, text="old"):
+        path = self.base / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_a_file_held_for_a_moment_is_replaced_once_let_go(self):
+        path, part = self.file("a.csv"), self.file("a.csv.part", "new")
+        held, let_go = threading.Event(), threading.Event()
+
+        def excel():
+            with open_in_excel(path):
+                held.set()
+                let_go.wait(5)
+        program = threading.Thread(target=excel)
+        program.start()
+        held.wait(5)
+        threading.Timer(0.4, let_go.set).start()
+        safefile.replace(part, path)
+        program.join()
+        self.assertEqual(path.read_text(encoding="utf-8"), "new")
+
+    def test_a_file_that_stays_open_is_named(self):
+        path, part = self.file("a.csv"), self.file("a.csv.part", "new")
+        with open_in_excel(path), self.assertRaisesRegex(PermissionError, r"a\.csv cannot be replaced: open in another program"):
+            safefile.replace(part, path, 0.3)
+        self.assertEqual(path.read_text(encoding="utf-8"), "old")
+
+    def test_a_database_is_saved_whole_or_not_at_all(self):
+        from .test_append import paper
+        from mme.extraction.exporter import StrictExporter
+        out = self.base / "db"
+        StrictExporter(str(out)).export([paper("a.pdf")], excel=False)
+        before = {path.name: path.read_bytes() for path in out.iterdir()}
+        with open_in_excel(out / "materials.csv"), \
+                mock.patch("mme.extraction.exporter.until_free", lambda paths: safefile.until_free(paths, 0.3)):
+            with self.assertRaises(PermissionError):
+                StrictExporter(str(out)).export([paper("b.pdf")], excel=False)
+        self.assertEqual({path.name: path.read_bytes() for path in out.iterdir()}, before)
+
+    def test_the_wait_says_which_file_to_close(self):
+        path = self.file("ionic_conductivity.csv")
+        with open_in_excel(path), self.assertLogs(level="WARNING") as said, self.assertRaises(PermissionError), \
+                mock.patch.object(safefile, "MOMENT", 0.1):
+            safefile.until_free([path], 0.3)
+        self.assertIn("close ionic_conductivity.csv, open in another program", said.output[0])
+
+    def test_a_rebuild_moves_every_file_or_none(self):
+        from mme.extraction.exporter import StrictExporter
+        for name in ("materials.csv", "papers.csv"):
+            self.file(name)
+        with open_in_excel(self.base / "papers.csv"), mock.patch("mme.extraction.exporter.MOMENT", 0.1):
+            with self.assertRaises(PermissionError):
+                StrictExporter.archive(str(self.base))
+        self.assertEqual(sorted(path.name for path in self.base.iterdir()), ["materials.csv", "papers.csv"])
+
+    def folders(self):
+        self.file("results/kept.csv")
+        self.file("results/gone/gone.csv")
+        self.file(".new/kept.csv", "new")
+        self.file(".new/more/more.csv", "new")
+        return self.base / ".new", self.base / "results"
+
+    def listed(self, folder):
+        return {path.relative_to(folder).as_posix(): path.read_text(encoding="utf-8") for path in folder.rglob("*") if path.is_file()}
+
+    def test_a_folder_takes_the_place_of_the_previous_one(self):
+        staging, target = self.folders()
+        safefile.put_folder_in_place(staging, target)
+        self.assertEqual(self.listed(target), {"kept.csv": "new", "more/more.csv": "new"})
+        self.assertEqual([path.name for path in self.base.iterdir()], ["results"])
+
+    def test_a_folder_with_a_file_open_stays_as_it_was(self):
+        staging, target = self.folders()
+        before = self.listed(target)
+        with open_in_excel(target / "gone" / "gone.csv"), mock.patch.object(safefile, "MOMENT", 0.2):
+            with self.assertRaisesRegex(PermissionError, "gone.csv"):
+                safefile.put_folder_in_place(staging, target)
+        self.assertEqual(self.listed(target), before)
+
+    def test_a_folder_that_is_itself_open_is_filled_file_by_file(self):
+        staging, target = self.folders()
+        rename = os.rename
+
+        def refused(source, to):
+            if str(source) == str(target) and str(to) != str(target):
+                raise PermissionError(13, "in use")
+            return rename(source, to)
+        with mock.patch.object(safefile, "WINDOWS", True), mock.patch("os.rename", refused):
+            safefile.put_folder_in_place(staging, target)
+        self.assertEqual(self.listed(target), {"kept.csv": "new", "more/more.csv": "new"})
+        self.assertFalse(staging.exists() or (target / "gone").exists())
+
+    def test_elsewhere_a_refusal_is_said_at_once(self):
+        path, part = self.file("a.csv"), self.file("a.csv.part", "new")
+        began = time.monotonic()
+        with mock.patch.object(safefile, "WINDOWS", False), mock.patch("os.replace", side_effect=PermissionError(1, "no")):
+            with self.assertRaises(PermissionError):
+                safefile.replace(part, path)
+        self.assertLess(time.monotonic() - began, 1)
 
 
 if __name__ == "__main__":

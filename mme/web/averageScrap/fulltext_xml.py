@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
-from mme.extraction import runcontrol
+from mme.extraction import runcontrol, safefile
 from mme.extraction.fulltext import article_xml, beside
 from mme.web.averageScrap.http import HttpError, PoliteClient
 from mme.web.averageScrap.sidecar import sidecar_path, write_sidecar
@@ -48,7 +48,7 @@ def _write_status(folder: str, status: Dict[str, Dict[str, str]]) -> None:
         writer = csv.DictWriter(f, COLUMNS)
         writer.writeheader()
         writer.writerows(status.values())
-    os.replace(path + ".part", path)
+    safefile.replace(path + ".part", path)
 
 
 def _recent(row: Optional[Dict[str, str]]) -> bool:
@@ -63,7 +63,7 @@ def _save(folder: str, file: str, doi: str, found: Dict[str, Any], data: bytes, 
     path = beside(pdf)
     with open(path + ".part", "wb") as f:
         f.write(data)
-    os.replace(path + ".part", path)
+    safefile.replace(path + ".part", path)
     if not os.path.exists(pdf) and not os.path.exists(sidecar_path(pdf)):  # the XML is all there is of this paper
         write_sidecar(pdf, {"doi": doi, "title": str(found.get("title") or "").rstrip("."), "source_service": "europepmc",
                             "source_url": url, "license": found.get("license") or "",
