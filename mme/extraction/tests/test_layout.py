@@ -83,6 +83,28 @@ class PlaceTests(unittest.TestCase):
         self.assertLessEqual(abs(y - (self.root.winfo_rooty() + 150)), 100)
 
 
+@unittest.skipUnless(has_screen(), "the window needs a screen")
+class HeadingTests(unittest.TestCase):
+    def test_no_column_title_is_cut(self):
+        from tkinter import font
+        from mme.extraction.gui import theme
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        theme.apply(root)
+        tree = ttk.Treeview(root, columns=("papers", "checks"), show="headings")
+        tree.heading("papers", text="papers that state it")
+        tree.column("papers", width=20, stretch=False)
+        tree.heading("checks", text="checks")
+        tree.column("checks", width=600)
+        tree.pack()
+        root.update()
+        title = font.Font(root=root, font=ttk.Style(root).lookup("Treeview.Heading", "font"))
+        self.assertGreater(int(tree.column("papers", "width")), title.measure("papers that state it"))
+        self.assertLess(int(tree.column("checks", "width")), 600)  # the room comes from the column that stretches
+        line = font.nametofont("TkDefaultFont", root=root).metrics("linespace")
+        self.assertGreater(int(ttk.Style(root).lookup("Treeview", "rowheight")), line)
+
+
 def seen(widget) -> bool:
     """What is drawn at the middle of the widget is the widget (or a part of it): it is in view, not merely mapped."""
     x = widget.winfo_rootx() + widget.winfo_width() // 2
