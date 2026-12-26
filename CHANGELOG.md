@@ -32,6 +32,8 @@ published.
 
 ### Values read and ranked (December 2026)
 These change what an extraction reads and what a ranking gives.
+- When OpenAlex does not know a paper, or cannot be reached, its DOI is the one its file is named after, or one printed on
+  the first page: it could be that of a paper it cites. Reading a database again corrects those it has.
 - An ionic conductivity the paper states at 100 °C or more is flagged above 10 S/cm, no longer above 0.1 S/cm: 0.2 S/cm at
   300 °C is a normal value of Na3Zr2Si2PO12. `docs/LIMITATIONS.md` says what each limit rests on.
 - `python -m LocalExtraction.reread <database>` reads the stored sentences again with today's rules, without the PDFs, into

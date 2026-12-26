@@ -40,6 +40,21 @@ def doi_of_name(filepath: str) -> str:
     return f"{found.group(1)}/{found.group(2)}" if found else ""
 
 
+def own_doi(filepath: str, printed: str, first_page: Optional[str] = None) -> str:
+    """The DOI of the paper itself when neither OpenAlex nor Crossref confirmed one, "" when it is not known. A DOI read in
+    the text can be a cited paper's: the last page of an article is its reference list. The name the web part gave the
+    file is the paper's own DOI, so it comes first — the printed one, when it is the same, for its exact signs (the name
+    has "_" for "(" and "/"). Without such a name, only a DOI of the first page is taken (`first_page`: its text)."""
+    printed = "" if printed in _MISSING or not printed.startswith("10.") else printed
+    named = doi_of_name(filepath)
+    if named:
+        if re.sub(r"[^a-z0-9]", "", named.casefold()) == re.sub(r"[^a-z0-9]", "", printed.casefold()):
+            return printed
+        exact = "_" not in named or re.match(r"10\.1007/978-[\d-]+_\d", named)  # "_" stands for a sign the name lost
+        return named if exact else ""
+    return printed if first_page is None or printed in first_page else ""
+
+
 def file_sha256(path: str) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as f:
@@ -316,7 +331,8 @@ class NaLiXPipeline:
             # The first page as read, and its title as the parser read it from the page's largest type
             # (the reading order can move a line of a title elsewhere on the page).
             first_page = " ".join(b["text"] for b in blocks if str(b.get("page")) == "1") + "\n" + raw_meta.get("title", "")
-            extra = self._complete(filepath, raw_meta, dict(extra), first_page)
+            extra = self._complete(filepath, raw_meta, dict(extra), first_page,
+                                   own=read_from.startswith(fulltext.READ))
             if read_from:
                 extra["read_from"] = read_from
 
@@ -366,10 +382,11 @@ class NaLiXPipeline:
             self.errors[filename] = e  # read by the run: damaged file, or another failure (extraction_status.csv)
             return None
 
-    def _complete(self, filepath: str, raw_meta: Dict[str, str], extra: Dict[str, str], first_page: str) -> Dict[str, str]:
+    def _complete(self, filepath: str, raw_meta: Dict[str, str], extra: Dict[str, str], first_page: str,
+                  own: bool = False) -> Dict[str, str]:
         """Fills what the paper's description lacks: from OpenAlex (when `lookup`), then — for a
         PDF of this computer — from the file itself. Returns the provenance to record; `raw_meta`
-        is completed in place and given a `basis`."""
+        is completed in place and given a `basis`. `own`: the publisher's XML gave the DOI, so it is the paper's own."""
         from_source = bool(extra)
         with open(filepath, "rb") as f:
             digest = hashlib.sha256(f.read()).hexdigest()
@@ -380,7 +397,7 @@ class NaLiXPipeline:
             found = self.cache.get(digest) if self.cache is not None else None
             if found is None:
                 doi = raw_meta.get("doi", "")
-                named = doi_of_name(filepath) if doi in _MISSING else ""
+                named = "" if from_source or own else doi_of_name(filepath)  # before one printed: that can be a cited paper's
                 found, unreachable = metadata.find(named or doi, raw_meta.get("title", ""), first_page,
                                                    trusted_doi=from_source and bool(extra.get("doi")))
                 if found and named and found.get("doi", "").casefold() == named.casefold():
@@ -395,6 +412,8 @@ class NaLiXPipeline:
             for key in ("license", "openalex_id"):
                 if found[key] and not extra.get(key):
                     extra[key] = found[key]
+        elif not from_source and not own:
+            raw_meta["doi"] = own_doi(filepath, raw_meta.get("doi", ""), first_page) or "NONE"
         not_asked = "OpenAlex was not asked" if not self.lookup else (
             "OpenAlex could not be reached when it was read" if unreachable else "no OpenAlex work matches it")
         if from_source:
