@@ -104,8 +104,26 @@ Then use the installed commands (`mme-gui`, `mme-local` …) wherever this manua
 **Among your programs:** `mme-gui --install-app`, once. It adds MoukhlijMatExtract, with its icon, to
 `~/Applications` (macOS), to the Start menu and the Desktop (Windows), or to the applications (Ubuntu).
 
-**On Windows, close a result file in Excel before a run ends.** Windows does not let a program replace a file that is
-open in Excel. MME waits for it to be closed and says so; if it stays open, the earlier file is left whole.
+**Good to know before a long step.** The main window says this when it opens, until “Don't show this message again” is
+ticked; its button **Good to know** says it again. It also looks at your computer, and warns in red when Tesseract is
+missing, when less than 10 GB are free, when the results are in a cloud folder (OneDrive, Dropbox …), or when the
+computer cannot be kept awake.
+
+- **Windows:**
+  - Close the result files in Excel before a step ends. Windows does not let a program replace an open file: MME waits
+    for you, 10 minutes at most; if the file stays open, that save is not made and the earlier file stays.
+  - Pause Windows Update before a step of many hours: it can restart the computer. After a restart, start the step again;
+    it goes on from what was saved.
+- **Ubuntu:** install `python3-venv`, `python3-tk` and `tesseract-ocr`. The keep-awake switch needs `systemd-inhibit`,
+  which Ubuntu has.
+- **macOS and Ubuntu:** close a result file before a step ends. Excel, Numbers or LibreOffice keeps showing the old values,
+  and saving there would put them back over the new ones.
+- **Every system:**
+  - Leave the laptop open and plugged in: closing the lid, or an empty battery, can stop the step.
+  - Open the program once: two copies on the same job can spoil its results.
+  - A thousand PDFs take about 5 GB.
+  - Check a value against its sentence and its page before you publish it: some are read wrong.
+  - Keep the PDFs for your own research: each publisher's licence says what is allowed.
 
 **Check the installation:**
 

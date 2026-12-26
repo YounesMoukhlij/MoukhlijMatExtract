@@ -75,6 +75,16 @@ Windows: the Start menu and the Desktop · Ubuntu: the applications).
 The main window opens with one card per step. Click **Open** on a card and follow the window. On first start, MME
 offers to create its working folder, `~/MoukhlijMatExtract`, where all your files go.
 
+### Good to know before a long step
+
+| | |
+|---|---|
+| **Windows** | Close the result files in Excel before a step ends: Windows does not let a program replace an open file. Pause Windows Update before a step of many hours. |
+| **Ubuntu** | Install what it leaves out: `sudo apt install python3-venv python3-tk tesseract-ocr`. |
+| **Every system** | Leave the laptop open and plugged in. Open the program once. Check a value against its paper before you publish it. Keep the PDFs for your own research. |
+
+The button **Good to know** of the main window says more, and warns when something is missing on your computer.
+
 ---
 
 ## The steps
