@@ -4,7 +4,7 @@ import logging
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field as dataclass_field
-from typing import Any, Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
 import spacy
 
@@ -20,6 +20,7 @@ from .context import (AMBIENT_PRESSURE, EXPERIMENTAL, NEARBY, ROOM_TEMPERATURE, 
 from .models import (EquationRecord, ExtractedField, FigureRecord, Material, NoLanguageModel, Relation, TableRecord,
                      WorkflowStep, as_written)
 from .normalizer import CANONICAL_UNITS, DataNormalizer
+from .parser import _MATERIAL_HEADER
 from .energy import energy_kind
 from .species import mobile_species, paper_ion
 from .study import DYNAMIC, LOCAL_PROBE, STATIC, Study, is_quoted, names_interface, technique
@@ -317,6 +318,9 @@ _TEMPERATURE_HEADER = re.compile(
     r'(?i)^\s*(?:T|temp(?:\.|erature)?)\b(?!.*(?:sinter|anneal|calcin|synth|melt|transition|glass|debye))')
 _PRESSURE_HEADER = re.compile(r'(?i)^\s*(?:P|pressure)\b')
 _STRUCTURE_HEADER = re.compile(r'(?i)space\s*group|crystal\s*system|structure|phase|symmetry|polymorph')
+# A cell that holds a number: the first line of data of a table, below the lines of its header.
+_CELL_NUMBER = re.compile(r"^[<>~≈∼]?\s*[-−–]?\s?\d")
+_RUN_OF_NUMBERS = re.compile(r"(?:\d+\.\d+\s+){2}\d")
 _REFERENCE_HEADER = re.compile(r'(?i)^\s*(?:refs?\.?|references?|sources?|citations?)\s*$')
 _TEMPERATURE_UNIT = re.compile(r'(?:°|◦|º|˚)\s?C|\bK\b')
 _PRESSURE_UNIT = re.compile(r'GPa|MPa|kPa|kbar|mbar|bar|atm|Pa')
@@ -1492,6 +1496,7 @@ class ExtractorEngine:
             material_column=block.get("material_column", "NONE"), raw_text=block.get("text", "NONE"),
         ))
 
+        block = cls._with_whole_header(block)
         abbreviations = results["abbreviations"]
         caption = block.get("caption", "NONE")
         rows = block.get("rows", [])
@@ -1576,6 +1581,40 @@ class ExtractorEngine:
                 elif caption_material is not None:
                     material = get_or_create_material(caption_material, 0.85, page, section, caption, "Table")
                     cls._link(results, field, material, "table_caption", 0.75)
+
+    @classmethod
+    def _with_whole_header(cls, block: Dict[str, Any]) -> Dict[str, Any]:
+        """The table with its header on one line, when it is printed on several: “Bulk” above “σ RT” above “(S cm−1)” is
+        the column “Bulk σ RT (S cm−1)”. The lines above the first one that holds a number are joined, four at most, and
+        only when the first line names no transport quantity and the joined ones do: any other table stays as it is."""
+        headers, rows = block.get("headers", []), block.get("rows", [])
+
+        def transport(names: Iterable[str]) -> bool:
+            return any((cls._match_header_property(name) or ("", ""))[1] in TRANSPORT_PROPERTIES for name in names)
+
+        if len(headers) < 2 or transport(headers):
+            return block
+        names = [re.sub(r"_\d+$", "", str(h)) for h in headers]  # the parser's own marks: “Bulk_2”, “Column_3”
+        names = ["" if name == "Column" else name for name in names]
+        used = 0
+        for row in rows[:4]:
+            cells = [str(row.get(h, "") or "").strip() for h in headers]
+            if any(_CELL_NUMBER.match(cell) for cell in cells):
+                break
+            names = [name if cell in ("", name) or cell.startswith("±") else f"{name} {cell}".strip()
+                     for name, cell in zip(names, cells)]
+            used += 1
+        if not used or used == len(rows) or not transport(names) or any(_RUN_OF_NUMBERS.search(n) for n in names):
+            return block  # nothing gained, or a column of numbers the PDF gave as one cell of the header
+        seen: Counter = Counter()
+        whole = []
+        for name in names:
+            name = name or "Column"
+            seen[name] += 1
+            whole.append(name if seen[name] == 1 else f"{name}_{seen[name]}")
+        material = next((h for h in whole if _MATERIAL_HEADER.match(h)), "NONE")
+        return {**block, "headers": whole, "material_column": material,
+                "rows": [{new: row.get(old, "") for old, new in zip(headers, whole)} for row in rows[used:]]}
 
     @staticmethod
     def _varies_by_variable(block: Dict[str, Any]) -> bool:

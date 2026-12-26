@@ -106,6 +106,36 @@ class HeaderTests(unittest.TestCase):
             self.assertFalse(_MATERIAL_HEADER.match(header), header)
 
 
+def _block(headers, *rows):
+    return {"type": "Table", "headers": headers, "rows": [dict(zip(headers, row)) for row in rows], "caption": "Table 1",
+            "material_column": "NONE", "text": "Table 1", "page": 1, "section": "Results", "ref_number": "1"}
+
+
+class HeaderOnSeveralLinesTests(unittest.TestCase):
+    TABLE = _block(["Sample", "Bulk", "Bulk_2"], ["", "σ RT", "E a"], ["", "(S cm−1)", "(eV)"], ["", "±30%", ""],
+                   ["Li6PS5Cl", "1.2 × 10−3", "0.31"], ["Li6PS5Br", "8.0 × 10−4", "0.35"])
+
+    def test_the_lines_are_joined(self):
+        whole = ExtractorEngine._with_whole_header(self.TABLE)
+        self.assertEqual(whole["headers"], ["Sample", "Bulk σ RT (S cm−1)", "Bulk E a (eV)"])
+        self.assertEqual(whole["material_column"], "Sample")
+        self.assertEqual([row["Sample"] for row in whole["rows"]], ["Li6PS5Cl", "Li6PS5Br"])
+
+    def test_the_values_are_read_and_the_stored_table_stays_as_printed(self):
+        found = ExtractorEngine.extract_all([self.TABLE])
+        self.assertEqual([(f.material_formula, f.normalized_value) for f in found["ELECTROCHEMICAL"]["Ionic_Conductivity"]],
+                         [("Li6PS5Cl", "0.0012 S/cm"), ("Li6PS5Br", "0.0008 S/cm")])
+        self.assertEqual(found["tables"][0].headers, self.TABLE["headers"])
+
+    def test_any_other_table_stays_as_it_is(self):
+        for table in (_block(["Sample", "σ (S cm−1)"], ["", "at RT"], ["Li6PS5Cl", "1.2 × 10−3"]),  # already read
+                      _block(["Sample", "Cell"], ["", "a (Å)"], ["Li6PS5Cl", "9.86"]),               # no transport
+                      _block(["Sample", "Bulk"], ["", "σ (S cm−1)"], ["", "none"]),                  # no number at all
+                      _block(["Sample", "Bulk"], ["", "σ 0 (S cm−1)"], ["Li6PS5Cl", "3.3"]),         # a pre-factor
+                      _block(["Sample", "Bulk"], ["", "σ (S cm−1) 8.0 7.9 1.0"], ["Li6PS5Cl", "3.3"])):
+            self.assertIs(ExtractorEngine._with_whole_header(table), table)
+
+
 class HydrideTests(unittest.TestCase):
     def test_the_count_of_a_last_hydrogen_is_kept(self):
         # hydrogen is −1 in BH4 and +1 in NH2: no simple rule balances Li3(BH4)(NH2)2, and its 8 is no citation

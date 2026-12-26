@@ -12,6 +12,8 @@ published.
 ### Reading of tables (December 2026)
 - The pre-factor of an Arrhenius law (“σ 0 (S/cm)”, “pre-exponential factor”) is no longer read as an ionic
   conductivity: it has the unit of one, but it is the limit at infinite temperature.
+- A table whose header is printed on several lines (“Bulk” above “σ RT” above “(S cm−1)”) is read. The table itself is
+  stored as it is printed. A table already read is read as before.
 
 ### Papers behind a result (December 2026)
 - `mme-web pdfs <values.csv of a ranking> --top 20` puts the PDFs of the best materials in one folder: copied, or downloaded
