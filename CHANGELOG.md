@@ -13,6 +13,8 @@ published.
 These change what an extraction reads and what a ranking gives.
 - An article counts once: a second file of an article the database has (the same DOI and title: the German and the
   international edition of Angewandte Chemie) is recorded in `papers.csv` with `same_paper_as`, and gives no values.
+- A power of ten whose number was not read is no value: “7.25 ∙10−4 S/cm” and “(4.25 ± 0.15) × 10−5 S/cm” are read whole
+  (they were 10−4 and 10−5), and the “× 10−4” of a column title is left out.
 - The error in brackets after a number is passed over: “3.1(2) × 10−4 S/cm” is 3.1 × 10−4 (it was read as 10−4), and
   “0.34(5) eV” is read. “10−9.7 cm2/s” is a power of ten (it was read as 7 and 10 cm2/s). nS/cm, named ionic or electronic
   resistivities in Ω cm, and diffusion coefficients in mm2/s, µm2/s, nm2/ns or Å2/ps are read too.
