@@ -93,6 +93,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 
     window = commands.add_parser("gui", help="The window: the same steps as buttons, the review in a table")
     _add_common(window, None)
+    window.set_defaults(dois=None, check=False)  # options of `run` that main() reads for both
 
     update = commands.add_parser("update", help="Every job searched before, brought up to date in turn: run "
                                                  "--update for each (with --all, every job never run too)")

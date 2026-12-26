@@ -2220,6 +2220,14 @@ class GateTests(unittest.TestCase):
         window = parse_args(["gui", "--output", "elsewhere"])
         self.assertEqual((window.command, window.job, window.output), ("gui", None, "elsewhere"))
 
+    def test_the_command_opens_the_window(self):
+        from mme.web.averageScrap import cli, keycheck
+        with mock.patch.object(cli, "enter_project_home"), mock.patch.object(cli, "load_env"), \
+                mock.patch.object(cli, "print_banner"), mock.patch.object(keycheck, "print_at_start"), \
+                mock.patch("mme.extraction.about.require_tk"), mock.patch("mme.web.webgui.main") as opened:
+            self.assertEqual(cli.main(["gui", "-w", "3"]), 0)
+        self.assertEqual(opened.call_args.kwargs, {"job_path": None, "output_dir": None, "workers": 3})
+
     def test_without_a_command_it_runs(self):
         from mme.web.averageScrap import cli
         seen = []
