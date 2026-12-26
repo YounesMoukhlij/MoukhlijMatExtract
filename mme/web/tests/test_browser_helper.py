@@ -7,9 +7,11 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import pymupdf
 
+from mme.web.averageScrap import browser_helper
 from mme.web.averageScrap.browser_helper import DownloadsWatcher, next_batch, to_open
 from mme.web.averageScrap.by_hand import BLOCKED, BUSY, NO_COPY, SUBSCRIPTION
 
@@ -26,6 +28,36 @@ def pdf_naming(doi: str = "", text: str = "A paper") -> bytes:
 def row(key, reason=BLOCKED, doi=None, link=True):
     doi = key if doi is None else doi
     return {"key": key, "doi": doi, "title": key, "reason": reason, "link": f"https://doi.org/{doi}" if link and doi else ""}
+
+
+class DownloadsFolderTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = Path(folder.name)
+
+    def said(self, platform="linux", **stands_for):
+        with mock.patch.object(browser_helper.sys, "platform", platform), \
+                mock.patch.object(browser_helper.os.path, "expanduser", return_value=str(self.home)), \
+                mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.home / ".config")}), \
+                mock.patch.multiple(browser_helper, WINDOWS_KEY=browser_helper.WINDOWS_KEY, **stands_for):
+            return browser_helper.default_downloads()
+
+    @unittest.skipIf(os.name == "nt", "the file of a Linux desktop")
+    def test_a_french_ubuntu(self):
+        (self.home / ".config").mkdir()
+        (self.home / "Téléchargements").mkdir()
+        (self.home / ".config" / "user-dirs.dirs").write_text('# a comment\nXDG_DOWNLOAD_DIR="$HOME/Téléchargements"\n', encoding="utf-8")
+        self.assertEqual(self.said(), str(self.home / "Téléchargements"))
+
+    def test_the_usual_folder_when_the_system_does_not_say_or_names_one_that_is_gone(self):
+        usual = os.path.join(str(self.home), "Downloads")
+        gone = lambda: str(self.home / "gone")  # noqa: E731
+        self.assertEqual(self.said(_downloads_of_windows=gone, _downloads_of_linux=gone), usual)
+
+    @unittest.skipUnless(os.name == "nt", "the registry of Windows")
+    def test_windows_says_where_it_is(self):
+        self.assertTrue(browser_helper._downloads_of_windows())
 
 
 class ChoosingTests(unittest.TestCase):
