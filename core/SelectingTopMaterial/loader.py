@@ -17,6 +17,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from pathlib import Path
 
+from LocalExtraction.conditions import condition, shown
 from LocalExtraction.exporter import article_title
 from LocalExtraction.species import recorded_ion
 
@@ -205,12 +206,12 @@ def _load_database(path: Path, root: Path | None, claimed: dict[str, str], verif
         if crystal or chemical:
             value = replace(value, crystal_family=crystal, chemical_family=chemical)
         if not energy:  # a conductivity: at room temperature only
-            temperature, assumed = kelvin(row.get("temperature") or "")
-            assumed = assumed or "temperature: assumed" in (row.get("basis") or "")
+            temperature, assumed = kelvin(condition(row)[0])
+            assumed = assumed or condition(row)[1]
             if temperature is None or not (assumed or room_temperature is None or room_temperature(temperature)):
                 other_temperature += 1
                 continue
-            value = replace(value, temperature_assumed="temperature: assumed" in (row.get("basis") or ""))
+            value = replace(value, temperature_assumed=condition(row)[1])
         test = arrhenius.get(identity)
         if test is not None and abs(test.reported_eV - value.energy_eV) > 1e-9:  # a corrected number: judged anew
             test = test.against(value.energy_eV)
@@ -268,8 +269,9 @@ def _measurement(row: dict[str, str], papers: dict[str, dict[str, str]], databas
         material=formula, material_key=key, elements=elements, energy_eV=energy,
         reported_as=_cell(row, "reported_as") or quantity.name,
         structure=structure or NOT_REPORTED, polymorph=polymorph(structure),
-        temperature=_cell(row, "temperature") or NOT_REPORTED,
-        pressure=_cell(row, "pressure") or NOT_REPORTED,
+        # A conductivity says in temperature_assumed that its temperature is a default; an activation energy, here.
+        temperature=(shown(row) if quantity is ACTIVATION_ENERGY else condition(row)[0]) or NOT_REPORTED,
+        pressure=shown(row, "pressure") or NOT_REPORTED,
         data_origin=_cell(row, "data_origin") or NOT_REPORTED,
         transport_component=_cell(row, "transport_component") or NOT_REPORTED,
         attribution=_cell(row, "attribution") or NOT_REPORTED,

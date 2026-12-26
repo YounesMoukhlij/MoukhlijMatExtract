@@ -76,8 +76,10 @@ Every value of a material, of any property (the four transport quantities too), 
 | `unit` | text | The unit of normalized_value. |
 | `extracted_from` | Text | Table | Figure | The part of the paper the value was read from (a figure: its caption; plotted points are not read). |
 | `page` | integer | The page of the PDF. |
-| `temperature` | text | The temperature the value holds at: kelvin (298.1 K), room temperature, or the fitting range of an activation energy (300-700 K). |
-| `pressure` | text | The pressure of the measurement (0.005 GPa) or ambient pressure. |
+| `temperature` | text | The temperature the value holds at: kelvin (298.1 K), room temperature, or the fitting range of an activation energy (300-700 K). NONE when the paper gives none. |
+| `assumed_temperature` | text | The temperature taken when the paper gives none (room temperature for a conductivity, 0 K for a static calculation, …): a default, not a statement of the paper. NONE when temperature is given. basis says why. |
+| `pressure` | text | The pressure of the measurement (0.005 GPa) or ambient pressure. NONE when the paper gives none. |
+| `assumed_pressure` | text | The pressure taken when the paper gives none (ambient pressure): a default, not a statement of the paper. NONE when pressure is given. |
 | `data_origin` | experimental | simulation | Measured, or computed (DFT, AIMD/MD, NEB, ML). |
 | `attribution` | this work | cited | A result of the paper itself, or one it quotes from another source. |
 | `n_assumed` | integer | How many of the context answers (structure, temperature, pressure, origin, component, ion) are defaults rather than read from the paper. |
@@ -106,11 +108,13 @@ The activation energies (migration barriers, Ea, …), one numeric column in eV.
 | `composition` | JSON | Element amounts of the material, elements in alphabetical order. |
 | `structure` | text | Crystal system, structure family, polymorph, space group (cubic \| garnet \| Ia-3d); else the kind of compound (thiophosphate, oxide, …). |
 | `ionic_radii` | JSON | Shannon ionic radius (Å) of each ion, from the composition (charge-balanced, six-fold coordination): {"Li+": 0.76, …}. |
-| `temperature` | text | The temperature the value holds at: kelvin (298.1 K), room temperature, or the fitting range of an activation energy (300-700 K). |
-| `pressure` | text | The pressure of the measurement (0.005 GPa) or ambient pressure. |
+| `temperature` | text | The temperature the value holds at: kelvin (298.1 K), room temperature, or the fitting range of an activation energy (300-700 K). NONE when the paper gives none. |
+| `assumed_temperature` | text | The temperature taken when the paper gives none (room temperature for a conductivity, 0 K for a static calculation, …): a default, not a statement of the paper. NONE when temperature is given. basis says why. |
+| `pressure` | text | The pressure of the measurement (0.005 GPa) or ambient pressure. NONE when the paper gives none. |
+| `assumed_pressure` | text | The pressure taken when the paper gives none (ambient pressure): a default, not a statement of the paper. NONE when pressure is given. |
 | `data_origin` | experimental | simulation | Measured, or computed (DFT, AIMD/MD, NEB, ML). |
 | `transport_component` | bulk | grain_boundary | surface | total | Which part of the sample the transport value is for. |
-| `mobile_ion` | text | The species that moves: Li+, Na+, K+, Ag+, Cu+, Mg2+, Zn2+, Ca2+, Al3+, H+, O2-, F-, electron, or another element the sentence says moves (Co). |
+| `mobile_ion` | text | The species that moves: Li+, Na+, K+, Ag+, Cu+, Mg2+, Zn2+, Ca2+, Al3+, H+, O2-, F-, electron, or another element the sentence says moves (Co). NONE when neither the paper nor the formula names one. |
 | `attribution` | this work | cited | A result of the paper itself, or one it quotes from another source. |
 | `n_assumed` | integer | How many of the context answers (structure, temperature, pressure, origin, component, ion) are defaults rather than read from the paper. |
 | `basis` | text | Where each context answer comes from — stated, context, caption of Figure 3, table, paper, known, or assumed (and why): “structure: … \| temperature: … \| ion: …”. |
@@ -140,11 +144,13 @@ The ionic conductivities, one numeric column in S/cm.
 | `composition` | JSON | Element amounts of the material, elements in alphabetical order. |
 | `structure` | text | Crystal system, structure family, polymorph, space group (cubic \| garnet \| Ia-3d); else the kind of compound (thiophosphate, oxide, …). |
 | `ionic_radii` | JSON | Shannon ionic radius (Å) of each ion, from the composition (charge-balanced, six-fold coordination): {"Li+": 0.76, …}. |
-| `temperature` | text | The temperature the value holds at: kelvin (298.1 K), room temperature, or the fitting range of an activation energy (300-700 K). |
-| `pressure` | text | The pressure of the measurement (0.005 GPa) or ambient pressure. |
+| `temperature` | text | The temperature the value holds at: kelvin (298.1 K), room temperature, or the fitting range of an activation energy (300-700 K). NONE when the paper gives none. |
+| `assumed_temperature` | text | The temperature taken when the paper gives none (room temperature for a conductivity, 0 K for a static calculation, …): a default, not a statement of the paper. NONE when temperature is given. basis says why. |
+| `pressure` | text | The pressure of the measurement (0.005 GPa) or ambient pressure. NONE when the paper gives none. |
+| `assumed_pressure` | text | The pressure taken when the paper gives none (ambient pressure): a default, not a statement of the paper. NONE when pressure is given. |
 | `data_origin` | experimental | simulation | Measured, or computed (DFT, AIMD/MD, NEB, ML). |
 | `transport_component` | bulk | grain_boundary | surface | total | Which part of the sample the transport value is for. |
-| `mobile_ion` | text | The species that moves: Li+, Na+, K+, Ag+, Cu+, Mg2+, Zn2+, Ca2+, Al3+, H+, O2-, F-, electron, or another element the sentence says moves (Co). |
+| `mobile_ion` | text | The species that moves: Li+, Na+, K+, Ag+, Cu+, Mg2+, Zn2+, Ca2+, Al3+, H+, O2-, F-, electron, or another element the sentence says moves (Co). NONE when neither the paper nor the formula names one. |
 | `attribution` | this work | cited | A result of the paper itself, or one it quotes from another source. |
 | `n_assumed` | integer | How many of the context answers (structure, temperature, pressure, origin, component, ion) are defaults rather than read from the paper. |
 | `basis` | text | Where each context answer comes from — stated, context, caption of Figure 3, table, paper, known, or assumed (and why): “structure: … \| temperature: … \| ion: …”. |
@@ -174,11 +180,13 @@ The electronic conductivities, one numeric column in S/cm.
 | `composition` | JSON | Element amounts of the material, elements in alphabetical order. |
 | `structure` | text | Crystal system, structure family, polymorph, space group (cubic \| garnet \| Ia-3d); else the kind of compound (thiophosphate, oxide, …). |
 | `ionic_radii` | JSON | Shannon ionic radius (Å) of each ion, from the composition (charge-balanced, six-fold coordination): {"Li+": 0.76, …}. |
-| `temperature` | text | The temperature the value holds at: kelvin (298.1 K), room temperature, or the fitting range of an activation energy (300-700 K). |
-| `pressure` | text | The pressure of the measurement (0.005 GPa) or ambient pressure. |
+| `temperature` | text | The temperature the value holds at: kelvin (298.1 K), room temperature, or the fitting range of an activation energy (300-700 K). NONE when the paper gives none. |
+| `assumed_temperature` | text | The temperature taken when the paper gives none (room temperature for a conductivity, 0 K for a static calculation, …): a default, not a statement of the paper. NONE when temperature is given. basis says why. |
+| `pressure` | text | The pressure of the measurement (0.005 GPa) or ambient pressure. NONE when the paper gives none. |
+| `assumed_pressure` | text | The pressure taken when the paper gives none (ambient pressure): a default, not a statement of the paper. NONE when pressure is given. |
 | `data_origin` | experimental | simulation | Measured, or computed (DFT, AIMD/MD, NEB, ML). |
 | `transport_component` | bulk | grain_boundary | surface | total | Which part of the sample the transport value is for. |
-| `mobile_ion` | text | The species that moves: Li+, Na+, K+, Ag+, Cu+, Mg2+, Zn2+, Ca2+, Al3+, H+, O2-, F-, electron, or another element the sentence says moves (Co). |
+| `mobile_ion` | text | The species that moves: Li+, Na+, K+, Ag+, Cu+, Mg2+, Zn2+, Ca2+, Al3+, H+, O2-, F-, electron, or another element the sentence says moves (Co). NONE when neither the paper nor the formula names one. |
 | `attribution` | this work | cited | A result of the paper itself, or one it quotes from another source. |
 | `n_assumed` | integer | How many of the context answers (structure, temperature, pressure, origin, component, ion) are defaults rather than read from the paper. |
 | `basis` | text | Where each context answer comes from — stated, context, caption of Figure 3, table, paper, known, or assumed (and why): “structure: … \| temperature: … \| ion: …”. |
@@ -208,11 +216,13 @@ The diffusion coefficients, one numeric column in cm²/s.
 | `composition` | JSON | Element amounts of the material, elements in alphabetical order. |
 | `structure` | text | Crystal system, structure family, polymorph, space group (cubic \| garnet \| Ia-3d); else the kind of compound (thiophosphate, oxide, …). |
 | `ionic_radii` | JSON | Shannon ionic radius (Å) of each ion, from the composition (charge-balanced, six-fold coordination): {"Li+": 0.76, …}. |
-| `temperature` | text | The temperature the value holds at: kelvin (298.1 K), room temperature, or the fitting range of an activation energy (300-700 K). |
-| `pressure` | text | The pressure of the measurement (0.005 GPa) or ambient pressure. |
+| `temperature` | text | The temperature the value holds at: kelvin (298.1 K), room temperature, or the fitting range of an activation energy (300-700 K). NONE when the paper gives none. |
+| `assumed_temperature` | text | The temperature taken when the paper gives none (room temperature for a conductivity, 0 K for a static calculation, …): a default, not a statement of the paper. NONE when temperature is given. basis says why. |
+| `pressure` | text | The pressure of the measurement (0.005 GPa) or ambient pressure. NONE when the paper gives none. |
+| `assumed_pressure` | text | The pressure taken when the paper gives none (ambient pressure): a default, not a statement of the paper. NONE when pressure is given. |
 | `data_origin` | experimental | simulation | Measured, or computed (DFT, AIMD/MD, NEB, ML). |
 | `transport_component` | bulk | grain_boundary | surface | total | Which part of the sample the transport value is for. |
-| `mobile_ion` | text | The species that moves: Li+, Na+, K+, Ag+, Cu+, Mg2+, Zn2+, Ca2+, Al3+, H+, O2-, F-, electron, or another element the sentence says moves (Co). |
+| `mobile_ion` | text | The species that moves: Li+, Na+, K+, Ag+, Cu+, Mg2+, Zn2+, Ca2+, Al3+, H+, O2-, F-, electron, or another element the sentence says moves (Co). NONE when neither the paper nor the formula names one. |
 | `attribution` | this work | cited | A result of the paper itself, or one it quotes from another source. |
 | `n_assumed` | integer | How many of the context answers (structure, temperature, pressure, origin, component, ion) are defaults rather than read from the paper. |
 | `basis` | text | Where each context answer comes from — stated, context, caption of Figure 3, table, paper, known, or assumed (and why): “structure: … \| temperature: … \| ion: …”. |
@@ -239,8 +249,10 @@ Values no material could be established for.
 | `unit` | text | The unit of normalized_value. |
 | `extracted_from` | Text | Table | Figure | The part of the paper the value was read from (a figure: its caption; plotted points are not read). |
 | `page` | integer | The page of the PDF. |
-| `temperature` | text | The temperature the value holds at: kelvin (298.1 K), room temperature, or the fitting range of an activation energy (300-700 K). |
-| `pressure` | text | The pressure of the measurement (0.005 GPa) or ambient pressure. |
+| `temperature` | text | The temperature the value holds at: kelvin (298.1 K), room temperature, or the fitting range of an activation energy (300-700 K). NONE when the paper gives none. |
+| `assumed_temperature` | text | The temperature taken when the paper gives none (room temperature for a conductivity, 0 K for a static calculation, …): a default, not a statement of the paper. NONE when temperature is given. basis says why. |
+| `pressure` | text | The pressure of the measurement (0.005 GPa) or ambient pressure. NONE when the paper gives none. |
+| `assumed_pressure` | text | The pressure taken when the paper gives none (ambient pressure): a default, not a statement of the paper. NONE when pressure is given. |
 | `data_origin` | experimental | simulation | Measured, or computed (DFT, AIMD/MD, NEB, ML). |
 | `attribution` | this work | cited | A result of the paper itself, or one it quotes from another source. |
 | `n_assumed` | integer | How many of the context answers (structure, temperature, pressure, origin, component, ion) are defaults rather than read from the paper. |

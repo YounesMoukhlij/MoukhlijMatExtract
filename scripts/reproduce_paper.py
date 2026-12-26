@@ -186,8 +186,9 @@ def figures(marked_by: Dict[str, List[Dict]], out: Path) -> List[str]:
         plt.close(fig)
         made.append("activation_energy.png")
 
+    from LocalExtraction.conditions import condition
     from MLDataset.export import temperature_K
-    conductivities = [v for r in measured("ionic_conductivity") if temperature_K(r.get("temperature", ""))[2]
+    conductivities = [v for r in measured("ionic_conductivity") if temperature_K(condition(r)[0])[2]
                       for v in [_number(r["ionic_conductivity_S_cm"])] if v and 1e-12 < v < 1]
     if conductivities:
         fig, axis = _axes(plt)

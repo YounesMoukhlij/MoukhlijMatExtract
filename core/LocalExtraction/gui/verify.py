@@ -38,6 +38,7 @@ from urllib.parse import quote
 from .. import candidates, database, digitize, opinion, runcontrol
 from ..arrhenius import INCONSISTENT, NOT_CHECKABLE, cross_check
 from ..compare import Comparison, Place
+from ..conditions import condition, shown
 from ..verification import (CORRECT, CORRECTED, ELECTRONIC, ENERGY, IONIC, PROPERTIES, WRONG, Property, Verifications,
                             is_clean, pair, pairs, row_id)
 from . import busy, theme
@@ -694,7 +695,7 @@ class VerifyView(ttk.Frame):
         arrhenius = "" if check is None or check.status == NOT_CHECKABLE else check.status
         flag = "!" if str(row.get("needs_check", "")).lower().startswith("yes") else ""
         return (key, [_MARK.get(state, flag), row.get("material_formula", ""), row.get(self.prop.column, ""),
-                      row.get("temperature", ""), row.get("energy_kind", ""), row.get("transport_component", ""), row.get("data_origin", ""),
+                      shown(row), row.get("energy_kind", ""), row.get("transport_component", ""), row.get("data_origin", ""),
                       row.get("attribution", ""), row.get("page", ""), state or "–",
                       self.opinions.get(key) if self.opinions is not None else "", arrhenius, row.get("title", ""),
                       self._behind[key][1].rank if key in self._behind else ""],
@@ -725,9 +726,10 @@ class VerifyView(ttk.Frame):
         self.details.insert("end", f"{row.get('material_formula')} — {row.get(self.prop.column)} {self.prop.unit}\n", "head")
         self.details.insert("end", f"page {row.get('page')} of “{row.get('title') or row.get('paper_id')}”"
                                    + (f" · doi {row['doi']}" if row.get("doi") else "") + "\n", "muted")
-        assumed = " (assumed, not stated)" if "temperature: assumed" in row.get("basis", "") else ""
+        temperature, by_default = condition(row)
+        assumed = " (assumed, not stated)" if by_default else ""
         said = [row.get("energy_kind") or "kind not given"] if self.prop is ENERGY else []
-        said += [f"{row.get('temperature') or 'no temperature'}{assumed}", row.get("transport_component", "")]
+        said += [f"{temperature or 'no temperature'}{assumed}", row.get("transport_component", "")]
         said += [row["mobile_ion"]] if self.prop is not ELECTRONIC and row.get("mobile_ion") else []
         said += [row.get("data_origin", ""), row.get("attribution", ""), row.get("family", ""),
                  f"confidence {row['confidence']}" if row.get("confidence") else ""]

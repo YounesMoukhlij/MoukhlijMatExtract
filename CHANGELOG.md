@@ -29,6 +29,10 @@ These change what an extraction reads and what a ranking gives.
 - The checks by hand of the conductivities and of the diffusion coefficients count in the ranking and in the ML datasets,
   where “checked by hand only” let every one of them through.
 - The Arrhenius cross-check is about 5 times faster, with the same result.
+- **`temperature` and `pressure` hold only what the paper states.** The default taken when it states none is in two new
+  columns, `assumed_temperature` and `assumed_pressure`. A database of an earlier version is brought up to date from its
+  `basis` column, without reading a PDF. The windows and the exports write “(assumed)” after a default, and the ML
+  datasets have `temperature_basis`.
 
 ### Evaluation and documents (December 2026)
 - `mme-eval score` also gives precision, recall and F1 field by field; `mme-eval agree`, Cohen's kappa field by field.

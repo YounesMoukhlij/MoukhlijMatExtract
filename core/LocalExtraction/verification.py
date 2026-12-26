@@ -311,7 +311,8 @@ ROOM_K = (288.0, 308.0)  # as the ML datasets and the clean tables of the classi
 
 def _at_room_temperature(row: Dict[str, str]) -> bool:
     from .arrhenius import kelvin
-    temperature, _ = kelvin(row.get("temperature", ""))
+    from .conditions import condition
+    temperature, _ = kelvin(condition(row)[0])
     return temperature is not None and ROOM_K[0] <= temperature <= ROOM_K[1]
 
 

@@ -59,6 +59,15 @@ def materials(text, abbreviations=None):
     return [m["formula"] for m in ChemistryEngine.find_materials(text, abbreviations)]
 
 
+def without_conditions(test, table):
+    """The table without its temperature and pressure columns, once each row has been seen to have each of them
+    stated by the paper or assumed (in a column of its own), and never both."""
+    for name in ("temperature", "pressure"):
+        if name in table.columns:
+            test.assertTrue(((table[name] == "NONE") != (table[f"assumed_{name}"] == "NONE")).all(), table.to_dict("records"))
+    return table.drop(columns=["temperature", "assumed_temperature", "pressure", "assumed_pressure"], errors="ignore")
+
+
 class OneActivationEnergyTests(unittest.TestCase):
     """Whatever a paper calls the energy barrier of an ion hop, it is one property, in eV."""
 
@@ -736,9 +745,10 @@ class ExportTests(unittest.TestCase):
         self.assertTrue((properties.material_formula == "Li6PS5Cl").all())
         self.assertEqual(list(unassigned.property_name), ["Band_Gap"])  # no material could be established for it
         self.assertIn("Software", set(methods.property_name))
-        # Nothing is left empty in the activation-energy table; a conductivity may lack its temperature.
-        self.assertFalse(energies.isin(["NONE", ""]).any().any(), energies.to_dict("records"))
-        self.assertFalse(properties.drop(columns="temperature").isin(["NONE", ""]).any().any())
+        # Nothing is left empty but the conditions: each is stated by the paper, or assumed in a column of its own.
+        self.assertFalse(without_conditions(self, energies).isin(["NONE", ""]).any().any(), energies.to_dict("records"))
+        self.assertFalse(without_conditions(self, properties).isin(["NONE", ""]).any().any())
+        self.assertEqual((row.pressure, row.assumed_pressure), ("NONE", "ambient pressure"))  # the paper gives none
 
     def test_every_value_says_which_part_of_the_paper_it_was_read_from_and_the_page(self):
         blocks = [{"text": "Li6PS5Cl has an activation energy of 0.30 eV.", "page": 4, "section": "Results", "type": "Text"},
@@ -762,7 +772,7 @@ class ExportTests(unittest.TestCase):
         properties = self.table("properties")
         at = list(properties.columns).index("unit")
         self.assertEqual(list(properties.columns[at + 1:at + 3]), ["extracted_from", "page"])
-        self.assertFalse(energies.isin(["NONE", "", "unspecified", "n/a"]).any().any(), energies.to_dict("records"))
+        self.assertFalse(without_conditions(self, energies).isin(["NONE", "", "unspecified", "n/a"]).any().any(), energies.to_dict("records"))
         # How many of a row's answers are defaults is a column of its own.
         self.assertTrue(energies.n_assumed.astype(int).between(0, 6).all())
         # structure, temperature, pressure, component and the ion (from the composition) are defaults here
@@ -784,7 +794,7 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(len(after), 2)
         for name in ("properties", "electronic_conductivity", "ionic_conductivity", "materials"):
             table = self.table(name)
-            self.assertFalse(table.isin(["NONE", "", "unspecified", "n/a", "not stated"]).any().any(), (name, table.to_dict("records")))
+            self.assertFalse(without_conditions(self, table).isin(["NONE", "", "unspecified", "n/a", "not stated"]).any().any(), (name, table.to_dict("records")))
         sheet = pd.read_excel(os.path.join(self.folder, "database.xlsx"), sheet_name="ionic_conductivity", dtype=str,
                               keep_default_na=False)
         self.assertEqual(list(sheet.ionic_conductivity_S_cm), ["0.003"])
@@ -851,7 +861,7 @@ class PipelineTests(unittest.TestCase):
             if not name.endswith(".csv"):
                 continue
             table = pd.read_csv(os.path.join(out, name), dtype=str, keep_default_na=False)
-            self.assertFalse(table.isin(open_cells).any().any(), (name, table.to_dict("records")))
+            self.assertFalse(without_conditions(self, table).isin(open_cells).any().any(), (name, table.to_dict("records")))
         papers = pd.read_csv(os.path.join(out, "papers.csv"), dtype=str, keep_default_na=False)
         self.assertEqual((papers.source_service[0], papers.metadata_basis[0]),
                          ("a file of this computer", "the PDF itself (OpenAlex was not asked)"))

@@ -28,6 +28,8 @@ from pathlib import Path
 from statistics import median
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from .conditions import condition
+
 K_B = 8.617333262e-5  # eV/K
 ROOM = 298.15
 MIN_SPAN_K = 20.0
@@ -140,7 +142,7 @@ def cross_check(folder: Path) -> Dict[str, Check]:
         return {}
     groups: Dict[Tuple[str, str, str], List[Tuple[float, float, bool]]] = defaultdict(list)
     for row in sigmas.to_dict("records"):
-        t, assumed = kelvin(row.get("temperature", ""))
+        t, assumed = kelvin(condition(row)[0])
         try:
             sigma = float(row.get("ionic_conductivity_S_cm", ""))
         except ValueError:
