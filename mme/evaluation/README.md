@@ -49,6 +49,12 @@ group, …), and the **Properties** sheet lists each one with its unit — the f
 compared in the unit the extraction normalizes it to (Å, eV, GPa, …) within 1 %, or as the same text for a word
 (a space group). The benchmark keeps to the four, the quantities every tool it compares looks for.
 
+In the database of a job, only the **scientific articles about batteries** are drawn (`subject.py`): an article, a
+preprint, a review or a conference paper whose title, or whose abstract twice at least, names a battery, its electrodes or
+a conductor of its ions. A search also brings papers of other fields, which leave nothing to check. The rule never looks at
+the values extracted, so the recall stays honest; the scores are those of battery articles, and the article must say so.
+`--any-subject` draws from every paper. Your own PDFs (part 1) are not sorted.
+
 Only papers with a recorded legal copy, and your own PDFs (part 1), are drawn, so the scores never rest on a copy
 of unknown origin (`legal.py`). `--all-papers` draws from every paper.
 

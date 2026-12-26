@@ -62,6 +62,10 @@ def build_parser() -> argparse.ArgumentParser:
     sheet.add_argument("--all-papers", action="store_true",
                        help="Draw from every paper. By default only the papers with a legal copy recorded (or your own "
                             "PDFs, part 1) are drawn, so the scores never rest on a copy of unknown origin")
+    sheet.add_argument("--any-subject", action="store_true",
+                       help="Draw from the papers of any subject. By default, in the database of a job, only the "
+                            "scientific articles about batteries are drawn (by title, abstract and kind of document, "
+                            "never by the values extracted)")
     sheet.add_argument("--no-download", action="store_true",
                        help="Draw only from the papers whose PDF is still on this computer. By default every paper can be "
                             "drawn, and the PDFs deleted since the extraction are downloaded again, from the legal "
@@ -194,7 +198,7 @@ def run_sheet(args) -> int:
             return 1
     try:
         counts = make_sheet(sources, out, args.papers, args.seed, legal_only=not args.all_papers, existing=existing,
-                            download=not args.no_download, say=print)
+                            download=not args.no_download, any_subject=args.any_subject, say=print)
     except (NoDatabase, NoPaperToDraw) as error:
         print(error, file=sys.stderr)
         return 1
@@ -207,6 +211,9 @@ def run_sheet(args) -> int:
           f"  Next: open it, read its Guide sheet, annotate, then: {command_name('mme-eval', 'mme.evaluation')} score")
     if counts.get("left_out"):
         print(f"  {counts['left_out']} paper(s) with no record of a legal copy were not drawn (--all-papers draws them).")
+    if counts.get("off_subject"):
+        print(f"  {counts['off_subject']} paper(s) that are not scientific articles about batteries were not drawn "
+              "(--any-subject draws them).")
     if counts.get("deleted"):
         print(f"  {counts['deleted']} paper(s) whose PDF is no longer on this computer were not drawn.")
     if counts.get("again"):

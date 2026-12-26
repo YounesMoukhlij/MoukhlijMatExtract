@@ -572,7 +572,7 @@ MoukhlijMatExtract (MME) — Created by Younes Moukhlij.
 
 ```text
 usage: mme-eval sheet [-h] [--source DIR [DIR ...]] [--papers N] [--seed SEED] [--out FILE]
-                      [--force | --delete-old] [--all-papers] [--no-download]
+                      [--force | --delete-old] [--all-papers] [--any-subject] [--no-download]
 
 Draws papers at random from the databases — with and without extracted values, so recall is
 measured honestly — and writes a workbook with every value extracted from them, to mark correct /
@@ -592,6 +592,9 @@ options:
   --all-papers          Draw from every paper. By default only the papers with a legal copy
                         recorded (or your own PDFs, part 1) are drawn, so the scores never rest on
                         a copy of unknown origin
+  --any-subject         Draw from the papers of any subject. By default, in the database of a job,
+                        only the scientific articles about batteries are drawn (by title, abstract
+                        and kind of document, never by the values extracted)
   --no-download         Draw only from the papers whose PDF is still on this computer. By default
                         every paper can be drawn, and the PDFs deleted since the extraction are
                         downloaded again, from the legal sources of the job, into <workbook>_pdfs/
