@@ -75,6 +75,7 @@ class SourcePdfs(unittest.TestCase):
 
     def test_the_open_copies_the_job_knows_are_used_and_its_list_is_not_changed(self):
         ledger = Ledger(str(self.papers / "ledger.sqlite"))
+        self.addCleanup(ledger.close)  # before the folder goes: Windows does not delete a file that is open
         ledger.add(Candidate(key="10.1/b", doi="10.1/B", title="Paper b", oa_urls=["https://repo.org/b.pdf"]))
         before = ledger.get("10.1/b")
         self.collect(2)
