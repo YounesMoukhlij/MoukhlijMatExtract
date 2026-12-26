@@ -275,6 +275,26 @@ def test_stay_awake_holds_once_for_nested_steps_and_releases_at_the_end(monkeypa
     assert runcontrol._awake_helper is None
 
 
+def test_on_windows_the_end_of_an_inner_step_does_not_let_the_computer_sleep(monkeypatch):
+    """A web run extracts what it downloads: the end of each extraction ended the hold of the whole run."""
+    told = []
+    monkeypatch.setattr(runcontrol, "_windows_awake", told.append)
+    monkeypatch.setattr(runcontrol.os, "name", "nt")
+    with runcontrol.stay_awake():
+        with runcontrol.stay_awake():
+            pass
+        assert told == [True]
+
+        def step():
+            with runcontrol.stay_awake():
+                pass
+        other = threading.Thread(target=step)  # Windows keeps one request for each thread: this one has its own
+        other.start()
+        other.join()
+        assert told == [True, True, False]
+    assert told == [True, True, False, False]
+
+
 def test_stay_awake_changes_nothing_where_no_tool_exists(monkeypatch):
     monkeypatch.setattr(runcontrol, "_start_awake_helper", lambda why: None)
     monkeypatch.setattr(runcontrol.os, "name", "posix")
