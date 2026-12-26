@@ -158,8 +158,9 @@ class DissolvedSaltTests(unittest.TestCase):
     def test_a_salt_whose_last_digit_was_cut_is_still_a_salt(self):
         """A table prints "PEO/LiClO 4": LiClO, once the fourth best lithium conductor of the ranking."""
         from LocalExtraction.scope import material_scope
-        for formula in ("LiClO", "NaClO", "LiPF", "LiBF"):
-            self.assertIn("a salt of a liquid", material_scope(formula), formula)
+        for formula, composition in (("LiClO", None), ("NaClO", None), ("LiPF", {"Li": 1.0, "P": 1.0, "F": 1.0}),
+                                     ("LiBF", {"Li": 1.0, "B": 1.0, "F": 1.0})):  # as the tables write it
+            self.assertIn("a salt of a liquid", material_scope(formula, composition), formula)
         for formula in ("Li3ClO", "Li3OCl", "Li2OHCl", "Na3BH4O"):  # antiperovskites are solid electrolytes
             self.assertNotIn("a salt of a liquid", material_scope(formula), formula)
 
