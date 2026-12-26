@@ -223,6 +223,16 @@ search:
     - "Li14SiP6 lithium conductivity"
     - "Li8SiP4 lithium conductivity"
 
+    # Machine learning, prediction and screening
+    - "Li3N machine learning interatomic potential"
+    - "nitride solid electrolyte machine learning"
+    - "nitride solid electrolyte high-throughput screening"
+    - "lithium nitride neural network potential diffusion"
+    - "nitride lithium conductor machine learning conductivity prediction"
+    - "lithium nitride halide machine learning"
+    - "nitride solid electrolyte deep learning"
+    - "lithium phosphide machine learning ionic conductivity"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,

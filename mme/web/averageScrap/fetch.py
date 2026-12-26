@@ -43,7 +43,7 @@ DOWNLOAD_SECONDS = 300  # a PDF not in whole after this long is given up (a site
 _NOT_NOW = re.compile(r'HTTP (?:408|425|429|5\d\d)\b|network error|too slow')
 # What a sidecar says of a copy whose source is not known: no legal source is on record for it.
 UNRECORDED_SOURCES = {"", "already in the folder", "a file of this computer"}
-_ALLOWANCE = {"elsevier": "its weekly quota is used up", "wiley": "it allows no more requests for now"}
+_ALLOWANCE = {"elsevier": "its weekly quota is used up"}  # (Wiley's comes back in 10 minutes: ratelimit.WINDOW)
 # Publisher APIs that answer a request the subscription does not cover with the article's first page only.
 _FIRST_PAGE_WHEN_NOT_ENTITLED = {"elsevier"}
 # What a publisher's refusal (403) means, said where the paper's failure is shown.

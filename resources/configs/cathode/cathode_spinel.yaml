@@ -130,6 +130,16 @@ search:
     - "LiMn2O4 aqueous battery kinetics"
     - "LiMn2O4 grain boundary lithium diffusion"
 
+    # Machine learning, prediction and screening
+    - "spinel cathode machine learning"
+    - "LiMn2O4 machine learning lithium diffusion"
+    - "LiMn2O4 machine learning interatomic potential"
+    - "LiMn2O4 neural network potential"
+    - "LiNi0.5Mn1.5O4 machine learning"
+    - "spinel cathode deep learning"
+    - "spinel cathode high-throughput screening ion migration"
+    - "spinel cathode multivalent machine learning migration barrier"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,

@@ -195,6 +195,16 @@ search:
     - "beta-alumina ZrO2 toughened strength conductivity"
     - "beta-alumina low temperature sintering glass additive"
 
+    # Machine learning, prediction and screening
+    - "beta-alumina machine learning"
+    - "beta-alumina machine learning sodium conductivity"
+    - "sodium beta-alumina machine learning interatomic potential"
+    - "beta-alumina neural network potential sodium diffusion"
+    - "beta-alumina deep learning"
+    - "beta-alumina ionic conductivity prediction"
+    - "beta-alumina solid electrolyte data-driven"
+    - "sodium solid electrolyte machine learning conductivity prediction"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,

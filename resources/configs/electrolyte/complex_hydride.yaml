@@ -311,6 +311,16 @@ search:
     - "metal borohydride paddle-wheel mechanism"
     - "high-entropy closo-borate conductivity"
 
+    # Machine learning, prediction and screening
+    - "complex hydride solid electrolyte machine learning"
+    - "LiBH4 machine learning interatomic potential"
+    - "closo-borate machine learning ionic conductivity"
+    - "closo-borate neural network potential anion rotation"
+    - "borohydride electrolyte machine learning conductivity prediction"
+    - "hydride solid electrolyte high-throughput screening"
+    - "complex hydride ion conductor deep learning"
+    - "hydride solid electrolyte data-driven prediction activation energy"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,

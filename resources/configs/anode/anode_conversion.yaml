@@ -289,6 +289,16 @@ search:
     - "conversion alloying anode sodium diffusion"
     - "single-atom doped anode ion diffusion barrier"
 
+    # Machine learning, prediction and screening
+    - "conversion anode machine learning"
+    - "transition metal oxide anode machine learning diffusion"
+    - "metal sulfide anode machine learning sodium storage"
+    - "conversion anode machine learning interatomic potential"
+    - "MoS2 anode machine learning ion diffusion barrier"
+    - "conversion anode deep learning"
+    - "conversion anode data-driven capacity prediction"
+    - "anode material high-throughput screening conversion reaction"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,

@@ -139,6 +139,16 @@ search:
     - "lithium-rich sulfide cathode anionic redox diffusion"
     - "honeycomb ordering lithium-rich diffusion"
 
+    # Machine learning, prediction and screening
+    - "lithium-rich layered oxide machine learning"
+    - "Li2MnO3 machine learning lithium migration"
+    - "lithium-rich cathode machine learning interatomic potential"
+    - "lithium-rich cathode oxygen redox machine learning"
+    - "lithium-rich cathode deep learning"
+    - "lithium-rich cathode neural network potential"
+    - "lithium-rich cathode composition machine learning prediction"
+    - "lithium-rich cathode high-throughput screening"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,

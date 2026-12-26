@@ -210,6 +210,16 @@ search:
     - "lithium niobate thin film ionic conductivity"
     - "lithium tantalate ALD conductivity"
 
+    # Machine learning, prediction and screening
+    - "LiPON machine learning"
+    - "LiPON machine learning interatomic potential"
+    - "LiPON neural network potential lithium diffusion"
+    - "LiPON deep learning structure"
+    - "amorphous solid electrolyte machine learning lithium diffusion"
+    - "Li3PO4 neural network potential lithium diffusion"
+    - "lithium phosphorus oxynitride machine learning ionic conductivity"
+    - "thin film solid electrolyte machine learning"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,

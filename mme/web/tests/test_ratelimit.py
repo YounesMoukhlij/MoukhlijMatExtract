@@ -89,6 +89,25 @@ class ClientTests(Home):
         self.assertAlmostEqual(slept[-1], 1.1, delta=0.2)
         self.assertGreater(clients[0].wait_for(S2), 1.0)  # the download sees the shared turn before it asks
 
+    def test_wiley_never_gets_more_than_60_requests_in_10_minutes(self):
+        """Two windows downloading a long list of Wiley papers: whatever the 10 minutes looked at."""
+        host, sent, now = "api.wiley.com", [], 1000.0
+        for _ in range(200):
+            wait = ratelimit.reserve(host, ratelimit.shared_interval(host), now=lambda: now)
+            now += wait
+            sent.append(now)
+        busiest = max(sum(start <= t <= start + 600 for t in sent) for start in sent)
+        self.assertLessEqual(busiest, 60)
+        self.assertGreater(busiest, 55)  # nor much slower than allowed
+
+    def test_two_clients_share_wileys_pace(self):
+        slept = []
+        clients = [PoliteClient(session=FakeSession([("api.wiley.com", FakeResponse(200, b"%PDF"))]), sleep=slept.append)
+                   for _ in range(2)]
+        for client in clients:
+            client.get("https://api.wiley.com/onlinelibrary/tdm/v1/articles/10.1002%2Fa")
+        self.assertAlmostEqual(slept[-1], 10.5, delta=0.5)
+
     def test_another_host_is_not_held_by_it(self):
         slept = []
         client = PoliteClient(session=FakeSession([("", FakeResponse(200, json_data={}))]), sleep=slept.append)

@@ -25,9 +25,9 @@ VERSION = "1.0.0"
 _MIN_INTERVAL = {
     "api.openalex.org": 0.2, "content.openalex.org": 0.2, "export.arxiv.org": 3.0, "api.unpaywall.org": 0.25,
     "api.elsevier.com": 0.5, "api.crossref.org": 0.25,
-    # Wiley allows 60 requests in 10 minutes. Semantic Scholar 1 a second, cumulative across all its endpoints: kept
-    # over every process of the program too (ratelimit.SHARED).
-    "api.wiley.com": 10.0, "api.semanticscholar.org": ratelimit.SHARED["api.semanticscholar.org"],
+    # Wiley (60 requests in 10 minutes) and Semantic Scholar (1 a second, cumulative across all its endpoints): kept over
+    # every process of the program too.
+    **ratelimit.SHARED,
     "www.ebi.ac.uk": 0.3, "pmc-oa-opendata.s3.amazonaws.com": 0.2, "storage.googleapis.com": 0.2, "api.archives-ouvertes.fr": 0.3,
     "api.openaire.eu": 0.6,
     # The search services added to OpenAlex and arXiv: their own stated limits, or a polite pace.
@@ -319,7 +319,16 @@ class PoliteClient:
         self._sleep(seconds)
 
     def _slow_down(self, host: str) -> None:
-        """A 429 from `host`: fewer requests to it for the rest of the run."""
+        """A 429 from `host`: fewer requests to it for the rest of the run. One that counts its requests over a window
+        (Wiley: 10 minutes) is not asked at all before the window has passed, by any process of the program."""
+        window = ratelimit.WINDOW.get(host)
+        if window:
+            with self._lock:
+                self._next[host] = max(self._next.get(host, 0.0), self._clock() + window)
+            ratelimit.rest(host, window)
+            logging.info(f"{host} allows no more requests for now (HTTP 429): it is asked again in {window / 60:g} "
+                         "minutes. The download goes on with the other sites meanwhile and comes back to it.")
+            return
         with self._lock:
             before = max(_MIN_INTERVAL.get(host, _DEFAULT_INTERVAL), self._slowed.get(host, 0.0))
             after = min(_MAX_SLOWED, max(_SLOWED, 2 * before))

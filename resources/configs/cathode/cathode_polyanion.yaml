@@ -196,6 +196,16 @@ search:
     - "Na3V2(PO4)3 magnesium aluminium doping sodium diffusion"
     - "Na3V2(PO4)3 Na3Zr2Si2PO12 interface"
 
+    # Machine learning, prediction and screening
+    - "polyanion cathode machine learning"
+    - "Na3V2(PO4)3 machine learning"
+    - "Na3V2(PO4)3 machine learning interatomic potential sodium diffusion"
+    - "NASICON cathode machine learning sodium migration barrier"
+    - "polyanionic cathode high-throughput screening"
+    - "fluorophosphate cathode machine learning"
+    - "polyanion cathode neural network potential"
+    - "polyanion cathode voltage machine learning prediction"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,

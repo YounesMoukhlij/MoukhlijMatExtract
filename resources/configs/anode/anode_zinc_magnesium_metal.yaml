@@ -203,6 +203,16 @@ search:
     - "manganese iron metal anode aqueous kinetics"
     - "tin metal anode aqueous battery kinetics"
 
+    # Machine learning, prediction and screening
+    - "zinc metal anode machine learning"
+    - "zinc anode deep learning dendrite"
+    - "zinc anode machine learning electrolyte additive"
+    - "magnesium metal anode machine learning"
+    - "zinc surface diffusion barrier machine learning"
+    - "zinc machine learning interatomic potential"
+    - "multivalent metal anode high-throughput screening"
+    - "zinc metal anode data-driven prediction"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,

@@ -202,6 +202,16 @@ search:
     - "titanate anode aqueous battery kinetics"
     - "titanium-based anode review diffusion"
 
+    # Machine learning, prediction and screening
+    - "Li4Ti5O12 machine learning"
+    - "Li4Ti5O12 machine learning interatomic potential lithium diffusion"
+    - "TiO2 anode machine learning potential lithium diffusion"
+    - "titanate anode machine learning"
+    - "Na2Ti3O7 machine learning sodium diffusion"
+    - "titanate anode neural network potential"
+    - "titanium-based anode data-driven prediction"
+    - "titanate anode high-throughput screening ion migration"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,

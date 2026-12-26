@@ -219,6 +219,16 @@ search:
     - "LISICON fluorine chlorine doping conductivity"
     - "Li3PO4 thin film lithium diffusion activation energy"
 
+    # Machine learning, prediction and screening
+    - "LISICON machine learning ionic conductivity"
+    - "LISICON machine learning interatomic potential"
+    - "LISICON conductivity machine learning prediction composition"
+    - "LISICON Bayesian optimization ionic conductivity"
+    - "Li4SiO4 Li3PO4 machine learning lithium diffusion"
+    - "Li4GeO4 machine learning lithium conductivity"
+    - "LISICON neural network potential"
+    - "LISICON high-throughput screening"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,

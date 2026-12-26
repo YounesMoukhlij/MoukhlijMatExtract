@@ -22,11 +22,15 @@ from typing import Callable, Dict, Optional
 
 # Seconds between two requests to the host, counted over every process of the program. Semantic Scholar: 1 request a
 # second across all endpoints; 1.1 leaves room for a request that leaves a little early or arrives a little late.
-SHARED: Dict[str, float] = {"api.semanticscholar.org": 1.1}
+# Wiley: 60 requests in 10 minutes for a token, one every 10 s; 10.5 leaves the same room.
+SHARED: Dict[str, float] = {"api.semanticscholar.org": 1.1, "api.wiley.com": 10.5}
+# A host that counts its requests over a window: once it answers "too many requests", nothing is sent to it before the
+# window has passed (seconds).
+WINDOW: Dict[str, float] = {"api.wiley.com": 600.0}
 FOLDER = ".rate_limits"
 # A moment recorded further ahead than this many intervals is stale (the clock went back, a file left by a run that
 # asked to slow down long ago): it is not waited for.
-_STALE_INTERVALS = 60
+_STALE_INTERVALS = 120
 
 _local = threading.Lock()  # the threads of one process, before the file lock that keeps the other processes apart
 
@@ -74,10 +78,8 @@ def shared_interval(host: str) -> float:
     return SHARED.get(host, 0.0)
 
 
-def reserve(host: str, interval: float, home: Optional[Path] = None, now: Callable[[], float] = time.time) -> float:
-    """Takes the next free moment for a request to `host` and returns the seconds to wait for it (0: now). The
-    moment after it is pushed `interval` further, for every process of the program. On a file that cannot be used,
-    0: the process's own spacing still holds."""
+def _change(host: str, home: Optional[Path], change: Callable[[float], float]) -> bool:
+    """Replaces the recorded free moment by `change` of it, under the lock; False when the file cannot be used."""
     path = _path(host, home)
     with _local:
         try:
@@ -85,21 +87,39 @@ def reserve(host: str, interval: float, home: Optional[Path] = None, now: Callab
             with open(path, "a+", encoding="utf-8") as f:
                 _lock(f)
                 try:
-                    current = now()
-                    free = _read(f)
-                    if free - current > interval * _STALE_INTERVALS:
-                        free = current
-                    slot = max(current, free)
+                    free = change(_read(f))
                     f.seek(0)
                     f.truncate()
-                    f.write(f"{slot + interval:.6f}")
+                    f.write(f"{free:.6f}")
                     f.flush()
                 finally:
                     _unlock(f)
         except OSError as error:
             logging.debug(f"The shared pace of {host} could not be kept in {path}: {error}")
-            return 0.0
-    return max(0.0, slot - current)
+            return False
+    return True
+
+
+def rest(host: str, seconds: float, home: Optional[Path] = None, now: Callable[[], float] = time.time) -> None:
+    """No request to `host` from any process of the program for so many seconds."""
+    _change(host, home, lambda free: max(free, now() + seconds))
+
+
+def reserve(host: str, interval: float, home: Optional[Path] = None, now: Callable[[], float] = time.time) -> float:
+    """Takes the next free moment for a request to `host` and returns the seconds to wait for it (0: now). The
+    moment after it is pushed `interval` further, for every process of the program. On a file that cannot be used,
+    0: the process's own spacing still holds."""
+    wait = 0.0
+
+    def take(free: float) -> float:
+        nonlocal wait
+        current = now()
+        if free - current > interval * _STALE_INTERVALS:
+            free = current
+        slot = max(current, free)
+        wait = slot - current
+        return slot + interval
+    return max(0.0, wait) if _change(host, home, take) else 0.0
 
 
 def pending(host: str, home: Optional[Path] = None, now: Callable[[], float] = time.time) -> float:

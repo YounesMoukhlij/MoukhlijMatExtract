@@ -225,6 +225,16 @@ search:
     - "ReO3-type anode lithium diffusion"
     - "pseudocapacitive intercalation niobium oxide"
 
+    # Machine learning, prediction and screening
+    - "niobium oxide anode machine learning"
+    - "Nb2O5 machine learning interatomic potential lithium"
+    - "TiNb2O7 machine learning lithium diffusion"
+    - "Wadsley-Roth machine learning lithium diffusion"
+    - "niobium tungsten oxide machine learning potential"
+    - "Wadsley-Roth high-throughput screening anode"
+    - "niobium oxide anode neural network potential"
+    - "fast-charging anode machine learning prediction"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,

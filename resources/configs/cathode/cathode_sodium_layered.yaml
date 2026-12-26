@@ -189,6 +189,16 @@ search:
     - "potassium layered oxide cathode potassium diffusion"
     - "potassium layered oxide migration barrier"
 
+    # Machine learning, prediction and screening
+    - "sodium layered oxide cathode machine learning"
+    - "sodium layered oxide machine learning diffusion"
+    - "P2 O3 sodium layered oxide machine learning prediction"
+    - "NaxCoO2 machine learning interatomic potential sodium diffusion"
+    - "sodium-ion cathode machine learning migration barrier"
+    - "sodium-ion cathode high-throughput screening"
+    - "sodium layered oxide neural network potential"
+    - "sodium-ion cathode deep learning"
+
   years: [2014, 2026]
 
   sources: [openalex, arxiv, crossref, semanticscholar, europepmc, openaire, doaj, jstage, core, springernature,
