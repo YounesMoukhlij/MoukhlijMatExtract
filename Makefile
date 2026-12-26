@@ -402,5 +402,5 @@ ml-export:  ## a dataset for machine learning: make ml-export FAMILY=garnet TARG
 ml-gui:  ## the ML datasets window
 	$(PYTHON) -m mme.datasets gui
 
-app:  ## macOS: ~/Applications/MoukhlijMatExtract.app, the main window with its own name and icon in the Dock
+app:  ## the program among those of this computer, with its own name and icon (macOS, Windows, Linux)
 	$(PYTHON) -m mme.app --install-app

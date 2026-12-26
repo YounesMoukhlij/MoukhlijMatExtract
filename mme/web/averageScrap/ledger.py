@@ -14,6 +14,8 @@ from dataclasses import dataclass, field, fields
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, Iterator, List, Optional, Tuple
 
+from mme.extraction import safefile
+
 # Lifecycle of a candidate: found -> scored -> (approved | rejected) -> (downloaded | closed | failed) -> extracted.
 NEW, SCREENED, APPROVED, REJECTED, DOWNLOADED, CLOSED, FAILED, EXTRACTED = (
     "new", "screened", "approved", "rejected", "downloaded", "closed", "failed", "extracted")
@@ -529,15 +531,16 @@ class Ledger:
     _REVIEW_COLUMNS = ["decision", "score", "access", "oa_status", "year", "title", "journal", "flags", "why",
                        "doi", "key", "state", "abstract", "abstract_from", "model_yes"]
 
-    def write_review(self, path: str) -> int:
+    def write_review(self, path: str, wait: float = safefile.UNATTENDED) -> int:
         """Writes the list a person checks before anything is fetched: every candidate, those still
         waiting for a decision first. Edit the `decision` column (yes/no), save, and run the fetch
-        stage — `apply_decisions` reads it back. Returns the number of rows waiting."""
+        stage — `apply_decisions` reads it back. Returns the number of rows waiting. On Windows, a list
+        open in Excel is waited for (`wait` seconds): one left as it was would be read back as a person's decisions."""
         rows = self.all()
         # Waiting first; among them, when a model of the decisions by hand guessed (learn.py), the most uncertain first.
         rows.sort(key=lambda c: (c.status != SCREENED, abs(c.model_yes - 0.5) if c.model_yes >= 0 else 1.0,
                                  -c.score, -c.year))
-        with open(path, "w", newline="", encoding="utf-8-sig") as f:
+        with open(f"{path}.part", "w", newline="", encoding="utf-8-sig") as f:
             writer = csv.writer(f)
             writer.writerow(self._REVIEW_COLUMNS)
             for c in rows:
@@ -545,6 +548,7 @@ class Ledger:
                 writer.writerow([c.decision, f"{c.score:g}", c.access, c.oa_status, c.year or "", c.title,
                                  c.journal, " ".join(c.flags), c.why, c.doi, c.key, c.status, _shown(c.abstract),
                                  abstract_basis(c), guess])
+        safefile.replace(f"{path}.part", path, wait)
         return sum(1 for c in rows if c.status == SCREENED)
 
     @staticmethod

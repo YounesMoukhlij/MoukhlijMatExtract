@@ -1019,6 +1019,8 @@ class CorrectionDialog(tk.Toplevel):
         super().__init__(parent)
         self.title("Correct the value")
         self.transient(parent.winfo_toplevel())
+        from .layout import over
+        over(self, parent)
         self.bind("<Escape>", lambda event: self.destroy())
         self.on_save = on_save
         body = ttk.Frame(self, padding=14)

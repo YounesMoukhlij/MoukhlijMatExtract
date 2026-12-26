@@ -47,6 +47,7 @@ from .extractor import _ROTATION, ExtractorEngine
 from .normalizer import DataNormalizer
 from .provenance import Run, extracted_with
 from .review import needs_check
+from .safefile import MOMENT, replace, until_free
 from .schema import write_csv
 from .scope import ELECTROLYTE, material_scope
 from .species import mobile_species, paper_ion, plausibility
@@ -497,10 +498,11 @@ def accept(folder: Path, out: Optional[Path] = None) -> Path:
     if source["database"] != str(folder.resolve()) or source["tables"] != _state_of(folder):
         raise RuntimeError(f"{folder} changed since the copy was made (papers were added): make the copy again first")
     kept = folder / f"previous_{datetime.now():%Y%m%d_%H%M%S}"
-    kept.mkdir()
     names = [n for n in os.listdir(folder) if (n.endswith(".csv") and n not in RECORD_FILES) or n in ("database.json", "database.xlsx")]
+    until_free([folder / name for name in names], MOMENT)  # all moved, or none
+    kept.mkdir()
     for name in sorted(names, key=lambda n: n == "papers.csv"):  # papers.csv last, as a save does
-        os.replace(folder / name, kept / name)
+        replace(folder / name, kept / name)
     for name in [*(f"{t}.csv" for t in TABLE_NAMES if t != "papers"), "database.json", "papers.csv"]:
         if (out / name).exists():
             shutil.move(str(out / name), str(folder / name))

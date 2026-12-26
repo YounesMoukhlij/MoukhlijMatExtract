@@ -22,6 +22,7 @@ from typing import Dict, List, Optional, Set
 
 import pandas as pd
 
+from . import safefile
 from .exporter import CATEGORY_FIELDS
 from .models import PaperData
 
@@ -231,7 +232,7 @@ class ExtractionStatus:
         temporary = path + ".tmp"
         with open(temporary, "wb") as f:
             f.write(content)
-        os.replace(temporary, path)
+        safefile.replace(temporary, path)
 
     def _write_events(self) -> None:
         """Appends the PDFs read since the last save to the history (the header first, for a new one)."""

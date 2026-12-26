@@ -1,5 +1,5 @@
 # mme/app/tests/test_dock.py
-"""“Add MoukhlijMatExtract to the Dock?”: offered on macOS only, when the program is not in the Dock and the offer was
+"""“Add MoukhlijMatExtract to the Dock?” (the Start menu on Windows, the applications on Linux): offered when the program is not in the Dock and the offer was
 not declined; “Add” makes the app when missing, adds it once and restarts the Dock; “Don't ask again” is remembered.
 The real Dock is never touched: its contents and the commands are stand-ins."""
 
@@ -35,17 +35,27 @@ class DockTests(unittest.TestCase):
         self.assertTrue(dock.in_dock(WITH_MME))
         self.assertFalse(dock.in_dock([{"tile-type": "spacer-tile"}]))  # entries without a file
 
-    def test_it_is_offered_on_macos_only_when_missing_and_not_declined(self):
+    def test_it_is_offered_when_missing_and_not_declined(self):
         with mock.patch.object(dock, "dock_apps", return_value=APPS):
             self.assertTrue(dock.should_offer("darwin"))
-            self.assertFalse(dock.should_offer("linux"))
-            self.assertFalse(dock.should_offer("win32"))
             dock.decline()
             self.assertFalse(dock.should_offer("darwin"))  # “Don't ask again” is remembered
         self.assertTrue((self.base / "dock_declined").exists())
         (self.base / "dock_declined").unlink()
         with mock.patch.object(dock, "dock_apps", return_value=WITH_MME):
             self.assertFalse(dock.should_offer("darwin"))  # already there
+
+    def test_it_is_offered_on_windows_and_linux_when_the_menu_does_not_have_it(self):
+        with mock.patch.dict("os.environ", {"APPDATA": str(self.base), "XDG_DATA_HOME": str(self.base)}):
+            for platform in ("win32", "linux"):
+                self.assertTrue(dock.should_offer(platform))
+                entry = dock.shortcut.place(platform)
+                entry.parent.mkdir(parents=True)
+                entry.touch()
+                self.assertFalse(dock.should_offer(platform))
+                entry.unlink()
+            dock.decline()
+            self.assertFalse(dock.should_offer("win32") or dock.should_offer("linux"))
 
     def test_the_entry_is_one_the_dock_reads(self):
         entry = plistlib.loads(('<?xml version="1.0"?><plist version="1.0">' + dock.tile(self.app) + "</plist>").encode())
@@ -92,7 +102,7 @@ class DialogTests(unittest.TestCase):
         self.addCleanup(self.root.destroy)
 
     def test_the_question_and_its_three_answers(self):
-        win = dock._dialog(self.root)
+        win = dock._dialog(self.root, "darwin")
         win.attributes("-alpha", 0.0)
         self.root.update_idletasks()
         texts = []
@@ -111,8 +121,18 @@ class DialogTests(unittest.TestCase):
         self.assertTrue((self.base / "dock_declined").exists())
         self.assertFalse(win.winfo_exists())
 
+    def test_the_words_of_each_system(self):
+        for platform, words in (("win32", "Start menu"), ("linux", "applications")):
+            win = dock._dialog(self.root, platform)
+            win.attributes("-alpha", 0.0)
+            with mock.patch.object(dock.shortcut, "build", return_value=Path("/menu/entry")) as made, \
+                    mock.patch("tkinter.messagebox.showinfo") as said:
+                win.add_it()
+            made.assert_called_once_with(platform)
+            self.assertIn(words, said.call_args[0][1])
+
     def test_add_says_it_was_added(self):
-        win = dock._dialog(self.root)
+        win = dock._dialog(self.root, "darwin")
         win.attributes("-alpha", 0.0)
         with mock.patch.object(dock, "add", return_value=Path("/Users/me/Applications/MoukhlijMatExtract.app")), \
                 mock.patch("tkinter.messagebox.showinfo") as said:

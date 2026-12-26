@@ -69,8 +69,10 @@ Open the MoukhlijMatExtract window: one button per part.
 options:
   -h, --help     show this help message and exit
   --version      show program's version number and exit
-  --install-app  macOS: make ~/Applications/MoukhlijMatExtract.app, which opens this window with
-                 the program's own name and icon in the Dock (not “python”)
+  --install-app  add MoukhlijMatExtract to the programs of this computer, with its own name and
+                 icon, to open this window without a terminal:
+                 ~/Applications/MoukhlijMatExtract.app (macOS), the Start menu and the Desktop
+                 (Windows), the applications menu (Linux)
 ```
 
 ## mme-local

@@ -29,7 +29,7 @@ class LauncherTests(unittest.TestCase):
 
     def test_install_app_makes_it_and_opens_no_window(self):
         with mock.patch.object(macapp, "build", return_value=Path("/Apps/MoukhlijMatExtract.app")) as made, \
-                mock.patch("builtins.print") as said, mock.patch.object(hub, "require_tk", create=True):
+                mock.patch.object(hub.sys, "platform", "darwin"), mock.patch("builtins.print") as said, mock.patch.object(hub, "require_tk", create=True):
             hub.main(["--install-app"])
         made.assert_called_once()
         self.assertIn("MoukhlijMatExtract.app", said.call_args.args[0])

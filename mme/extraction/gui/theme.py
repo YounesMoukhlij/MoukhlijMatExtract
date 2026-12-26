@@ -17,6 +17,7 @@ the rest uses. The colours follow the system's light or dark appearance when the
 `apply(root)` once per Tk interpreter (every window frame calls it; calling again does nothing);
 `mark(button)` / `unmark(button)` for the current step; `suggest(button, yes)` for the next one."""
 
+import sys
 import tkinter as tk
 from tkinter import ttk
 from typing import Iterable, Optional
@@ -58,6 +59,10 @@ def is_dark(root: tk.Misc) -> bool:
         return False
 
 
+# DejaVu Sans, a usual font of Linux, has no “ⓘ” (an empty box is drawn); it has “ℹ”.
+INFO = "ℹ" if sys.platform.startswith("linux") else "ⓘ"
+
+
 def apply(root: tk.Misc) -> None:
     style = ttk.Style(root)
     if _ELEMENT in style.element_names():
@@ -87,7 +92,9 @@ def apply(root: tk.Misc) -> None:
               foreground=[("disabled", disabled_text), ("pressed", "white")])
     # The tables, tabs and frames of every window: a little more air, bold headings, the accent colour.
     colours = palette(root)
-    style.configure("Treeview", rowheight=25)
+    from tkinter import font as tkfont
+    line = tkfont.nametofont("TkDefaultFont", root=root).metrics("linespace")
+    style.configure("Treeview", rowheight=max(25, line + 7))  # a larger text (Linux, a scaled screen) is not cut
     style.configure("Treeview.Heading", font=("TkDefaultFont", 11, "bold"), padding=(6, 4))
     style.map("Treeview", background=[("selected", colours["accent"])], foreground=[("selected", "white")])
     style.configure("TNotebook.Tab", padding=(14, 5))
@@ -98,6 +105,36 @@ def apply(root: tk.Misc) -> None:
     # A hand over a button that can be pressed (added to the class's own bindings, which do the hover colour).
     root.bind_class("TButton", "<Enter>", _hand, add="+")
     root.bind_class("TButton", "<Leave>", _arrow, add="+")
+    root.bind_class("Treeview", "<Map>", lambda event: fit_headings(event.widget), add="+")
+
+
+def fit_headings(tree: ttk.Treeview) -> None:
+    """The columns of a table wide enough for their titles (the text of Windows and Ubuntu is wider than that of
+    macOS); the room is taken from the widest column that stretches, so that the table keeps its width."""
+    from tkinter import font as tkfont
+    try:
+        if "headings" not in str(tree.cget("show")):
+            return
+        measure = tkfont.Font(root=tree, font=ttk.Style(tree).lookup("Treeview.Heading", "font")).measure
+        shown = tree.cget("displaycolumns")
+        columns = list(tree.cget("columns")) if "#all" in str(shown) else list(shown)
+        if "tree" in str(tree.cget("show")):
+            columns.insert(0, "#0")
+        added = 0
+        for column in columns:
+            title = tree.heading(column, "text")
+            need, width = measure(title) + 26, int(tree.column(column, "width"))
+            if title and width < need:
+                tree.column(column, width=need)
+                added += need - width
+        stretching = [c for c in columns if int(tree.column(c, "stretch"))]
+        if added and stretching:
+            widest = max(stretching, key=lambda c: int(tree.column(c, "width")))
+            width = int(tree.column(widest, "width"))
+            floor = max(int(tree.column(widest, "minwidth")), measure(tree.heading(widest, "text")) + 26, width // 2)
+            tree.column(widest, width=max(width - added, floor))
+    except (tk.TclError, ValueError, TypeError):  # a table being closed: its columns stay as they are
+        pass
 
 
 def _hand(event: tk.Event) -> None:

@@ -25,7 +25,7 @@ from .energy import energy_kind
 from .scope import DOMAINS, ELECTROLYTE, material_scope
 from .species import mobile_species, paper_ion, plausibility
 from .study import technique
-from mme.extraction.safefile import put_in_place
+from mme.extraction.safefile import MOMENT, put_in_place, replace, until_free
 
 # Characters XML (and therefore .xlsx) cannot store: the control characters, the lone surrogates and the two
 # non-characters U+FFFE / U+FFFF (PDF text sometimes holds them; openpyxl's own filter misses them, lxml refuses them).
@@ -580,9 +580,10 @@ class StrictExporter:
         if not files:
             return ""
         kept = os.path.join(output_dir, "previous_" + datetime.now().strftime("%Y%m%d_%H%M%S"))
+        until_free([os.path.join(output_dir, name) for name in files], MOMENT)  # all moved, or none
         os.makedirs(kept)
         for name in files:
-            os.replace(os.path.join(output_dir, name), os.path.join(kept, name))
+            replace(os.path.join(output_dir, name), os.path.join(kept, name))
         if "papers.csv" in files:
             pending = StrictExporter.pending_rebuilds(output_dir)
             with open(os.path.join(output_dir, _PENDING_REBUILDS), "w", encoding="utf-8") as f:
@@ -1001,6 +1002,7 @@ class StrictExporter:
                 path = os.path.join(self.output_dir, f"{name}.csv")
                 parts.append((path + ".part", path))
                 self._table_part(path, frames[name], replaced, parts[-1][0], streaming)
+            until_free(path for _, path in parts)  # Windows: a table open in Excel is waited for, before any is replaced
         except BaseException:
             for part, _ in parts:
                 if os.path.exists(part):

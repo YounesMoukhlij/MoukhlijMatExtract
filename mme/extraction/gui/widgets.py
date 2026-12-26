@@ -3,12 +3,13 @@
 
 import fnmatch
 import os
+import shutil
 import subprocess
 import sys
 import time
 import tkinter as tk
 from collections import deque
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import logline
@@ -33,14 +34,45 @@ class Stopped(Exception):
     """Stop was pressed while a task was still waiting for its turn."""
 
 
-def open_path(path: str) -> None:
-    """Shows a file or a folder with the program the system uses for it."""
-    if sys.platform == "darwin":
-        subprocess.Popen(["open", path])
-    elif os.name == "nt":
+_TEXT = (".csv", ".md", ".txt", ".yaml", ".yml", ".json", ".log", ".toml", ".env", ".bib")
+_NO_PROGRAM = 1155  # Windows: no program is chosen for this kind of file
+
+
+def open_path(path) -> None:
+    """Shows a file or a folder with the program the system uses for it. When there is none, a text opens in Notepad
+    and Windows asks which program to use; where nothing can open it, its place is said."""
+    path = str(path)
+    try:
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", path])
+        elif os.name == "nt":
+            _open_on_windows(path)
+        else:
+            _open_on_linux(path)
+    except OSError:
+        said = "No program of this computer opens it" if os.path.exists(path) else "It is not there any more"
+        messagebox.showinfo("MoukhlijMatExtract", f"{said}:\n\n{path}")
+
+
+def _open_on_windows(path: str) -> None:
+    try:
         os.startfile(path)  # type: ignore[attr-defined]
-    else:
-        subprocess.Popen(["xdg-open", path])
+    except OSError as error:
+        if getattr(error, "winerror", None) != _NO_PROGRAM:
+            raise
+        if path.lower().endswith(_TEXT):
+            subprocess.Popen(["notepad.exe", path])
+        else:
+            subprocess.Popen(["rundll32.exe", "shell32.dll,OpenAs_RunDLL", path])
+
+
+def _open_on_linux(path: str) -> None:
+    for command in (["xdg-open"], ["gio", "open"]):
+        if shutil.which(command[0]):
+            # Its own session: closing the terminal, or Ctrl-C, does not close the program that shows the file
+            subprocess.Popen([*command, path], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+    raise OSError("neither xdg-open nor gio is installed")
 
 
 class Pausable:

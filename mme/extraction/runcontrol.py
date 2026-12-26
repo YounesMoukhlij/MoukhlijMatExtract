@@ -522,6 +522,7 @@ def install() -> None:
 _awake_lock = threading.Lock()
 _awake_count = 0
 _awake_helper = None  # the process that holds the computer awake (macOS, Linux)
+_awake_thread = threading.local()  # Windows: how many blocks of this thread hold it
 
 
 @contextmanager
@@ -529,7 +530,8 @@ def stay_awake(why: str = "a step of MoukhlijMatExtract is running") -> Iterator
     """Keeps the computer from going to sleep while idle for as long as the block runs: a download of
     thousands of papers or a long extraction would otherwise stop each time it sleeps. The screen may
     still turn off. macOS: caffeinate; Windows: SetThreadExecutionState; Linux: systemd-inhibit. Where
-    none is available, nothing changes. Nested blocks share one hold."""
+    none is available, nothing changes. Nested blocks share one hold (on Windows, one for each thread: the system
+    keeps the request of a thread, and the end of an inner block must not end it)."""
     global _awake_count, _awake_helper
     windows = os.name == "nt"
     with _awake_lock:
@@ -537,12 +539,16 @@ def stay_awake(why: str = "a step of MoukhlijMatExtract is running") -> Iterator
         if _awake_count == 1 and not windows:
             _awake_helper = _start_awake_helper(why)
     if windows:
-        _windows_awake(True)
+        _awake_thread.depth = getattr(_awake_thread, "depth", 0) + 1
+        if _awake_thread.depth == 1:
+            _windows_awake(True)
     try:
         yield
     finally:
         if windows:
-            _windows_awake(False)
+            _awake_thread.depth -= 1
+            if _awake_thread.depth == 0:
+                _windows_awake(False)
         with _awake_lock:
             _awake_count -= 1
             if _awake_count == 0 and _awake_helper is not None:

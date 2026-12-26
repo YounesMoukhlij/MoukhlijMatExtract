@@ -4,6 +4,7 @@
     place(window, size, minsize)   the size asked for, fitted to the screen (a little larger on a large one, never
                                    larger than what the menu bar and the dock or taskbar leave), centred — a dialog
                                    over the window it belongs to
+    over(window, parent)           a dialog as large as what it holds, over the window it belongs to
     minimum(window, width, height) a smallest size the screen can hold
     Stack(parent)                  controls above (built in `.host`, scrolling when short), tabs below (`.below`),
                                    a line to drag between them"""
@@ -17,6 +18,9 @@ from typing import Iterable, Optional, Sequence, Tuple, Union
 Size = Union[str, Sequence[int]]
 _LARGE = (1600, 1000)   # a screen beyond this gets windows up to GROW times larger than asked
 GROW = 1.3
+# The text of the windows is wider on some systems (Ubuntu's) than on the one their sizes were chosen on (macOS: 6.1
+# pixels a letter): the windows are made wider by as much, so that no button is cut.
+_SAMPLE, _SAMPLE_WIDTH, WIDER = "Open the results folder", 140, 1.35
 
 
 def _pair(size: Size) -> Tuple[int, int]:
@@ -32,9 +36,21 @@ def usable(widget: tk.Misc) -> Tuple[int, int]:
     return int(widget.winfo_screenwidth() * 0.96), int(widget.winfo_screenheight() * 0.88)
 
 
+def text_factor(widget: tk.Misc) -> float:
+    """How much wider the text of this system is than where the sizes were chosen (never less than 1)."""
+    from tkinter import font
+    try:
+        measured = font.nametofont("TkDefaultFont", root=widget).measure(_SAMPLE)
+    except tk.TclError:
+        return 1.0
+    return min(WIDER, max(1.0, measured / _SAMPLE_WIDTH))
+
+
 def fitted(widget: tk.Misc, size: Size) -> Tuple[int, int]:
-    """The size asked for, for this screen: grown on a large screen, cut to what the screen can show."""
+    """The size asked for, for this screen: wider where the text is, grown on a large screen, cut to what the screen
+    can show."""
     width, height = _pair(size)
+    width = int(width * text_factor(widget))
     grow = min(GROW, max(1.0, min(widget.winfo_screenwidth() / _LARGE[0], widget.winfo_screenheight() / _LARGE[1])))
     room_w, room_h = usable(widget)
     return min(int(width * grow), room_w), min(int(height * grow), room_h)
@@ -64,6 +80,29 @@ def place(window: tk.Misc, size: Size, minsize: Optional[Size] = None, parent: O
     x = min(max(x, 0), max(screen_w - width, 0))
     y = min(max(y, 0), max(screen_h - height, 0))
     window.geometry(f"{width}x{height}+{x}+{y}")
+
+
+def over(window: tk.Toplevel, parent: tk.Misc) -> None:
+    """A dialog as large as what it holds, over the window it belongs to and whole on the screen (Windows opens it in a
+    corner). Placed as soon as what it holds is there and that window is drawn (a question asked at the start comes
+    before it): call it when the dialog is made."""
+    def settle(tries: int = 60) -> None:
+        try:
+            window.update_idletasks()
+            top = parent.winfo_toplevel()
+            if not top.winfo_viewable() or top.winfo_width() <= 1:
+                if tries:
+                    window.after(50, settle, tries - 1)
+                return
+            width, height = window.winfo_reqwidth(), window.winfo_reqheight()
+            x = top.winfo_rootx() + (top.winfo_width() - width) // 2
+            y = top.winfo_rooty() + (top.winfo_height() - height) // 3
+            x = min(max(x, 0), max(window.winfo_screenwidth() - width, 0))
+            y = min(max(y, 0), max(window.winfo_screenheight() - height, 0))
+            window.geometry(f"+{x}+{y}")
+        except tk.TclError:  # closed already
+            pass
+    window.after_idle(settle)
 
 
 class Stack:

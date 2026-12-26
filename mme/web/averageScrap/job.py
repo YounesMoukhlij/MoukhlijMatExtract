@@ -11,6 +11,7 @@ from typing import Any, Dict, List, NamedTuple, Optional, Set, Tuple
 
 import yaml
 
+from mme.extraction import safefile
 from mme.extraction.config import PROPERTY_ALIASES, SchemaConfig
 
 # The keys and the contact address live in ~/MoukhlijMatExtract/.env (ENV_PATH below), readable by their owner only.
@@ -442,7 +443,7 @@ def save_env(values: Dict[str, str], path: Optional[str] = None) -> None:
     part = path + ".part"
     with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
-    os.replace(part, path)
+    safefile.replace(part, path)
     for name, value in values.items():
         if value.strip():
             os.environ[name] = value.strip()

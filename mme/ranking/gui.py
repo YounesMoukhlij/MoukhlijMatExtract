@@ -12,8 +12,6 @@ import argparse
 import logging
 import os
 import re
-import subprocess
-import sys
 import threading
 import time
 import tkinter as tk
@@ -24,6 +22,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from mme.extraction.gui.delete_outputs import delete_outputs_button
 from mme.extraction.gui.result_card import NOTHING, Outcome, ResultCard, Stat, number
+from mme.extraction.gui.widgets import open_path
 
 from . import loader
 from mme.extraction.about import command_name, enter_project_home
@@ -44,16 +43,6 @@ _COLUMNS = (("rank", "#", 44, "e"), ("material", "material", 230, "w"), ("class"
             ("family", "crystal family", 130, "w"), ("ea", "Ea (eV)", 70, "e"), ("range", "range (eV)", 110, "w"), ("values", "values", 58, "e"),
             ("papers", "papers", 58, "e"), ("interval", "rank 95 %", 80, "w"), ("evidence", "evidence", 70, "w"),
             ("origin", "origin", 130, "w"), ("checks", "checks", 300, "w"))
-
-
-def open_path(path: Path) -> None:
-    """Shows a file or a folder with the program the system uses for it."""
-    if sys.platform == "darwin":
-        subprocess.Popen(["open", str(path)])
-    elif os.name == "nt":
-        os.startfile(str(path))  # type: ignore[attr-defined]
-    else:
-        subprocess.Popen(["xdg-open", str(path)])
 
 
 def _shown(path: Path) -> str:

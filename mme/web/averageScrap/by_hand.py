@@ -18,6 +18,7 @@ import re
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
+from mme.extraction import safefile
 from mme.web.averageScrap.fetch import _NOT_NOW, NOT_ENTITLED_MARK, SITE_BLOCKED_MARK, check_pdf, save_copy
 from mme.web.averageScrap.ids import file_stem, normalize_doi
 from mme.web.averageScrap.ledger import CLOSED, DOWNLOADED, FAILED, Candidate, Ledger
@@ -98,7 +99,7 @@ def write_hand_list(path: str, rows: List[Dict[str, str]]) -> None:
         writer = csv.DictWriter(f, fieldnames=HAND_COLUMNS, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
-    os.replace(temporary, path)
+    safefile.replace(temporary, path)
 
 
 def inbox(folder: str) -> str:

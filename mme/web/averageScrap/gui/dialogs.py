@@ -372,17 +372,6 @@ class OptionsTip(Dialog):
         ttk.Button(buttons, text="Close", command=self.destroy).pack(side="right", padx=6)
         self.bind("<Return>", lambda event: self._open())
         self.open_button.focus_set()
-        self._centre(parent.winfo_toplevel())
-
-    def _centre(self, over: tk.Misc) -> None:
-        """In the middle of the window it is about, and whole on the screen."""
-        self.update_idletasks()
-        width, height = self.winfo_reqwidth(), self.winfo_reqheight()
-        x = over.winfo_rootx() + (over.winfo_width() - width) // 2
-        y = over.winfo_rooty() + (over.winfo_height() - height) // 2
-        x = min(max(x, 0), max(self.winfo_screenwidth() - width, 0))
-        y = min(max(y, 0), max(self.winfo_screenheight() - height, 0))
-        self.geometry(f"+{x}+{y}")
 
     def destroy(self) -> None:
         """Closed by a button, Escape or its cross: the box counts each time."""

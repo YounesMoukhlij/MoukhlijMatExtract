@@ -62,7 +62,7 @@ def test_a_database_of_today_stays_as_it_is(database):
     assert changes(copy) == set()
     for name in ("activation_energy", "ionic_conductivity", "properties", "relations", "materials", "summary"):
         assert table(copy, name) == table(database, name), name
-    assert json.loads((copy / "database.json").read_text()) == json.loads((database / "database.json").read_text())
+    assert json.loads((copy / "database.json").read_text(encoding="utf-8")) == json.loads((database / "database.json").read_text(encoding="utf-8"))
     assert files == {p.name: p.read_bytes() for p in database.iterdir() if p.is_file()}
 
 
@@ -78,7 +78,7 @@ def test_the_doi_of_a_cited_paper_is_replaced_by_the_one_the_file_is_named_after
     assert "1 DOIs were corrected" in text
     own = "10.1021/acs.nanolett.5c02729"
     assert {r["paper_id"]: r["doi"] for r in table(database / "reread", "papers")}[name] == own
-    copy = json.loads((database / "reread" / "database.json").read_text())
+    copy = json.loads((database / "reread" / "database.json").read_text(encoding="utf-8"))
     assert {p["paper_id"]: p["metadata"]["doi"]["normalized_value"] for p in copy["papers"]}[name] == own
 
 

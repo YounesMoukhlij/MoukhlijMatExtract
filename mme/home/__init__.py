@@ -19,6 +19,8 @@ import logging
 from pathlib import Path
 from typing import Dict, List
 
+from mme.extraction import safefile
+
 CONFIGS, DOCS = "configs", "docs"
 SUFFIX = {CONFIGS: ".yaml", DOCS: ".md"}
 JOB_FOLDERS = ("electrolyte", "cathode", "anode")  # the folders of configs/
@@ -59,7 +61,7 @@ def copy(kind: str, name: str, target: Path, replace: bool = False) -> bool:
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_name(target.name + ".part")
         temporary.write_bytes(data)
-        temporary.replace(target)
+        safefile.replace(temporary, target)
         return True
     except OSError as error:
         logging.debug(f"Could not write {target}: {error}")

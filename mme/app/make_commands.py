@@ -135,9 +135,9 @@ COMMANDS: Tuple[MakeCommand, ...] = (
     MakeCommand("gui", "setup", "Opens the main window: one button per part of the pipeline.",
                 "The easiest way to use everything: no option to remember, every step explained on screen.",
                 "make gui", "GUI_OPTS=--install-app"),
-    MakeCommand("app", "setup", "macOS: makes ~/Applications/MoukhlijMatExtract.app, which opens the main window with "
-                "the program's own name and icon in the Dock.",
-                "To start the program from the Dock or Spotlight like any app, without a terminal.", "make app"),
+    MakeCommand("app", "setup", "Adds MoukhlijMatExtract, with its own name and icon, to the programs of the computer: "
+                "Applications (macOS), the Start menu and the Desktop (Windows), the applications menu (Linux).",
+                "To start the program like any other, without a terminal.", "make app"),
     # 2 · Build the database — your own PDFs
     MakeCommand("local", "build", "Extracts the PDFs of LocalExtraction/papers into a database "
                 "(LocalExtraction/local_output): materials, activation energies, conductivities, diffusion "

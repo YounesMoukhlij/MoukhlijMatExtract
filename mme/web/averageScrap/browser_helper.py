@@ -14,7 +14,9 @@ whose pages name a DOI of the hand list. Any other file there is left exactly wh
 
 import logging
 import os
+import re
 import shutil
+import sys
 from typing import Dict, Iterable, List, Sequence, Set
 
 from mme.web.averageScrap.by_hand import BUSY, TOMORROW, dois_in
@@ -24,9 +26,32 @@ from mme.web.averageScrap.ids import normalize_doi
 SKIPPED_REASONS = frozenset({BUSY, TOMORROW})
 
 
+WINDOWS_KEY = "{374DE290-123F-4565-9164-39C4925E467B}"  # the name Windows gives the folder in its registry
+
+
 def default_downloads() -> str:
-    """The usual Downloads folder of this computer (~/Downloads)."""
-    return os.path.join(os.path.expanduser("~"), "Downloads")
+    """The Downloads folder of this computer: where the system says it is (moved to another drive on Windows, named
+    “Téléchargements” on a French Ubuntu), else ~/Downloads."""
+    try:
+        said = _downloads_of_windows() if os.name == "nt" else _downloads_of_linux() if sys.platform.startswith("linux") else ""
+    except (OSError, ValueError, ImportError):
+        said = ""
+    return said if said and os.path.isdir(said) else os.path.join(os.path.expanduser("~"), "Downloads")
+
+
+def _downloads_of_windows() -> str:
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
+        return os.path.expandvars(str(winreg.QueryValueEx(key, WINDOWS_KEY)[0]))
+
+
+def _downloads_of_linux() -> str:
+    """XDG_DOWNLOAD_DIR of ~/.config/user-dirs.dirs, a line such as XDG_DOWNLOAD_DIR="$HOME/Téléchargements"."""
+    home = os.path.expanduser("~")
+    settings = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config"), "user-dirs.dirs")
+    with open(settings, encoding="utf-8") as f:
+        found = re.search(r'^\s*XDG_DOWNLOAD_DIR="(.*)"', f.read(), re.MULTILINE)
+    return found.group(1).replace("$HOME", home) if found else ""
 
 
 def to_open(rows: Sequence[Dict[str, str]]) -> List[Dict[str, str]]:

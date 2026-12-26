@@ -103,6 +103,8 @@ class Window:
         self.band = design.header(self.root, part or title, subtitle, kicker=kicker or design.KICKER, compact=True)
         top = ttk.Frame(self.root, padding=(12, 8, 12, 6))
         top.pack(fill="x")
+        # First: in a narrow window, the words “PDFs read at once” are cut, not this button.
+        ttk.Button(top, text="About & methods", command=self.about).pack(side="left", padx=(0, 8))
         self.header_buttons(top)
         self.workers_var = tk.IntVar(value=workers)
         # A plain copy for the steps' threads: a step reads it as each PDF starts, so a change holds during it.
@@ -110,7 +112,6 @@ class Window:
         self.workers_var.trace_add("write", lambda *_: self._workers_changed())
         ttk.Spinbox(top, from_=1, to=32, textvariable=self.workers_var, width=4).pack(side="right", padx=(4, 16))
         ttk.Label(top, text="PDFs read at once:").pack(side="right")
-        ttk.Button(top, text="About & methods", command=self.about).pack(side="left")
 
         design.footer(self.root, about=self.about).pack(side="bottom", fill="x")
         outer = ttk.PanedWindow(self.root, orient="vertical")

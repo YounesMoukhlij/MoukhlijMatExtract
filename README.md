@@ -69,6 +69,9 @@ python -m spacy download en_core_web_sm  # the English language model, once
 mme-gui
 ```
 
+To have it among your programs, with its icon, run this once: `mme-gui --install-app` (macOS: the Applications folder ·
+Windows: the Start menu and the Desktop · Ubuntu: the applications).
+
 The main window opens with one card per step. Click **Open** on a card and follow the window. On first start, MME
 offers to create its working folder, `~/MoukhlijMatExtract`, where all your files go.
 

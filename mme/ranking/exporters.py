@@ -18,13 +18,13 @@ from __future__ import annotations
 import csv
 import json
 import math
-import os
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from mme.extraction import safefile
 from . import loader
 from .about import NAME, VERSION
 from .criteria import ACTIVATION_ENERGY, POLICIES, Quantity
@@ -363,7 +363,7 @@ def write_file(path: Path, save: Callable[[Path], None]) -> Path:
     draft = path.with_name(f".{path.name}.part")
     try:
         save(draft)
-        os.replace(draft, path)
+        safefile.replace(draft, path)
     except PermissionError:
         raise PermissionError(f"{path} cannot be written — is it open in another program? "
                               f"Close it and run again.") from None

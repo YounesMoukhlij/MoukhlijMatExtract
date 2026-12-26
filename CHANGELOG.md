@@ -19,6 +19,18 @@ published.
 - After this update: run `pip install -e .` once in the project folder (`make` does it by itself), and `make app` for the
   Mac app. A script of yours that imported `LocalExtraction` imports `mme.extraction`.
 
+### macOS, Windows and Ubuntu (December 2026)
+- `mme-gui --install-app` adds the program, with its icon, to the Start menu and the Desktop of Windows and to the
+  applications of Ubuntu, as it did on macOS.
+- Windows: a result file open in Excel is waited for, and a database is saved whole or not at all; the computer stays
+  awake for the whole run; no black console window flashes; the Downloads folder is found where Windows puts it.
+- Ubuntu: the windows are as wide as the text needs, no button is cut; the information sign is drawn; the Downloads folder
+  is found in any language.
+- Windows and Ubuntu: the titles of the columns are no longer cut, and a file with no program to open it says so
+  instead of an error.
+- Every system: `mme-web gui` opens the window again (it stopped with an error).
+- The tests of the windows run on Ubuntu too; they were skipped there.
+
 ### Wiley's limit, and machine learning in every job (December 2026)
 - Wiley allows 60 requests in 10 minutes. The program keeps to it across all its windows and commands, no longer in
   each on its own: one request every 10.5 seconds. A Wiley paper whose turn has not come is looked for at the other

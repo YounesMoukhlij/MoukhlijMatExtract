@@ -241,12 +241,24 @@ def footer(parent: tk.Misc, about: Optional[Callable[[], None]] = None) -> tk.Fr
         link.pack(side="right")
         link.bind("<Button-1>", lambda event: about())
     website_button(line).pack(side="right", padx=(0, 12))
-    keep_awake_switch(line).pack(side="right", padx=(0, 16))
+    keep_awake_switch(line).pack(side="right", padx=(12, 16))
     number = version()
     text = f"MoukhlijMatExtract{f' v{number}' if number else ''} · {LICENSE_NAME} · {PROMISE}"
-    tk.Label(line, text=text, foreground=colours["muted"], font=("TkDefaultFont", 9), anchor="w").pack(
-        side="left", fill="x", expand=True)
+    words = tk.Label(line, text=text, foreground=colours["muted"], font=("TkDefaultFont", 9), anchor="w", width=1)
+    words.pack(side="left", fill="x", expand=True)
+    words.bind("<Configure>", lambda event: words.configure(text=_that_fits(text, words, event.width)), add="+")
+    bar.words = words  # for the tests
     return bar
+
+
+def _that_fits(text: str, label: tk.Label, width: int) -> str:
+    """As many whole parts of “a · b · c” as the width holds: a sentence never stops in the middle of a word."""
+    from tkinter import font
+    measure = font.Font(root=label, font=label.cget("font")).measure
+    parts = text.split(" · ")
+    while len(parts) > 1 and measure(" · ".join(parts)) > width - 6:
+        parts.pop()
+    return " · ".join(parts)
 
 
 KEEP_AWAKE_TEXT = "☕ Keep the computer awake"

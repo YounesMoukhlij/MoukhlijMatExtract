@@ -15,7 +15,7 @@ from tkinter import messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple
 
 from mme.home import JOB_FOLDERS
-from mme.extraction import outputs, runcontrol
+from mme.extraction import outputs, runcontrol, safefile
 from mme.extraction.outputs import Group
 from mme.extraction.gui.delete_outputs import delete_outputs_button
 from mme.extraction.gui.dialogs import DetailsDialog
@@ -59,7 +59,7 @@ _FILTERS = ("Proposed (yes)", "Not proposed (no)", "Rejected, kept for download"
 _COLUMNS = (("decision", "✓", 30), ("score", "score", 46), ("model", "model", 50), ("access", "access", 60),
             ("state", "state", 300),
             ("year", "year", 46), ("title", "title", 330), ("journal", "journal", 150), ("flags", "flags", 150))
-CANDIDATES_INFO = ("ⓘ  Every paper the searches found for this job, with its score and its state: to review, "
+CANDIDATES_INFO = (f"{theme.INFO}  Every paper the searches found for this job, with its score and its state: to review, "
                    "downloaded (and from where), not downloaded (and why), waiting. Select papers and press ✓ Yes or "
                    "✗ No (or the y and n keys); double-click one for everything known about it.")
 _REVIEWABLE = (SCREENED, APPROVED, REJECTED)  # not fetched yet: its decision can still change
@@ -858,8 +858,19 @@ class WebPanel(Pausable, ttk.LabelFrame):
                 changed += 1
         if changed:
             # The review list is the same list: what was decided here is what the terminal will read.
-            self.harvest.ledger.write_review(self.harvest.review_path)
+            self._write_review(self.harvest)
             self.show_candidates()
+
+    def _write_review(self, harvest) -> bool:
+        """The review list written again; said when it cannot be (on Windows, it is open in Excel). The answers are in
+        the job's list either way."""
+        try:
+            harvest.ledger.write_review(harvest.review_path, safefile.MOMENT)
+            return True
+        except OSError as error:
+            messagebox.showerror("MoukhlijMatExtract", f"The review list could not be saved; your answers are kept.\n\n{error}",
+                                 parent=self)
+            return False
 
     def _details(self, key: str) -> None:
         c = self._candidates.get(key)
@@ -1545,7 +1556,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
         if then_extract and not self.app.ready_to_extract(self.output.get()):
             return
         # What the table shows is what gets fetched: the review list is written from it first.
-        harvest.ledger.write_review(harvest.review_path)
+        if not self._write_review(harvest):
+            return
         self._total, self._done = (min(limit, len(wanted)) if limit is not None else len(wanted)), 0
         self.progress.configure(mode="determinate", maximum=max(self._total, 1), value=0)
         kept = sum(1 for c in wanted if c.decided_by == APPROVED_BY_SETTING)

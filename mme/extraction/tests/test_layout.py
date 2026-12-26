@@ -47,6 +47,29 @@ class PlaceTests(unittest.TestCase):
         self.assertLessEqual(w, uw)
         self.assertLessEqual(abs((2560 - w) // 2 - x), 2)  # centred across
 
+    def test_a_window_is_wider_where_the_text_is(self):
+        from mme.extraction.gui import layout
+        with screen(1600, 1000):
+            for wide, width in ((1.0, 1000), (1.2, 1200)):
+                with mock.patch.object(layout, "text_factor", return_value=wide):
+                    self.assertEqual(layout.fitted(self.root, (1000, 700)), (width, 700))
+        self.assertTrue(1.0 <= layout.text_factor(self.root) <= layout.WIDER)
+
+    def test_the_footer_never_stops_in_the_middle_of_a_word(self):
+        from mme.extraction.gui import design
+        design.footer(self.root).pack(fill="x")
+        words = self.root.winfo_children()[-1].words
+        whole = design._that_fits("one · two · three", words, 5000)
+        self.assertEqual(whole, "one · two · three")
+        self.assertEqual(design._that_fits("one · two · three", words, 1), "one")
+        for width in (1600, 900, 700):
+            self.root.geometry(f"{width}x80")
+            self.root.update()
+            shown = words.cget("text")
+            self.assertTrue(shown.startswith("MoukhlijMatExtract"))
+            self.assertTrue(design.PROMISE.endswith(shown.split(" · ")[-1]) or f"{shown.split(' · ')[-1]} · " in
+                            f"{shown.split(' · ')[0]} · GNU AGPL-3.0-or-later · {design.PROMISE}", shown)
+
     def test_a_dialog_opens_over_the_window_it_belongs_to(self):
         from mme.extraction.gui import layout
         self.root.geometry("800x600+300+200")
@@ -54,9 +77,61 @@ class PlaceTests(unittest.TestCase):
         dialog = tk.Toplevel(self.root)
         layout.place(dialog, (400, 300), parent=self.root)
         dialog.update_idletasks()
-        x, y = (int(v) for v in dialog.geometry().split("+")[1:])
-        self.assertLessEqual(abs(x - (self.root.winfo_rootx() + 200)), 40)
-        self.assertLessEqual(abs(y - (self.root.winfo_rooty() + 150)), 60)
+        size, x, y = dialog.geometry().split("+")
+        width, x, y = int(size.split("x")[0]), int(x), int(y)
+        self.assertLessEqual(abs(x + width // 2 - (self.root.winfo_rootx() + 400)), 40)  # their middles
+        # (a third of the way down, 50 above the middle; the title bar of Windows or Linux comes on top of it)
+        self.assertLessEqual(abs(y - (self.root.winfo_rooty() + 150)), 100)
+
+
+    def test_a_dialog_without_a_size_opens_over_its_window_too(self):
+        from mme.extraction.gui.dialogs import Dialog
+        self.root.geometry("800x600+300+200")
+        self.root.update()
+        dialog = Dialog(self.root, "A question")
+        ttk.Label(dialog.body, text="A few words").pack()
+        dialog.update()
+        middle = dialog.winfo_rootx() + dialog.winfo_width() // 2
+        self.assertLessEqual(abs(middle - (self.root.winfo_rootx() + 400)), 40)
+
+    def test_a_dialog_asked_before_its_window_is_drawn_waits_for_it(self):
+        from mme.extraction.gui import layout
+        self.root.withdraw()
+        self.root.update()
+        dialog = tk.Toplevel(self.root)
+        with mock.patch.object(dialog, "geometry") as placed:
+            layout.over(dialog, self.root)
+            self.root.update()
+            placed.assert_not_called()
+            self.root.deiconify()
+            for _ in range(40):
+                self.root.update()
+                self.root.after(25)
+                if placed.called:
+                    break
+            placed.assert_called_once()
+
+
+@unittest.skipUnless(has_screen(), "the window needs a screen")
+class HeadingTests(unittest.TestCase):
+    def test_no_column_title_is_cut(self):
+        from tkinter import font
+        from mme.extraction.gui import theme
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        theme.apply(root)
+        tree = ttk.Treeview(root, columns=("papers", "checks"), show="headings")
+        tree.heading("papers", text="papers that state it")
+        tree.column("papers", width=20, stretch=False)
+        tree.heading("checks", text="checks")
+        tree.column("checks", width=600)
+        tree.pack()
+        root.update()
+        title = font.Font(root=root, font=ttk.Style(root).lookup("Treeview.Heading", "font"))
+        self.assertGreater(int(tree.column("papers", "width")), title.measure("papers that state it"))
+        self.assertLess(int(tree.column("checks", "width")), 600)  # the room comes from the column that stretches
+        line = font.nametofont("TkDefaultFont", root=root).metrics("linespace")
+        self.assertGreater(int(ttk.Style(root).lookup("Treeview", "rowheight")), line)
 
 
 def seen(widget) -> bool:

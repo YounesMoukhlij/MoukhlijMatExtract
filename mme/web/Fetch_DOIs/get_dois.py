@@ -62,7 +62,7 @@ import yaml
 if not __package__:  # run as a script (python mme/web/Fetch_DOIs/get_dois.py): make the package importable
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from mme.extraction import runcontrol  # noqa: E402
+from mme.extraction import runcontrol, safefile  # noqa: E402
 from mme.extraction.keysafe import without_keys  # noqa: E402
 from mme.extraction.livesettings import FileWatch  # noqa: E402
 from mme.web.averageScrap import ratelimit  # noqa: E402  (a host's pace shared by every process of the program)
@@ -659,7 +659,7 @@ def save(rows, path, unlooked=()):
             out["details_from"] = out["details_from"] or "only the DOI was found"
             out["link"] = "https://doi.org/" + row["doi"]
             writer.writerow(out)
-    temporary.replace(path)  # never leaves a half-written CSV
+    safefile.replace(temporary, path, safefile.UNATTENDED)  # never a half-written CSV; open in Excel: waited for
     save_doi_list(rows, path.with_suffix(".txt"))
 
 
@@ -671,7 +671,7 @@ def save_doi_list(rows, path):
         for row in rows.values():
             if row["doi"]:
                 file.write(row["doi"] + "\n")
-    temporary.replace(path)  # never leaves a half-written list
+    safefile.replace(temporary, path, safefile.UNATTENDED)  # never leaves a half-written list
 
 
 # ---------------- searches already done ----------------
@@ -695,7 +695,7 @@ def save_searched(searched, path):
     temporary = path.with_name(path.name + ".tmp")
     with temporary.open("w", encoding="utf-8") as file:
         json.dump(searched, file, indent=1, sort_keys=True)
-    temporary.replace(path)
+    safefile.replace(temporary, path)
 
 
 def missed_path(out):
@@ -746,7 +746,7 @@ def report_missed(missed, path):
             table.writerow(["source", "keyword", "keyword_from", "why"])
             table.writerows((name, keyword, "the job" if of_job else "topic and property words", why)
                             for name, keyword, of_job, why in missed)
-        temporary.replace(path)
+        safefile.replace(temporary, path)
         listed = f"Listed one by one in {path}"
     except OSError as error:  # open in Excel, a full disk: the DOIs are saved, only this list is not
         listed = f"Their list could not be written ({error.__class__.__name__})"

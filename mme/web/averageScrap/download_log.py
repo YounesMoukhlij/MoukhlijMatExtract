@@ -15,6 +15,7 @@ import threading
 from datetime import datetime
 from typing import Dict, List, Optional
 
+from mme.extraction import safefile
 from mme.web.averageScrap import by_hand
 from mme.web.averageScrap.ids import file_stem
 from mme.web.averageScrap.ledger import APPROVED, CLOSED, DOWNLOADED, EXTRACTED, FAILED, Candidate, Ledger
@@ -164,7 +165,7 @@ def write_status(folder: str, ledger: Ledger, output_dir: str = "") -> Dict[str,
             writer = csv.DictWriter(f, fieldnames=STATUS_COLUMNS, extrasaction="ignore")
             writer.writeheader()
             writer.writerows(rows)
-        os.replace(temporary, path)
+        safefile.replace(temporary, path)
     counts: Dict[str, int] = {}
     for row in rows:
         counts[row["status"]] = counts.get(row["status"], 0) + 1
