@@ -386,7 +386,9 @@ yield an activation energy of their own. Both conventions are fitted: ln(σT) an
 value that neither fit matches within 0.05 eV (or 20 %) is flagged: the check "Arrhenius fit disagrees" beside
 the material, and `arrhenius_check` beside each value. Cited values and room temperature alone are not checked.
 `python -m LocalExtraction.arrhenius <database>` lists the disagreements. It flags a value to look at; it never
-removes one.
+removes one. It says which of the two lines the reported value is closest to (they differ by about 0.03 eV at room
+temperature), the R² of that line, and whether the slope changes along it. Conductivities that lie on no line (R² below
+0.90) are of different samples and check nothing.
 
 **Checking the values by hand — the Verify tab** (windows 1 and 2):
 - **What it shows:** every value with its sentence, beside the page of the PDF it was read from (the sentence marked
