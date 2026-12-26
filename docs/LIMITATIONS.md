@@ -165,5 +165,5 @@ them says so, or sets its own in a copy of the file (`--criteria`).
 Used daily on macOS (Python 3.13). On Ubuntu (Python 3.11–3.13), Windows and macOS (Python 3.13), the whole test suite,
 windows included, runs at each change (continuous integration). The windows need Tk; on Linux, `python3-tk`.
 
-Not tried by hand: other Linux distributions, and Windows screens scaled above 100 %, where the text may be a little
-blurred.
+Not tried by hand: other Linux distributions, and Windows screens scaled above 100 %. There the text is drawn by Windows at the size of the screen
+(Windows 10 version 1809 and later); on an earlier Windows it may be a little blurred.

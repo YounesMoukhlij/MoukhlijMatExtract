@@ -43,6 +43,20 @@ def own_taskbar_button(platform: str = sys.platform) -> bool:
         return False
 
 
+def sharp_text(platform: str = sys.platform) -> bool:
+    """Windows, on a screen scaled above 100 %: Windows itself draws the text at the size of the screen, instead of
+    enlarging a picture of the window (blurred); the sizes and places the program counts in do not change ("GDI
+    scaling", Windows 10 version 1809 and later; an earlier one says no). Before the first window."""
+    if platform != "win32":
+        return False
+    try:
+        ask = ctypes.windll.user32.SetProcessDpiAwarenessContext
+        ask.argtypes, ask.restype = [ctypes.c_void_p], ctypes.c_int
+        return bool(ask(ctypes.c_void_p(-5)))  # DPI_AWARENESS_CONTEXT_UNAWARE_GDISCALED
+    except (AttributeError, OSError):
+        return False
+
+
 def _cf_string(cf, text: str):
     return cf.CFStringCreateWithCString(None, text.encode("utf-8"), _UTF8)
 

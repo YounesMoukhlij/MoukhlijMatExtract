@@ -20,6 +20,9 @@ published.
   Mac app. A script of yours that imported `LocalExtraction` imports `mme.extraction`.
 
 ### macOS, Windows and Ubuntu (December 2026)
+- “Good to know”, in the main window: what to be careful of on Windows, Ubuntu or macOS before a long step, and what is
+  missing on this computer (Tesseract, free space …). Shown at the start until told not to, and by its button.
+- Windows: the text is asked to be sharp on screens scaled above 100 %.
 - `mme-gui --install-app` adds the program, with its icon, to the Start menu and the Desktop of Windows and to the
   applications of Ubuntu, as it did on macOS.
 - Windows: a result file open in Excel is waited for, and a database is saved whole or not at all; the computer stays
