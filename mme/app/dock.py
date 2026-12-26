@@ -9,16 +9,18 @@ a small window offers to put it there, so that it starts with one click.
   - Don't ask again: remembered (~/.moukhlijmatextract/dock_declined); `mme-gui --install-app` and `make app` still
     make the app, to drag to the Dock by hand.
 
-Elsewhere (Windows, Linux) nothing is offered: there is no Dock."""
+On Windows and Linux the same is offered for the Start menu and the Desktop, or the applications (shortcut.py)."""
 
 from __future__ import annotations
 
 import plistlib
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
+from . import shortcut
 from .macapp import DEFAULT as APP, NAME
 
 DECLINED = Path.home() / ".moukhlijmatextract" / "dock_declined"
@@ -59,7 +61,35 @@ def decline() -> None:
 
 
 def should_offer(platform: str = sys.platform) -> bool:
-    return platform == "darwin" and not declined() and not in_dock()
+    if declined():
+        return False
+    return not in_dock() if platform == "darwin" else not shortcut.place(platform).exists()
+
+
+@dataclass(frozen=True)
+class Offer:
+    """What the small window says, and does, on a system."""
+    question: str
+    explained: str
+    button: str
+    added: str
+    add: Callable[[], Path]
+
+
+def offer_for(platform: str = sys.platform) -> Offer:
+    if platform == "darwin":
+        return Offer("Add MoukhlijMatExtract to the Dock?",
+                     "Then it starts with one click, with its own name and icon — no terminal needed. "
+                     "You can remove it from the Dock any time (drag it out).",
+                     "Add to the Dock", "MoukhlijMatExtract is at the end of your Dock.", lambda: add())
+    if platform == "win32":
+        return Offer("Add MoukhlijMatExtract to the Start menu?",
+                     "Then it starts from the Start menu or the Desktop, with its own name and icon — no terminal needed. "
+                     "You can delete the two shortcuts any time.",
+                     "Add it", "MoukhlijMatExtract is in the Start menu and on the Desktop.", lambda: shortcut.build("win32"))
+    return Offer("Add MoukhlijMatExtract to your applications?",
+                 "Then it starts from the applications menu, with its own name and icon — no terminal needed.",
+                 "Add it", "MoukhlijMatExtract is among your applications.", lambda: shortcut.build(platform))
 
 
 def tile(app: Path) -> str:
@@ -113,12 +143,13 @@ def offer(root, delay_ms: int = 0) -> None:
     root.after(delay_ms, show)
 
 
-def _dialog(root):
+def _dialog(root, platform: str = sys.platform):
     import tkinter as tk
     from tkinter import messagebox, ttk
 
     from mme.extraction.gui import design, layout, theme
 
+    said = offer_for(platform)
     win = tk.Toplevel(root)
     win.title("MoukhlijMatExtract")
     win.resizable(False, False)
@@ -135,10 +166,9 @@ def _dialog(root):
     design.emblem(top, background, size=46).pack(side="left", padx=(0, 14))
     words = ttk.Frame(top)
     words.pack(side="left", fill="x", expand=True)
-    ttk.Label(words, text="Add MoukhlijMatExtract to the Dock?", font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
+    ttk.Label(words, text=said.question, font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
     ttk.Label(words, style="Muted.TLabel", wraplength=360, justify="left",
-              text="Then it starts with one click, with its own name and icon — no terminal needed. "
-                   "You can remove it from the Dock any time (drag it out).").pack(anchor="w", pady=(4, 0))
+              text=said.explained).pack(anchor="w", pady=(4, 0))
     buttons = ttk.Frame(body)
     buttons.pack(fill="x", pady=(16, 0))
 
@@ -146,20 +176,19 @@ def _dialog(root):
         win.configure(cursor="watch")
         win.update_idletasks()
         try:
-            path = add()
+            path = said.add()
         except (RuntimeError, OSError, subprocess.SubprocessError) as error:
             win.destroy()
-            messagebox.showerror("MoukhlijMatExtract", f"It could not be added to the Dock: {error}", parent=root)
+            messagebox.showerror("MoukhlijMatExtract", f"It could not be added: {error}", parent=root)
             return
         win.destroy()
-        messagebox.showinfo("MoukhlijMatExtract", f"Added: MoukhlijMatExtract is at the end of your Dock.\n\n"
-                                                  f"(The app: {path})", parent=root)
+        messagebox.showinfo("MoukhlijMatExtract", f"Added: {said.added}\n\n({path})", parent=root)
 
     def never() -> None:
         decline()
         win.destroy()
 
-    add_button = ttk.Button(buttons, text="Add to the Dock", command=add_it, style="Next.TButton")
+    add_button = ttk.Button(buttons, text=said.button, command=add_it, style="Next.TButton")
     add_button.pack(side="right")
     ttk.Button(buttons, text="Not now", command=win.destroy).pack(side="right", padx=(0, 8))
     ttk.Button(buttons, text="Don't ask again", command=never).pack(side="left")

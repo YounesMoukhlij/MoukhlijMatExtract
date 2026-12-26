@@ -8,8 +8,9 @@ Two macOS calls, through ctypes (no extra package):
     its helper processes): the Dock and the app switcher;
   - CFBundleName / CFBundleDisplayName of the main bundle's information: what the menu bar may read.
 
-Elsewhere (Windows, Linux) nothing is done: their taskbars take the window's title and icon. Any failure is silent —
-a name is never worth stopping the program for."""
+On Windows, the taskbar groups the windows of every Python program under Python's icon, unless the program says which
+one it is (`own_taskbar_button`, before its first window). On Linux nothing is done: the taskbar takes the window's
+class, title and icon. Any failure is silent — a name is never worth stopping the program for."""
 
 from __future__ import annotations
 
@@ -30,6 +31,16 @@ _done = []
 def app_name() -> str:
     """The name of the running program: the app's own, or MME."""
     return APP_NAME if runname.in_app() else runname.NAME
+
+
+def own_taskbar_button(platform: str = sys.platform) -> bool:
+    """Windows: the program's own button and icon in the taskbar, not Python's. Before the first window."""
+    if platform != "win32":
+        return False
+    try:
+        return ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("org.moukhlijmatextract.mme") == 0
+    except (AttributeError, OSError):
+        return False
 
 
 def _cf_string(cf, text: str):

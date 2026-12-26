@@ -7,6 +7,7 @@ every other part."""
 import logging
 import os
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -639,16 +640,19 @@ def main(argv=None) -> None:
         prog="mme-gui", description="Open the MoukhlijMatExtract window: one button per part.")
     parser.add_argument("--version", action="version", version=version_text("mme-gui"))
     parser.add_argument("--install-app", action="store_true",
-                        help="macOS: make ~/Applications/MoukhlijMatExtract.app, which opens this window with the "
-                             "program's own name and icon in the Dock (not “python”)")
+                        help="add MoukhlijMatExtract to the programs of this computer, with its own name and icon, to open "
+                             "this window without a terminal: ~/Applications/MoukhlijMatExtract.app (macOS), the Start "
+                             "menu and the Desktop (Windows), the applications menu (Linux)")
     args = parser.parse_args(argv)
     if args.install_app:
-        from .macapp import build as build_app  # not `build`: the window's own build() is called below
+        from . import macapp, shortcut
         try:
-            path = build_app()
-        except (RuntimeError, OSError, subprocess.CalledProcessError) as error:
+            path = macapp.build() if sys.platform == "darwin" else shortcut.build()
+        except (RuntimeError, OSError, subprocess.SubprocessError) as error:
             raise SystemExit(f"mme-gui --install-app: {error}")
-        print(f"Made {path}\nOpen it from Applications (or drag it to the Dock): the Dock then says MoukhlijMatExtract.")
+        where = {"darwin": "Open it from Applications (or drag it to the Dock): the Dock then says MoukhlijMatExtract.",
+                 "win32": "Open it from the Start menu or the Desktop."}
+        print(f"Made {path}\n{where.get(sys.platform, 'Open it from the applications menu.')}")
         return
     require_tk("mme-gui")
     import tkinter as tk
@@ -656,14 +660,14 @@ def main(argv=None) -> None:
     # first part opened. When it is there, the hub works from it.
     if PROJECT_HOME.is_dir():
         os.chdir(PROJECT_HOME)
-    root = tk.Tk()
+    root = tk.Tk(className="MoukhlijMatExtract")  # Linux: the dock knows the window by it (shortcut.entry)
     from mme.extraction import crashlog
     crashlog.install("mme-gui")  # the hub does not enter the main folder: installed here
     crashlog.watch(root)  # every part opens on a Toplevel of this root: one place for their errors
     build(root)
     root.after(300, lambda: announce_website(root))  # the website: how to use it, an overview (7 s, or its ✕)
     root.after(600, lambda: warn_if_missing(root))  # the folder or its job files missing: said, and offered to be made
-    from . import dock  # macOS: not in the Dock yet? offered, once the other questions are answered
+    from . import dock  # not in the Dock, or the menu, yet? offered, once the other questions are answered
     if dock.should_offer():
         dock.offer(root, delay_ms=2500)
     warm_up()
