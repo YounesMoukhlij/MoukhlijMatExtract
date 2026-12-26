@@ -35,7 +35,7 @@ CONDUCTIVITY_CRITERIA = Path(__file__).with_name("criteria_conductivity.toml")
 
 # How one value is chosen for a material that has several, and what each choice means.
 POLICIES = {
-    "consensus": "confidence-weighted median of the material's values",
+    "consensus": "median of the material's values",
     "optimistic": "best value reported for the material (lowest Ea, highest conductivity)",
     "conservative": "worst value reported for the material (highest Ea, lowest conductivity)",
 }

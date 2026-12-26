@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 from SelectingTopMaterial import Criteria, CriteriaError, Filters, cli, console, exporters, html_report, loader, select
 from SelectingTopMaterial.about import NAME
 from SelectingTopMaterial.models import NOT_REPORTED, Measurement
-from SelectingTopMaterial.selection import representative, select_from, weighted_median
+from SelectingTopMaterial.selection import representative, select_from
 
 try:
     import openpyxl
@@ -290,21 +290,19 @@ class SelectionTests(unittest.TestCase):
     def setUp(self):
         self.criteria = Criteria.load()
 
-    def test_the_weighted_median(self):
-        self.assertEqual(weighted_median([(0.3, 0.5)]), 0.3)
-        self.assertAlmostEqual(weighted_median([(0.23, 0.65), (0.39, 0.65)]), 0.31)  # two equals: their mean
-        self.assertEqual(weighted_median([(0.2, 0.9), (0.6, 0.1), (0.7, 0.1)]), 0.2)  # the trusted one decides
-        self.assertEqual(weighted_median([(0.6, 0.5), (3.6, 0.5), (0.51, 0.5)]), 0.6)  # an outlier does not
-        self.assertEqual(weighted_median([(0.2, 0.0), (0.4, 0.0), (0.9, 0.0)]), 0.4)  # no weight at all: a plain median
-        self.assertAlmostEqual(weighted_median([(0.2, 1.0), (0.3, 0.0), (0.4, 1.0)]), 0.3)  # a weightless value does not count
-        with self.assertRaises(ValueError):
-            weighted_median([])
+    def test_the_consensus_is_the_plain_median(self):
+        def consensus(*pairs):
+            return representative([value("Li6PS5Cl", e, confidence=c) for e, c in pairs], "consensus")
+        self.assertEqual(consensus((0.3, 0.5)), 0.3)
+        self.assertAlmostEqual(consensus((0.23, 0.65), (0.39, 0.65)), 0.31)         # two values: their mean
+        self.assertEqual(consensus((0.6, 0.5), (3.6, 0.5), (0.51, 0.5)), 0.6)       # an outlier does not decide
+        self.assertEqual(consensus((0.2, 0.9), (0.6, 0.1), (0.7, 0.1)), 0.6)        # nor does the confidence
 
     def test_the_three_policies(self):
         values = [value("Li7La3Zr2O12", e, confidence=c) for e, c in ((0.23, 0.9), (0.30, 0.4), (0.50, 0.9), (0.54, 0.2))]
         self.assertEqual(representative(values, "optimistic"), 0.23)
         self.assertEqual(representative(values, "conservative"), 0.54)
-        self.assertEqual(representative(values, "consensus"), 0.3)
+        self.assertEqual(representative(values, "consensus"), 0.4)
         with self.assertRaises(ValueError):
             representative(values, "lucky")
 
@@ -334,13 +332,14 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual([(m.rank, m.material, m.energy_eV) for m in select(shuffled, self.criteria).materials], expected)
 
     def test_equal_energies_the_better_supported_material_first(self):
-        ranking = select([value("LiFePO4", 0.3, confidence=0.4), value("Li6PS5Cl", 0.3, confidence=0.9),
-                          value("Na3Zr2Si2PO12", 0.3, confidence=0.9)], self.criteria)
-        self.assertEqual([m.material for m in ranking.materials], ["Li6PS5Cl", "Na3Zr2Si2PO12", "LiFePO4"])
+        ranking = select([value("LiFePO4", 0.3, confidence=0.9), value("Li6PS5Cl", 0.3, confidence=0.4),
+                          value("Na3Zr2Si2PO12", 0.3), value("Na3Zr2Si2PO12", 0.3, paper_key="B.pdf")], self.criteria)
+        # two values before one, then the name; the confidence decides nothing
+        self.assertEqual([m.material for m in ranking.materials], ["Na3Zr2Si2PO12", "Li6PS5Cl", "LiFePO4"])
 
     def test_what_makes_a_class_less_sure_is_written_beside_it(self):
         ranking = select([
-            value("Li7La3Zr2O12", 0.23, confidence=0.9), value("Li7La3Zr2O12", 0.5, confidence=0.4),
+            value("Li7La3Zr2O12", 0.22), value("Li7La3Zr2O12", 0.23), value("Li7La3Zr2O12", 0.5, confidence=0.4),
             value("Li6PS5Cl", 0.249), value("Na3Zr2Si2PO12", 0.35, confidence=0.3), value("LiFePO4", 0.6)], self.criteria)
         checks = {m.material: m.checks for m in ranking.materials}
         self.assertEqual(checks["Li7La3Zr2O12"], ("values disagree (Superionic to Rejected)",))
@@ -348,7 +347,7 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(checks["Na3Zr2Si2PO12"], ("low confidence",))
         self.assertEqual(checks["LiFePO4"], ())
         garnet = ranking.materials[0]
-        self.assertEqual(garnet.votes, (("Superionic", 1), ("Rejected", 1)))
+        self.assertEqual(garnet.votes, (("Superionic", 2), ("Rejected", 1)))
         self.assertEqual(garnet.energy_class.name, "Superionic")  # a check never moves the material
         self.assertEqual(garnet.evidence.energy_eV, 0.23)
 
@@ -356,13 +355,13 @@ class SelectionTests(unittest.TestCase):
         values = [value("Li6PS5Cl", 0.2, data_origin="simulation", transport_component="bulk", attribution="cited", confidence=0.3),
                   value("Li6PS5Cl", 0.35), value("Na3Zr2Si2PO12", 0.33)]
         energy = lambda **filters: {m.material: m.energy_eV for m in select(values, self.criteria, filters=Filters(**filters)).materials}
-        self.assertEqual(energy(), {"Li6PS5Cl": 0.35, "Na3Zr2Si2PO12": 0.33})
+        self.assertEqual(energy(), {"Li6PS5Cl": 0.275, "Na3Zr2Si2PO12": 0.33})
         self.assertEqual(energy(origin="simulation"), {"Li6PS5Cl": 0.2})
         self.assertEqual(energy(origin="experimental"), {"Li6PS5Cl": 0.35, "Na3Zr2Si2PO12": 0.33})
         self.assertEqual(energy(attribution="cited"), {"Li6PS5Cl": 0.2})
         self.assertEqual(energy(component="BULK"), {"Li6PS5Cl": 0.2})
         self.assertEqual(energy(elements=("Na",)), {"Na3Zr2Si2PO12": 0.33})
-        self.assertEqual(energy(elements=("Li", "Cl")), {"Li6PS5Cl": 0.35})
+        self.assertEqual(energy(elements=("Li", "Cl")), {"Li6PS5Cl": 0.275})
         self.assertEqual(energy(min_confidence=0.5), {"Li6PS5Cl": 0.35, "Na3Zr2Si2PO12": 0.33})
         self.assertEqual(energy(min_confidence=0.9), {})
         self.assertEqual(energy(origin="simulation", attribution="this work"), {})

@@ -22,6 +22,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
+from statistics import median
 
 from LocalExtraction.species import conducting_ion, ion_position
 
@@ -40,7 +41,6 @@ def _resampled(group: Sequence[Measurement], policy: str, rng, rounds: int, quan
     a moment."""
     import numpy as np
     values = np.array([quantity.score(v.energy_eV) for v in group], dtype=float)
-    weights = np.array([v.confidence for v in group], dtype=float)
     n = len(values)
     picks = rng.integers(0, n, size=(rounds, n))
     v = values[picks]
@@ -48,24 +48,7 @@ def _resampled(group: Sequence[Measurement], policy: str, rng, rounds: int, quan
         return np.round(v.min(axis=1), _PRECISION)
     if policy == "conservative":
         return np.round(v.max(axis=1), _PRECISION)
-    w = weights[picks]
-    none = (w > 0).sum(axis=1) == 0                # no weight at all: every value counts the same
-    w = np.where(none[:, None], 1.0, w)
-    v = np.where(w > 0, v, np.inf)                 # a value of no weight does not count: sorted last, never reached
-    order = np.lexsort((w, v), axis=-1)            # by value, then weight: the order `weighted_median` sorts in
-    v, w = np.take_along_axis(v, order, axis=1), np.take_along_axis(w, order, axis=1)
-    cumulative = np.cumsum(w, axis=1)
-    half = cumulative[:, -1:] / 2
-    rows = np.arange(rounds)
-    exact = np.abs(cumulative - half) <= 1e-12
-    first_exact = np.where(exact.any(axis=1), exact.argmax(axis=1), n)
-    first_above = (cumulative > half).argmax(axis=1)
-    at = np.minimum(first_exact, n - 1)
-    following = np.minimum(first_exact + 1, n - 1)
-    # Half the weight reached exactly (checked before "above half", as weighted_median does): the middle of two.
-    between = (first_exact <= first_above) & (first_exact + 1 < n) & np.isfinite(v[rows, following])
-    energy = np.where(between, (v[rows, at] + v[rows, following]) / 2, v[rows, first_above])
-    return np.round(energy, _PRECISION)
+    return np.round(np.median(v, axis=1), _PRECISION)
 
 
 def rank_intervals(groups: Sequence[Sequence[Measurement]], policy: str, rounds: int = BOOTSTRAP, seed: int = SEED,
@@ -94,38 +77,17 @@ def evidence_tier(group: Sequence[Measurement]) -> str:
     return "A" if len(group) >= 3 and papers >= 2 else "B" if len(group) >= 2 else "C"
 
 
-def weighted_median(pairs: Iterable[tuple[float, float]]) -> float:
-    """The median of (value, weight) pairs: the value at which half of the weight is reached,
-    and the middle of the two values around it when half is reached exactly between them (so
-    that two equally trusted values give their mean, as an ordinary median does). Values of no
-    weight do not count, unless none has any: then all count the same."""
-    ordered = sorted(pairs)
-    if not ordered:
-        raise ValueError("a median needs at least one value")
-    weighted = [(value, weight) for value, weight in ordered if weight > 0]
-    if not weighted:
-        weighted = [(value, 1.0) for value, _ in ordered]
-    half = sum(weight for _, weight in weighted) / 2
-    running = 0.0
-    for index, (value, weight) in enumerate(weighted):
-        running += weight
-        if abs(running - half) <= 1e-12 and index + 1 < len(weighted):
-            return (value + weighted[index + 1][0]) / 2
-        if running > half:
-            return value
-    return weighted[-1][0]
-
-
 def representative(values: Sequence[Measurement], policy: str, quantity: Quantity = ACTIVATION_ENERGY) -> float:
     """The value that stands for a material which has these values: its activation energy, or its conductivity (the
-    median of two conductivities is their geometric mean, taken on the log scale)."""
-    scores = [(quantity.score(v.energy_eV), v.confidence) for v in values]
+    median of two conductivities is their geometric mean, taken on the log scale). Every value counts the same: the
+    extraction's confidence is no measure of how often it is right, so it weighs nothing here."""
+    scores = [quantity.score(v.energy_eV) for v in values]
     if policy == "optimistic":
-        score = min(s for s, _ in scores)
+        score = min(scores)
     elif policy == "conservative":
-        score = max(s for s, _ in scores)
+        score = max(scores)
     elif policy == "consensus":
-        score = weighted_median(scores)
+        score = median(scores)
     else:
         raise ValueError(f"unknown policy {policy!r} — choose one of {', '.join(POLICIES)}")
     return quantity.settled(quantity.from_score(score))
@@ -154,7 +116,7 @@ def select(values: Iterable[Measurement], criteria: Criteria, *, policy: str | N
         confidence = round(sum(v.confidence for v in group) / len(group), 3)
         unranked.append((energy, confidence, _name(group, phase), group))
     # Equal values: the better supported material first, then the name, so that the order is settled.
-    unranked.sort(key=lambda item: (q.score(item[0]), -item[1], -len(item[3]), item[2].casefold(), item[2]))
+    unranked.sort(key=lambda item: (q.score(item[0]), -len(item[3]), item[2].casefold(), item[2]))
 
     intervals = rank_intervals([group for *_, group in unranked], policy, bootstrap, seed, top_n, q)
     materials = []

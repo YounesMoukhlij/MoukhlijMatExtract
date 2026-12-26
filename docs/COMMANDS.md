@@ -362,7 +362,7 @@ options:
                         electrolyte)
   --policy {consensus,optimistic,conservative}
                         Which value stands for a material that has several: consensus =
-                        confidence-weighted median of the material's values; optimistic = best
+                        median of the material's values; optimistic = best
                         value reported for the material (lowest Ea, highest conductivity);
                         conservative = worst value reported for the material (highest Ea, lowest
                         conductivity) (default: the one of the criteria file)

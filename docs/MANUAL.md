@@ -361,7 +361,7 @@ mme-rank --open                                       # and open the HTML report
 
 **How a material is ranked:**
 - **Components:** bulk, grain boundary and total are ranked apart, never mixed.
-- **Its value:** by default the confidence-weighted median of its values.
+- **Its value:** by default the median of its values, each counting the same.
 - **Its class:** read from the criteria file.
 - **A composition not fully stated:** a doped sample without its amount (`Ga-doped Li7La3Zr2O12`) and a series without
   its x (`Li1+xAlxTi2-x(PO4)3`) are entries of their own, marked in `checks`. `--stated-composition-only` (*Only

@@ -23,7 +23,7 @@ below = 0.50
 name = "High barrier"
 
 [material]
-#   consensus     the confidence-weighted median of its values — one outlier does not decide
+#   consensus     the median of its values — one outlier does not decide
 #   optimistic    its lowest reported value
 #   conservative  its highest reported value
 policy = "consensus"

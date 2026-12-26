@@ -35,7 +35,7 @@ METHOD = (
                    "with spaCy, and rules find activation energies, conductivities and diffusion coefficients with "
                    "their units, converted with pint. Each value keeps its material, the rule that tied it to it, its "
                    "kind (Arrhenius, computed barrier, …), component, origin, attribution, sentence and page."),
-    ("Ranking", "Per material and transport component, the confidence-weighted median of its values; classes from "
+    ("Ranking", "Per material and transport component, the median of its values; classes from "
                 "criteria.toml. Filters choose the values (origin, attribution, kind of energy, component, elements)."),
     ("Evaluation", "Precision, recall and F1 against a person's annotation of papers drawn at random, with 95 % "
                    "bootstrap intervals over papers (mme-eval; docs/EVALUATION_PROTOCOL.md)."),

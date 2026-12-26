@@ -24,8 +24,7 @@ from SelectingTopMaterial.tests.test_selection import row, value, write_database
 
 class ResamplingTests(unittest.TestCase):
     def test_the_fast_median_is_the_median_of_the_ranking(self):
-        """Every resampling's energy is what `representative` gives for the same values: ties, values of no weight,
-        groups with no weight at all."""
+        """Every resampling's energy is what `representative` gives for the same values, ties among them."""
         rng = random.Random(3)
         for _ in range(200):
             n = rng.randint(1, 6)

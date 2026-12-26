@@ -163,7 +163,7 @@ it is the *policy*:
 
 | Policy | The Ea of a material is |
 |---|---|
-| `consensus` (default) | the confidence-weighted median of its values: one outlier does not decide |
+| `consensus` (default) | the median of its values: one outlier does not decide |
 | `optimistic` | its lowest reported value |
 | `conservative` | its highest reported value |
 
