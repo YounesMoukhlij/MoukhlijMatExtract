@@ -777,7 +777,7 @@ class App:
                                   f"{m.evidence.paper_title}")
             first = selection.materials[:selection.top_n]
             if selection.bootstrap and first:
-                stable = sum(1 for m in first if m.p_top >= 0.9)
+                stable = sum(1 for m in first if (m.p_top or 0) >= 0.9)
                 single = sum(1 for m in first if m.evidence_tier == "C")
                 highlights.insert(0, f"{word}: {stable} of the first {len(first)} stay in the top "
                                      f"{selection.top_n} in 90 % of the resamplings or more; {single} rest on a single "
@@ -934,7 +934,10 @@ class App:
         text.insert("end", f"#{m.rank}  {m.material} — {m.energy_class.name}\n", "head")
         text.insert("end", f"{q.symbol} {q.text(m.energy_eV)} ({self.selection.policy if self.selection else ''}) · "
                            f"its values: {votes} · checks: {' | '.join(m.checks) or 'ok'}\n")
-        if m.rank_high:
+        if len(m.values) == 1:
+            text.insert("end", f"Rank {m.rank}: it rests on one value, so how sure this rank is cannot be said · evidence "
+                               f"{m.evidence_tier} · {m.verified} of 1 value checked by hand\n", "dim")
+        elif m.rank_high:
             text.insert("end", f"Rank {m.rank}, 95 % interval {rank_interval(m)} · in the top 10 in "
                                f"{round(100 * m.p_top)} % of the resamplings · evidence {m.evidence_tier} · "
                                f"{m.verified} of {len(m.values)} values checked by hand\n", "dim")

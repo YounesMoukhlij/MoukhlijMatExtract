@@ -373,7 +373,7 @@ mme-rank --open                                       # and open the HTML report
   ranked again each time. `rank_95` is the 95 % interval of a material's rank, and `p_top10` the share of
   resamplings that put it in the top 10.
 - **Evidence tier:** A = 3 values or more from 2 papers or more; B = 2 values or more; C = a single value. A
-  tier-C material has no spread of its own: its interval only shows how the others move. Read the two together.
+  tier-C material has no spread of its own, so how sure its rank is cannot be said: `rank_95` is “one value”.
 
 **The Arrhenius cross-check.** When a paper gives a material's conductivity at two temperatures or more, they
 yield an activation energy of their own. Both conventions are fitted: ln(σT) and ln σ against 1/T. A reported

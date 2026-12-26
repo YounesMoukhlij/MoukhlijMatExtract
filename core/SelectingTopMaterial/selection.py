@@ -52,11 +52,12 @@ def _resampled(group: Sequence[Measurement], policy: str, rng, rounds: int, quan
 
 
 def rank_intervals(groups: Sequence[Sequence[Measurement]], policy: str, rounds: int = BOOTSTRAP, seed: int = SEED,
-                   top: int = TOP_N, quantity: Quantity = ACTIVATION_ENERGY) -> list[tuple[int, int, float]]:
+                   top: int = TOP_N, quantity: Quantity = ACTIVATION_ENERGY) -> list[tuple[int, int, float | None]]:
     """How sure each rank is. The values of every material are resampled `rounds` times, the materials ranked again
     each time; for each, its 95 % rank interval and the share of rounds that put it in the first `top`. `groups` are
-    in their rank order, which settles ties as the ranking does. A material that rests on one value has no spread
-    of its own: its interval says only how the others move (its evidence tier says it rests on one value)."""
+    in their rank order, which settles ties as the ranking does. A material that rests on one value has no spread to
+    resample: how sure its rank is cannot be known, and it gets no interval (0, 0) and no share (None) — not the
+    narrow one the others' spread would give it."""
     import numpy as np
     if not groups or rounds <= 0:
         return []
@@ -68,7 +69,8 @@ def rank_intervals(groups: Sequence[Sequence[Measurement]], policy: str, rounds:
     low = np.percentile(ranks, 2.5, axis=0, method="lower")
     high = np.percentile(ranks, 97.5, axis=0, method="higher")
     share = (ranks <= top).mean(axis=0)
-    return [(int(a), int(b), round(float(p), 3)) for a, b, p in zip(low, high, share)]
+    return [(int(a), int(b), round(float(p), 3)) if len(group) > 1 else (0, 0, None)
+            for group, a, b, p in zip(groups, low, high, share)]
 
 
 def evidence_tier(group: Sequence[Measurement]) -> str:
@@ -123,7 +125,7 @@ def select(values: Iterable[Measurement], criteria: Criteria, *, policy: str | N
     for rank, (energy, confidence, name, group) in enumerate(unranked, start=1):
         counts = Counter(criteria.classify(v.energy_eV).name for v in group)
         votes = tuple(sorted(counts.items(), key=lambda vote: criteria.position(vote[0])))
-        low, high, share = intervals[rank - 1] if intervals else (0, 0, 0.0)
+        low, high, share = intervals[rank - 1] if intervals else (0, 0, None)
         materials.append(RankedMaterial(
             rank=rank, material=name, energy_class=criteria.classify(energy), energy_eV=energy,
             values=tuple(group), votes=votes, checks=_checks(energy, votes, confidence, criteria, group),

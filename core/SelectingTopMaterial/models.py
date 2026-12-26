@@ -185,10 +185,10 @@ class RankedMaterial:
     evidence: Measurement                    # the reported value closest to energy_eV
     # How sure the rank is (selection.rank_intervals): its 95 % interval over resamplings of the values, the share of
     # resamplings that put it in the top `Selection.top_n`, and the evidence it rests on (A: 3 values or more from 2
-    # papers or more; B: 2 values or more; C: a single value).
+    # papers or more; B: 2 values or more; C: a single value). A single value has no interval: 0, 0 and None.
     rank_low: int = 0
     rank_high: int = 0
-    p_top: float = 0.0
+    p_top: float | None = None
     evidence_tier: str = ""
 
     @property
