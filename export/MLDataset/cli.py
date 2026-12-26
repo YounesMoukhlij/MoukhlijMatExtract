@@ -53,7 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--include-flagged", action="store_true", help="Keep the values the extraction flagged")
     parser.add_argument("--no-needs-check", action="store_true", help="Leave out the values marked worth a look too")
     parser.add_argument("--min-confidence", type=float, help="Smallest extraction confidence kept (0 to 1)")
-    parser.add_argument("--verified-only", action="store_true", help="Activation energies checked by hand only")
+    parser.add_argument("--verified-only", action="store_true", help="Only the values checked by hand")
     parser.add_argument("--keep-duplicates", action="store_true",
                         help="Keep a value repeated in its paper or quoted from another paper (default: counted once, "
                              "its original kept)")

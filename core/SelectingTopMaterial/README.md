@@ -138,9 +138,8 @@ A value on a limit reaches it: 1×10⁻³ S/cm is Superionic.
 - **Its own files.** The ranking is written to `SelectingTopMaterial/results_ionic_conductivity/` (the same
   folders and files as above), so the ranking by activation energy in `results/` stays. Its columns are
   `ionic_conductivity_S_cm`, `sigma_min_S_cm`, `sigma_max_S_cm`, and `best_sigma_S_cm` in `summary.csv`.
-- **What is of activation energies only:** `--kind` (the kind of energy), `--verified-only` (the checks of the
-  Verify tab, which are of activation energies) and `--domain` (the criteria of cathodes and anodes). A ranking
-  by conductivity refuses the first two; in the window they are greyed out.
+- **What is of activation energies only:** `--kind` (the kind of energy) and `--domain` (the criteria of
+  cathodes and anodes). A ranking by conductivity refuses the first; in the window they are greyed out.
 
 ## How a material gets its class
 

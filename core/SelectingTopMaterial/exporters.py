@@ -399,9 +399,9 @@ def material_columns(quantity: Quantity = ACTIVATION_ENERGY) -> tuple[str, ...]:
 
 
 def value_columns(quantity: Quantity = ACTIVATION_ENERGY) -> tuple[str, ...]:
-    """The columns of values.csv. A conductivity has no check by hand nor Arrhenius cross-check (those are of
-    activation energies), and says whether its room temperature was assumed."""
+    """The columns of values.csv. A conductivity has no Arrhenius cross-check (that is of activation energies), and
+    says whether its room temperature was assumed."""
     if quantity is ACTIVATION_ENERGY:
         return _VALUE_COLUMNS
     return tuple(quantity.column if c == "activation_energy_eV" else c for c in _VALUE_COLUMNS
-                 if c not in ("value_id", "verification", "arrhenius_check")) + ("temperature_assumed",)
+                 if c != "arrhenius_check") + ("temperature_assumed",)

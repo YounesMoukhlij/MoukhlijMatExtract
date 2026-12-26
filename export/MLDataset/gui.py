@@ -227,9 +227,8 @@ class MLWindow:
                         variable=v["plausible_only"]).pack(anchor="w")
         ttk.Checkbutton(box, text="leave out the values marked worth a look (needs_check)",
                         variable=v["no_needs_check"]).pack(anchor="w")
-        if target == "Ea":
-            ttk.Checkbutton(box, text="only the values checked by hand (Verify tab)",
-                            variable=v["verified_only"]).pack(anchor="w")
+        ttk.Checkbutton(box, text="only the values checked by hand (Verify tab)",
+                        variable=v["verified_only"]).pack(anchor="w")
         ttk.Checkbutton(box, text="keep a value repeated in its paper or quoted from another (else counted once)",
                         variable=v["keep_duplicates"]).pack(anchor="w")
         row = ttk.Frame(box)

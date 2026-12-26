@@ -183,16 +183,16 @@ def _load_database(path: Path, root: Path | None, claimed: dict[str, str], verif
     already_read = repeated = unreadable = marked_wrong = other_temperature = 0
     from LocalExtraction import digitize
     from LocalExtraction.arrhenius import NOT_CHECKABLE, cross_check, kelvin
-    from LocalExtraction.verification import Verifications, apply, row_id
+    from LocalExtraction.verification import Verifications, apply, of_table, row_id
+    prop = of_table(quantity.table)
     energy = quantity is ACTIVATION_ENERGY
     # Read by hand from an Arrhenius plot (the Verify tab): after the printed values, which come first.
     digitized = digitize.values(folder, verifications) if energy else []
-    # The checks by hand (the Verify tab) and the Arrhenius cross-check are of activation energies.
-    checked = Verifications.of(folder, verifications) if energy else None
+    checked = Verifications.of(folder, verifications, prop)  # the checks by hand (the Verify tab)
     arrhenius = cross_check(folder) if energy else {}
     for row in [*rows, *digitized]:
-        identity = row_id(row) if energy else ""
-        verdict = checked.get(identity) if checked is not None else None
+        identity = row_id(row, prop)
+        verdict = checked.get(identity)
         row = apply(row, verdict)
         if row is None:  # marked wrong by a person
             marked_wrong += 1

@@ -16,7 +16,7 @@ family such as oxide or sulfide), or a whole database (web_output_garnet_nasicon
   - README.md     a datasheet: what was selected, how, the counts, and what to keep in mind when training;
   - settings.json the settings, to make the same dataset again (mme-ml-export … or the window).
 
-Activation energies take the checks made by hand in the Verify tab: a value marked wrong is left out, a corrected
+The values take the checks made by hand in the Verify tab: a value marked wrong is left out, a corrected
 one is taken as corrected, and “verified only” keeps the checked ones alone."""
 
 from __future__ import annotations
@@ -103,7 +103,7 @@ class Settings:
     plausible_only: bool = True       # leave out the values the extraction flagged (plausibility “check: …”)
     no_needs_check: bool = False      # also leave out those it marked worth a look (needs_check “yes: …”)
     min_confidence: float = 0.0
-    verified_only: bool = False       # activation energies: only the values checked by hand (Verify tab)
+    verified_only: bool = False       # only the values checked by hand (Verify tab)
     per_material: bool = True         # one row per material (else one row per value in dataset.csv)
     min_values: int = 1               # a material needs at least this many values
     keep_duplicates: bool = False     # keep a value repeated in its paper or quoted from another (else counted once)
@@ -271,14 +271,15 @@ def material_of(row: Dict[str, str]) -> str:
         return formula
 
 
-def _verdicts(root: Path):
-    """The checks by hand, by database name (Verification/<database>.csv)."""
-    from LocalExtraction.verification import Verifications
+def _verdicts(root: Path, table: str):
+    """The checks by hand of a property, by database name (Verification/<database>.csv, <database>.<table>.csv)."""
+    from LocalExtraction.verification import Verifications, of_table, store_path
+    prop = of_table(table)
     cache: Dict[str, object] = {}
 
     def of(database: str):
         if database not in cache:
-            cache[database] = Verifications(root / "Verification" / f"{database}.csv")
+            cache[database] = Verifications(store_path(Path(database), root, prop), prop)
         return cache[database]
     return of
 
@@ -292,20 +293,19 @@ def select(settings: Settings, root: Optional[Path] = None, family: Optional[Fam
     prop = PROPERTIES[settings.target]
     rows = read_rows(family, settings.target) if rows is None else rows
     chosen = Selection()
-    verdicts = _verdicts(root)
+    verdicts = _verdicts(root, prop.table)
     database_name = family.folder.name if family.kind == "database" else ""
     low_T, high_T = _temperature_window(settings.temperature)
-    from LocalExtraction.verification import apply, row_id
+    from LocalExtraction.verification import apply, of_table, row_id
+    checked = of_table(prop.table)
     for row in rows:
         row = dict(row)
-        verdict = None
-        if settings.target == "Ea":
-            verdict = verdicts(row.get("database") or database_name).get(row_id(row))
-            fixed = apply(row, verdict)
-            if fixed is None:
-                chosen.excluded.append((row, "marked wrong by hand"))
-                continue
-            row = dict(fixed)
+        verdict = verdicts(row.get("database") or database_name).get(row_id(row, checked))
+        fixed = apply(row, verdict)
+        if fixed is None:
+            chosen.excluded.append((row, "marked wrong by hand"))
+            continue
+        row = dict(fixed)
         row["verification"] = verdict.verdict if verdict else ""
         if settings.target == ELECTRONIC:
             row["mobile_ion"] = "electron"  # by definition, also when the database does not say
@@ -447,7 +447,7 @@ def _why_not(row: Dict[str, str], s: Settings, prop: Property, low_T, high_T) ->
         return "marked worth a look (needs_check)"
     if s.min_confidence and (number(row.get("confidence")) or 0.0) < s.min_confidence:
         return f"confidence below {s.min_confidence:g}"
-    if s.verified_only and s.target == "Ea" and not row.get("verification"):
+    if s.verified_only and not row.get("verification"):
         return "not checked by hand"
     if s.target != "Ea" and s.temperature != ANY:
         low, high, room = temperature_K(row.get("temperature", ""))

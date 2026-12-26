@@ -451,8 +451,7 @@ removes one.
   that is now read with another temperature, label or material keeps what you said, as a correction. When it is not
   sure which value a check was of, or it was marked wrong as another material, the value is to check again and the tab
   tells what you said before.
-- **In the ranking and the ML datasets** (activation energies; the checks of the other properties are kept, but not
-  read by them yet): a value marked wrong takes no part; a corrected one takes part as corrected; "Verified
+- **In the ranking and the ML datasets**, for the property ranked or exported: a value marked wrong takes no part; a corrected one takes part as corrected; "Verified
   values only" (`--verified-only`) ranks the checked values alone. Each table says how many of a material's
   values were checked (`verified`).
 

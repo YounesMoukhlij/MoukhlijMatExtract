@@ -46,11 +46,12 @@ def ranking_settings(databases: Sequence[Path], criteria: Criteria, policy: str 
     the checks a person made of the values (other checks, another ranking) and the resamplings of the rank
     intervals."""
     from Classification.link import stamp
-    from LocalExtraction.verification import Verifications
+    from LocalExtraction.verification import Verifications, of_table
+    prop = of_table(criteria.q.table)
     return {"databases": [str(Path(d).resolve()) for d in databases], "criteria": repr(criteria),
             "policy": policy, "by_phase": by_phase, "filters": repr(filters), "top": top,
             "formats": sorted(formats), "bootstrap": bootstrap, "seed": SEED,
-            "checked_by_hand": {Path(d).name: Verifications.of(Path(d)).digest() for d in databases},
+            "checked_by_hand": {Path(d).name: Verifications.of(Path(d), prop=prop).digest() for d in databases},
             "classified": stamp()}  # the families of 3 · Classification
 
 
@@ -219,9 +220,9 @@ def _main(argv: Sequence[str] | None = None) -> int:
     if not q.higher_is_better and args.stated_temperature_only:
         return _fail("--stated-temperature-only is for a ranking by ionic conductivity (--rank-by ionic-conductivity).",
                      code=2)
-    if q.higher_is_better and (args.kind or args.verified_only):
-        return _fail(f"{'--kind' if args.kind else '--verified-only'} is for activation energies (the kind of energy, "
-                     "the checks of the Verify tab): leave it out of a ranking by ionic conductivity.", code=2)
+    if q.higher_is_better and args.kind:
+        return _fail("--kind is for activation energies (the kind of energy): leave it out of a ranking by ionic "
+                     "conductivity.", code=2)
 
     databases = [source_folder(name) for name in args.source] if args.source else loader.discover(PROJECT_ROOT, q)
     if not databases:

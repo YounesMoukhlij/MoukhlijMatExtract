@@ -96,6 +96,21 @@ class ExportTests(unittest.TestCase):
         only = export.select(self.settings(verified_only=True), self.home)
         self.assertEqual(sorted(r["paper_id"] for r in only.kept), ["p1", "p3"])
 
+    def test_the_checks_by_hand_of_the_conductivities(self):
+        """“Checked by hand only” kept every conductivity, checked or not."""
+        from LocalExtraction.verification import CORRECTED, IONIC, WRONG, Verifications, store_path
+        with open(self.home / "Classification/by_property/crystal_structure/garnet/all_values/ionic_conductivity.csv",
+                  encoding="utf-8-sig") as f:
+            sigma = list(csv.DictReader(f))
+        store = Verifications(store_path(Path("web_output"), self.home, IONIC), IONIC)
+        store.set(sigma[0], CORRECTED, {"ionic_conductivity_S_cm": "7e-4"})
+        store.set(sigma[1], WRONG)
+        chosen = export.select(self.settings(target="sigma", component="any"), self.home)
+        self.assertEqual(sorted(r["ionic_conductivity_S_cm"] for r in chosen.kept), ["2e-2", "7e-4"])
+        self.assertEqual(chosen.reasons().get("marked wrong by hand"), 1)
+        only = export.select(self.settings(target="sigma", component="any", verified_only=True), self.home)
+        self.assertEqual([r["paper_id"] for r in only.kept], ["q1"])
+
     def test_the_dataset_folder_has_one_row_per_material_and_everything_to_check_it(self):
         folder, = export.generate(self.settings(), self.home)
         self.assertEqual(folder, self.home / "Ready for ML" / "garnet_Ea_bulk_experimental_arrhenius_Li")

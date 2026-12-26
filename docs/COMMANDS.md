@@ -509,7 +509,7 @@ options:
   --no-needs-check      Leave out the values marked worth a look too
   --min-confidence MIN_CONFIDENCE
                         Smallest extraction confidence kept (0 to 1)
-  --verified-only       Activation energies checked by hand only
+  --verified-only       Only the values checked by hand
   --keep-duplicates     Keep a value repeated in its paper or quoted from another paper (default:
                         counted once, its original kept)
   --per-value           dataset.csv with one row per value, not per material

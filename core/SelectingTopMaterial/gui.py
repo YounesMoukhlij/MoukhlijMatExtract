@@ -429,14 +429,13 @@ class App:
         return QUANTITIES[self.rank_by_var.get()]
 
     def _fields_for_quantity(self) -> None:
-        """The fields that hold for what is ranked: the kind of energy, the checks by hand and the classes of a kind
-        of material are of activation energies; the temperature stated, of conductivities."""
+        """The fields that hold for what is ranked: the kind of energy and the classes of a kind of material are of
+        activation energies; the temperature stated, of conductivities."""
         q = self.quantity
         energy = not q.higher_is_better
         self.policy_label.set(f"{q.symbol} of a material")
         for box, on in ((self.kind_box, energy), (self.domain_box, energy)):
             box.configure(state="readonly" if on else "disabled")
-        self.verified_box.configure(state="normal" if energy else "disabled")
         self.stated_box.configure(state="disabled" if energy else "normal")
         for tab in self.tabs.values():
             tab["table"].heading("ea", text=f"{q.symbol} ({q.unit})")
@@ -552,12 +551,12 @@ class App:
             raise ValueError("Confidence: a number between 0 and 1")
         origin, attribution = self.origin_var.get(), self.attribution_var.get()
         energy = not self.quantity.higher_is_better
-        kind = self.kind_var.get() if energy else _ANY  # the kind of energy, the checks by hand: of activation energies
+        kind = self.kind_var.get() if energy else _ANY  # of activation energies only
         return Filters(min_confidence=confidence, origin="" if origin == _ANY else origin,
                        attribution="" if attribution == _ANY else attribution,
                        component=self.component_var.get().strip(), elements=elements(self.elements_var.get()),
                        kind="" if kind == _ANY else kind, include_flagged=self.flagged_var.get(),
-                       verified_only=self.verified_var.get() and energy,
+                       verified_only=self.verified_var.get(),
                        stated_temperature=self.stated_var.get() and not energy,
                        crystal_family="" if self.family_var.get() == _ANY else self.family_var.get(),
                        stated_composition=self.definite_var.get())
