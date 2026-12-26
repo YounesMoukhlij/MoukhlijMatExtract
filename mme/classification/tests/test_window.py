@@ -185,8 +185,14 @@ class WindowTests(unittest.TestCase):
     def cells(self, table, row):
         return dict(zip(table.columns, table.tree.item(row, "values")))
 
+    def test_a_classification_that_ends_opens_its_result(self):
+        result = self.root._mme_result
+        self.assertTrue(result.winfo_exists())
+        self.assertEqual(result.results["Classification"].outcome.title, "Classification done")
+
     def test_with_many_databases_at_its_smallest_every_button_shows_whole(self):
         """A database per job file: their boxes wrap onto more lines, the buttons keep a line of their own."""
+        self.root._mme_result.destroy()  # the result of the classification made at the start: read, then closed
         for name in ("garnet", "nasicon", "lisicon", "argyrodite", "halide", "perovskite"):
             self.app._add_source(self.tmp / f"web_output_{name}", ticked=False)
         width, height = self.root.minsize()
@@ -227,7 +233,8 @@ class WindowTests(unittest.TestCase):
             while window.running and time.time() < deadline:
                 self.settle(0.05)
         self.assertFalse(window.running)
-        asked.assert_not_called()  # the window shows what was found
+        asked.assert_not_called()  # the window shows what was found, and so does the result
+        self.assertEqual(self.root._mme_result.results["Materials Project"].outcome.stats[0].value, "2")
         self.assertIn("Last check", window.when.cget("text"))
         self.assertEqual(len(window.table), 2)
         self.assertIn("Done", window.step.cget("text"))
