@@ -166,7 +166,9 @@ class ResultCard(ttk.Frame):
         """As many tiles on a line as the width holds; the rest go below."""
         if not self._tiles:
             return
-        columns = max(1, min(len(self._tiles), max(width, self._tile_width) // self._tile_width))
+        # At least as wide as the longest of them needs with the letters of this system (wider on Ubuntu): no word is cut.
+        needed = max(self._tile_width, max(tile.winfo_reqwidth() for tile in self._tiles) + 6)
+        columns = max(1, min(len(self._tiles), max(width, needed) // needed))
         for index, tile in enumerate(self._tiles):
             tile.grid(row=index // columns, column=index % columns, sticky="nsew", padx=(0, 6), pady=(0, 6))
         for column in range(len(self._tiles)):

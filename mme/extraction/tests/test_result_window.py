@@ -1,6 +1,7 @@
 # mme/extraction/tests/test_result_window.py
 """The window that opens when a step ends: one per window of the program, a tab per step, whole on the screen."""
 
+import time
 import tkinter as tk
 import unittest
 
@@ -73,12 +74,37 @@ class ResultWindowTests(unittest.TestCase):
         self.card.show(self.outcome())
         window = self.window()
         self.settle()
+        self.assertTrue(window.winfo_viewable())
         self.assertLessEqual(window.winfo_rootx() + window.winfo_width(), window.winfo_screenwidth())
         self.assertLessEqual(window.winfo_rooty() + window.winfo_height(), window.winfo_screenheight())
         self.assertGreaterEqual(window.winfo_width(), window.winfo_reqwidth())
         self.assertGreaterEqual(window.winfo_height(), window.winfo_reqheight())
         for button in buttons(window):
             self.assertLessEqual(button.winfo_rootx() + button.winfo_width(), window.winfo_rootx() + window.winfo_width())
+
+    def test_no_word_of_a_tile_is_cut(self):
+        outcome = self.outcome()
+        outcome.stats[2] = Stat("1,204,117", "papers with no open copy known")
+        for width in (900, 1240):
+            self.root.geometry(f"{width}x600")
+            self.card.show(outcome)
+            self.settle()
+            for card in (self.card, self.window().results["2 · Search"]):
+                for tile in card._tiles:
+                    self.assertGreaterEqual(tile.winfo_width() + 1, tile.winfo_reqwidth())
+
+    def test_a_result_opens_in_view_while_the_main_window_is_minimised(self):
+        self.root.iconify()
+        end = time.monotonic() + 3
+        while self.root.state() != "iconic" and time.monotonic() < end:
+            self.root.update()
+        if self.root.state() != "iconic":
+            self.skipTest("this screen has no window manager: nothing is minimised")
+        self.card.announce(self.outcome())
+        end = time.monotonic() + 3
+        while not self.window().winfo_viewable() and time.monotonic() < end:
+            self.root.update()
+        self.assertTrue(self.window().winfo_viewable())
 
     def test_a_result_that_comes_once_the_window_is_closed_is_not_an_error(self):
         from mme.extraction.gui.result_window import show_result
