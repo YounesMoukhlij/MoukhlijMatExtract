@@ -196,7 +196,7 @@ class EvaluationDialog(Dialog):
         self.make_button.pack(side="left", padx=(6, 0))
         self.stop_button = ttk.Button(row, text="Stop", command=self._control.set, state="disabled")
         self.stop_button.pack(side="left", padx=(6, 0))
-        drawn = ("your PDFs" if part == "local" else "the papers with a record of a legal copy")
+        drawn = ("your PDFs" if part == "local" else "the scientific articles about batteries with a record of a legal copy")
         WrapLabel(one, text=f"Drawn at random among {drawn}; the file lists every value extracted from them. "
                             "10 papers give a quick idea; an article needs 50–60."
                             + ("" if part == "local" else " PDFs deleted since the extraction are downloaded again: "
@@ -501,6 +501,9 @@ class EvaluationDialog(Dialog):
                 lines.append(f"Only {counts['papers']} papers could be drawn.")
             if counts.get("left_out"):
                 lines.append(f"{counts['left_out']} paper(s) without a record of a legal copy were not drawn.")
+            if counts.get("off_subject"):
+                lines.append(f"{counts['off_subject']} paper(s) that are not scientific articles about batteries were not "
+                             "drawn.")
             if counts.get("deleted"):
                 lines.append(f"{counts['deleted']} paper(s) whose PDF is no longer on this computer were not drawn.")
             if counts.get("again"):

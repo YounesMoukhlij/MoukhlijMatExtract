@@ -57,6 +57,8 @@ been used to develop the rules, which can make the scores optimistic.
   --out Evaluation/annotation_A.xlsx`.
   - The draw takes papers with and without extracted values alike, so that recall counts the values the tool
     missed.
+  - Only the scientific articles about batteries are drawn (`mme/evaluation/subject.py`; by title, abstract and kind of
+    document, never by the values extracted). The scores describe these articles, and the article says so.
   - Only papers with a recorded legal copy are drawn (the default; `--all-papers` is not used). A PDF
     deleted since the extraction is downloaded again; a paper whose PDF cannot be had is replaced by the next one at
     random, and the article gives their number (the Not found sheet).

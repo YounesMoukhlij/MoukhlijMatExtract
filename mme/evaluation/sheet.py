@@ -11,7 +11,7 @@ import random
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 import pandas as pd
 
@@ -490,14 +490,36 @@ def _legal_only(databases: Sequence[Database], log: Optional[Path] = None) -> in
     return left_out
 
 
+def _only_subject(databases: Sequence[Database],
+                  subject_of: Callable[[Path, List[Dict[str, str]]], Optional[Set[str]]]) -> int:
+    """Keeps in each database only the papers of the subject measured; returns how many were left out."""
+    left_out = 0
+    for db in databases:
+        chosen = subject_of(db.folder, db.papers.to_dict("records")) if not db.papers.empty else None
+        if chosen is None:
+            continue
+        keep = db.papers["paper_id"].isin(chosen)
+        left_out += int((~keep).sum())
+        db.papers = db.papers[keep].reset_index(drop=True)
+        if len(db.values):
+            db.values = db.values[db.values["paper_id"].isin(chosen)].reset_index(drop=True)
+    return left_out
+
+
 def make(sources: Sequence[Path], out: Path, count: int, seed: int, version: str,
          legal_only: bool = False, log: Optional[Path] = None,
-         getter_for: Optional[Callable[[Path], Optional[Getter]]] = None) -> Dict[str, int]:
+         getter_for: Optional[Callable[[Path], Optional[Getter]]] = None,
+         subject_of: Optional[Callable[[Path, List[Dict[str, str]]], Optional[Set[str]]]] = None) -> Dict[str, int]:
     """Draws the papers and writes the workbook. `getter_for(results folder)` gives what downloads its deleted PDFs
-    again, or None: only its papers whose PDF is still here are drawn then."""
+    again, or None: only its papers whose PDF is still here are drawn then. `subject_of(results folder, its papers)` gives the papers of
+    the subject measured (subject.py), or None to draw from them all."""
     databases = [read_database(Path(s)) for s in sources if Path(s).is_dir()]
     papers_in_all = sum(len(db.papers) for db in databases)
     left_out = _legal_only(databases, log) if legal_only else 0
+    off_subject = _only_subject(databases, subject_of) if subject_of is not None else 0
+    if off_subject and not any(len(db.papers) for db in databases):
+        raise NoPaperToDraw(f"No paper can be drawn: none of the {off_subject:,} papers is a scientific article about "
+                            "batteries. In a terminal, mme-eval sheet --any-subject draws from every paper.")
     deleted, getters = _find_pdfs(databases, getter_for)
     if not any(len(db.papers) for db in databases):
         raise NoPaperToDraw(
@@ -520,6 +542,8 @@ def make(sources: Sequence[Path], out: Path, count: int, seed: int, version: str
         "papers in the databases": str(papers_in_all),
         "papers drawn from": ("only those with a legal copy recorded (or the authors' own): "
                               f"{papers_in_all - left_out} of {papers_in_all}") if legal_only else "every paper",
+        "subject": (f"only the scientific articles about batteries (mme/evaluation/subject.py): {off_subject} other papers "
+                    "were not drawn") if subject_of is not None else "every paper",
         "papers without their PDF here (not drawn)": str(deleted),
         "papers drawn": str(len(sheets["papers"])),
         "PDFs downloaded again": f"{again} ({int((sheets['papers']['pdf_is'] == SAME).sum())} the same file as the one read)",
@@ -531,4 +555,5 @@ def make(sources: Sequence[Path], out: Path, count: int, seed: int, version: str
     write(out, sheets, about)
     return {"papers": len(sheets["papers"]), "values": len(sheets["values"]),
             "without_values": int((sheets["papers"]["values_extracted"] == 0).sum()) if len(sheets["papers"]) else 0,
-            "left_out": left_out, "deleted": deleted, "again": again, "lost": len(lost)}
+            "left_out": left_out, "deleted": deleted, "again": again, "lost": len(lost),
+            "off_subject": off_subject}

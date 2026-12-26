@@ -26,6 +26,11 @@ published.
 - When Wiley answers “too many requests”, it is asked again after 10 minutes; it was left out for the rest of the run.
 - The 19 job files with no keyword on machine learning have eight each (prediction, interatomic potentials, screening).
 
+### Evaluation: battery articles only (December 2026)
+- “Make the Excel file” draws only from the scientific articles about batteries of a job's database: articles, preprints,
+  reviews and conference papers, by their title and abstract, never by the values extracted. `mme-eval sheet
+  --any-subject` draws from every paper. The About sheet says how many papers were not drawn.
+
 ### Evaluation: every paper can be drawn (December 2026)
 - “Make the Excel file” (Evaluate…, `mme-eval sheet`) draws from every paper with a recorded legal copy, no longer only
   from those whose PDF is still on the computer: a deleted PDF is downloaded again, from the legal sources of the job,

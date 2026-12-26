@@ -8,7 +8,7 @@ from __future__ import annotations
 import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from mme.extraction.about import PROJECT_HOME, version
 from mme.extraction.provenance import Run
@@ -43,13 +43,29 @@ def pdfs_beside(workbook: Path) -> Path:
     return Path(workbook).with_name(Path(workbook).stem + "_pdfs")
 
 
+def _job_of(folder: Path, job_database: Optional[Path]):
+    """The job of a results folder (or that of `job_database`, for a folder copied from it); None for your own PDFs."""
+    from mme.web.averageScrap import source_pdfs
+    return source_pdfs.job_of(folder, PROJECT_HOME) or (
+        source_pdfs.job_of(job_database, PROJECT_HOME) if job_database is not None else None)
+
+
+def _battery_articles(job_database: Optional[Path]):
+    """What gives the scientific articles about batteries of a results folder (subject.py); None for a folder of no
+    job: your own PDFs, chosen by you."""
+    def of(folder: Path, papers: List[Dict[str, str]]) -> Optional[Set[str]]:
+        from .subject import battery_articles
+        job = _job_of(folder, job_database)
+        return None if job is None else battery_articles(papers, PROJECT_HOME / job.fetch.folder / "ledger.sqlite")
+    return of
+
+
 def _getter_for(out: Path, job_database: Optional[Path], say: Optional[Callable[[str], None]]):
     """What downloads the deleted PDFs of a results folder again, from the legal sources of its job (or of the job of
     `job_database`, for a folder copied from that one); None for a folder of no job: your own PDFs, part 1."""
     def of(folder: Path):
         from mme.web.averageScrap import source_pdfs
-        job = source_pdfs.job_of(folder, PROJECT_HOME) or (
-            source_pdfs.job_of(job_database, PROJECT_HOME) if job_database is not None else None)
+        job = _job_of(folder, job_database)
         if job is None:
             return None
         from mme.web.averageScrap.job import load_env
@@ -72,9 +88,11 @@ def _getter_for(out: Path, job_database: Optional[Path], say: Optional[Callable[
 
 def make_sheet(sources: Sequence[Path], out: Path, papers: int = 60, seed: int = SEED,
                legal_only: bool = True, existing: Optional[str] = None, download: bool = True,
-               job_database: Optional[Path] = None, say: Optional[Callable[[str], None]] = None) -> Dict[str, object]:
+               any_subject: bool = False, job_database: Optional[Path] = None,
+               say: Optional[Callable[[str], None]] = None) -> Dict[str, object]:
     """Draws `papers` papers at random from the databases in `sources` and writes the workbook `out`.
     Only the papers with a legal copy recorded (or the user's own PDFs) are drawn unless `legal_only` is False.
+    In the database of a job, only the scientific articles about batteries are (subject.py), unless `any_subject`.
     The PDFs deleted since the extraction are downloaded again into <workbook>_pdfs/ (_getter_for), and `say` is told how
     far that is; without `download`, only the papers whose PDF is still here are drawn.
 
@@ -96,7 +114,8 @@ def make_sheet(sources: Sequence[Path], out: Path, papers: int = 60, seed: int =
         counts: Dict[str, object] = dict(make(present, fresh, papers, seed, version(), legal_only=legal_only,
                                               log=EARLIER_LOG if legal_only else None,
                                               getter_for=_getter_for(pdfs_beside(out), job_database, say)
-                                              if download else None))
+                                              if download else None,
+                                              subject_of=None if any_subject else _battery_articles(job_database)))
         kept = None
         if out.exists():
             if existing == KEEP:
