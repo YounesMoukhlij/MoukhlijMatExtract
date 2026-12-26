@@ -224,6 +224,10 @@ class ValueFirstTests(unittest.TestCase):
         # A bare "10−13" is a power of ten in S/cm and the upper end of a range in mS/cm.
         self.assertEqual([v for _, v, _ in found("a conductivity of only 10−13 S cm−1")], ["1e-13 S/cm"])
         self.assertEqual([v for _, v, _ in found("an ionic conductivity of 10–20 mS/cm")], ["0.02 S/cm"])
+        # In millisiemens the minus sign says a power of ten, the dash a range.
+        self.assertEqual([v for _, v, _ in found("an electronic conductivity of 10−12 mS cm−1")], ["1e-15 S/cm"])
+        self.assertEqual([v for _, v, _ in found("an electronic conductivity of 10 −28 mS/cm")], ["1e-31 S/cm"])
+        self.assertEqual([v for _, v, _ in found("an ionic conductivity of 10–14 mS cm−1")], ["0.014 S/cm"])
         self.assertEqual([v for _, v, _ in found("conductivities of only 10−9[45] and 10−13 S cm−1[46]")], ["1e-09 S/cm", "1e-13 S/cm"])
         # The power of ten of a conductivity, the ways a PDF prints it.
         for text, value in (("a conductivity of 5.10-9 S cm-1", "5e-09 S/cm"), ("a conductivity of 2.6·10-5 S cm-1", "2.6e-05 S/cm"),

@@ -282,6 +282,16 @@ def _readings(raw: str) -> List[float]:
     return [num, float(range_like.group(1))] if range_like else [num]
 
 
+# The unit of a conductivity in thousandths or millionths of a siemens.
+_MILLISIEMENS = re.compile(r'\s*[mμµu]S')
+
+
+def _is_milli_range(value: str, unit: str) -> bool:
+    """Whether "10−NN" before a unit in mS or µS is a range ("10–20 mS/cm") rather than a power of ten ("10−12 mS/cm",
+    the electronic conductivity of a good insulator). The minus sign says a power; a dash says a range."""
+    return bool(_MILLISIEMENS.match(unit)) and _UNICODE_MINUS not in str(value)
+
+
 # ---------------------------------------------------------------------------
 # Unit engine (schema section 14). Built once, on first use (it takes ~0.4 s: not when a window
 # opens), and shared read-only across threads.
@@ -403,9 +413,8 @@ class DataNormalizer:
         unit_str = raw_match[1] if len(raw_match) > 1 and raw_match[1] else ""
         readings = _readings(value_str)
         if len(readings) == 2 and norm_type in ('conductivity', 'diffusion'):
-            # "10–20 mS/cm" is a range: nobody writes a power of ten that small in millisiemens.
-            # "10−13 S/cm" is a power of ten: no solid conducts 13 S/cm.
-            readings = readings[::-1] if re.match(r'\s*[mμµu]S', unit_str) else readings[:1]
+            # "10−13 S/cm" is a power of ten: no solid conducts 13 S/cm. In millisiemens the dash decides.
+            readings = readings[::-1] if _is_milli_range(value_str, unit_str) else readings[:1]
         for num in readings:
             normalized = cls._convert(num, unit_str, norm_type)
             if normalized != "NONE":
