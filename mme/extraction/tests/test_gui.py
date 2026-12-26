@@ -210,6 +210,13 @@ class WindowTests(WindowTest):
         actions = [label for label, _ in panel.card.outcome.actions]
         self.assertEqual(actions[:2], ["Check the values (Verify)", "Browse every table"])
 
+    def test_an_extraction_that_failed_says_so_in_its_result(self):
+        panel = self.app.panel
+        panel._step_failed = "OSError: the disk is full"
+        panel.show_outcome()
+        self.assertEqual(panel.card.outcome.title, "Extraction failed")
+        self.assertIn("the disk is full", panel.winfo_toplevel()._mme_result.results["Extraction"].outcome.detail)
+
     def test_the_window_opens_with_the_way_to_check_the_values_already_there(self):
         """No run needed: a folder that holds papers shows its card at once, its Verify button opening the tab
         with the values of the PDFs already extracted (read again when the tab is the one shown)."""
