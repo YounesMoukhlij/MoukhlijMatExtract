@@ -80,8 +80,14 @@ def rank(folder: Path, home: Optional[Path] = None) -> Candidates:
         raise ValueError(problem)
     criteria = Criteria.load(criteria_file("activation_energy"))
     policy = saved.get("policy") if saved.get("policy") in POLICIES else None
-    selections = select_each(values, criteria, policy=policy, by_phase=saved.get("by_phase", False),
-                             filters=filters, bootstrap=0)
+    def ranked(filters: Filters) -> dict:
+        return select_each(values, criteria, policy=policy, by_phase=saved.get("by_phase", False), filters=filters,
+                           bootstrap=0)
+    selections = ranked(filters if saved else filters.strict(criteria.q))  # as “Rank…” does by default
+    if not saved and any(s.top for s in selections.values()):
+        filters = filters.strict(criteria.q)
+    elif not saved:  # a small database: nothing passes the strict rules, its materials are worth checking all the same
+        selections = ranked(filters)
     rankings: Dict[str, Tuple[Candidate, ...]] = {}
     for selection in selections.values():
         best: List[Candidate] = [Candidate(m.rank, m.material, m.energy_eV, tuple(v.value_id for v in m.values))

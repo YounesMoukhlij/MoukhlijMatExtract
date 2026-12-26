@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
@@ -25,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 from SelectingTopMaterial import Criteria, CriteriaError, Filters, cli, console, exporters, html_report, loader, select
 from SelectingTopMaterial.about import NAME
 from SelectingTopMaterial.models import NOT_REPORTED, Measurement
-from SelectingTopMaterial.selection import representative, select_from, weighted_median
+from SelectingTopMaterial.selection import representative, select_from
 
 try:
     import openpyxl
@@ -290,21 +291,19 @@ class SelectionTests(unittest.TestCase):
     def setUp(self):
         self.criteria = Criteria.load()
 
-    def test_the_weighted_median(self):
-        self.assertEqual(weighted_median([(0.3, 0.5)]), 0.3)
-        self.assertAlmostEqual(weighted_median([(0.23, 0.65), (0.39, 0.65)]), 0.31)  # two equals: their mean
-        self.assertEqual(weighted_median([(0.2, 0.9), (0.6, 0.1), (0.7, 0.1)]), 0.2)  # the trusted one decides
-        self.assertEqual(weighted_median([(0.6, 0.5), (3.6, 0.5), (0.51, 0.5)]), 0.6)  # an outlier does not
-        self.assertEqual(weighted_median([(0.2, 0.0), (0.4, 0.0), (0.9, 0.0)]), 0.4)  # no weight at all: a plain median
-        self.assertAlmostEqual(weighted_median([(0.2, 1.0), (0.3, 0.0), (0.4, 1.0)]), 0.3)  # a weightless value does not count
-        with self.assertRaises(ValueError):
-            weighted_median([])
+    def test_the_consensus_is_the_plain_median(self):
+        def consensus(*pairs):
+            return representative([value("Li6PS5Cl", e, confidence=c) for e, c in pairs], "consensus")
+        self.assertEqual(consensus((0.3, 0.5)), 0.3)
+        self.assertAlmostEqual(consensus((0.23, 0.65), (0.39, 0.65)), 0.31)         # two values: their mean
+        self.assertEqual(consensus((0.6, 0.5), (3.6, 0.5), (0.51, 0.5)), 0.6)       # an outlier does not decide
+        self.assertEqual(consensus((0.2, 0.9), (0.6, 0.1), (0.7, 0.1)), 0.6)        # nor does the confidence
 
     def test_the_three_policies(self):
         values = [value("Li7La3Zr2O12", e, confidence=c) for e, c in ((0.23, 0.9), (0.30, 0.4), (0.50, 0.9), (0.54, 0.2))]
         self.assertEqual(representative(values, "optimistic"), 0.23)
         self.assertEqual(representative(values, "conservative"), 0.54)
-        self.assertEqual(representative(values, "consensus"), 0.3)
+        self.assertEqual(representative(values, "consensus"), 0.4)
         with self.assertRaises(ValueError):
             representative(values, "lucky")
 
@@ -334,13 +333,14 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual([(m.rank, m.material, m.energy_eV) for m in select(shuffled, self.criteria).materials], expected)
 
     def test_equal_energies_the_better_supported_material_first(self):
-        ranking = select([value("LiFePO4", 0.3, confidence=0.4), value("Li6PS5Cl", 0.3, confidence=0.9),
-                          value("Na3Zr2Si2PO12", 0.3, confidence=0.9)], self.criteria)
-        self.assertEqual([m.material for m in ranking.materials], ["Li6PS5Cl", "Na3Zr2Si2PO12", "LiFePO4"])
+        ranking = select([value("LiFePO4", 0.3, confidence=0.9), value("Li6PS5Cl", 0.3, confidence=0.4),
+                          value("Na3Zr2Si2PO12", 0.3), value("Na3Zr2Si2PO12", 0.3, paper_key="B.pdf")], self.criteria)
+        # two values before one, then the name; the confidence decides nothing
+        self.assertEqual([m.material for m in ranking.materials], ["Na3Zr2Si2PO12", "Li6PS5Cl", "LiFePO4"])
 
     def test_what_makes_a_class_less_sure_is_written_beside_it(self):
         ranking = select([
-            value("Li7La3Zr2O12", 0.23, confidence=0.9), value("Li7La3Zr2O12", 0.5, confidence=0.4),
+            value("Li7La3Zr2O12", 0.22), value("Li7La3Zr2O12", 0.23), value("Li7La3Zr2O12", 0.5, confidence=0.4),
             value("Li6PS5Cl", 0.249), value("Na3Zr2Si2PO12", 0.35, confidence=0.3), value("LiFePO4", 0.6)], self.criteria)
         checks = {m.material: m.checks for m in ranking.materials}
         self.assertEqual(checks["Li7La3Zr2O12"], ("values disagree (Superionic to Rejected)",))
@@ -348,7 +348,7 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(checks["Na3Zr2Si2PO12"], ("low confidence",))
         self.assertEqual(checks["LiFePO4"], ())
         garnet = ranking.materials[0]
-        self.assertEqual(garnet.votes, (("Superionic", 1), ("Rejected", 1)))
+        self.assertEqual(garnet.votes, (("Superionic", 2), ("Rejected", 1)))
         self.assertEqual(garnet.energy_class.name, "Superionic")  # a check never moves the material
         self.assertEqual(garnet.evidence.energy_eV, 0.23)
 
@@ -356,19 +356,37 @@ class SelectionTests(unittest.TestCase):
         values = [value("Li6PS5Cl", 0.2, data_origin="simulation", transport_component="bulk", attribution="cited", confidence=0.3),
                   value("Li6PS5Cl", 0.35), value("Na3Zr2Si2PO12", 0.33)]
         energy = lambda **filters: {m.material: m.energy_eV for m in select(values, self.criteria, filters=Filters(**filters)).materials}
-        self.assertEqual(energy(), {"Li6PS5Cl": 0.35, "Na3Zr2Si2PO12": 0.33})
+        self.assertEqual(energy(), {"Li6PS5Cl": 0.275, "Na3Zr2Si2PO12": 0.33})
         self.assertEqual(energy(origin="simulation"), {"Li6PS5Cl": 0.2})
         self.assertEqual(energy(origin="experimental"), {"Li6PS5Cl": 0.35, "Na3Zr2Si2PO12": 0.33})
         self.assertEqual(energy(attribution="cited"), {"Li6PS5Cl": 0.2})
         self.assertEqual(energy(component="BULK"), {"Li6PS5Cl": 0.2})
         self.assertEqual(energy(elements=("Na",)), {"Na3Zr2Si2PO12": 0.33})
-        self.assertEqual(energy(elements=("Li", "Cl")), {"Li6PS5Cl": 0.35})
+        self.assertEqual(energy(elements=("Li", "Cl")), {"Li6PS5Cl": 0.275})
         self.assertEqual(energy(min_confidence=0.5), {"Li6PS5Cl": 0.35, "Na3Zr2Si2PO12": 0.33})
         self.assertEqual(energy(min_confidence=0.9), {})
         self.assertEqual(energy(origin="simulation", attribution="this work"), {})
         self.assertEqual(Filters().describe(), "all values in range")
         self.assertEqual(Filters(origin="experimental", min_confidence=0.5, elements=("Na",)).describe(),
                          "experimental values · materials with Na · confidence ≥ 0.5")
+
+    def test_the_strict_rules_of_a_ranking_by_default(self):
+        def three(formula, energy, **answers):
+            return [value(formula, energy + 0.01 * i, paper_key=f"{i}.pdf", energy_kind="arrhenius", **answers)
+                    for i in range(3)]
+        q = self.criteria.q
+        values = [*three("Li6PS5Cl", 0.22), *three("La2Zr2O7", 0.05, elements=("La", "Zr", "O")),  # holds no lithium
+                  value("Li3PS4", 0.10, energy_kind="arrhenius"),                                    # a single value
+                  *[replace(v, energy_kind="migration_barrier") for v in three("Li7La3Zr2O12", 0.12)]]  # another quantity
+        def names(filters):
+            return [m.material for m in select(values, self.criteria, filters=filters, bootstrap=0).materials]
+        self.assertEqual(names(Filters().strict(q)), ["Li6PS5Cl"])
+        self.assertEqual(names(Filters()), ["La2Zr2O7", "Li3PS4", "Li7La3Zr2O12", "Li6PS5Cl"])
+        self.assertEqual(names(Filters(kind="migration_barrier").strict(q)), ["Li7La3Zr2O12"])
+        self.assertEqual(names(Filters(min_tier="C").strict(q)), ["Li3PS4", "Li6PS5Cl"])
+        # an electrode may hold none of the ion: Li+ in graphite
+        self.assertEqual(names(Filters().strict(q, electrode=True)), ["La2Zr2O7", "Li6PS5Cl"])
+        self.assertIn("3 values or more from 2 papers or more", Filters().strict(q).describe())
 
     def test_one_kind_of_energy_only(self):
         # A static NEB barrier is lower than the Arrhenius activation energy of the same material: not to be pooled.
@@ -611,11 +629,12 @@ class CommandLineTests(TemporaryFolder):
             row("Li6PS5Cl", 0.22), row("Na3Zr2Si2PO12", 0.29, data_origin="simulation"), row("LiFePO4", 0.6)])
         self.out = self.tmp / "results"
 
-    def run_cli(self, *arguments: str) -> tuple[int, str, str]:
+    def run_cli(self, *arguments: str, strict: bool = False) -> tuple[int, str, str]:
+        """The command, on every value unless `strict` (the default of the program): the databases here are tiny."""
         said, complained = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(said), contextlib.redirect_stderr(complained):
             try:
-                code = cli.main(list(arguments))
+                code = cli.main([*arguments, *(() if strict else ("--all-values",))])
             except SystemExit as stop:  # argparse refusing an option
                 code = stop.code
         return code, said.getvalue(), complained.getvalue()
@@ -665,6 +684,12 @@ class CommandLineTests(TemporaryFolder):
         with (self.out / "Li" / "total" / "all_materials.csv").open(encoding="utf-8-sig", newline="") as handle:
             self.assertEqual([line["material"] for line in csv.DictReader(handle)], ["Li6PS5Cl", "LiFePO4"])
 
+    def test_the_ranking_is_strict_by_default_and_says_how_to_rank_the_rest(self):
+        code, _, complained = self.run_cli("--source", str(self.database), "--out", str(self.out), strict=True)
+        self.assertEqual(code, 1)  # one value per material: none has the evidence asked for
+        self.assertIn("--all-values", complained)
+        self.assertFalse(self.out.exists())
+
     def test_nothing_to_rank_writes_nothing_and_says_why(self):
         code, said, complained = self.run_cli("--source", str(self.database), "--out", str(self.out), "--min-confidence", "0.99")
         self.assertEqual((code, said), (1, ""))
@@ -702,7 +727,7 @@ class CommandLineTests(TemporaryFolder):
     def test_both_ways_of_starting_it(self):
         environment = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "NO_COLOR": "1", "PYTHONIOENCODING": "utf-8"}
         for command in (["-m", NAME], [NAME]):  # from the folder that holds the code
-            done = subprocess.run([sys.executable, *command, "--source", str(self.database), "--no-files"],
+            done = subprocess.run([sys.executable, *command, "--source", str(self.database), "--no-files", "--all-values"],
                                   cwd=Path(__file__).resolve().parents[2], env=environment, capture_output=True,
                                   text=True, encoding="utf-8")
             self.assertEqual((done.returncode, done.stderr), (0, ""), command)

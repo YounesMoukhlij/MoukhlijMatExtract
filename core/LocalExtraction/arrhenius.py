@@ -148,6 +148,9 @@ def cross_check(folder: Path) -> Dict[str, Check]:
         if t is not None and sigma > 0:
             groups[(row.get("paper_id", ""), row.get("material_formula", ""), _component(row.get("transport_component")))
                    ].append((t, sigma, assumed))
+    of_material: Dict[Tuple[str, str], List[Tuple[str, str, str]]] = defaultdict(list)  # (paper, material) → its groups
+    for key in groups:
+        of_material[key[:2]].append(key)
     checks: Dict[str, Check] = {}
     for row in energies.to_dict("records"):
         try:
@@ -156,7 +159,7 @@ def cross_check(folder: Path) -> Dict[str, Check]:
             continue
         paper, material, component = row.get("paper_id", ""), row.get("material_formula", ""), \
             _component(row.get("transport_component"))
-        candidates = [key for key in groups if key[0] == paper and key[1] == material]
+        candidates = of_material.get((paper, material), [])
         same = [key for key in candidates if key[2] == component] if component else []
         chosen = same or (candidates if len(candidates) == 1 else [])
         points: List[Tuple[float, float, bool]] = [p for key in chosen for p in groups[key]]

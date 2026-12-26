@@ -54,12 +54,13 @@ RANK_OPTS   = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call opt,CRIT
               $(call opt,ATTRIBUTION,--attribution) $(call opt,COMPONENT,--component) $(call opt,ION,--ion) \
               $(call list,ELEMENT,--element) $(call opt,MIN_CONFIDENCE,--min-confidence) $(call opt,TOP,--top) \
               $(call switch,INCLUDE_FLAGGED,--include-flagged) $(call switch,VERIFIED_ONLY,--verified-only) \
+              $(call switch,ALL_VALUES,--all-values) \
               $(call switch,STATED_COMPOSITION_ONLY,--stated-composition-only) \
               $(call switch,MATERIALS_PROJECT,--materials-project) $(call opt,FAMILY,--family) \
               $(call opt,BOOTSTRAP,--bootstrap) $(call list,FORMAT,--format) $(call switch,NO_FILES,--no-files) $(call switch,OPEN,--open) \
               $(call switch,QUIET,--quiet) $(call switch,NO_COLOR,--no-color) $(call switch,FORCE,--force)
 RANK_GUI_OPTS = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call opt,CRITERIA,--criteria) \
-                $(call opt,RANK_BY,--rank-by)
+                $(call opt,RANK_BY,--rank-by) $(call switch,ALL_VALUES,--all-values)
 CLASSIFY_OPTS = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call switch,FORCE,--force) \
                 $(call switch,MATERIALS_PROJECT,--materials-project)
 CLASSIFY_GUI_OPTS = $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call switch,NO_WRITE,--no-write)
@@ -211,7 +212,7 @@ dictionary:
 demo:
 	@echo "The worked example: two CC BY papers (resources/examples/README.md) -> resources/examples/output/"
 	$(PYTHON) -m LocalExtraction extract -i "$(CURDIR)/resources/examples/papers" -o "$(CURDIR)/resources/examples/output/database" --offline
-	$(PYTHON) -m SelectingTopMaterial --source "$(CURDIR)/resources/examples/output/database" --out "$(CURDIR)/resources/examples/output/ranking"
+	$(PYTHON) -m SelectingTopMaterial --source "$(CURDIR)/resources/examples/output/database" --all-values --out "$(CURDIR)/resources/examples/output/ranking"
 	$(PYTHON) -m Classification --source "$(CURDIR)/resources/examples/output/database" --out "$(CURDIR)/resources/examples/output/classes"
 
 test:

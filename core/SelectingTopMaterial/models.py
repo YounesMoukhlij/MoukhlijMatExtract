@@ -5,7 +5,7 @@ values earn it, and the whole ranking with what it was built from."""
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from LocalExtraction.species import conducting_ion
 
@@ -88,6 +88,12 @@ class Measurement:
     chemical_family: str = ""
 
     @property
+    def holds_its_ion(self) -> bool:
+        """Whether the element of the ion said to move is in the material."""
+        ion = conducting_ion(self.mobile_ion)
+        return bool(ion) and re.match(r"[A-Z][a-z]?", ion).group(0) in self.elements
+
+    @property
     def not_stated(self) -> str:
         """What of its composition the paper does not say, in words; "" when it is definite. A doped sample named after
         its parent has no dopant amount, a series (Li1+xAlxTi2-x(PO4)3) no x. An oxygen content written with δ is that
@@ -125,6 +131,20 @@ class Filters:
     crystal_family: str = ""
     # Only materials of a definite composition: no doped sample whose amount is not stated, no series.
     stated_composition: bool = False
+    # Only materials that hold the ion said to move in them: a Li+ value of La2Zr2O7 is of another material, or wrong.
+    ion_in_formula: bool = False
+    # Only materials with this evidence or better (RankedMaterial.evidence_tier): "A", 3 values or more from 2 papers or
+    # more. Asked of the materials, once their values are chosen (selection.select): `keeps` does not look at it.
+    min_tier: str = ""
+
+    def strict(self, quantity, electrode: bool = False) -> Filters:
+        """These filters with the strict rules added, those of a ranking by default: materials that hold the ion (not
+        asked of an electrode, whose host may hold none: graphite), with 3 values or more from 2 papers or more, of one
+        kind of energy (the Arrhenius slope, unless another is chosen) or, for a conductivity, at a temperature the
+        paper states."""
+        return replace(self, ion_in_formula=not electrode, min_tier=self.min_tier or "A",
+                       kind=self.kind or ("" if quantity.higher_is_better else "arrhenius"),
+                       stated_temperature=self.stated_temperature or quantity.higher_is_better)
 
     def keeps(self, value: Measurement) -> bool:
         return ((self.include_flagged or not value.plausibility.startswith("check"))
@@ -137,6 +157,7 @@ class Filters:
                 and (not self.stated_temperature or not value.temperature_assumed)
                 and (not self.stated_composition or not value.not_stated)
                 and (not self.mobile_ion or conducting_ion(value.mobile_ion) == self.mobile_ion)
+                and (not self.ion_in_formula or value.holds_its_ion)
                 and (not self.crystal_family or value.crystal_family == self.crystal_family)
                 and all(element in value.elements for element in self.elements))
 
@@ -167,7 +188,11 @@ class Filters:
             parts.append("temperature stated by the paper")
         if self.stated_composition:
             parts.append("composition stated by the paper")
-        return " · ".join(parts) or "all values in range"
+        if self.ion_in_formula:
+            parts.append("materials that hold the mobile ion")
+        if self.min_tier:
+            parts.append({"A": "3 values or more from 2 papers or more", "B": "2 values or more"}.get(self.min_tier, ""))
+        return " · ".join(filter(None, parts)) or "all values in range"
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,10 +210,10 @@ class RankedMaterial:
     evidence: Measurement                    # the reported value closest to energy_eV
     # How sure the rank is (selection.rank_intervals): its 95 % interval over resamplings of the values, the share of
     # resamplings that put it in the top `Selection.top_n`, and the evidence it rests on (A: 3 values or more from 2
-    # papers or more; B: 2 values or more; C: a single value).
+    # papers or more; B: 2 values or more; C: a single value). A single value has no interval: 0, 0 and None.
     rank_low: int = 0
     rank_high: int = 0
-    p_top: float = 0.0
+    p_top: float | None = None
     evidence_tier: str = ""
 
     @property

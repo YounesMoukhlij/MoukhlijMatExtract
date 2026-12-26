@@ -11,7 +11,7 @@ loses a person's work. A value is known by its value id — the paper, the page,
 material it was read from — which a new extraction of the same paper gives again. When a new extraction reads the same
 value under another material, temperature or label, `follow` keeps what the person said of it.
 
-The ranking and the ML datasets read those of the activation energies: a value marked wrong takes no part, a corrected
+The ranking and the ML datasets read them, each those of its property: a value marked wrong takes no part, a corrected
 one takes part as corrected, and "verified values only" takes the checked values alone."""
 
 from __future__ import annotations
@@ -62,6 +62,12 @@ ELECTRONIC = Property("electronic_conductivity", "electronic_conductivity_S_cm",
 DIFFUSION = Property("diffusion_coefficient", "diffusion_coefficient_cm2_s", "Diffusion coefficient", "D", "cm²/s")
 PROPERTIES = (ENERGY, IONIC, ELECTRONIC, DIFFUSION)
 FIELDS, COLUMNS = ENERGY.fields, ENERGY.columns
+
+
+def of_table(table: str) -> Property:
+    """The property of a table of the database: "ionic_conductivity" or "ionic_conductivity.csv" → IONIC."""
+    name = table.removesuffix(".csv")
+    return next(p for p in PROPERTIES if p.table == name)
 
 
 def value_id(paper_id: str, page: str, sentence: str, energy: object, material: str = "") -> str:

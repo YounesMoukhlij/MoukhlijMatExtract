@@ -24,8 +24,7 @@ from SelectingTopMaterial.tests.test_selection import row, value, write_database
 
 class ResamplingTests(unittest.TestCase):
     def test_the_fast_median_is_the_median_of_the_ranking(self):
-        """Every resampling's energy is what `representative` gives for the same values: ties, values of no weight,
-        groups with no weight at all."""
+        """Every resampling's energy is what `representative` gives for the same values, ties among them."""
         rng = random.Random(3)
         for _ in range(200):
             n = rng.randint(1, 6)
@@ -58,7 +57,9 @@ class ResamplingTests(unittest.TestCase):
         selection = select(values, Criteria.load())
         first, second = selection.materials
         self.assertEqual((first.rank_low, first.rank_high, first.p_top, first.evidence_tier), (1, 1, 1.0, "B"))
-        self.assertEqual(second.evidence_tier, "C")
+        # One value has no spread: no interval, instead of the certain-looking 2–2 of before.
+        self.assertEqual((second.evidence_tier, second.rank_high, second.p_top), ("C", 0, None))
+        self.assertEqual([exporters.material_row(second)[c] for c in ("rank_95", "p_top10")], ["one value", "one value"])
         row = exporters.material_row(first)
         self.assertEqual((row["rank_95"], row["p_top10"], row["evidence"], row["verified"]), ("1", 1.0, "B", "0 of 3"))
         self.assertIn(("Rank intervals", next(a for w, a in exporters.rule_rows(selection) if w == "Rank intervals")),

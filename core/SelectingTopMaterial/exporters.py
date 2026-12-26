@@ -72,7 +72,7 @@ def material_row(material: RankedMaterial, quantity: Quantity = ACTIVATION_ENERG
         "n_papers": len(material.papers),
         "class_of_values": SEPARATOR.join(f"{name} {count}" for name, count in material.votes),
         "rank_95": rank_interval(material),
-        "p_top10": material.p_top,
+        "p_top10": ONE_VALUE if len(values) == 1 else "not computed" if material.p_top is None else material.p_top,
         "evidence": material.evidence_tier,
         "verified": f"{material.verified} of {len(values)}",
         "checks": SEPARATOR.join(material.checks) or "ok",
@@ -129,8 +129,14 @@ def value_row(material: RankedMaterial, value: Measurement, selection: Selection
     }
 
 
+ONE_VALUE = "one value"
+
+
 def rank_interval(material: RankedMaterial) -> str:
-    """The 95 % interval of a material's rank over the resamplings: "3–7"; "" when none was made."""
+    """The 95 % interval of a material's rank over the resamplings: "3–7"; "" when none was made; "one value" for a
+    material that rests on a single one, whose rank has no known uncertainty."""
+    if len(material.values) == 1:
+        return ONE_VALUE
     if not material.rank_high:
         return ""
     return str(material.rank_low) if material.rank_low == material.rank_high else \
@@ -393,9 +399,9 @@ def material_columns(quantity: Quantity = ACTIVATION_ENERGY) -> tuple[str, ...]:
 
 
 def value_columns(quantity: Quantity = ACTIVATION_ENERGY) -> tuple[str, ...]:
-    """The columns of values.csv. A conductivity has no check by hand nor Arrhenius cross-check (those are of
-    activation energies), and says whether its room temperature was assumed."""
+    """The columns of values.csv. A conductivity has no Arrhenius cross-check (that is of activation energies), and
+    says whether its room temperature was assumed."""
     if quantity is ACTIVATION_ENERGY:
         return _VALUE_COLUMNS
     return tuple(quantity.column if c == "activation_energy_eV" else c for c in _VALUE_COLUMNS
-                 if c not in ("value_id", "verification", "arrhenius_check")) + ("temperature_assumed",)
+                 if c != "arrhenius_check") + ("temperature_assumed",)

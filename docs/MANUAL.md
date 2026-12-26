@@ -348,7 +348,8 @@ beside a PDF yourself, under the same name, is read too.
 ```bash
 mme-rank                                              # every database found, every component apart
 mme-rank --rank-by ionic-conductivity                 # by ionic conductivity at room temperature
-mme-rank --kind arrhenius                             # one kind of energy only (§ 7)
+mme-rank --all-values                                 # every value in range, not only the strict ones (below)
+mme-rank --kind migration_barrier                     # another kind of energy than arrhenius (§ 7)
 mme-rank --origin experimental --attribution this-work   # measured values, from the papers' own work
 mme-rank --component bulk --element Na --top 20
 mme-rank --domain cathode --source WebScraping/web_output_cathode
@@ -359,9 +360,14 @@ mme-rank --bootstrap 5000                             # more resamplings for the
 mme-rank --open                                       # and open the HTML report
 ```
 
+**Strict by default.** Only materials that hold the ion said to move in them, with 3 values or more from 2 papers or more,
+of one kind of energy (`arrhenius`, unless `--kind` names another) or, for a conductivity, at a temperature the paper
+states. For a cathode or an anode the material need not hold the ion (graphite). A small database may have no such
+material: `--all-values`, or *Strict* unticked in the window, ranks every value in range.
+
 **How a material is ranked:**
 - **Components:** bulk, grain boundary and total are ranked apart, never mixed.
-- **Its value:** by default the confidence-weighted median of its values.
+- **Its value:** by default the median of its values, each counting the same.
 - **Its class:** read from the criteria file.
 - **A composition not fully stated:** a doped sample without its amount (`Ga-doped Li7La3Zr2O12`) and a series without
   its x (`Li1+xAlxTi2-x(PO4)3`) are entries of their own, marked in `checks`. `--stated-composition-only` (*Only
@@ -373,7 +379,7 @@ mme-rank --open                                       # and open the HTML report
   ranked again each time. `rank_95` is the 95 % interval of a material's rank, and `p_top10` the share of
   resamplings that put it in the top 10.
 - **Evidence tier:** A = 3 values or more from 2 papers or more; B = 2 values or more; C = a single value. A
-  tier-C material has no spread of its own: its interval only shows how the others move. Read the two together.
+  tier-C material has no spread of its own, so how sure its rank is cannot be said: `rank_95` is “one value”.
 
 **The Arrhenius cross-check.** When a paper gives a material's conductivity at two temperatures or more, they
 yield an activation energy of their own. Both conventions are fitted: ln(σT) and ln σ against 1/T. A reported
@@ -451,8 +457,7 @@ removes one.
   that is now read with another temperature, label or material keeps what you said, as a correction. When it is not
   sure which value a check was of, or it was marked wrong as another material, the value is to check again and the tab
   tells what you said before.
-- **In the ranking and the ML datasets** (activation energies; the checks of the other properties are kept, but not
-  read by them yet): a value marked wrong takes no part; a corrected one takes part as corrected; "Verified
+- **In the ranking and the ML datasets**, for the property ranked or exported: a value marked wrong takes no part; a corrected one takes part as corrected; "Verified
   values only" (`--verified-only`) ranks the checked values alone. Each table says how many of a material's
   values were checked (`verified`).
 

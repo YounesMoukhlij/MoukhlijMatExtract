@@ -32,7 +32,7 @@ room_temperature_C = [20, 30]
 
 [material]
 # A material often has several conductivities (several papers, samples, methods). Which one stands for it:
-#   consensus     the confidence-weighted median of its values — one outlier does not decide
+#   consensus     the median of its values — one outlier does not decide
 #   optimistic    its highest reported value
 #   conservative  its lowest reported value
 policy = "consensus"

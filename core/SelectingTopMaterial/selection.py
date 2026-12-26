@@ -22,6 +22,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
+from statistics import median
 
 from LocalExtraction.species import conducting_ion, ion_position
 
@@ -40,7 +41,6 @@ def _resampled(group: Sequence[Measurement], policy: str, rng, rounds: int, quan
     a moment."""
     import numpy as np
     values = np.array([quantity.score(v.energy_eV) for v in group], dtype=float)
-    weights = np.array([v.confidence for v in group], dtype=float)
     n = len(values)
     picks = rng.integers(0, n, size=(rounds, n))
     v = values[picks]
@@ -48,32 +48,16 @@ def _resampled(group: Sequence[Measurement], policy: str, rng, rounds: int, quan
         return np.round(v.min(axis=1), _PRECISION)
     if policy == "conservative":
         return np.round(v.max(axis=1), _PRECISION)
-    w = weights[picks]
-    none = (w > 0).sum(axis=1) == 0                # no weight at all: every value counts the same
-    w = np.where(none[:, None], 1.0, w)
-    v = np.where(w > 0, v, np.inf)                 # a value of no weight does not count: sorted last, never reached
-    order = np.lexsort((w, v), axis=-1)            # by value, then weight: the order `weighted_median` sorts in
-    v, w = np.take_along_axis(v, order, axis=1), np.take_along_axis(w, order, axis=1)
-    cumulative = np.cumsum(w, axis=1)
-    half = cumulative[:, -1:] / 2
-    rows = np.arange(rounds)
-    exact = np.abs(cumulative - half) <= 1e-12
-    first_exact = np.where(exact.any(axis=1), exact.argmax(axis=1), n)
-    first_above = (cumulative > half).argmax(axis=1)
-    at = np.minimum(first_exact, n - 1)
-    following = np.minimum(first_exact + 1, n - 1)
-    # Half the weight reached exactly (checked before "above half", as weighted_median does): the middle of two.
-    between = (first_exact <= first_above) & (first_exact + 1 < n) & np.isfinite(v[rows, following])
-    energy = np.where(between, (v[rows, at] + v[rows, following]) / 2, v[rows, first_above])
-    return np.round(energy, _PRECISION)
+    return np.round(np.median(v, axis=1), _PRECISION)
 
 
 def rank_intervals(groups: Sequence[Sequence[Measurement]], policy: str, rounds: int = BOOTSTRAP, seed: int = SEED,
-                   top: int = TOP_N, quantity: Quantity = ACTIVATION_ENERGY) -> list[tuple[int, int, float]]:
+                   top: int = TOP_N, quantity: Quantity = ACTIVATION_ENERGY) -> list[tuple[int, int, float | None]]:
     """How sure each rank is. The values of every material are resampled `rounds` times, the materials ranked again
     each time; for each, its 95 % rank interval and the share of rounds that put it in the first `top`. `groups` are
-    in their rank order, which settles ties as the ranking does. A material that rests on one value has no spread
-    of its own: its interval says only how the others move (its evidence tier says it rests on one value)."""
+    in their rank order, which settles ties as the ranking does. A material that rests on one value has no spread to
+    resample: how sure its rank is cannot be known, and it gets no interval (0, 0) and no share (None) — not the
+    narrow one the others' spread would give it."""
     import numpy as np
     if not groups or rounds <= 0:
         return []
@@ -85,7 +69,8 @@ def rank_intervals(groups: Sequence[Sequence[Measurement]], policy: str, rounds:
     low = np.percentile(ranks, 2.5, axis=0, method="lower")
     high = np.percentile(ranks, 97.5, axis=0, method="higher")
     share = (ranks <= top).mean(axis=0)
-    return [(int(a), int(b), round(float(p), 3)) for a, b, p in zip(low, high, share)]
+    return [(int(a), int(b), round(float(p), 3)) if len(group) > 1 else (0, 0, None)
+            for group, a, b, p in zip(groups, low, high, share)]
 
 
 def evidence_tier(group: Sequence[Measurement]) -> str:
@@ -94,38 +79,17 @@ def evidence_tier(group: Sequence[Measurement]) -> str:
     return "A" if len(group) >= 3 and papers >= 2 else "B" if len(group) >= 2 else "C"
 
 
-def weighted_median(pairs: Iterable[tuple[float, float]]) -> float:
-    """The median of (value, weight) pairs: the value at which half of the weight is reached,
-    and the middle of the two values around it when half is reached exactly between them (so
-    that two equally trusted values give their mean, as an ordinary median does). Values of no
-    weight do not count, unless none has any: then all count the same."""
-    ordered = sorted(pairs)
-    if not ordered:
-        raise ValueError("a median needs at least one value")
-    weighted = [(value, weight) for value, weight in ordered if weight > 0]
-    if not weighted:
-        weighted = [(value, 1.0) for value, _ in ordered]
-    half = sum(weight for _, weight in weighted) / 2
-    running = 0.0
-    for index, (value, weight) in enumerate(weighted):
-        running += weight
-        if abs(running - half) <= 1e-12 and index + 1 < len(weighted):
-            return (value + weighted[index + 1][0]) / 2
-        if running > half:
-            return value
-    return weighted[-1][0]
-
-
 def representative(values: Sequence[Measurement], policy: str, quantity: Quantity = ACTIVATION_ENERGY) -> float:
     """The value that stands for a material which has these values: its activation energy, or its conductivity (the
-    median of two conductivities is their geometric mean, taken on the log scale)."""
-    scores = [(quantity.score(v.energy_eV), v.confidence) for v in values]
+    median of two conductivities is their geometric mean, taken on the log scale). Every value counts the same: the
+    extraction's confidence is no measure of how often it is right, so it weighs nothing here."""
+    scores = [quantity.score(v.energy_eV) for v in values]
     if policy == "optimistic":
-        score = min(s for s, _ in scores)
+        score = min(scores)
     elif policy == "conservative":
-        score = max(s for s, _ in scores)
+        score = max(scores)
     elif policy == "consensus":
-        score = weighted_median(scores)
+        score = median(scores)
     else:
         raise ValueError(f"unknown policy {policy!r} — choose one of {', '.join(POLICIES)}")
     return quantity.settled(quantity.from_score(score))
@@ -147,6 +111,8 @@ def select(values: Iterable[Measurement], criteria: Criteria, *, policy: str | N
         if filters.keeps(value):
             groups.setdefault((value.material_key, value.polymorph if by_phase else ""), []).append(value)
 
+    if filters.min_tier:  # "A" before "B" before "C"
+        groups = {key: group for key, group in groups.items() if evidence_tier(group) <= filters.min_tier}
     unranked = []
     for (_, phase), group in groups.items():
         group.sort(key=lambda v: (q.score(v.energy_eV), -v.confidence, v.paper_id, v.page, v.sentence))
@@ -154,14 +120,14 @@ def select(values: Iterable[Measurement], criteria: Criteria, *, policy: str | N
         confidence = round(sum(v.confidence for v in group) / len(group), 3)
         unranked.append((energy, confidence, _name(group, phase), group))
     # Equal values: the better supported material first, then the name, so that the order is settled.
-    unranked.sort(key=lambda item: (q.score(item[0]), -item[1], -len(item[3]), item[2].casefold(), item[2]))
+    unranked.sort(key=lambda item: (q.score(item[0]), -len(item[3]), item[2].casefold(), item[2]))
 
     intervals = rank_intervals([group for *_, group in unranked], policy, bootstrap, seed, top_n, q)
     materials = []
     for rank, (energy, confidence, name, group) in enumerate(unranked, start=1):
         counts = Counter(criteria.classify(v.energy_eV).name for v in group)
         votes = tuple(sorted(counts.items(), key=lambda vote: criteria.position(vote[0])))
-        low, high, share = intervals[rank - 1] if intervals else (0, 0, 0.0)
+        low, high, share = intervals[rank - 1] if intervals else (0, 0, None)
         materials.append(RankedMaterial(
             rank=rank, material=name, energy_class=criteria.classify(energy), energy_eV=energy,
             values=tuple(group), votes=votes, checks=_checks(energy, votes, confidence, criteria, group),

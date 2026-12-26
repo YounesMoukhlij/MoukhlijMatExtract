@@ -110,6 +110,24 @@ class RankingTests(Folder):
                         filters=Filters(stated_temperature=True))
         self.assertEqual([m.material for m in stated.materials], ["Li6PS5Cl"])
 
+    def test_the_conductivities_checked_by_hand(self):
+        """A wrong one takes no part, a corrected one as corrected, and “verified only” keeps the checked ones alone."""
+        from LocalExtraction.verification import CORRECT, CORRECTED, IONIC, WRONG, Verifications
+        with (self.database / "ionic_conductivity.csv").open(encoding="utf-8-sig") as handle:
+            rows = list(csv.DictReader(handle))
+        store, first = Verifications.of(self.database, self.tmp / "home", IONIC), rows[0]["material_formula"]
+        store.set(rows[0], CORRECTED, {"ionic_conductivity_S_cm": "9e-3"})
+        store.set(rows[1], WRONG)
+        store.set(rows[2], CORRECT)
+        everything = select_from_each([self.database], self.criteria, verifications=self.tmp / "home", bootstrap=0)["Li/total"]
+        self.assertEqual({m.material: m.energy_eV for m in everything.materials}[first], 9e-3)
+        self.assertEqual(everything.databases[0].marked_wrong, 1)
+        only = select_from_each([self.database], self.criteria, verifications=self.tmp / "home", bootstrap=0,
+                                filters=Filters(verified_only=True))["Li/total"]
+        self.assertTrue(only.materials)
+        self.assertTrue(all(v.verification for m in only.materials for v in m.values))
+        self.assertLess(only.values_used, everything.values_used)
+
     def test_the_policies_best_and_worst(self):
         values = [value("Li6PS5Cl", 1e-3), value("Li6PS5Cl", 1e-5)]
         self.assertEqual(representative(values, "optimistic", IONIC_CONDUCTIVITY), 1e-3)
@@ -147,7 +165,7 @@ class CommandTests(Folder):
     def run_cli(self, *words):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = cli._main(list(words))
+            code = cli._main([*words, "--all-values"])  # a handful of values: none passes the strict rules
         return code, out.getvalue(), err.getvalue()
 
     def test_rank_by_conductivity_into_its_own_folder(self):
@@ -160,11 +178,10 @@ class CommandTests(Folder):
         self.assertEqual(results_folder("ionic_conductivity").name, "results_ionic_conductivity")
 
     def test_what_is_for_activation_energies_is_refused(self):
-        for words in (("--kind", "arrhenius"), ("--verified-only",)):
-            code, _, err = self.run_cli("--rank-by", "ionic-conductivity", "--source", str(self.database),
-                                        "--no-files", *words)
-            self.assertEqual(code, 2, words)
-            self.assertIn("activation energies", err)
+        code, _, err = self.run_cli("--rank-by", "ionic-conductivity", "--source", str(self.database),
+                                    "--no-files", "--kind", "arrhenius")
+        self.assertEqual(code, 2)
+        self.assertIn("activation energies", err)
         code, _, err = self.run_cli("--source", str(self.database), "--no-files", "--stated-temperature-only")
         self.assertEqual(code, 2)
         code, _, err = self.run_cli("--rank-by", "ionic-conductivity", "--criteria",
@@ -185,7 +202,7 @@ class WindowTests(Folder):
         root.attributes("-alpha", 0.0)
         self.addCleanup(root.destroy)
         with mock.patch("tkinter.messagebox.showerror"), mock.patch("tkinter.messagebox.showinfo"):
-            app = gui.App(root, sources=[self.database], out_dir=self.tmp / "results")
+            app = gui.App(root, sources=[self.database], out_dir=self.tmp / "results", strict=False)
             self.assertTrue(app.wait_ranked())
             self.assertEqual(app.selections["Li/total"].materials[0].energy_eV, 0.2)  # by activation energy first
             app.rank_by_var.set("ionic_conductivity")

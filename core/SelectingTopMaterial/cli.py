@@ -46,11 +46,12 @@ def ranking_settings(databases: Sequence[Path], criteria: Criteria, policy: str 
     the checks a person made of the values (other checks, another ranking) and the resamplings of the rank
     intervals."""
     from Classification.link import stamp
-    from LocalExtraction.verification import Verifications
+    from LocalExtraction.verification import Verifications, of_table
+    prop = of_table(criteria.q.table)
     return {"databases": [str(Path(d).resolve()) for d in databases], "criteria": repr(criteria),
             "policy": policy, "by_phase": by_phase, "filters": repr(filters), "top": top,
             "formats": sorted(formats), "bootstrap": bootstrap, "seed": SEED,
-            "checked_by_hand": {Path(d).name: Verifications.of(Path(d)).digest() for d in databases},
+            "checked_by_hand": {Path(d).name: Verifications.of(Path(d), prop=prop).digest() for d in databases},
             "classified": stamp()}  # the families of 3 · Classification
 
 
@@ -121,6 +122,10 @@ def build_parser() -> argparse.ArgumentParser:
                              "database names them")
 
     values = parser.add_argument_group("which values take part")
+    values.add_argument("--all-values", action="store_true",
+                        help="Rank every value in range. By default the ranking is strict: only materials that hold the "
+                             "mobile ion and have 3 values or more from 2 papers or more, of one kind of energy (arrhenius, "
+                             "unless --kind names another) or, for a conductivity, at a temperature the paper states")
     values.add_argument("--origin", choices=("experimental", "simulation"),
                         help="Only measured values, or only computed ones")
     values.add_argument("--attribution", choices=("this-work", "cited"),
@@ -134,8 +139,8 @@ def build_parser() -> argparse.ArgumentParser:
     values.add_argument("--kind", choices=ENERGY_KINDS,
                         help="Rank one kind of energy only (the energy_kind column): arrhenius (the slope of long-range "
                              "transport: impedance, molecular dynamics), migration_barrier (a static barrier of one hop, "
-                             "NEB), bvse, local_hop (NMR relaxation), vtf. Different kinds are different quantities; by "
-                             "default all take part")
+                             "NEB), bvse, local_hop (NMR relaxation), vtf. Different kinds are different quantities: "
+                             "arrhenius by default, all of them with --all-values")
     values.add_argument("--family", metavar="NAME",
                         help="Only the materials of this crystal family, as 3 · Classification gives it (garnet, "
                              "NASICON, argyrodite, \"no known crystal family\", …). Run the classification first: the "
@@ -153,7 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
                              "corrected. Values marked wrong never take part, with or without this option")
     values.add_argument("--stated-temperature-only", action="store_true",
                         help="Ranking by ionic conductivity: only the conductivities whose temperature the paper states "
-                             "(at room temperature). By default those quoted without a temperature take part too, taken "
+                             "(at room temperature). It is the default; with --all-values, those quoted without a temperature take part too, taken "
                              "to be at room temperature and marked \"room temperature assumed\" (a value of a "
                              "high-temperature phase can be among them)")
     values.add_argument("--stated-composition-only", action="store_true",
@@ -219,9 +224,9 @@ def _main(argv: Sequence[str] | None = None) -> int:
     if not q.higher_is_better and args.stated_temperature_only:
         return _fail("--stated-temperature-only is for a ranking by ionic conductivity (--rank-by ionic-conductivity).",
                      code=2)
-    if q.higher_is_better and (args.kind or args.verified_only):
-        return _fail(f"{'--kind' if args.kind else '--verified-only'} is for activation energies (the kind of energy, "
-                     "the checks of the Verify tab): leave it out of a ranking by ionic conductivity.", code=2)
+    if q.higher_is_better and args.kind:
+        return _fail("--kind is for activation energies (the kind of energy): leave it out of a ranking by ionic "
+                     "conductivity.", code=2)
 
     databases = [source_folder(name) for name in args.source] if args.source else loader.discover(PROJECT_ROOT, q)
     if not databases:
@@ -239,6 +244,8 @@ def _main(argv: Sequence[str] | None = None) -> int:
                       verified_only=args.verified_only, stated_temperature=args.stated_temperature_only,
                       mobile_ion=args.ion or "", crystal_family=_family(args.family),
                       stated_composition=args.stated_composition_only)
+    if not args.all_values:
+        filters = filters.strict(q, electrode=args.domain != "electrolyte")
     # The families of 3 · Classification: said when there are none, or when a database changed after them.
     from Classification.link import OK, Link
     classes = Link()
@@ -303,6 +310,9 @@ def _main(argv: Sequence[str] | None = None) -> int:
             print(f"  Read {report.path}: {loader.describe(report)}", file=sys.stderr)
         print(f"\n{NAME}: none of the {first.values_read} values read passes the filters ({others})."
               if first.values_read else f"\n{NAME}: no {q.name} to rank in these folders.", file=sys.stderr)
+        if first.values_read and not args.all_values:
+            print("  The ranking is strict by default: add --all-values to rank materials with fewer values too.",
+                  file=sys.stderr)
         return 1
 
     written = [p for paths in written_by.values() for p in paths]

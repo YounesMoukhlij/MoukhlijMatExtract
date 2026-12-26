@@ -78,7 +78,7 @@ class CommandTests(TemporaryFolder):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             try:
-                code = cli._main(list(words))
+                code = cli._main([*words, "--all-values"])  # one value per material: not what the strict rules ask
             except SystemExit as stop:
                 code = stop.code
         return code, out.getvalue(), err.getvalue()
