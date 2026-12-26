@@ -348,7 +348,8 @@ beside a PDF yourself, under the same name, is read too.
 ```bash
 mme-rank                                              # every database found, every component apart
 mme-rank --rank-by ionic-conductivity                 # by ionic conductivity at room temperature
-mme-rank --kind arrhenius                             # one kind of energy only (§ 7)
+mme-rank --all-values                                 # every value in range, not only the strict ones (below)
+mme-rank --kind migration_barrier                     # another kind of energy than arrhenius (§ 7)
 mme-rank --origin experimental --attribution this-work   # measured values, from the papers' own work
 mme-rank --component bulk --element Na --top 20
 mme-rank --domain cathode --source WebScraping/web_output_cathode
@@ -358,6 +359,11 @@ mme-rank --verified-only                              # only the values checked 
 mme-rank --bootstrap 5000                             # more resamplings for the rank intervals (0: none)
 mme-rank --open                                       # and open the HTML report
 ```
+
+**Strict by default.** Only materials that hold the ion said to move in them, with 3 values or more from 2 papers or more,
+of one kind of energy (`arrhenius`, unless `--kind` names another) or, for a conductivity, at a temperature the paper
+states. For a cathode or an anode the material need not hold the ion (graphite). A small database may have no such
+material: `--all-values`, or *Strict* unticked in the window, ranks every value in range.
 
 **How a material is ranked:**
 - **Components:** bulk, grain boundary and total are ranked apart, never mixed.

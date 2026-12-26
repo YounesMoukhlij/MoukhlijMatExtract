@@ -324,7 +324,7 @@ MoukhlijMatExtract (MME) — Created by Younes Moukhlij.
 ```text
 usage: mme-rank [-h] [--source DIR [DIR ...]] [--rank-by {activation-energy,ionic-conductivity}]
                 [--out DIR] [--criteria FILE] [--domain {electrolyte,cathode,anode}]
-                [--policy {consensus,optimistic,conservative}] [--by-phase]
+                [--policy {consensus,optimistic,conservative}] [--by-phase] [--all-values]
                 [--origin {experimental,simulation}] [--attribution {this-work,cited}] [--ion ION]
                 [--component NAME]
                 [--kind {arrhenius,migration_barrier,bvse,local_hop,vtf,unspecified}]
@@ -361,17 +361,21 @@ options:
                         (criteria_anode.toml), unless --criteria names a file (default:
                         electrolyte)
   --policy {consensus,optimistic,conservative}
-                        Which value stands for a material that has several: consensus =
-                        median of the material's values; optimistic = best
-                        value reported for the material (lowest Ea, highest conductivity);
-                        conservative = worst value reported for the material (highest Ea, lowest
-                        conductivity) (default: the one of the criteria file)
+                        Which value stands for a material that has several: consensus = median of
+                        the material's values; optimistic = best value reported for the material
+                        (lowest Ea, highest conductivity); conservative = worst value reported for
+                        the material (highest Ea, lowest conductivity) (default: the one of the
+                        criteria file)
   --by-phase            Rank the phases of a composition apart (cubic / tetragonal, β / γ) when
                         the database names them
   --force, -f           Rank again even when nothing has changed since the last ranking written
   --version             show program's version number and exit
 
 which values take part:
+  --all-values          Rank every value in range. By default the ranking is strict: only
+                        materials that hold the mobile ion and have 3 values or more from 2 papers
+                        or more, of one kind of energy (arrhenius, unless --kind names another)
+                        or, for a conductivity, at a temperature the paper states
   --origin {experimental,simulation}
                         Only measured values, or only computed ones
   --attribution {this-work,cited}
@@ -386,8 +390,8 @@ which values take part:
                         Rank one kind of energy only (the energy_kind column): arrhenius (the
                         slope of long-range transport: impedance, molecular dynamics),
                         migration_barrier (a static barrier of one hop, NEB), bvse, local_hop (NMR
-                        relaxation), vtf. Different kinds are different quantities; by default all
-                        take part
+                        relaxation), vtf. Different kinds are different quantities: arrhenius by
+                        default, all of them with --all-values
   --family NAME         Only the materials of this crystal family, as 3 · Classification gives it
                         (garnet, NASICON, argyrodite, "no known crystal family", …). Run the
                         classification first: the extraction knows the family of some materials
@@ -405,10 +409,10 @@ which values take part:
                         this option
   --stated-temperature-only
                         Ranking by ionic conductivity: only the conductivities whose temperature
-                        the paper states (at room temperature). By default those quoted without a
-                        temperature take part too, taken to be at room temperature and marked
-                        "room temperature assumed" (a value of a high-temperature phase can be
-                        among them)
+                        the paper states (at room temperature). It is the default; with --all-
+                        values, those quoted without a temperature take part too, taken to be at
+                        room temperature and marked "room temperature assumed" (a value of a high-
+                        temperature phase can be among them)
   --stated-composition-only
                         Only the materials of a definite composition: leaves out the doped samples
                         whose amount the paper does not state (Ga-doped Li7La3Zr2O12) and the
@@ -443,7 +447,7 @@ Younes Moukhlij.
 ```text
 usage: mme-rank gui [-h] [--source DIR [DIR ...]]
                     [--rank-by {activation-energy,ionic-conductivity}] [--out DIR]
-                    [--criteria FILE]
+                    [--criteria FILE] [--all-values]
 
 The window of the selection.
 
@@ -458,6 +462,7 @@ options:
   --out, -o DIR         Folder to write the ranking into (default: SelectingTopMaterial/results,
                         or results_ionic_conductivity for a ranking by conductivity)
   --criteria FILE       Criteria file to use instead of the one shipped
+  --all-values          Open with “Strict” unticked: every value in range ranked
 ```
 
 ## mme-ml-export

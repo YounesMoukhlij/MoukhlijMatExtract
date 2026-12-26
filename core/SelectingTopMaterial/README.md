@@ -141,6 +141,12 @@ A value on a limit reaches it: 1×10⁻³ S/cm is Superionic.
 - **What is of activation energies only:** `--kind` (the kind of energy) and `--domain` (the criteria of
   cathodes and anodes). A ranking by conductivity refuses the first; in the window they are greyed out.
 
+## Which materials are ranked
+
+The ranking is strict by default: only materials that hold the mobile ion, with 3 values or more from 2 papers or more, of
+one kind of energy (`arrhenius`, unless `--kind` names another) or, for a conductivity, at a temperature the paper states.
+`--all-values` (*Strict* unticked in the window) ranks every value in range.
+
 ## How a material gets its class
 
 **One material, one composition.** The values are grouped by composition, so

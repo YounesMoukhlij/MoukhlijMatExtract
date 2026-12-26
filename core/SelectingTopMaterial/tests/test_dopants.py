@@ -67,7 +67,7 @@ class RankingTests(TemporaryFolder):
         self.assertIn("composition stated", filters.describe())
         said = io.StringIO()
         with contextlib.redirect_stdout(said):
-            code = cli.main(["--source", str(self.database), "--no-files", "--stated-composition-only"])
+            code = cli.main(["--source", str(self.database), "--no-files", "--stated-composition-only", "--all-values"])
         self.assertEqual(code, 0)
         self.assertIn("Li7La3Zr2O12", said.getvalue())
         self.assertNotIn("Ga-doped", said.getvalue())

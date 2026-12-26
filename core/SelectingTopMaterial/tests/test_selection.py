@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
@@ -369,6 +370,24 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(Filters(origin="experimental", min_confidence=0.5, elements=("Na",)).describe(),
                          "experimental values · materials with Na · confidence ≥ 0.5")
 
+    def test_the_strict_rules_of_a_ranking_by_default(self):
+        def three(formula, energy, **answers):
+            return [value(formula, energy + 0.01 * i, paper_key=f"{i}.pdf", energy_kind="arrhenius", **answers)
+                    for i in range(3)]
+        q = self.criteria.q
+        values = [*three("Li6PS5Cl", 0.22), *three("La2Zr2O7", 0.05, elements=("La", "Zr", "O")),  # holds no lithium
+                  value("Li3PS4", 0.10, energy_kind="arrhenius"),                                    # a single value
+                  *[replace(v, energy_kind="migration_barrier") for v in three("Li7La3Zr2O12", 0.12)]]  # another quantity
+        def names(filters):
+            return [m.material for m in select(values, self.criteria, filters=filters, bootstrap=0).materials]
+        self.assertEqual(names(Filters().strict(q)), ["Li6PS5Cl"])
+        self.assertEqual(names(Filters()), ["La2Zr2O7", "Li3PS4", "Li7La3Zr2O12", "Li6PS5Cl"])
+        self.assertEqual(names(Filters(kind="migration_barrier").strict(q)), ["Li7La3Zr2O12"])
+        self.assertEqual(names(Filters(min_tier="C").strict(q)), ["Li3PS4", "Li6PS5Cl"])
+        # an electrode may hold none of the ion: Li+ in graphite
+        self.assertEqual(names(Filters().strict(q, electrode=True)), ["La2Zr2O7", "Li6PS5Cl"])
+        self.assertIn("3 values or more from 2 papers or more", Filters().strict(q).describe())
+
     def test_one_kind_of_energy_only(self):
         # A static NEB barrier is lower than the Arrhenius activation energy of the same material: not to be pooled.
         values = [value("Li6PS5Cl", 0.18, data_origin="simulation", energy_kind="migration_barrier"),
@@ -610,11 +629,12 @@ class CommandLineTests(TemporaryFolder):
             row("Li6PS5Cl", 0.22), row("Na3Zr2Si2PO12", 0.29, data_origin="simulation"), row("LiFePO4", 0.6)])
         self.out = self.tmp / "results"
 
-    def run_cli(self, *arguments: str) -> tuple[int, str, str]:
+    def run_cli(self, *arguments: str, strict: bool = False) -> tuple[int, str, str]:
+        """The command, on every value unless `strict` (the default of the program): the databases here are tiny."""
         said, complained = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(said), contextlib.redirect_stderr(complained):
             try:
-                code = cli.main(list(arguments))
+                code = cli.main([*arguments, *(() if strict else ("--all-values",))])
             except SystemExit as stop:  # argparse refusing an option
                 code = stop.code
         return code, said.getvalue(), complained.getvalue()
@@ -664,6 +684,12 @@ class CommandLineTests(TemporaryFolder):
         with (self.out / "Li" / "total" / "all_materials.csv").open(encoding="utf-8-sig", newline="") as handle:
             self.assertEqual([line["material"] for line in csv.DictReader(handle)], ["Li6PS5Cl", "LiFePO4"])
 
+    def test_the_ranking_is_strict_by_default_and_says_how_to_rank_the_rest(self):
+        code, _, complained = self.run_cli("--source", str(self.database), "--out", str(self.out), strict=True)
+        self.assertEqual(code, 1)  # one value per material: none has the evidence asked for
+        self.assertIn("--all-values", complained)
+        self.assertFalse(self.out.exists())
+
     def test_nothing_to_rank_writes_nothing_and_says_why(self):
         code, said, complained = self.run_cli("--source", str(self.database), "--out", str(self.out), "--min-confidence", "0.99")
         self.assertEqual((code, said), (1, ""))
@@ -701,7 +727,7 @@ class CommandLineTests(TemporaryFolder):
     def test_both_ways_of_starting_it(self):
         environment = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "NO_COLOR": "1", "PYTHONIOENCODING": "utf-8"}
         for command in (["-m", NAME], [NAME]):  # from the folder that holds the code
-            done = subprocess.run([sys.executable, *command, "--source", str(self.database), "--no-files"],
+            done = subprocess.run([sys.executable, *command, "--source", str(self.database), "--no-files", "--all-values"],
                                   cwd=Path(__file__).resolve().parents[2], env=environment, capture_output=True,
                                   text=True, encoding="utf-8")
             self.assertEqual((done.returncode, done.stderr), (0, ""), command)

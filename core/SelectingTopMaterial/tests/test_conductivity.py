@@ -165,7 +165,7 @@ class CommandTests(Folder):
     def run_cli(self, *words):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = cli._main(list(words))
+            code = cli._main([*words, "--all-values"])  # a handful of values: none passes the strict rules
         return code, out.getvalue(), err.getvalue()
 
     def test_rank_by_conductivity_into_its_own_folder(self):
@@ -202,7 +202,7 @@ class WindowTests(Folder):
         root.attributes("-alpha", 0.0)
         self.addCleanup(root.destroy)
         with mock.patch("tkinter.messagebox.showerror"), mock.patch("tkinter.messagebox.showinfo"):
-            app = gui.App(root, sources=[self.database], out_dir=self.tmp / "results")
+            app = gui.App(root, sources=[self.database], out_dir=self.tmp / "results", strict=False)
             self.assertTrue(app.wait_ranked())
             self.assertEqual(app.selections["Li/total"].materials[0].energy_eV, 0.2)  # by activation energy first
             app.rank_by_var.set("ionic_conductivity")

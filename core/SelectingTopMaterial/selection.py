@@ -111,6 +111,8 @@ def select(values: Iterable[Measurement], criteria: Criteria, *, policy: str | N
         if filters.keeps(value):
             groups.setdefault((value.material_key, value.polymorph if by_phase else ""), []).append(value)
 
+    if filters.min_tier:  # "A" before "B" before "C"
+        groups = {key: group for key, group in groups.items() if evidence_tier(group) <= filters.min_tier}
     unranked = []
     for (_, phase), group in groups.items():
         group.sort(key=lambda v: (q.score(v.energy_eV), -v.confidence, v.paper_id, v.page, v.sentence))

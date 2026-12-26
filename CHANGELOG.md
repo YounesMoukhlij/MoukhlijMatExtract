@@ -20,6 +20,15 @@ These change what an extraction reads and what a ranking gives.
 - No extraction starts without the spaCy model `en_core_web_sm`, and no other model is used: the same PDF gives the same
   values on every computer.
 - The lines of a table are found about 19 times faster, with the same result.
+- **The ranking is strict by default:** only materials that hold the mobile ion, with 3 values or more from 2 papers or
+  more, of one kind of energy (`arrhenius`) or, for a conductivity, at a temperature the paper states. `--all-values`, or
+  *Strict* unticked in the window, ranks every value in range as before.
+- The value that stands for a material is the plain median of its values: the extraction's confidence, which does not
+  tell right values from wrong ones, weighs nothing any more.
+- A material that rests on one value has no rank interval (“one value”), where it had a narrow, certain-looking one.
+- The checks by hand of the conductivities and of the diffusion coefficients count in the ranking and in the ML datasets,
+  where “checked by hand only” let every one of them through.
+- The Arrhenius cross-check is about 5 times faster, with the same result.
 
 ### Evaluation and documents (December 2026)
 - `mme-eval score` also gives precision, recall and F1 field by field; `mme-eval agree`, Cohen's kappa field by field.

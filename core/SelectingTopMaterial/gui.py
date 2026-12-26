@@ -84,8 +84,9 @@ def _stamp(path: Path) -> "tuple | None":
 
 class App:
     def __init__(self, root: tk.Tk, sources: Sequence[Path] | None = None, out_dir: Path | None = None,
-                 criteria_path: str | None = None, quantity: str = "activation_energy"):
+                 criteria_path: str | None = None, quantity: str = "activation_energy", strict: bool = True):
         self.root = root
+        self.strict_var = tk.BooleanVar(master=root, value=strict)
         # What the materials are ranked by: activation energy (the lowest first) or ionic conductivity at room
         # temperature (the highest first), as mme-rank --rank-by.
         self.rank_by_var = tk.StringVar(master=root, value=quantity)
@@ -120,7 +121,7 @@ class App:
         self.live.watch(*(getattr(self, name) for name in (
             "rank_by_var", "policy_var", "origin_var", "attribution_var", "component_var", "elements_var",
             "confidence_var", "by_phase_var", "top_var", "rejected_var", "domain_var", "kind_var", "flagged_var",
-            "verified_var", "stated_var", "definite_var", "family_var", "write_var", "out_var", "mp_var", "mp_key_var")))
+            "verified_var", "strict_var", "stated_var", "definite_var", "family_var", "write_var", "out_var", "mp_var", "mp_key_var")))
         self.rank(write=False)  # what the folders hold, at once; the files are written on “Rank”
 
     # ------------------------------------------------------------------
@@ -194,6 +195,9 @@ class App:
         self.flagged_var = tk.BooleanVar(value=False)
         self.verified_var = tk.BooleanVar(value=False)
 
+        ttk.Checkbutton(options, variable=self.strict_var,
+                        text="Strict (advised): materials that hold the ion, 3 values or more from 2 papers, one kind of Ea, "
+                             "stated temperature").grid(row=12, column=0, columnspan=5, sticky="w", pady=(6, 0))
         self.policy_label = tk.StringVar(value="Ea of a material")
         ttk.Label(options, textvariable=self.policy_label).grid(row=0, column=0, sticky="w")
         policy = ttk.Combobox(options, values=tuple(POLICIES), textvariable=self.policy_var, state="readonly", width=13)
@@ -552,7 +556,7 @@ class App:
         origin, attribution = self.origin_var.get(), self.attribution_var.get()
         energy = not self.quantity.higher_is_better
         kind = self.kind_var.get() if energy else _ANY  # of activation energies only
-        return Filters(min_confidence=confidence, origin="" if origin == _ANY else origin,
+        filters = Filters(min_confidence=confidence, origin="" if origin == _ANY else origin,
                        attribution="" if attribution == _ANY else attribution,
                        component=self.component_var.get().strip(), elements=elements(self.elements_var.get()),
                        kind="" if kind == _ANY else kind, include_flagged=self.flagged_var.get(),
@@ -560,6 +564,9 @@ class App:
                        stated_temperature=self.stated_var.get() and not energy,
                        crystal_family="" if self.family_var.get() == _ANY else self.family_var.get(),
                        stated_composition=self.definite_var.get())
+        if not self.strict_var.get():
+            return filters
+        return filters.strict(self.quantity, electrode=energy and self.domain_var.get() != "electrolyte")
 
     def criteria(self) -> Criteria:
         """The classes of what is ranked — by activation energy, those of the domain chosen (as mme-rank --domain) —
@@ -881,7 +888,8 @@ class App:
             + f" — {selection.values_used} values, {selection.papers_used} papers. Double-click a material for its "
               "values." if selection.materials else
             f"No {word} {q.name} in the folders ticked above"
-            + ("" if selection.filters.describe() == plain else " with these filters") + ".")
+            + ("" if selection.filters.describe() == plain else " with these filters")
+            + (". Untick “Strict” to rank the materials with fewer values too." if selection.filters.min_tier else "."))
 
 
     def _fill_about(self) -> None:
@@ -1011,6 +1019,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                         help="Folder to write the ranking into (default: SelectingTopMaterial/results, or "
                              "results_ionic_conductivity for a ranking by conductivity)")
     parser.add_argument("--criteria", metavar="FILE", help="Criteria file to use instead of the one shipped")
+    parser.add_argument("--all-values", action="store_true", help="Open with “Strict” unticked: every value in range ranked")
     args = parser.parse_args(argv)
     enter_project_home("rank")  # after the options are read: --help makes no folder
     root = tk.Tk()
@@ -1018,7 +1027,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     watch(root)  # a window's own errors: written to a crash file, and said
     App(root, sources=[source_folder(name) for name in args.source] if args.source else None,
         out_dir=Path(args.out).expanduser() if args.out else None, criteria_path=args.criteria,
-        quantity=RANK_BY[args.rank_by])
+        quantity=RANK_BY[args.rank_by], strict=not args.all_values)
     from LocalExtraction.crashlog import run
     run(root)  # the loop, then the window closed cleanly
     return 0

@@ -53,7 +53,7 @@ class WindowTests(unittest.TestCase):
         self.root = tk.Tk()
         self.root.attributes("-alpha", 0.0)  # drawn, as in real use, but not seen
         self.addCleanup(self.root.destroy)
-        self.app = gui.App(self.root, sources=[self.database], out_dir=self.out)
+        self.app = gui.App(self.root, sources=[self.database], out_dir=self.out, strict=False)
         self.assertTrue(self.app.wait_ranked())  # the ranking runs on its own thread
 
     def rows(self) -> list[tuple]:
