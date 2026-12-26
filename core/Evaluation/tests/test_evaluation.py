@@ -601,6 +601,17 @@ class AgainstDatabaseTests(unittest.TestCase):
         self.assertTrue(written.is_file())
         self.assertIn("2 of its 3 room-temperature materials", out.getvalue())
 
+    def test_the_command_says_what_was_found_in_the_very_papers_of_the_curated_database(self):
+        from Evaluation import reference
+        base = self.base / "eval"
+        curated = self.curated().assign(doi=["10.1/a", "10.1/unread", "10.1/a", "10.1/unread", "10.1/a"])
+        with mock.patch.object(reference, "download"), mock.patch.object(reference, "load", return_value=curated), \
+                mock.patch("Evaluation.about.DEFAULT_DIR", base), redirect_stdout(io.StringIO()) as out:
+            cli.run_reference(cli.build_parser().parse_args(["reference", "--db", "obelix", "--against", str(self.out)]))
+        self.assertIn("| X | 1 of 2 | 3 | 2 (66.7 %) | 1 (33.3 %) | 0 (0.0 %) | 1 (33.3 %) | 1 (33.3 %) |", out.getvalue())
+        rows = pd.read_csv(base / "reference" / "same_papers_output.csv")
+        self.assertEqual(list(rows["found"]), ["material and value (within 0.1 decade)", "material, another value", "not found"])
+
 
 class EveryPropertyTests(unittest.TestCase):
     """The workbook offers every property chosen in the extraction settings, not only the four; each value row opens

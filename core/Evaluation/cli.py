@@ -394,8 +394,12 @@ def _against(ref, tables, folder: Path, base: Path, run) -> int:
     if not (folder / "ionic_conductivity.csv").is_file():
         print(f"{folder} has no ionic_conductivity.csv: give a results folder of MoukhlijMatExtract.", file=sys.stderr)
         return 2
+    same = [ref.compare(table, folder, {}) for table in tables.values()]
     tables = {name: ref.against(table, folder) for name, table in tables.items()}
     base.mkdir(parents=True, exist_ok=True)
+    entries = base / f"same_papers_{folder.name}.csv"
+    pd.concat([r.rows[r.rows["paper_read"]] for r in same if len(r.rows)] or [pd.DataFrame()], ignore_index=True).to_csv(
+        entries, index=False, encoding="utf-8-sig")
     out = base / f"against_{folder.name}.csv"
     pd.concat(tables.values(), ignore_index=True).to_csv(out, index=False, encoding="utf-8-sig")
     summaries = {}
@@ -405,8 +409,11 @@ def _against(ref, tables, folder: Path, base: Path, run) -> int:
         print(f"  {ref.DATABASES[name]['name']}: {folder.name} holds {s['found']} of its {s['curated']} room-temperature "
               f"materials; their conductivities within 0.1 decade {share(s['within_0.1'])}, 0.5 decade "
               f"{share(s['within_0.5'])}, 1 decade {share(s['within_1'])} (median {s['median_decades']} decades apart)")
-    run.finish({"against": str(folder), **summaries}, files=[out.name])
-    print(f"Every material: {out}")
+    print(f"\nThe curated entries whose very paper is in {folder.name}:\n\n{ref.same_papers_text(same)}\n")
+    run.finish({"against": str(folder), **summaries, "same_papers": {
+        r.reference: {"papers": r.papers_read, "entries": r.entries_read, "material": r.material, "record": r.record_loose,
+                      "record_strict": r.record_strict} for r in same}}, files=[out.name, entries.name])
+    print(f"Every material: {out}\nEvery entry of the same papers: {entries}")
     return 0
 
 

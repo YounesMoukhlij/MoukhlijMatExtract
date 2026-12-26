@@ -461,6 +461,20 @@ def against(reference: pd.DataFrame, output: Path) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=AGAINST_COLUMNS)
 
 
+def same_papers_text(results: Sequence[Comparison]) -> str:
+    """The curated entries whose very paper is in the database, and what was found of them: a table to quote."""
+    def share(n: int, r: Comparison) -> str:
+        return f"{n} ({100 * n / r.entries_read:.1f} %)" if r.entries_read else "–"
+    lines = ["| Curated database | Its papers in the database | Their entries | Material found | Material and value (0.1 decade) "
+             "| … within 2 % | Material, another value | Not found |", "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for r in results:
+        lines.append(f"| {r.reference} | {r.papers_read} of {r.papers} | {r.entries_read} | {share(r.material, r)} | "
+                     f"{share(r.record_loose, r)} | {share(r.record_strict, r)} | {share(r.material - r.record_loose, r)} | "
+                     f"{share(r.entries_read - r.material, r)} |")
+    return "\n".join(lines) + ("\n\nRecall only: a value the curated database lacks is not an error. A value that differs can "
+                              "be another sample or another part (bulk, total) of the same paper.")
+
+
 def _plain_key(composition: str) -> str:
     """One key per composition (Li6PS5Cl and Li12P2S10Cl2 alike), the text when it is not a formula."""
     from .compare import _composition

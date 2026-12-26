@@ -20,6 +20,8 @@ published.
 - The guides no longer give an old number of search sources.
 
 ### Evaluation (December 2026)
+- `mme-eval reference --against <database>` also says how many entries of OBELiX and Liverpool were found in their very
+  papers, when the database has them.
 - The random draw and the 95 % intervals use the seed of the written protocol, 20261114, when none is given (it was 7). A
   workbook made before keeps its own seed. The intervals of a score made again can move a little; the scores do not.
 
