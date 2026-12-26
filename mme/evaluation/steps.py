@@ -8,7 +8,7 @@ from __future__ import annotations
 import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from mme.extraction.about import PROJECT_HOME, version
 from mme.extraction.provenance import Run
@@ -38,10 +38,45 @@ class WorkbookExists(FileExistsError):
     """The workbook is already there (it may hold checks) and nothing was said about it: keep it or delete it."""
 
 
+def pdfs_beside(workbook: Path) -> Path:
+    """Where the PDFs downloaded again for a workbook go: <its name>_pdfs, beside it."""
+    return Path(workbook).with_name(Path(workbook).stem + "_pdfs")
+
+
+def _getter_for(out: Path, job_database: Optional[Path], say: Optional[Callable[[str], None]]):
+    """What downloads the deleted PDFs of a results folder again, from the legal sources of its job (or of the job of
+    `job_database`, for a folder copied from that one); None for a folder of no job: your own PDFs, part 1."""
+    def of(folder: Path):
+        from mme.web.averageScrap import source_pdfs
+        job = source_pdfs.job_of(folder, PROJECT_HOME) or (
+            source_pdfs.job_of(job_database, PROJECT_HOME) if job_database is not None else None)
+        if job is None:
+            return None
+        from mme.web.averageScrap.job import load_env
+        load_env()  # the publishers' keys
+        fetch = source_pdfs.downloads(job, out)
+
+        def progress(done: int, of_all: int) -> None:
+            if say is not None:
+                say(f"Downloading the deleted PDFs again: {done} of {of_all}")
+
+        def get(papers: List[str]) -> Dict[str, Dict[str, str]]:
+            progress(0, len(papers))
+            lines = source_pdfs.collect({paper: {} for paper in papers}, folder, PROJECT_HOME / job.fetch.folder, out, fetch,
+                                        source_pdfs.AT_ONCE, progress)
+            return {line["paper_id"]: {**line, "path": str((out / line["file"]).resolve()) if line["file"] else ""}
+                    for line in lines}
+        return get
+    return of
+
+
 def make_sheet(sources: Sequence[Path], out: Path, papers: int = 60, seed: int = SEED,
-               legal_only: bool = True, existing: Optional[str] = None) -> Dict[str, object]:
+               legal_only: bool = True, existing: Optional[str] = None, download: bool = True,
+               job_database: Optional[Path] = None, say: Optional[Callable[[str], None]] = None) -> Dict[str, object]:
     """Draws `papers` papers at random from the databases in `sources` and writes the workbook `out`.
     Only the papers with a legal copy recorded (or the user's own PDFs) are drawn unless `legal_only` is False.
+    The PDFs deleted since the extraction are downloaded again into <workbook>_pdfs/ (_getter_for), and `say` is told how
+    far that is; without `download`, only the papers whose PDF is still here are drawn.
 
     A workbook already at `out` is left alone until the new one is whole: then it is kept as <name>.<date>.xlsx
     (`existing` KEEP) or deleted (DELETE); with no `existing`, WorkbookExists is raised before anything is done.
@@ -59,7 +94,9 @@ def make_sheet(sources: Sequence[Path], out: Path, papers: int = 60, seed: int =
     fresh = out.with_name(f".{out.stem}.new{out.suffix}")  # beside it: moved into place in one step
     try:
         counts: Dict[str, object] = dict(make(present, fresh, papers, seed, version(), legal_only=legal_only,
-                                              log=EARLIER_LOG if legal_only else None))
+                                              log=EARLIER_LOG if legal_only else None,
+                                              getter_for=_getter_for(pdfs_beside(out), job_database, say)
+                                              if download else None))
         kept = None
         if out.exists():
             if existing == KEEP:

@@ -19,6 +19,15 @@ published.
 - After this update: run `pip install -e .` once in the project folder (`make` does it by itself), and `make app` for the
   Mac app. A script of yours that imported `LocalExtraction` imports `mme.extraction`.
 
+### Evaluation: every paper can be drawn (December 2026)
+- “Make the Excel file” (Evaluate…, `mme-eval sheet`) draws from every paper with a recorded legal copy, no longer only
+  from those whose PDF is still on the computer: a deleted PDF is downloaded again, from the legal sources of the job,
+  into `<workbook>_pdfs/`. The Papers sheet says whether it is the same file (`pdf_is`).
+- A paper that cannot be downloaded again is replaced by the next one at random and listed in the Not found sheet.
+- The window shows how far the downloads are, and a Stop button ends them; what was downloaded is kept.
+  `mme-eval sheet --no-download` draws as before.
+- `mme-web pdfs` looks for eight papers at the same time.
+
 ### Reading of tables (December 2026)
 - A salt of a polymer electrolyte whose last digit a table cut off (“LiClO 4” read as LiClO) is no longer taken for a
   solid electrolyte.

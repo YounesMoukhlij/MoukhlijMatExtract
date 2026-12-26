@@ -231,7 +231,7 @@ COMMANDS: Tuple[MakeCommand, ...] = (
                 "(Evaluation/annotation.xlsx): every value extracted, to mark correct, partly or wrong, and a sheet "
                 "for the values missed.",
                 "The start of any accuracy figure: a journal will ask how often the extraction is right.",
-                "make eval-sheet PAPERS=60", "SOURCE= PAPERS= SEED= OUT= FORCE=1 ALL_PAPERS=1"),
+                "make eval-sheet PAPERS=60", "SOURCE= PAPERS= SEED= OUT= FORCE=1 ALL_PAPERS=1 NO_DOWNLOAD=1"),
     MakeCommand("eval-score", "measure", "Precision, recall, F1 and accuracy per property, with 95 % intervals, and "
                 "the errors, from the annotated workbook.",
                 "The accuracy of the extraction, to report — and to measure again after changing the program.",

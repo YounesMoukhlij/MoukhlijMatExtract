@@ -33,8 +33,13 @@ existing workbook is never replaced without asking: in a terminal `mme-eval shee
 it (renamed `<name>.<date>.xlsx`), and so does the Evaluate window; `--force` keeps it, `--delete-old` deletes it,
 without asking. The old workbook is touched only once the new one is whole: if drawing fails, it stays as it was.
 
-Only papers whose PDF is **still on this computer** are drawn: a paper is checked against its PDF, so one deleted
-to free the disk is left out (the About sheet says how many). "open the PDF" in the Papers sheet, and on every row of
+A paper is checked against its PDF. One **deleted since the extraction** to free the disk is downloaded again, from the
+legal sources of the job, into `<workbook>_pdfs/`: every paper can be drawn, not only those whose PDF happens to be
+left. The `pdf_is` column of the Papers sheet says whether it is the very file the values were read from (its
+checksum) or another one, whose page numbers can differ. A paper that cannot be downloaded again is replaced by the next
+one at random, and listed in the **Not found** sheet: report how many in the article. With `--no-download`, and for a
+folder that belongs to no job (your own PDFs), only the papers whose PDF is still on this computer are drawn (the
+About sheet says how many are not). "open the PDF" in the Papers sheet, and on every row of
 the Values sheet, opens that file itself, where the last extraction read it.
 
 Every property is evaluated, not only the four transport quantities: the Values sheet lists the values of every

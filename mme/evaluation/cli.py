@@ -62,6 +62,10 @@ def build_parser() -> argparse.ArgumentParser:
     sheet.add_argument("--all-papers", action="store_true",
                        help="Draw from every paper. By default only the papers with a legal copy recorded (or your own "
                             "PDFs, part 1) are drawn, so the scores never rest on a copy of unknown origin")
+    sheet.add_argument("--no-download", action="store_true",
+                       help="Draw only from the papers whose PDF is still on this computer. By default every paper can be "
+                            "drawn, and the PDFs deleted since the extraction are downloaded again, from the legal "
+                            "sources of the job, into <workbook>_pdfs/")
 
     score = commands.add_parser("score", help="Score the extraction against the annotated workbook",
                                 description="Precision, recall, F1 and accuracy per property and overall, from "
@@ -176,7 +180,7 @@ def _ask_what_of(out: Path) -> "str | None":
 
 def run_sheet(args) -> int:
     from .sheet import NoPaperToDraw
-    from .steps import DELETE, KEEP, NoDatabase, make_sheet
+    from .steps import DELETE, KEEP, NoDatabase, make_sheet, pdfs_beside
     sources = [Path(s).expanduser() for s in args.source] if args.source else list(DEFAULT_SOURCES)
     if not any((s / "papers.csv").exists() for s in sources):
         print("There is no database to draw from: extract papers first (mme-local or mme-web).\nLooked in: "
@@ -189,7 +193,8 @@ def run_sheet(args) -> int:
         if existing is None:
             return 1
     try:
-        counts = make_sheet(sources, out, args.papers, args.seed, legal_only=not args.all_papers, existing=existing)
+        counts = make_sheet(sources, out, args.papers, args.seed, legal_only=not args.all_papers, existing=existing,
+                            download=not args.no_download, say=print)
     except (NoDatabase, NoPaperToDraw) as error:
         print(error, file=sys.stderr)
         return 1
@@ -204,6 +209,11 @@ def run_sheet(args) -> int:
         print(f"  {counts['left_out']} paper(s) with no record of a legal copy were not drawn (--all-papers draws them).")
     if counts.get("deleted"):
         print(f"  {counts['deleted']} paper(s) whose PDF is no longer on this computer were not drawn.")
+    if counts.get("again"):
+        print(f"  {counts['again']} PDF(s) were downloaded again, into {pdfs_beside(out)}")
+    if counts.get("lost"):
+        print(f"  {counts['lost']} paper(s) could not be downloaded again: others drawn at random took their place (the "
+              "Not found sheet lists them).")
     if counts["papers"] < args.papers:
         print(f"  (only {counts['papers']} papers to draw from)")
     return 0

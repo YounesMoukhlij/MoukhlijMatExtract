@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from mme.extraction.runcontrol import StepStopped
 from mme.web.averageScrap import source_pdfs as sp
 from mme.web.averageScrap.fetch import Outcome
 from mme.web.averageScrap.ledger import CLOSED, DOWNLOADED, Candidate, Ledger
@@ -79,6 +80,35 @@ class SourcePdfs(unittest.TestCase):
         self.collect(2)
         self.assertEqual(self.asked[0].oa_urls, ["https://repo.org/b.pdf"])
         self.assertEqual(ledger.get("10.1/b"), before)
+
+    def test_several_at_a_time_give_the_same_report(self):
+        alone = self.collect()
+        (self.out / sp.REPORT).unlink()
+        for pdf in self.out.glob("*.pdf"):
+            pdf.unlink()
+        told = []
+        together = sp.collect(sp.wanted(self.list), self.db, self.papers, self.out, self.fetch, 4, lambda *n: told.append(n))
+        self.assertEqual(together, alone)
+        self.assertEqual(sorted(told), [(n, 4) for n in range(1, 5)])
+
+    def test_stopped_what_is_done_is_kept(self):
+        def stopped(candidate):
+            if candidate.doi == "10.1/c":
+                raise StepStopped()
+            return self.fetch(candidate)
+        with self.assertRaises(StepStopped):
+            sp.collect(sp.wanted(self.list), self.db, self.papers, self.out, stopped)
+        with open(self.out / sp.REPORT, encoding="utf-8-sig", newline="") as f:
+            self.assertEqual([r["paper_id"] for r in csv.DictReader(f)][:2], ["a.pdf", "b.pdf"])
+
+    def test_the_job_of_a_database(self):
+        configs = self.base / "configs" / "electrolyte"
+        configs.mkdir(parents=True)
+        shipped = Path(__file__).resolve().parents[3] / "resources" / "configs" / "electrolyte" / "garnet_nasicon.yaml"
+        (configs / "garnet_nasicon.yaml").write_text(shipped.read_text(encoding="utf-8"), encoding="utf-8")
+        job = sp.job_of(self.base / "WebScraping" / "web_output_garnet_nasicon", self.base)
+        self.assertTrue(job.fetch.folder.endswith("papers_garnet_nasicon"))
+        self.assertIsNone(sp.job_of(self.base / "elsewhere", self.base))
 
     def test_a_list_that_cannot_be_used_is_said(self):
         _write(self.list, [{"material": "LLZO"}])

@@ -176,6 +176,66 @@ class WorkbookAndScoreTests(unittest.TestCase):
             self.assertTrue(link.startswith("file:///"))
             self.assertTrue((self.db / "pdfs" / Path(link).name).is_file())
 
+    def _getter_for(self, unavailable=()):
+        self.asked = []
+
+        def get(papers):
+            self.asked.append(papers)
+            lines = {}
+            for paper in papers:
+                path = self.base / f"again_{paper}"
+                if paper in unavailable:
+                    lines[paper] = {"path": "", "address": f"https://doi.org/{paper}", "why": "no open copy"}
+                    continue
+                path.write_bytes(b"%PDF-1.4 again")
+                lines[paper] = {"path": str(path), "same_file": "yes" if paper == "p1.pdf" else "no"}
+            return lines
+        return lambda folder: get
+
+    def _papers(self, book):
+        return pd.read_excel(book, sheet_name="Papers", dtype=str, keep_default_na=False)
+
+    def test_a_deleted_pdf_is_got_again_so_every_paper_can_be_drawn(self):
+        for n in (1, 2):
+            (self.db / "pdfs" / f"p{n}.pdf").unlink()
+        before = sheet.sample_papers([sheet.read_database(self.db)], 3, 7)["paper_id"].tolist()
+        book = self.base / "again.xlsx"
+        counts = sheet.make([self.db], book, count=3, seed=7, version="test", getter_for=self._getter_for())
+        papers = self._papers(book)
+        self.assertEqual(papers["paper_id"].tolist(), before)  # the draw does not depend on the PDFs left
+        self.assertEqual((counts["papers"], counts["deleted"], counts["lost"]), (3, 0, 0))
+        says = dict(zip(papers["paper_id"], papers["pdf_is"]))
+        for paper, said in {"p1.pdf": sheet.SAME, "p2.pdf": sheet.ANOTHER, "p3.pdf": "", "p4.pdf": ""}.items():
+            self.assertEqual(says.get(paper, said), said)
+        self.assertNotIn("p3.pdf", sum(self.asked, []))  # its PDF is here: not asked for
+        self.assertNotIn("Not found", openpyxl.load_workbook(book).sheetnames)
+        self.assertEqual(score.read_annotation(book).done, [])  # the workbook is read as before
+
+    def test_a_pdf_that_cannot_be_had_is_replaced_at_random_and_listed(self):
+        for n in range(1, 5):
+            (self.db / "pdfs" / f"p{n}.pdf").unlink()
+        first = sheet.sample_papers([sheet.read_database(self.db)], 2, 7)["paper_id"].tolist()
+        drawn = []
+        for name in ("one.xlsx", "two.xlsx"):  # the same seed: the same papers in their place
+            counts = sheet.make([self.db], self.base / name, count=2, seed=7, version="test",
+                                getter_for=self._getter_for(unavailable=first[:1]))
+            self.assertEqual((counts["papers"], counts["lost"]), (2, 1))
+            drawn.append(self._papers(self.base / name)["paper_id"].tolist())
+        self.assertEqual(drawn[0], drawn[1])
+        self.assertNotIn(first[0], drawn[0])
+        self.assertIn(first[1], drawn[0])
+        lost = pd.read_excel(self.base / "one.xlsx", sheet_name="Not found", dtype=str, keep_default_na=False)
+        self.assertEqual((lost["paper_id"][0], lost["why"][0]), (first[0], "no open copy"))
+
+    def test_nothing_to_be_had_says_so_and_writes_nothing(self):
+        for pdf in (self.db / "pdfs").iterdir():
+            pdf.unlink()
+        book = self.base / "none_again.xlsx"
+        with self.assertRaisesRegex(sheet.NoPaperToDraw, "internet connection"):
+            sheet.make([self.db], book, count=2, seed=1, version="test",
+                       getter_for=self._getter_for(unavailable=[f"p{n}.pdf" for n in range(1, 5)]))
+        self.assertFalse(book.exists())
+
     def test_the_pdfs_are_found_where_the_status_file_says(self):
         """papers.csv may name a place the PDFs were moved from; the status file of the last extraction is right."""
         papers = pd.read_csv(self.db / "papers.csv", dtype=str, keep_default_na=False)
