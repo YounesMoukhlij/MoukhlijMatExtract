@@ -182,14 +182,36 @@ _NOT_MIGRATION = (
         # interface", "the PEO-LiTFSI|LATP interface exhibited ...", "the SEI and CT processes"
         r'|\binterfacial\s+(?:(?:Li|Na|K|Mg|Zn|Ca)\S{0,3}\s+|lithium\s+|sodium\s+|ions?\s+|ionic\s+)?(?:transfer|transport)\b'
         r'|\bthrough\s+the\s+(?:\w+\s+)?interfaces?\b|\S\|\S+(?:\s+\([^()]{1,12}\))?\s+interfaces?\b'
-        r'|\b(?:SEI|CEI|CT)\s+(?:and\s+(?:SEI|CEI|CT)\s+)?process(?:es)?\b')),
+        r'|\b(?:SEI|CEI|CT)\s+(?:and\s+(?:SEI|CEI|CT)\s+)?process(?:es)?\b'
+        # "the activation energy of SEI is 73.94 kJ/mol", "Ea,SEI", "the SEI resistance"
+        r'|\b(?:of|for|through|across)\s+(?:the\s+)?(?:SEI|CEI)\b|\bE\s?a\s?(?:,\s?(?:SEI|CEI|ct)|\s(?:SEI|CEI))\b'
+        r'|\b(?:SEI|CEI)\s+(?:resistance|layer|film)s?\b')),
     # A reaction only when its word is tied to the energy itself: "the nucleation activation energy", "the activation
     # energy of crystallization" — not "a decomposition temperature above 190 °C and a low activation energy".
     ("a reaction", re.compile(
         rf'(?i)\b{_REACTION}\s+(?:activation\s+)?(?:energ(?:y|ies)|barriers?|enthalp(?:y|ies))\b'
         rf'|\b(?:activation\s+energ(?:y|ies)|barriers?)\s+(?:of|for)\s+(?:the\s+)?(?:[\w-]+\s+){{0,2}}{_REACTION}')),
-    ("an electron transfer", re.compile(r'(?i)\belectron[\s-]transfer\b|\btransfer\s+of\s+electrons\b|\bwork\s+function\b')),
+    # ... or an electron's own motion: a small polaron, a trap, the ionization of a dopant, a semiconductor's slope.
+    ("an electron transfer", re.compile(
+        r'(?i)\belectron[\s-]transfer\b|\btransfer\s+of\s+electrons\b|\bwork\s+function\b|\bpolarons?\b|\bpolaronic\b'
+        r'|\b(?:electron|hole|charge|carrier|deep|shallow)[\s-]+trap(?:s|ping|ped)?\b|\btrap\s+(?:depth|level|state)s?\b'
+        r'|\b(?:thermal\s+|dopant\s+|donor\s+|acceptor\s+)?ioni[sz]ation\s+energ(?:y|ies)\b|\b(?:donor|acceptor)\s+levels?\b')),
 )
+# Words that say it wherever they stand in the sentence: a step of a catalysed reaction (water splitting, CO2 or N2
+# reduction), an atom moving on a growing film, a resistance of charge transfer. The value's own clause has to name no
+# motion of an ion.
+_ELSEWHERE = (
+    ("a reaction", re.compile(
+        r'\b(?:OER|HER|ORR|NRR|CO2RR|HOR)\b|(?<![A-Za-z])\*?(?:OOH|COOH|CHO|NNH|OH)\*|\*(?:OOH|COOH|CHO|NNH|OH)\b'
+        r'|(?i:\b(?:oxygen|hydrogen)[\s-](?:evolution|reduction|dissociation|oxidation|desorption|spillover)\b'
+        r'|\bwater[\s-](?:splitting|dissociation|oxidation|electrolysis)\b|\b(?:H2O?|O2|N2|CO2?|CH4|NH3)\s+(?:dissociation|activation|'
+        r'reduction|adsorption|desorption|oxidation)\b|\bformation\s+of\s+(?:CH4|CO|H2|NH3|methane|ammonia|hydrogen)\b'
+        r'|\b(?:electro|photo)?cataly(?:st|sts|tic|sis|zed|sed)\b|\bpotential[\s-]determining\s+step\b|\badatoms?\b)')),
+    ("an electron transfer", re.compile(r'(?i)\bsemiconducting\s+(?:behaviou?r|nature|character)'
+                                         r'|\benerg(?:y|ies)\s+(?:of|for)\s+(?:the\s+)?electronic\s+(?:conduct|transport)')),
+    ("an interfacial charge transfer", re.compile(r'(?<![A-Za-z])R\s?ct\b|(?i:\bcharge[\s-]transfer\s+resistances?\b)')),
+)
+_ION_MOVES = re.compile(r'(?i)\b(?:migrat|diffus|hop(?:s|ping)?\b|conduct|transport|percolat|jump)')
 # The part of a sentence that says what an energy is of: its clause up to the value, and a few words after it.
 _CLAUSE_START = re.compile(r'[.;,:]\s')
 _CLAUSE_END = re.compile(r'[.;,]\s|$')
@@ -608,7 +630,10 @@ class ExtractorEngine:
         start = max((m.end() for m in _CLAUSE_START.finditer(sent, 0, anchor[0])), default=0)
         after = _CLAUSE_END.search(sent, anchor[1])
         end = min(after.start() if after else len(sent), anchor[1] + 80)
-        return next((what for what, pattern in _NOT_MIGRATION if pattern.search(sent, start, end)), "")
+        found = next((what for what, pattern in _NOT_MIGRATION if pattern.search(sent, start, end)), "")
+        if found or _ION_MOVES.search(sent, start, end):
+            return found
+        return next((what for what, pattern in _ELSEWHERE if pattern.search(sent)), "")
 
     @classmethod
     def _in_sentence(cls, field: ExtractedField, sent: str, spans: Sequence[Tuple[int, int]], kind: str,

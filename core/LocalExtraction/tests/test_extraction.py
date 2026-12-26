@@ -1012,7 +1012,13 @@ class NotAResultTests(unittest.TestCase):
                 ("In contrast, the PEO-LiTFSI|Li1.5Al0.5Ti1.5(PO4)3 (LATP) interface exhibited an activation energy of 0.67 eV.",
                  "an interfacial charge transfer"),
                 ("The nucleation activation energy of Gd2Ti2O7 is 0.34 eV.", "a reaction"),
-                ("The activation energy of crystallization of the Li3PS4 glass is 1.3 eV.", "a reaction")):
+                ("The activation energy of crystallization of the Li3PS4 glass is 1.3 eV.", "a reaction"),
+                ("It was found that the potential-determining step is the formation of OOH*, with energy barriers of "
+                 "2.00 eV for RuO2.", "a reaction"),
+                ("The energy barrier of heterolytic hydrogen dissociation is as low as 0.57 eV on Co3O4.", "a reaction"),
+                ("The small-polaron barrier of monoclinic BiVO4 is 0.25 eV.", "an electron transfer"),
+                ("The activation energy of SEI is 73.94 kJ mol−1 within LiNi0.3Mn0.3Co0.3O2 cells.",
+                 "an interfacial charge transfer")):
             with self.subTest(sentence=sentence):
                 value, = extract(sentence)["ELECTROCHEMICAL"]["Activation_Energy"]
                 self.assertTrue(value.reported_as.endswith(f"(of {what})"), value.reported_as)
@@ -1022,6 +1028,13 @@ class NotAResultTests(unittest.TestCase):
         value, = extract("Mg3(BH4)4(NH2)2 has a decomposition temperature above 190 °C and a low activation energy "
                          "(0.84 eV).")["ELECTROCHEMICAL"]["Activation_Energy"]
         self.assertEqual(value.reported_as, "activation energy")
+        for sentence in (  # an ion's motion, though the sentence names a catalyst, an "Eact" or a semiconductor
+                "We find an activation energy of Eact = 0.21 eV for Li10GeP2S12.",
+                "The energy barrier for Li-ion to migrate on the semiconducting phase MoS2 is 0.13 eV.",
+                "Used as a catalyst support, Li7La3Zr2O12 has an activation energy for Li+ migration of 0.30 eV."):
+            with self.subTest(sentence=sentence):
+                value, = extract(sentence)["ELECTROCHEMICAL"]["Activation_Energy"]
+                self.assertNotIn("(of ", value.reported_as)
 
 
 class FormulaFragmentTests(unittest.TestCase):

@@ -29,6 +29,9 @@ These change what an extraction reads and what a ranking gives.
 - The checks by hand of the conductivities and of the diffusion coefficients count in the ranking and in the ML datasets,
   where “checked by hand only” let every one of them through.
 - The Arrhenius cross-check is about 5 times faster, with the same result.
+- More energies that are not of an ion's migration are told apart and kept out of the rankings: the steps of a catalysed
+  reaction (water splitting, CO2 or N2 reduction), adatoms of a growing film, polarons, traps and dopant ionization, the
+  SEI and the charge-transfer resistance.
 - A doped sample whose composition the paper does not write (“Ga-doped Li7La3Zr2O12”) is a material of its own in the
   classification, the ML datasets and the duplicate check, as it was in the ranking. It took the class and the key of
   its parent, and so gave its values to it; it keeps the class.
