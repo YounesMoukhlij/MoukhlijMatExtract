@@ -29,6 +29,9 @@ These change what an extraction reads and what a ranking gives.
 - The checks by hand of the conductivities and of the diffusion coefficients count in the ranking and in the ML datasets,
   where “checked by hand only” let every one of them through.
 - The Arrhenius cross-check is about 5 times faster, with the same result.
+- A doped sample whose composition the paper does not write (“Ga-doped Li7La3Zr2O12”) is a material of its own in the
+  classification, the ML datasets and the duplicate check, as it was in the ranking. It took the class and the key of
+  its parent, and so gave its values to it; it keeps the class.
 - **`temperature` and `pressure` hold only what the paper states.** The default taken when it states none is in two new
   columns, `assumed_temperature` and `assumed_pressure`. A database of an earlier version is brought up to date from its
   `basis` column, without reading a PDF. The windows and the exports write “(assumed)” after a default, and the ML
