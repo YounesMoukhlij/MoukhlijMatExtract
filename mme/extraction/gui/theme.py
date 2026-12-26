@@ -17,6 +17,7 @@ the rest uses. The colours follow the system's light or dark appearance when the
 `apply(root)` once per Tk interpreter (every window frame calls it; calling again does nothing);
 `mark(button)` / `unmark(button)` for the current step; `suggest(button, yes)` for the next one."""
 
+import sys
 import tkinter as tk
 from tkinter import ttk
 from typing import Iterable, Optional
@@ -56,6 +57,10 @@ def is_dark(root: tk.Misc) -> bool:
         return bool(int(root.tk.call("tk::unsupported::MacWindowStyle", "isdark", root.winfo_toplevel())))
     except (tk.TclError, ValueError):
         return False
+
+
+# DejaVu Sans, a usual font of Linux, has no “ⓘ” (an empty box is drawn); it has “ℹ”.
+INFO = "ℹ" if sys.platform.startswith("linux") else "ⓘ"
 
 
 def apply(root: tk.Misc) -> None:

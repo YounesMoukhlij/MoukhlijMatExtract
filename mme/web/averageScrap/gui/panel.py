@@ -59,7 +59,7 @@ _FILTERS = ("Proposed (yes)", "Not proposed (no)", "Rejected, kept for download"
 _COLUMNS = (("decision", "✓", 30), ("score", "score", 46), ("model", "model", 50), ("access", "access", 60),
             ("state", "state", 300),
             ("year", "year", 46), ("title", "title", 330), ("journal", "journal", 150), ("flags", "flags", 150))
-CANDIDATES_INFO = ("ⓘ  Every paper the searches found for this job, with its score and its state: to review, "
+CANDIDATES_INFO = (f"{theme.INFO}  Every paper the searches found for this job, with its score and its state: to review, "
                    "downloaded (and from where), not downloaded (and why), waiting. Select papers and press ✓ Yes or "
                    "✗ No (or the y and n keys); double-click one for everything known about it.")
 _REVIEWABLE = (SCREENED, APPROVED, REJECTED)  # not fetched yet: its decision can still change

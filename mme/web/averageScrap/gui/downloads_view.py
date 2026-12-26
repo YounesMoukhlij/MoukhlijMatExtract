@@ -11,6 +11,8 @@ import webbrowser
 from tkinter import messagebox, ttk
 from typing import Callable, Dict, List, Optional
 
+from mme.extraction.gui import theme
+
 from .. import download_log
 from ..download_log import GOT, MISSED, WAITING
 
@@ -21,7 +23,7 @@ _MARK = {GOT: "✓ downloaded", MISSED: "✗ not downloaded", WAITING: "⏳ wait
 _COLUMNS = (("time", "time", 130), ("result", "result", 140), ("title", "title", 340), ("from_or_why", "from / why", 200),
             ("todo", "what to do", 300), ("year", "year", 46), ("journal", "journal", 150))
 _EVERY = 1.5  # seconds between two readings of the log while a download runs
-INFO = ("ⓘ  Every paper of the last download, one line each: ✓ downloaded and from where, ✗ not downloaded with why and "
+INFO = (f"{theme.INFO}  Every paper of the last download, one line each: ✓ downloaded and from where, ✗ not downloaded with why and "
         "what to do, ⏳ waiting on a busy site. Double-click a line: the PDF if it was downloaded, else the paper's page. "
         "Every download is kept in download_log.csv of the papers folder.")
 

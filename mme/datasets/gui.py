@@ -45,7 +45,7 @@ class MLWindow:
         self.frame = ttk.Frame(body.inner, padding=(24, 14, 24, 18))
         self.frame.pack(fill="both", expand=True)
         WrapLabel(self.frame, foreground=_QUIET, justify="left", text=(
-            "ⓘ  Choose step by step what the dataset holds; each choice shows how many values it keeps. The dataset is "
+            f"{theme.INFO}  Choose step by step what the dataset holds; each choice shows how many values it keeps. The dataset is "
             "written into ~/MoukhlijMatExtract/Ready for ML/ with one row per material, every value with its sentence "
             "and page, what was left out and why, and a datasheet. The families are the classes of 3 · Classification "
             "(run it again after new extractions), and the databases themselves.")).pack(fill="x", pady=(0, 10))

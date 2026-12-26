@@ -11,11 +11,12 @@ from pathlib import Path
 from tkinter import ttk
 from typing import Callable, Dict, List
 
+from mme.extraction.gui import theme
 from mme.extraction.gui.widgets import Table, WrapLabel, open_path
 
 from .branches import AXES, FOLDER, PLURAL, read_tree
 
-INFO = ("ⓘ  One click on “▶ Classify everything” sorts every family (crystal and chemical) into its properties — "
+INFO = (f"{theme.INFO}  One click on “▶ Classify everything” sorts every family (crystal and chemical) into its properties — "
         "activation energy, ionic conductivity, diffusion coefficient, electronic conductivity — each alone, then by "
         "mobile ion (Li+, Na+, …; electron for the electronic conductivity), by type (bulk, grain boundary, total) and by origin (experimental, simulation). Each "
         "branch is one table, never two quantities nor two ions mixed: open a branch to see its materials. Quality: the papers' own results, flagged values "
