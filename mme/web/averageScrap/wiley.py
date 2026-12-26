@@ -6,7 +6,8 @@ https://onlinelibrary.wiley.com/library-info/resources/text-and-datamining and a
 agreement), set as WILEY_TDM_TOKEN.
 
 Without a token this source offers nothing. An article the token does not cover is answered with a
-refusal, and that is the end of it. Wiley allows 60 requests in 10 minutes."""
+refusal, and that is the end of it. Wiley allows 60 requests in 10 minutes: one is sent every 10.5 s, counted over
+every window and command of the program (ratelimit.py); a paper whose turn has not come is looked for elsewhere first."""
 
 import os
 from typing import Dict, Optional, Tuple

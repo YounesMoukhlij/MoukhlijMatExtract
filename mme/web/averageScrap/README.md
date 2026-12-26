@@ -592,7 +592,9 @@ is the way it offers instead. Sign in at
 https://onlinelibrary.wiley.com/library-info/resources/text-and-datamining, accept the agreement,
 and put the token in `~/MoukhlijMatExtract/.env`: `WILEY_TDM_TOKEN=...`. It fetches Wiley's open-access articles from
 anywhere and the subscribed ones from your university's network, at no more than 60 requests in
-10 minutes (the program waits accordingly). `--check` tells you whether the token works.
+10 minutes: the program sends one every 10.5 seconds (about 340 an hour), counted over all its windows and commands. The
+other papers are not held up: a Wiley paper whose turn has not come is looked for at the other sources, then comes back
+to Wiley. If Wiley still answers “too many requests”, it is left alone for 10 minutes, then asked again. `--check` tells you whether the token works.
 
 ## Good citizenship
 

@@ -24,7 +24,7 @@ os.environ["MME_OFFLINE"] = "1"  # the tests never go on the network
 import pandas as pd
 import pymupdf
 
-from mme.web.averageScrap import by_hand, screening
+from mme.web.averageScrap import by_hand, ratelimit, screening
 from mme.web.averageScrap.elsevier import Elsevier
 from mme.web.averageScrap.fetch import HAND_LIST, SITE_BLOCKED_MARK, Downloader, Outcome, SiteBlocks, check_pdf
 from mme.web.averageScrap.harvest import Harvest
@@ -1118,13 +1118,27 @@ class DownloaderTests(unittest.TestCase):
         self.assertEqual(d.fetch(candidate(key="b", doi="b")).status, CLOSED)  # the service is off: nothing left to try
         self.assertEqual(self.session.hits("api.elsevier.com"), 1)
 
-    def test_a_publisher_api_out_of_requests_is_not_asked_again(self):
-        wiley = Wiley("TOKEN")
-        options = [FetchOption("wiley", Wiley.url("10.1002/aenm.1"), wiley.headers(), api=True)]
-        d = self.downloader([("api.wiley.com", FakeResponse(429))], options)
+    def test_a_publisher_api_out_of_its_weekly_quota_is_not_asked_again(self):
+        elsevier = Elsevier("KEY")
+        options = [FetchOption("elsevier", Elsevier.url("10.1016/j.a.1"), elsevier.headers("application/pdf"), api=True)]
+        d = self.downloader([("api.elsevier.com", FakeResponse(429))], options)
         self.assertEqual(d.fetch(candidate()).status, FAILED)
         self.assertEqual(d.fetch(candidate(key="b", doi="b")).status, CLOSED)
-        self.assertEqual(self.session.hits("api.wiley.com"), 1)  # not retried, not asked again
+        self.assertEqual(self.session.hits("api.elsevier.com"), 1)  # not retried, not asked again
+
+    def test_wiley_out_of_requests_is_asked_again_after_its_ten_minutes(self):
+        wiley = Wiley("TOKEN")
+        options = [FetchOption("wiley", Wiley.url("10.1002/aenm.1"), wiley.headers(), api=True)]
+        with tempfile.TemporaryDirectory() as home, mock.patch.object(ratelimit, "_home", return_value=Path(home)):
+            d = self.downloader([("api.wiley.com", [FakeResponse(429), FakeResponse(200, self.pdf)])], options)
+            first = d.fetch(candidate())
+            self.assertEqual([o.service for o in first.later], ["wiley"])  # left for later, not given up
+            self.assertGreater(d.client.wait_for("api.wiley.com"), 590)
+            self.assertGreater(ratelimit.pending("api.wiley.com"), 590)  # another window waits too
+            second = d.fetch(candidate(key="b", doi="b"))
+            self.assertEqual([o.service for o in second.later], ["wiley"])
+            self.assertEqual(self.session.hits("api.wiley.com"), 1)  # not asked meanwhile
+            self.assertEqual(d.fetch(candidate(), resume=first).status, DOWNLOADED)
 
     def test_a_file_served_as_plain_bytes_is_still_a_pdf(self):
         d = self.downloader([("pmc-oa-opendata", FakeResponse(200, self.pdf, {"Content-Type": "binary/octet-stream"}))],
