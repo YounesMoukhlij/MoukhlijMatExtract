@@ -5,6 +5,7 @@ from, their download, and the option itself, off until it is turned on here. It 
 from __future__ import annotations
 
 import threading
+import time
 import tkinter as tk
 import webbrowser
 from pathlib import Path
@@ -195,7 +196,7 @@ class OpinionWindow(tk.Toplevel):
                                                f"(to remove it: ollama rm {model.tag}).", parent=self):
             return
         stop = self._stop = threading.Event()
-        far = [0.0]
+        far, started = [0.0], time.time()
         self.progress_line.pack(fill="x", pady=(10, 0), before=self._said_label)
         self.said.set(f"Downloading {model.name} …")
 
@@ -218,6 +219,11 @@ class OpinionWindow(tk.Toplevel):
                 messagebox.showerror("Download", str(result), parent=self)
             elif not result:
                 messagebox.showinfo("Download", "Stopped. Asked again, the download goes on from there.", parent=self)
+            else:
+                from .result_card import Outcome
+                from .result_window import show_result
+                show_result(self, Outcome(f"{model.name} is downloaded", detail="Choose it in this window, and tick “Use the "
+                                          "AI second opinion in the Verify tab”.", started=started, step="AI model"))
             self._changed()
         self._show()
         self._work(lambda: self.client.download(model.tag, lambda share: far.__setitem__(0, share), stop), done)
