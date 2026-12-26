@@ -56,7 +56,8 @@ class PlaceTests(unittest.TestCase):
         dialog.update_idletasks()
         x, y = (int(v) for v in dialog.geometry().split("+")[1:])
         self.assertLessEqual(abs(x - (self.root.winfo_rootx() + 200)), 40)
-        self.assertLessEqual(abs(y - (self.root.winfo_rooty() + 150)), 60)
+        # (a third of the way down, 50 above the middle; the title bar of Windows or Linux comes on top of it)
+        self.assertLessEqual(abs(y - (self.root.winfo_rooty() + 150)), 100)
 
 
 def seen(widget) -> bool:
