@@ -10,6 +10,8 @@ The first public release. The sections below it, by date, are the development ve
 published.
 
 ### Reading of tables (December 2026)
+- A salt of a polymer electrolyte whose last digit a table cut off (“LiClO 4” read as LiClO) is no longer taken for a
+  solid electrolyte.
 - The pre-factor of an Arrhenius law (“σ 0 (S/cm)”, “pre-exponential factor”) is no longer read as an ionic
   conductivity: it has the unit of one, but it is the limit at infinite temperature.
 - A table whose header is printed on several lines (“Bulk” above “σ RT” above “(S cm−1)”) is read. The table itself is

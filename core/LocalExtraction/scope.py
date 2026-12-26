@@ -59,6 +59,7 @@ _DISSOLVED_ANIONS = tuple({k: float(v) for k, v in anion.items()} for anion in (
     {"C": 2, "F": 6, "N": 1, "O": 4, "S": 2},    # TFSI
     {"F": 2, "N": 1, "O": 4, "S": 2},            # FSI
     {"B": 1, "C": 4, "O": 8}, {"B": 1, "C": 2, "F": 2, "O": 4},   # BOB, DFOB
+    {"Cl": 1, "O": 1}, {"P": 1, "F": 1}, {"B": 1, "F": 1},        # LiClO4, LiPF6, LiBF4 whose last digit a table cut off
 ))
 _DISSOLVED_CATIONS = {"Li": 1, "Na": 1, "K": 1, "Rb": 1, "Cs": 1, "Ag": 1, "Mg": 2, "Ca": 2, "Zn": 2, "Al": 3}
 # ... and the simple salts of aqueous and molten electrolytes, by formula. (LiI and LiBr are left out: they are studied

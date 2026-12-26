@@ -155,6 +155,14 @@ class ExportTests(unittest.TestCase):
 class DissolvedSaltTests(unittest.TestCase):
     """The salt of a liquid or a polymer electrolyte is no solid electrolyte, whatever way it is written."""
 
+    def test_a_salt_whose_last_digit_was_cut_is_still_a_salt(self):
+        """A table prints "PEO/LiClO 4": LiClO, once the fourth best lithium conductor of the ranking."""
+        from LocalExtraction.scope import material_scope
+        for formula in ("LiClO", "NaClO", "LiPF", "LiBF"):
+            self.assertIn("a salt of a liquid", material_scope(formula), formula)
+        for formula in ("Li3ClO", "Li3OCl", "Li2OHCl", "Na3BH4O"):  # antiperovskites are solid electrolytes
+            self.assertNotIn("a salt of a liquid", material_scope(formula), formula)
+
     def test_the_salts_are_flagged_and_the_solids_are_not(self):
         from LocalExtraction.scope import CATHODE, material_scope
         for formula in ("LiPF6", "NaClO4", "LiN(SO2CF3)2", "LiC2S2NO4F6", "Zn(CF3SO3)2", "Mg(ClO4)2", "LiBC4O8", "ZnSO4"):
