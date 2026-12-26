@@ -155,7 +155,18 @@ def mobile_species(prop: str, sentence: str, formula: str, main_ion: Optional[st
     if main_ion:
         return main_ion, (f"assumed (the ion this paper is about: {main_count} of its values name it; "
                           f"{formula or 'the material'} names none)")
-    return "Li+", "assumed (no conducting ion is named or in the formula; Li+ is the usual one of solid electrolytes)"
+    return "NONE", "not stated (neither the paper nor the formula names a conducting ion)"
+
+
+# What earlier versions wrote when nothing named an ion: Li+, a guess. Read as no ion at all.
+_GUESSED = "no conducting ion is named or in the formula"
+
+
+def recorded_ion(ion, basis="") -> str:
+    """The species a row of a value table names, "" when none is known — also where an earlier version of the program
+    wrote Li+ because nothing named an ion (its `basis` says so): that value belongs to no ion's ranking."""
+    text = str(ion if ion is not None else "").strip()
+    return "" if text.casefold() in ("", "none", "nan") or _GUESSED in str(basis or "") else text
 
 
 # The range known for each quantity, in the unit of the database. Outside it, a value is more often a
@@ -198,7 +209,7 @@ def plausibility(prop: str, value, species: str, reported_as: str = "", material
     if number is not None and low is not None and not (low <= number <= high):
         reasons.append(f"{_short(number)} {unit} is outside the {_short(low)}–{_short(high)} {unit} known for ion "
                        f"conductors")
-    if prop != "Electronic_Conductivity" and species not in ION_SPECIES:
+    if prop != "Electronic_Conductivity" and species not in ION_SPECIES and species not in ("", "NONE"):
         what = "electrons" if species == ELECTRON else species
         reasons.append(f"it is the transport of {what}, not of a conducting ion")
     return "check: " + "; ".join(reasons) if reasons else "in range"
