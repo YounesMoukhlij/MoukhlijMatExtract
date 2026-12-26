@@ -224,6 +224,19 @@ class ValueFirstTests(unittest.TestCase):
         # A bare "10−13" is a power of ten in S/cm and the upper end of a range in mS/cm.
         self.assertEqual([v for _, v, _ in found("a conductivity of only 10−13 S cm−1")], ["1e-13 S/cm"])
         self.assertEqual([v for _, v, _ in found("an ionic conductivity of 10–20 mS/cm")], ["0.02 S/cm"])
+        # A "±" or a "×" the PDF's font lost, put back.
+        for text, value in (("the activation energy of LLZO is 0.34  0.05 eV", "0.34 eV"),
+                            ("the activation energy of LLZO (0.34 0.05 eV)", "0.34 eV"),
+                            ("a conductivity of 2.210-5 S/cm", "2.2e-05 S/cm"),
+                            ("a conductivity of 1.2510−4 S cm−1", "0.000125 S/cm"),
+                            ("a conductivity of 1.20 0.10 mS/cm", "0.0012 S/cm")):
+            with self.subTest(text=text):
+                self.assertEqual([v for _, v, _ in found(normalize_scientific_text(text))], [value])
+        for text in ("an activation energy of 0.34 0.36 eV", "for x = 0.5 0.05 eV", "Ea of 0.340 0.05 eV",
+                     "between 2.210 and 5 mS/cm", "the diffusion of Li7La3Zr2O12 0.05 eV"):
+            with self.subTest(text=text):
+                self.assertNotIn("±", normalize_scientific_text(text))
+                self.assertNotIn("×", normalize_scientific_text(text))
         # In millisiemens the minus sign says a power of ten, the dash a range.
         self.assertEqual([v for _, v, _ in found("an electronic conductivity of 10−12 mS cm−1")], ["1e-15 S/cm"])
         self.assertEqual([v for _, v, _ in found("an electronic conductivity of 10 −28 mS/cm")], ["1e-31 S/cm"])
