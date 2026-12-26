@@ -23,6 +23,7 @@ import os
 import shutil
 import sqlite3
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
@@ -34,6 +35,7 @@ from .ledger import Candidate, _from_row
 from .sidecar import sidecar_path
 
 FOLDER, REPORT = "source_pdfs", "source_pdfs.csv"
+AT_ONCE = 8  # papers looked for at the same time: most of the wait is for slow sites, each asked at its own pace
 COLUMNS = ("paper_id", "doi", "title", "rank", "materials", "result", "file", "same_file", "source", "address", "why")
 KEPT, COPIED, AGAIN, MISSING = "here already", "copied", "downloaded again", "not found"
 
@@ -108,55 +110,32 @@ def _known(ledger: Path, paper: Dict[str, str]) -> Candidate:
 
 
 def collect(listed: Dict[str, Dict[str, str]], database: Path, papers_folder: Path, out: Path,
-            fetch: Callable[[Candidate], Outcome]) -> List[Dict[str, str]]:
-    """The PDF of every paper of `listed` put in `out`; the lines of the report, which is written as it goes: stopped,
-    the next run goes on. `fetch` downloads one into `out`."""
+            fetch: Callable[[Candidate], Outcome], workers: int = 1,
+            progress: Optional[Callable[[int, int], None]] = None) -> List[Dict[str, str]]:
+    """The PDF of every paper of `listed` put in `out`, `workers` at a time; the lines of the report, which is written at
+    the end, stopped or not: the next run goes on. `fetch` downloads one into `out`; `progress(done, of)` after each."""
     with open(database / "papers.csv", encoding="utf-8-sig", newline="") as f:  # row by row: it can hold 30,000 papers
         known = {row["paper_id"]: row for row in csv.DictReader(f) if row.get("paper_id") in listed}
     before = {row["paper_id"]: row for row in _rows(out / REPORT)} if (out / REPORT).is_file() else {}
     out.mkdir(parents=True, exist_ok=True)
-    report: List[Dict[str, str]] = []
+    finished: Dict[str, Dict[str, str]] = {}
+
+    def one(paper_id: str, mine: Dict[str, str]) -> None:
+        line = _one(paper_id, mine, known.get(paper_id), before.get(paper_id, {}), database, papers_folder, out, fetch)
+        finished[paper_id] = line
+        logging.info(f"[{len(finished)}/{len(listed)}] {paper_id}: {line['result']}"
+                     + (f" — {line['address']}" if line["result"] == MISSING else ""))
+        if progress is not None:
+            progress(len(finished), len(listed))
+
+    pool = ThreadPoolExecutor(max_workers=max(1, workers))
     try:
-        for number, (paper_id, mine) in enumerate(listed.items(), 1):
-            runcontrol.check()
-            paper = known.get(paper_id)
-            line = {**dict.fromkeys(COLUMNS, ""), "paper_id": paper_id, **mine}
-            report.append(line)
-            if paper is None:
-                line.update(result=MISSING, why=f"it is not in {database.name}")
-                continue
-            doi = paper.get("doi", "")
-            line.update(doi=doi, title=paper.get("title", ""),
-                        address=f"https://doi.org/{doi}" if doi not in ("", "NONE") else paper.get("source_url", ""))
-            name = os.path.basename(paper.get("filename") or paper_id)
-            old = before.get(paper_id, {})
-            here = out / (old.get("file") or name)
-            source = papers_folder / name
-            if here.is_file():
-                line.update(result=KEPT, source=old.get("source", ""))
-            elif source.is_file():
-                here = out / name
-                part = here.with_name(here.name + ".part")
-                shutil.copyfile(source, part)
-                put_in_place(part, here)
-                if os.path.isfile(sidecar_path(str(source))):
-                    shutil.copyfile(sidecar_path(str(source)), sidecar_path(str(here)))
-                line.update(result=COPIED, source=paper.get("source_service", ""))
-            else:
-                outcome = fetch(_known(papers_folder / "ledger.sqlite", paper))
-                if outcome.status != DOWNLOADED:
-                    line.update(result=MISSING, why=outcome.error or "no legal copy was found")
-                    logging.info(f"[{number}/{len(listed)}] {paper_id}: not found — {line['address']}")
-                    continue
-                here = out / outcome.file
-                line.update(result=AGAIN, source=outcome.service)
-            recorded = paper.get("file_sha256", "")
-            line.update(file=here.name, same_file=("yes" if _sha256(here) == recorded else "no") if len(recorded) == 64
-                        else "not known")
-            logging.info(f"[{number}/{len(listed)}] {paper_id}: {line['result']}")
+        for future in [pool.submit(runcontrol.task(runcontrol.current(), one, *item)) for item in listed.items()]:
+            future.result()
     finally:
-        done = {line["paper_id"] for line in report}
-        kept = report + [row for paper, row in before.items() if paper not in done]  # those of an earlier list stay
+        pool.shutdown(cancel_futures=True)
+        report = [finished[paper] for paper in listed if paper in finished]
+        kept = report + [row for paper, row in before.items() if paper not in finished]  # those of an earlier list stay
         part = out / (REPORT + ".part")
         with open(part, "w", encoding="utf-8-sig", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=COLUMNS, extrasaction="ignore")
@@ -164,6 +143,42 @@ def collect(listed: Dict[str, Dict[str, str]], database: Path, papers_folder: Pa
             writer.writerows(kept)
         put_in_place(part, out / REPORT)
     return report
+
+
+def _one(paper_id: str, mine: Dict[str, str], paper: Optional[Dict[str, str]], old: Dict[str, str], database: Path,
+         papers_folder: Path, out: Path, fetch: Callable[[Candidate], Outcome]) -> Dict[str, str]:
+    """The PDF of one paper put in `out`; its line of the report."""
+    line = {**dict.fromkeys(COLUMNS, ""), "paper_id": paper_id, **mine}
+    if paper is None:
+        line.update(result=MISSING, why=f"it is not in {database.name}")
+        return line
+    doi = paper.get("doi", "")
+    line.update(doi=doi, title=paper.get("title", ""),
+                address=f"https://doi.org/{doi}" if doi not in ("", "NONE") else paper.get("source_url", ""))
+    name = os.path.basename(paper.get("filename") or paper_id)
+    here = out / (old.get("file") or name)
+    source = papers_folder / name
+    if here.is_file():
+        line.update(result=KEPT, source=old.get("source", ""))
+    elif source.is_file():
+        here = out / name
+        part = here.with_name(here.name + ".part")
+        shutil.copyfile(source, part)
+        put_in_place(part, here)
+        if os.path.isfile(sidecar_path(str(source))):
+            shutil.copyfile(sidecar_path(str(source)), sidecar_path(str(here)))
+        line.update(result=COPIED, source=paper.get("source_service", ""))
+    else:
+        outcome = fetch(_known(papers_folder / "ledger.sqlite", paper))
+        if outcome.status != DOWNLOADED:
+            line.update(result=MISSING, why=outcome.error or "no legal copy was found")
+            return line
+        here = out / outcome.file
+        line.update(result=AGAIN, source=outcome.service)
+    recorded = paper.get("file_sha256", "")
+    line.update(file=here.name, same_file=("yes" if _sha256(here) == recorded else "no") if len(recorded) == 64
+                else "not known")
+    return line
 
 
 def said(report: List[Dict[str, str]], out: Path) -> str:
@@ -179,16 +194,30 @@ def said(report: List[Dict[str, str]], out: Path) -> str:
     return text
 
 
-def run(listed: Path, database: Path, job, out: Optional[Path] = None, top: Optional[int] = None) -> int:
+def job_of(database: Path, home: Path):
+    """The job whose papers are extracted into `database`, None when no job file of `home`/configs says so."""
+    from mme.home import job_files
+
+    from .about import output_for
+    from .job import load_job
+    for path in job_files(str(home / "configs")):
+        try:
+            job = load_job(path)
+        except (OSError, ValueError) as error:
+            logging.debug(f"{path} skipped: {error}")
+            continue
+        if (home / output_for(job)).resolve() == Path(database).resolve():
+            return job
+    return None
+
+
+def downloads(job, out: Path) -> Callable[[Candidate], Outcome]:
+    """What downloads one paper into `out`, from the legal sources of the job."""
     from .elsevier import Elsevier
     from .fetch import Downloader
     from .http import PoliteClient
     from .resolve import Resolver
     from .wiley import Wiley
-    papers = wanted(listed, top)
-    if not (database / "papers.csv").is_file():
-        raise NoList(f"There is no database in {database}: give its folder with --output")
-    out = out or database / FOLDER
     client = PoliteClient(job.email())
     sources = job.fetch.sources
     downloader = Downloader(str(out), client, Resolver(client, sources, job.email(),
@@ -200,5 +229,13 @@ def run(listed: Path, database: Path, job, out: Optional[Path] = None, top: Opti
         outcome = downloader.fetch(candidate)
         return downloader.fetch(candidate, resume=outcome) if outcome.later else outcome
 
-    print(said(collect(papers, database, Path(job.fetch.folder), out, fetch), out))
+    return fetch
+
+
+def run(listed: Path, database: Path, job, out: Optional[Path] = None, top: Optional[int] = None) -> int:
+    papers = wanted(listed, top)
+    if not (database / "papers.csv").is_file():
+        raise NoList(f"There is no database in {database}: give its folder with --output")
+    out = out or database / FOLDER
+    print(said(collect(papers, database, Path(job.fetch.folder), out, downloads(job, out), AT_ONCE), out))
     return 0
