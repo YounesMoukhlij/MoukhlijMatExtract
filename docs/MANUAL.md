@@ -72,6 +72,9 @@ from the terminal.
   installer.
 - Tk, for the windows only: included with python.org Python; `brew install python-tk@3.13`;
   `sudo apt install python3-tk`.
+- On Ubuntu, also `sudo apt install python3-venv`, for the first command below.
+
+MME works the same on macOS, Windows and Ubuntu: the same commands, windows, files and results.
 
 **From PyPI:**
 
@@ -88,6 +91,21 @@ git clone https://github.com/YounesMoukhlij/MoukhlijMatExtract.git && cd Moukhli
 make install            # .venv/, requirements.txt, the project, the language model
 make install-locked     # instead: the exact versions of requirements.lock, to reproduce published results
 ```
+
+Windows has no `make`. In the project folder, with the environment active:
+
+```bash
+pip install -r requirements.txt -e .
+python -m spacy download en_core_web_sm
+```
+
+Then use the installed commands (`mme-gui`, `mme-local` …) wherever this manual writes `make …`.
+
+**Among your programs:** `mme-gui --install-app`, once. It adds MoukhlijMatExtract, with its icon, to
+`~/Applications` (macOS), to the Start menu and the Desktop (Windows), or to the applications (Ubuntu).
+
+**On Windows, close a result file in Excel before a run ends.** Windows does not let a program replace a file that is
+open in Excel. MME waits for it to be closed and says so; if it stays open, the earlier file is left whole.
 
 **Check the installation:**
 
