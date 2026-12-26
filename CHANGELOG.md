@@ -11,6 +11,8 @@ published.
 
 ### Speed and documents (December 2026)
 - The answers of the local model are added to their file one by one; the whole file was written again for each.
+- The pages of a PDF that cannot hold a table (nothing drawn on them, no “Table” in their text) are no longer read for
+  one, and a page leaves the memory once read. The tables found are the same.
 - The guides no longer give an old number of search sources.
 
 ### Evaluation (December 2026)
