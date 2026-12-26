@@ -115,7 +115,7 @@ mme-eval score --gold Evaluation/annotation_A.xlsx --seed 20261114 --out Evaluat
 
 No `--source` is given: the annotator's marks judge the values the workbook was made from.
 
-**Baseline:** ChemDataExtractor on the same PDFs (`Evaluation/baselines/chemdataextractor_baseline.py`), scored by
+**Baseline:** ChemDataExtractor on the same PDFs (`mme/evaluation/baselines/chemdataextractor_baseline.py`), scored by
 adding `--predictions cde.csv` to the command above. It gives a paired comparison on the same papers.
 
 **Reported:**

@@ -9,6 +9,16 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 The first public release. The sections below it, by date, are the development versions that led to it; they were never
 published.
 
+### One package, `mme` (December 2026)
+- The code is one Python package, in the folder `mme/`: `mme.extraction` (it was LocalExtraction), `mme.web`
+  (WebScraping), `mme.classification` (Classification), `mme.ranking` (SelectingTopMaterial), `mme.evaluation`
+  (Evaluation), `mme.datasets` (MLDataset), `mme.app` (mme_gui) and `mme.home` (mme_home). Names such as “Evaluation”
+  were too general for a package other programs import.
+- The commands (`mme`, `mme-local`, `mme-web` …), the `make` targets and the folders of `~/MoukhlijMatExtract` keep their
+  names: nothing of a user's data moves.
+- After this update: run `pip install -e .` once in the project folder (`make` does it by itself), and `make app` for the
+  Mac app. A script of yours that imported `LocalExtraction` imports `mme.extraction`.
+
 ### Reading of tables (December 2026)
 - A salt of a polymer electrolyte whose last digit a table cut off (“LiClO 4” read as LiClO) is no longer taken for a
   solid electrolyte.

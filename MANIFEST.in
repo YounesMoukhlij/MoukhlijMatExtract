@@ -4,4 +4,4 @@ include NOTICE
 recursive-include resources/configs *.yaml
 include docs/*.md
 # The program's icon, drawn by scripts/make_icon.py.
-recursive-include core/LocalExtraction/gui/assets *.png
+recursive-include mme/extraction/gui/assets *.png

@@ -61,23 +61,20 @@ Changelog = "https://github.com/YounesMoukhlij/MoukhlijMatExtract/blob/main/CHAN
 
 # One command per part (run from anywhere once installed):
 [project.scripts]
-mme = "mme_gui.commands:main"
-mme-gui = "mme_gui.hub:main"
-mme-local = "LocalExtraction.cli:main"
-mme-web = "WebScraping.averageScrap.cli:main"
-mme-rank = "SelectingTopMaterial.cli:main"
-mme-classify = "Classification.cli:main"
-mme-ml-export = "MLDataset.cli:main"
-mme-dois = "WebScraping.Fetch_DOIs.get_dois:main"
-mme-eval = "Evaluation.cli:main"
+mme = "mme.app.commands:main"
+mme-gui = "mme.app.hub:main"
+mme-local = "mme.extraction.cli:main"
+mme-web = "mme.web.averageScrap.cli:main"
+mme-rank = "mme.ranking.cli:main"
+mme-classify = "mme.classification.cli:main"
+mme-ml-export = "mme.datasets.cli:main"
+mme-dois = "mme.web.Fetch_DOIs.get_dois:main"
+mme-eval = "mme.evaluation.cli:main"
 
 [tool.setuptools.packages.find]
-# The packages live in three folders of the repository: core/ (the pipeline), export/ and app/.
-where = ["core", "export", "app"]
-include = ["LocalExtraction*", "WebScraping*", "SelectingTopMaterial*", "Classification*", "Evaluation*", "MLDataset*", "mme_gui*",
-           "mme_home*"]
+include = ["mme", "mme.*"]
 exclude = ["*.tests", "*.tests.*", "tests", "tests.*"]
 
 [tool.setuptools.package-data]
-SelectingTopMaterial = ["*.toml", "*.html"]
-LocalExtraction = ["gui/assets/*.png"]  # the program's icon
+"mme.ranking" = ["*.toml", "*.html"]
+"mme.extraction" = ["gui/assets/*.png"]  # the program's icon

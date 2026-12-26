@@ -10,17 +10,16 @@ import tempfile
 
 import pytest
 
-# The packages live in core/, export/ and app/: importable even before `pip install -e .` has run again.
+# The package mme/ is importable even before `pip install -e .` has run again.
 _HERE = os.path.dirname(os.path.abspath(__file__))
-for _group in ("app", "export", "core"):
-    if os.path.join(_HERE, _group) not in sys.path:
-        sys.path.insert(0, os.path.join(_HERE, _group))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
 
 try:
     import tkinter
 except ImportError:  # a Python built without Tk: the tests of the windows cannot run, the others do
-    collect_ignore = ["core/LocalExtraction/tests/test_browser.py", "core/LocalExtraction/tests/test_result_card.py",
-                      "core/SelectingTopMaterial/tests/test_gui.py", "core/Classification/tests/test_window.py"]
+    collect_ignore = ["mme/extraction/tests/test_browser.py", "mme/extraction/tests/test_result_card.py",
+                      "mme/ranking/tests/test_gui.py", "mme/classification/tests/test_window.py"]
 
 
 def _destroyed_once_settled():
@@ -87,7 +86,7 @@ def _no_internet():
 def pytest_configure(config):
     _no_internet()
     # The home folder first, before any module of the program is imported: the main folder's path is fixed when
-    # LocalExtraction.about is first imported.
+    # mme.extraction.about is first imported.
     config.mme_home = tempfile.mkdtemp(prefix="mme-home-")
     # Matplotlib keeps its font list in the home folder: the real one's, so it is not built again (20 s) every run.
     real_cache = os.path.join(os.path.expanduser("~"), ".matplotlib")
@@ -96,13 +95,13 @@ def pytest_configure(config):
     os.environ["HOME"] = os.environ["USERPROFILE"] = config.mme_home  # Path.home() on POSIX / Windows
     os.environ["MME_NO_NET_WAIT"] = "1"  # a test's failed request fails: it never waits for the internet
     os.environ["MME_SKIP_KEY_CHECK"] = "1"  # no check of the API keys at a command's start (its own tests turn it on)
-    from LocalExtraction import about
+    from mme.extraction import about
     if not str(about.PROJECT_HOME).startswith(config.mme_home):  # never a person's own ~/MoukhlijMatExtract
         raise pytest.UsageError(f"the tests would work in {about.PROJECT_HOME}, a person's own folder: "
-                                "LocalExtraction.about was imported before conftest set the home folder")
+                                "mme.extraction.about was imported before conftest set the home folder")
     _destroyed_once_settled()
     # The keys of an earlier version (inside the package) are never read by a test: they are a person's own.
-    from WebScraping.averageScrap import job
+    from mme.web.averageScrap import job
     job.OLD_ENV_PATH = os.path.join(tempfile.mkdtemp(prefix="mme-no-keys-"), ".env")
     if not job.ENV_PATH.startswith(config.mme_home):
         raise pytest.UsageError(f"the tests would read the keys of {job.ENV_PATH}, a person's own")

@@ -1,5 +1,5 @@
 # scripts/make_icon.py
-"""Draws the program's icon, LocalExtraction/gui/assets/mme_icon.png (512 × 512), from brand/mme-icon.svg, with the
+"""Draws the program's icon, mme/extraction/gui/assets/mme_icon.png (512 × 512), from brand/mme-icon.svg, with the
 margins of a macOS icon. Run it again when the drawing changes.
 
     python scripts/make_icon.py"""
@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "brand" / "mme-icon.svg"
-OUT = ROOT / "core" / "LocalExtraction" / "gui" / "assets" / "mme_icon.png"
+OUT = ROOT / "mme" / "extraction" / "gui" / "assets" / "mme_icon.png"
 SIZE, SCALE = 512, 4   # drawn 4 times larger, then reduced: smooth edges
 MARGIN = 0.10          # macOS draws an application's icon on 80 % of its square
 
