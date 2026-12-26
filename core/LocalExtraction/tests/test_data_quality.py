@@ -147,6 +147,23 @@ class ExportTests(unittest.TestCase):
         self.assertNotIn("('", " ".join(table.raw_value))
 
 
+class DissolvedSaltTests(unittest.TestCase):
+    """The salt of a liquid or a polymer electrolyte is no solid electrolyte, whatever way it is written."""
+
+    def test_the_salts_are_flagged_and_the_solids_are_not(self):
+        from LocalExtraction.scope import CATHODE, material_scope
+        for formula in ("LiPF6", "NaClO4", "LiN(SO2CF3)2", "LiC2S2NO4F6", "Zn(CF3SO3)2", "Mg(ClO4)2", "LiBC4O8", "ZnSO4"):
+            self.assertIn("a salt of a liquid, gel or polymer electrolyte", material_scope(formula), formula)
+        self.assertIn("a salt of a liquid", material_scope("LiPF6", domain=CATHODE))
+        for formula in ("Li3OCl", "LiBH4", "Li3PO4", "LiI", "NaCB11H12", "Li6PS5Cl", "CsH2PO4", "Na3SO4F", "Li2B12H12"):
+            self.assertEqual(material_scope(formula), "", formula)
+
+    def test_a_dopant_before_a_colon(self):
+        from LocalExtraction.scope import material_scope
+        sentence = "A total conductivity of 5.5 × 10-4 S cm-1 was obtained for the Ta:LLZO pellet."
+        self.assertIn("Ta-doped", material_scope("Li7La3Zr2O12", None, sentence, sentence.index("5.5")))
+
+
 if __name__ == "__main__":
     unittest.main()
 
