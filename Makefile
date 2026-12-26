@@ -75,7 +75,7 @@ ML_OPTS = $(call switch,LIST,--list) $(call opt,SETTINGS,--settings) $(call opt,
               $(call opt,OUT,--out)
 EVAL_SHEET_OPTS = $(call list,SOURCE,--source) $(call opt,PAPERS,--papers) $(call opt,SEED,--seed) \
               $(call opt,OUT,--out) $(call switch,FORCE,--force) $(call switch,DELETE_OLD,--delete-old) \
-              $(call switch,ALL_PAPERS,--all-papers)
+              $(call switch,ALL_PAPERS,--all-papers) $(call switch,NO_DOWNLOAD,--no-download)
 EVAL_SCORE_OPTS = $(call opt,GOLD,--gold) $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call opt,SEED,--seed) \
               $(call list,PREDICTIONS,--predictions)
 EVAL_BENCH_OPTS = $(call opt,GOLD,--gold) $(call list,SOURCE,--source) $(call opt,OUT,--out) $(call opt,SEED,--seed) \
@@ -165,6 +165,7 @@ help:
 	@echo "                      SOURCE='<folder> <folder>' PAPERS=<n, default 60> SEED=<n> OUT=<file.xlsx>"
 	@echo "                      FORCE=1 (keep the old workbook, renamed with the date) DELETE_OLD=1 (delete it)"
 	@echo "                      ALL_PAPERS=1 (draw from every paper, not only those with a recorded legal copy)"
+	@echo "                      NO_DOWNLOAD=1 (only the papers whose PDF is still here: no deleted PDF is downloaded again)"
 	@echo "  make eval-score     precision, recall, F1 (95 % intervals), calibration, errors -> Evaluation/scores/"
 	@echo "                      GOLD=<annotated.xlsx> SOURCE='<folder> ...' (score a newer run) OUT=<folder> SEED=<n>"
 	@echo "                      PREDICTIONS='<other_tool.csv> ...' (other tools scored the same way, compared side by side)"

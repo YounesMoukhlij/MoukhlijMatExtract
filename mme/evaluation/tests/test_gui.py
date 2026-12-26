@@ -167,6 +167,26 @@ class WindowTests(unittest.TestCase):
         self.assertIn("4 papers checked", again.result.get("1.0", "end"))  # opens on the last scores
         again.destroy()
 
+    def test_the_downloads_say_how_far_they_are_and_stop(self):
+        from mme.extraction import runcontrol
+        from mme.evaluation import steps
+
+        def endless(*_args, say=None, **_options):
+            say("Downloading the deleted PDFs again: 2 of 9")
+            runcontrol.sleep(60)
+        dialog = self.gui.EvaluationDialog(self.root, str(self.db), "web", "web articles")
+        self.assertEqual(str(dialog.stop_button["state"]), "disabled")
+        with mock.patch.object(steps, "make_sheet", endless):
+            dialog.make()
+            self._until(lambda: "2 of 9" in dialog.status.get())
+            self.assertEqual(str(dialog.stop_button["state"]), "normal")
+            dialog.stop_button.invoke()
+            self._until(lambda: not dialog._busy)
+        self.assertIn("Stopped", dialog.status.get())
+        self.assertEqual(str(dialog.stop_button["state"]), "disabled")
+        self.assertFalse(dialog.workbook.exists())
+        dialog.destroy()
+
     def test_each_database_has_its_own_workbook_and_scores(self):
         """Two web databases (the general one and a job's own) are two evaluations: the scores of one must never be
         shown, or scored again, as those of the other."""

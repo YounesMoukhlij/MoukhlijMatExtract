@@ -28,6 +28,7 @@ from typing import Callable, Dict, Optional
 
 from mme.extraction.about import PROJECT_HOME
 from mme.extraction.gui import theme
+from mme.extraction.runcontrol import RunControl, StepStopped, bound
 from mme.extraction.gui.dialogs import Dialog
 from mme.extraction.gui.single import open_once
 from mme.extraction.gui.widgets import WrapLabel, open_path
@@ -135,6 +136,8 @@ class EvaluationDialog(Dialog):
         self._about_of: Optional[Path] = None  # the workbook whose seed and folder were last read back
         self._busy = False
         self._step = ""  # the step under way: "make", "score" or "compare"
+        self._said = ""  # how far it is, said by its thread
+        self._control = RunControl()  # the Stop of step 1, which can download PDFs for minutes
 
         # From the bottom up: the bottom row and the status line keep their room on any screen; above them, the
         # settings and the steps (scrolling when the window is short) and, below a line to drag, the text box.
@@ -191,9 +194,13 @@ class EvaluationDialog(Dialog):
         ttk.Spinbox(row, from_=1, to=1000, width=6, textvariable=self.count).pack(side="left", padx=6)
         self.make_button = ttk.Button(row, text="Make the Excel file", command=self.make)
         self.make_button.pack(side="left", padx=(6, 0))
+        self.stop_button = ttk.Button(row, text="Stop", command=self._control.set, state="disabled")
+        self.stop_button.pack(side="left", padx=(6, 0))
         drawn = ("your PDFs" if part == "local" else "the papers with a record of a legal copy")
         WrapLabel(one, text=f"Drawn at random among {drawn}; the file lists every value extracted from them. "
-                            "10 papers give a quick idea; an article needs 50–60.",
+                            "10 papers give a quick idea; an article needs 50–60."
+                            + ("" if part == "local" else " PDFs deleted since the extraction are downloaded again: "
+                               "it can take some minutes."),
                   foreground=_QUIET).pack(fill="x", pady=(4, 0))
 
         # 2 · Check the values
@@ -322,6 +329,7 @@ class EvaluationDialog(Dialog):
         idle = "disabled" if self._busy else "normal"
         for button in (self.make_button, self.book_button, self.folder_button, self.second_button):
             button.configure(state=idle)
+        self.stop_button.configure(state="normal" if self._busy and self._step == "make" else "disabled")
         self.open_button.configure(state="normal" if has_book else "disabled")
         self.score_button.configure(state=idle if has_book else "disabled")
         self.report_button.configure(state="normal" if has_report else "disabled")
@@ -338,7 +346,8 @@ class EvaluationDialog(Dialog):
         """Runs `work` on its own thread (reading the databases and the bootstrap take seconds) and gives its
         result to `done` on the window's thread; an error is shown, not raised. `step`: which one ("make", "score"):
         its settings changed meanwhile, it is made again with them instead of its result being shown."""
-        self._busy, self._step = True, step
+        self._busy, self._step, self._said = True, step, ""
+        self._control.clear()
         self.status.set(what + " …")
         self.configure(cursor="watch")
         self._refresh()
@@ -346,7 +355,10 @@ class EvaluationDialog(Dialog):
 
         def run() -> None:
             try:
-                box["result"] = work()
+                with bound(self._control):
+                    box["result"] = work()
+            except StepStopped:
+                box["stopped"] = True
             except Exception as error:  # shown in the window
                 logging.getLogger(__name__).debug("Evaluation step failed", exc_info=True)
                 box["error"] = error
@@ -359,6 +371,11 @@ class EvaluationDialog(Dialog):
 
         def wait() -> None:
             if thread.is_alive():
+                try:
+                    if self._said:
+                        self.status.set(self._said + " …")
+                except tk.TclError:  # the window was closed
+                    pass
                 root.after(100, wait)
                 return
             self._busy = False
@@ -372,7 +389,9 @@ class EvaluationDialog(Dialog):
             if step in self.live and self.live[step].finished():  # its settings changed during it: made again
                 self._refresh()
                 return
-            if "error" in box:
+            if "stopped" in box:
+                self.status.set("Stopped. The PDFs already downloaded are kept: the next time starts from there.")
+            elif "error" in box:
                 messagebox.showerror("Evaluate", str(box["error"]), parent=self)
             else:
                 done(box["result"])
@@ -430,7 +449,7 @@ class EvaluationDialog(Dialog):
     def make(self, again: bool = False) -> None:
         """`again`: made again because its settings changed while it ran — the file it just made is replaced without
         asking (what became of the one before was asked the first time)."""
-        from .steps import DELETE, KEEP, make_sheet
+        from .steps import DELETE, KEEP, make_sheet, pdfs_beside
         try:
             count = int(self.count.get())
         except (tk.TclError, ValueError):
@@ -465,7 +484,8 @@ class EvaluationDialog(Dialog):
         def work():
             # The PDFs of part 1 are the user's own; the web ones are drawn only with a record of a legal copy.
             counts = make_sheet([folder], workbook, papers=count, seed=seed, legal_only=self.part != "local",
-                                existing=existing)
+                                existing=existing, job_database=self.source if self.part != "local" else None,
+                                say=lambda text: setattr(self, "_said", text))
             return counts["kept"], counts
 
         def done(result) -> None:
@@ -483,6 +503,12 @@ class EvaluationDialog(Dialog):
                 lines.append(f"{counts['left_out']} paper(s) without a record of a legal copy were not drawn.")
             if counts.get("deleted"):
                 lines.append(f"{counts['deleted']} paper(s) whose PDF is no longer on this computer were not drawn.")
+            if counts.get("again"):
+                lines.append(f"{counts['again']} PDF(s) deleted since the extraction were downloaded again, into "
+                             f"{pdfs_beside(workbook).name}.")
+            if counts.get("lost"):
+                lines.append(f"{counts['lost']} paper(s) could not be downloaded again: others drawn at random took their "
+                             "place (the Not found sheet lists them).")
             if kept:
                 lines.append(f"The old file is kept as {kept.name}.")
             elif existing == DELETE and not again:

@@ -57,8 +57,9 @@ been used to develop the rules, which can make the scores optimistic.
   --out Evaluation/annotation_A.xlsx`.
   - The draw takes papers with and without extracted values alike, so that recall counts the values the tool
     missed.
-  - Only papers with a recorded legal copy are drawn (the default; `--all-papers` is not used), and only those
-    whose PDF is still on the computer.
+  - Only papers with a recorded legal copy are drawn (the default; `--all-papers` is not used). A PDF
+    deleted since the extraction is downloaded again; a paper whose PDF cannot be had is replaced by the next one at
+    random, and the article gives their number (the Not found sheet).
 - **Size:** 60 papers. The garnet/NASICON corpus gives about 1.1 activation energies per paper over all papers
   (737 values in 647 papers), and 3.5 per paper that has one. 60 papers give about 70 Ea values, plus the σ and D
   values. At p = 0.5 that is a 95 % half-width of about ±12 points for Ea precision. ±10 points needs about 96

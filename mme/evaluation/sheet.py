@@ -11,7 +11,7 @@ import random
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence
+from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import pandas as pd
 
@@ -34,7 +34,11 @@ TO_FILL = ["verdict", "true_material", "true_value", "true_unit", "true_componen
 HIDDEN = ["source"]
 VALUES_COLUMNS = SHOWN + TO_FILL + HIDDEN
 PAPERS_COLUMNS = ["paper_no", "paper_id", "title", "doi", "year", "pdf", "values_extracted", "done", "annotator",
-                  "note", "source"]
+                  "note", "source", "pdf_is"]
+NOT_FOUND_COLUMNS = ["paper_id", "title", "doi", "address", "why"]
+# What pdf_is says of a PDF that was deleted since the extraction.
+SAME, ANOTHER = "downloaded again: the same file", "downloaded again: another file, its pages can differ"
+_IS = {"yes": SAME, "no": ANOTHER}
 PROPERTY_COLUMNS = ["property", "unit", "in_extraction_settings", "values_to_check"]
 MISSED_COLUMNS = ["paper_id", "property", "material", "value", "unit", "component", "origin", "page", "sentence",
                   "note"]
@@ -43,7 +47,8 @@ GUIDE = """How to annotate — read this once
 Goal: a reference set to measure how accurately MoukhlijMatExtract extracts values. Work paper by paper.
 
 1. Papers sheet: open the paper (pdf column: the PDF on this computer; the Values sheet has the same link on every
-   row). Read the whole paper, tables and figures' captions included.
+   row). Read the whole paper, tables and figures' captions included. pdf_is, the last column, says when the PDF was
+   downloaded again and is another file than the one the values were read from: its page numbers can differ.
 2. Values sheet: for every row of that paper, set "verdict":
    • correct — a value the paper reports for that material, and every shown field (material, value, unit, component,
      origin) is right.
@@ -153,9 +158,8 @@ def _paper_key(row) -> str:
     return "sha:" + sha if sha and sha != "none" else "id:" + str(row.get("paper_id", ""))
 
 
-def sample_papers(databases: Sequence[Database], count: int, seed: int) -> pd.DataFrame:
-    """`count` papers drawn at random — with and without extracted values alike, so the recall is honest —
-    the same ones for the same databases and seed. A paper in two databases is taken from the first."""
+def _papers_once(databases: Sequence[Database]) -> List[Dict[str, str]]:
+    """Every paper of the databases, in a fixed order. A paper in two databases is taken from the first."""
     rows, seen = [], set()
     for database in databases:
         if database.papers.empty:
@@ -167,6 +171,13 @@ def sample_papers(databases: Sequence[Database], count: int, seed: int) -> pd.Da
             seen.add(key)
             rows.append({**row.to_dict(), "source": database.folder.name, "_key": key})
     rows.sort(key=lambda r: (r["source"], r["paper_id"]))
+    return rows
+
+
+def sample_papers(databases: Sequence[Database], count: int, seed: int) -> pd.DataFrame:
+    """`count` papers drawn at random — with and without extracted values alike, so the recall is honest —
+    the same ones for the same databases and seed."""
+    rows = _papers_once(databases)
     chosen = random.Random(seed).sample(rows, min(count, len(rows))) if rows else []
     chosen.sort(key=lambda r: (r["source"], r["paper_id"]))
     return pd.DataFrame(chosen)
@@ -206,26 +217,69 @@ def _local_pdf(recorded: Dict[str, str], row) -> str:
     return next((os.path.abspath(c) for c in candidates if c and os.path.isfile(c)), "")
 
 
-def _only_with_pdf(databases: Sequence["Database"]) -> int:
-    """Keeps in each database only the papers whose PDF is still on this computer — a deleted PDF cannot be read by
-    the annotator, so its paper is not drawn; returns how many were left out. Each kept paper gets `pdf_path`."""
+def _find_pdfs(databases: Sequence["Database"], getter_for: Optional[Callable[[Path], Optional["Getter"]]]
+               ) -> Tuple[int, Dict[str, "Getter"]]:
+    """Gives each paper `pdf_path`, "" when its PDF was deleted. Where deleted PDFs can be got again (`getter_for` of
+    the folder), every paper stays; elsewhere only those with their PDF do, since a paper is checked against it.
+    Returns how many were left out, and what gets the PDFs again, by the name of the results folder."""
     left_out = 0
+    getters: Dict[str, Getter] = {}
     for db in databases:
         if db.papers.empty:
             continue
         recorded = _recorded_paths(db.folder)
         paths = [_local_pdf(recorded, row) for row in db.papers.to_dict("records")]
+        getter = getter_for(db.folder) if getter_for is not None and not all(paths) else None
+        if getter is not None:
+            getters[db.folder.name] = getter
+            db.papers = db.papers.assign(pdf_path=paths)
+            continue
         keep = pd.Series([bool(p) for p in paths], index=db.papers.index)
         left_out += int((~keep).sum())
         db.papers = db.papers.assign(pdf_path=paths)[keep].reset_index(drop=True)
         if len(db.values):
             db.values = db.values[db.values["paper_id"].isin(set(db.papers["paper_id"]))].reset_index(drop=True)
-    return left_out
+    return left_out, getters
 
 
-def build(databases: Sequence[Database], count: int, seed: int) -> Dict[str, pd.DataFrame]:
-    """The sheets of the workbook, as tables."""
-    papers = sample_papers(databases, count, seed)
+# Gets the PDFs of the papers of a results folder again: paper_id → its line of the report (source_pdfs.collect), with
+# `path`, where the PDF now is ("" when it could not be had).
+Getter = Callable[[List[str]], Dict[str, Dict[str, str]]]
+
+
+def draw(databases: Sequence[Database], count: int, seed: int, getters: Dict[str, Getter]
+         ) -> Tuple[pd.DataFrame, List[Dict[str, str]]]:
+    """The papers of sample_papers, each with its PDF: one deleted since the extraction is got again. A paper whose PDF
+    cannot be had is replaced by the next one of an order as random as the draw, fixed by the seed. Returns the papers
+    and those that could not be had. At most three times `count` papers are tried: without the internet, it ends."""
+    first = sample_papers(databases, count, seed).to_dict("records")
+    taken = {row["_key"] for row in first}
+    spare = sorted((row for row in _papers_once(databases) if row["_key"] not in taken),
+                   key=lambda row: hashlib.sha256(f"{seed}:{row['_key']}".encode()).hexdigest())
+    line_up = (first + spare)[:max(3 * count, 20)]
+    drawn, lost = [], []
+    while line_up and len(drawn) < count:
+        batch, line_up = line_up[:count - len(drawn)], line_up[count - len(drawn):]
+        got: Dict[str, Dict[str, Dict[str, str]]] = {}
+        for source, get in getters.items():
+            away = [row["paper_id"] for row in batch if row["source"] == source and not row.get("pdf_path")]
+            got[source] = get(away) if away else {}
+        for row in batch:
+            line = {} if row.get("pdf_path") else got.get(row["source"], {}).get(row["paper_id"], {})
+            if line.get("path"):
+                row = {**row, "pdf_path": line["path"], "pdf_is": _IS.get(line.get("same_file", ""), "downloaded again")}
+            if row.get("pdf_path"):
+                drawn.append(row)
+            else:
+                doi = row.get("doi", "")
+                lost.append({"paper_id": row["paper_id"], "title": row.get("title", ""), "doi": "" if doi == "NONE" else doi,
+                             "address": line.get("address", ""), "why": line.get("why", "")})
+    drawn.sort(key=lambda r: (r["source"], r["paper_id"]))
+    return pd.DataFrame(drawn), lost
+
+
+def build(databases: Sequence[Database], papers: pd.DataFrame) -> Dict[str, pd.DataFrame]:
+    """The sheets of the workbook for the papers drawn, as tables."""
     values_by_source = {db.folder.name: db.values for db in databases}
     paper_rows, value_rows = [], []
     for number, (_, paper) in enumerate(papers.iterrows(), start=1):
@@ -236,6 +290,7 @@ def build(databases: Sequence[Database], count: int, seed: int) -> Dict[str, pd.
             "doi": paper.get("doi", "") if paper.get("doi", "") not in ("NONE",) else "",
             "year": paper.get("publication_year", ""), "pdf": _pdf_link(paper), "values_extracted": len(mine),
             "done": "", "annotator": "", "note": "", "source": paper["source"],
+            "pdf_is": paper["pdf_is"] if isinstance(paper.get("pdf_is"), str) else "",
         })
         if len(mine):
             order = props.order(mine["property"])
@@ -316,7 +371,7 @@ def write(path: Path, sheets: Dict[str, pd.DataFrame], about: Dict[str, str]) ->
 
     papers = sheets["papers"]
     sheet, last = table("Papers", papers, PAPERS_COLUMNS,
-                        {"paper_id": 34, "title": 70, "doi": 28, "pdf": 14, "note": 30}, ["done", "annotator", "note"])
+                        {"paper_id": 34, "title": 70, "doi": 28, "pdf": 14, "note": 30, "pdf_is": 48}, ["done", "annotator", "note"])
     choose(sheet, PAPERS_COLUMNS, "done", ["yes"], last)
     pdf_col = PAPERS_COLUMNS.index("pdf") + 1
     for row in range(2, last + 1):
@@ -374,6 +429,14 @@ def write(path: Path, sheets: Dict[str, pd.DataFrame], about: Dict[str, str]) ->
                value="The properties of the Missed sheet's drop-down list. A value written with no unit is read in the "
                      "unit shown here.").font = Font(italic=True)
 
+    lost = sheets.get("not_found")
+    if lost is not None and len(lost):
+        sheet, _ = table("Not found", lost, NOT_FOUND_COLUMNS,
+                         {"paper_id": 34, "title": 70, "doi": 28, "address": 44, "why": 60}, [])
+        sheet.cell(row=len(lost) + 3, column=1,
+                   value="Drawn too, but their PDF was deleted and could not be downloaded again: the next papers at "
+                         "random took their place. Nothing to fill in here.").font = Font(italic=True)
+
     info = book.create_sheet("About")
     for key, value in about.items():
         info.append([key, value])
@@ -428,18 +491,27 @@ def _legal_only(databases: Sequence[Database], log: Optional[Path] = None) -> in
 
 
 def make(sources: Sequence[Path], out: Path, count: int, seed: int, version: str,
-         legal_only: bool = False, log: Optional[Path] = None) -> Dict[str, int]:
+         legal_only: bool = False, log: Optional[Path] = None,
+         getter_for: Optional[Callable[[Path], Optional[Getter]]] = None) -> Dict[str, int]:
+    """Draws the papers and writes the workbook. `getter_for(results folder)` gives what downloads its deleted PDFs
+    again, or None: only its papers whose PDF is still here are drawn then."""
     databases = [read_database(Path(s)) for s in sources if Path(s).is_dir()]
     papers_in_all = sum(len(db.papers) for db in databases)
     left_out = _legal_only(databases, log) if legal_only else 0
-    deleted = _only_with_pdf(databases)
+    deleted, getters = _find_pdfs(databases, getter_for)
     if not any(len(db.papers) for db in databases):
         raise NoPaperToDraw(
             "No paper can be drawn: none of the papers" + (" with a record of a legal copy" if legal_only else "")
             + f" has its PDF on this computer any more ({deleted:,} PDF(s) deleted or moved). A paper is checked "
             "against its PDF, so only papers whose PDF is still here are drawn. Download or extract papers again, "
             "then make the Excel file.")
-    sheets = build(databases, count, seed)
+    papers, lost = draw(databases, count, seed, getters)
+    if papers.empty:
+        raise NoPaperToDraw(f"None of the {len(lost)} papers tried has its PDF on this computer, and none could be "
+                            "downloaded again. Check the internet connection, then make the Excel file again.")
+    sheets = build(databases, papers)
+    sheets["not_found"] = pd.DataFrame(lost, columns=NOT_FOUND_COLUMNS)
+    again = int((sheets["papers"]["pdf_is"] != "").sum())
     about = {
         "made": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "software": f"MoukhlijMatExtract {version}".strip(),
@@ -450,6 +522,8 @@ def make(sources: Sequence[Path], out: Path, count: int, seed: int, version: str
                               f"{papers_in_all - left_out} of {papers_in_all}") if legal_only else "every paper",
         "papers without their PDF here (not drawn)": str(deleted),
         "papers drawn": str(len(sheets["papers"])),
+        "PDFs downloaded again": f"{again} ({int((sheets['papers']['pdf_is'] == SAME).sum())} the same file as the one read)",
+        "papers replaced (PDF not found)": str(len(lost)),
         "seed": str(seed),
         "values to check": str(len(sheets["values"])),
         "tolerance": "activation energy: 1 % or 0.002 eV; conductivities, diffusion: 2 % (log scale)",
@@ -457,4 +531,4 @@ def make(sources: Sequence[Path], out: Path, count: int, seed: int, version: str
     write(out, sheets, about)
     return {"papers": len(sheets["papers"]), "values": len(sheets["values"]),
             "without_values": int((sheets["papers"]["values_extracted"] == 0).sum()) if len(sheets["papers"]) else 0,
-            "left_out": left_out, "deleted": deleted}
+            "left_out": left_out, "deleted": deleted, "again": again, "lost": len(lost)}
