@@ -390,6 +390,16 @@ removes one. It says which of the two lines the reported value is closest to (th
 temperature), the R² of that line, and whether the slope changes along it. Conductivities that lie on no line (R² below
 0.90) are of different samples and check nothing.
 
+**The physics check.** The values one paper gives of one material are set against each other:
+- **Nernst–Einstein:** a conductivity and a diffusion coefficient at the same temperature give the density of mobile
+  ions, σ·kB·T/(q²·D). It has to be between 10^19 and 10^24 per cm³. Chemical diffusion coefficients are not compared.
+- **Prefactor:** an activation energy and the conductivity at room temperature give the σ0 of σT = σ0·exp(−Ea/kBT).
+  An attempt frequency of 10^13 Hz gives about 10^4.4 S·K/cm; between 10^0 and 10^10 is accepted.
+
+A value that no other of its paper agrees with is flagged, in the Verify tab and as `physics_check` in the ranking's
+`values.csv`. Either number may be the wrong one, so nothing is removed. The limits are conventions of this program,
+explained in `core/LocalExtraction/physics.py`. `python -m LocalExtraction.physics <database>` lists the flags.
+
 **Checking the values by hand — the Verify tab** (windows 1 and 2):
 - **What it shows:** every value with its sentence, beside the page of the PDF it was read from (the sentence marked
   on it). When the PDF is no longer in its folder, **Open the article (DOI)** opens it on its publisher's site.

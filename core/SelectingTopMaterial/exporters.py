@@ -125,6 +125,7 @@ def value_row(material: RankedMaterial, value: Measurement, selection: Selection
         "value_id": value.value_id,
         "verification": value.verification or "not checked",
         "arrhenius_check": value.arrhenius_text or "not checkable",
+        "physics_check": value.physics or "nothing against it",
         "temperature_assumed": "yes" if value.temperature_assumed else "no",
     }
 
@@ -389,7 +390,7 @@ _VALUE_COLUMNS = (
     "structure", "crystal_family", "chemical_family", "temperature", "pressure", "data_origin", "transport_component",
     "attribution", "confidence",
     "paper_id", "title", "doi", "year", "extracted_from", "page", "source", "section", "database", "sentence",
-    "value_id", "verification", "arrhenius_check")
+    "value_id", "verification", "arrhenius_check", "physics_check")
 
 
 def material_columns(quantity: Quantity = ACTIVATION_ENERGY) -> tuple[str, ...]:

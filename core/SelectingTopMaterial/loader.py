@@ -169,7 +169,7 @@ def _load_database(path: Path, root: Path | None, claimed: dict[str, str], verif
     covered = {about["key"] for about in papers.values()}
     kept: dict[tuple, Measurement] = {}
     already_read = repeated = unreadable = marked_wrong = other_temperature = 0
-    from LocalExtraction import digitize
+    from LocalExtraction import digitize, physics
     from LocalExtraction.arrhenius import NOT_CHECKABLE, cross_check, kelvin
     from LocalExtraction.verification import Verifications, apply, of_table, row_id
     prop = of_table(quantity.table)
@@ -178,6 +178,7 @@ def _load_database(path: Path, root: Path | None, claimed: dict[str, str], verif
     digitized = digitize.values(folder, verifications) if energy else []
     checked = Verifications.of(folder, verifications, prop)  # the checks by hand (the Verify tab)
     arrhenius = cross_check(folder) if energy else {}
+    physical = physics.cross_check(folder, prop)
     for row in [*rows, *digitized]:
         identity = row_id(row, prop)
         verdict = checked.get(identity)
@@ -203,6 +204,8 @@ def _load_database(path: Path, root: Path | None, claimed: dict[str, str], verif
         if test is not None and abs(test.reported_eV - value.energy_eV) > 1e-9:  # a corrected number: judged anew
             test = test.against(value.energy_eV)
         value = replace(value, value_id=identity, verification=verdict.verdict if verdict else "",
+                        # (a corrected number is another one: the check was of the number read)
+                        physics="" if verdict and prop.column in verdict.corrections else physical.get(identity, ""),
                         arrhenius=test.status if test and test.status != NOT_CHECKABLE else "",
                         arrhenius_text=test.text if test and test.status != NOT_CHECKABLE else "")
         covered.add(value.paper_key)

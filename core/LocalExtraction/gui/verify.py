@@ -35,7 +35,7 @@ from tkinter import messagebox, ttk
 from typing import Callable, Dict, Optional, Sequence
 from urllib.parse import quote
 
-from .. import candidates, database, digitize, opinion, runcontrol
+from .. import candidates, database, digitize, opinion, physics, runcontrol
 from ..arrhenius import INCONSISTENT, NOT_CHECKABLE, cross_check
 from ..compare import Comparison, Place
 from ..conditions import condition, shown
@@ -88,6 +88,7 @@ class VerifyView(ttk.Frame):
         self._followed = 0
         self.store: Optional[Verifications] = None
         self.checks = {}
+        self.physics: Dict[str, str] = {}  # the values the rest of their paper does not agree with (physics.py)
         self._page_image = None
         self._reading: object = None  # the reading under way: an older one, ended, is not shown
         self._loaded = threading.Event()
@@ -363,12 +364,13 @@ class VerifyView(ttk.Frame):
         followed = store.follow(rows.values())
         return {"rows": rows, "pairs": paired, "store": store, "followed": followed,
                 "comparison": Comparison(rows, store.get, prop), "opinions": opinion.Opinions.of(folder, self._home, prop),
-                "checks": cross_check(folder) if prop is ENERGY else {}}
+                "checks": cross_check(folder) if prop is ENERGY else {}, "physics": physics.cross_check(folder, prop)}
 
     def _apply(self, prop: Property, read: dict) -> None:
         """The values read, into the list and its boxes (the main thread)."""
         self.prop, self.rows, self._pairs = prop, read["rows"], read["pairs"]
         self.store, self._followed, self.checks = read["store"], read["followed"], read["checks"]
+        self.physics = read["physics"]
         self.comparison, self.opinions = read["comparison"], read["opinions"]
         if self._asking is not None and self._asking.opinions.path == self.opinions.path:
             self.opinions = self._asking.opinions  # still being answered: the same ones
@@ -745,6 +747,8 @@ class VerifyView(ttk.Frame):
             self.details.insert("end", f"The extraction asks for a look: {row['needs_check'][5:]}\n", "warn")
         if check is not None and check.status != NOT_CHECKABLE:
             self.details.insert("end", f"Arrhenius: {check.text}\n", "warn" if check.status == INCONSISTENT else "muted")
+        if key in self.physics:
+            self.details.insert("end", f"Physics: {self.physics[key].removeprefix('check: ')}\n", "warn")
         place = self.comparison.place(key) if self.comparison is not None else None
         if place is not None:
             self.details.insert("end", f"Other papers: {self.place_text(place)}\n", "far" if place.far else "muted")

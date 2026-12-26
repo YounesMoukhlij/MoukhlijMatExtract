@@ -29,6 +29,9 @@ These change what an extraction reads and what a ranking gives.
 - The checks by hand of the conductivities and of the diffusion coefficients count in the ranking and in the ML datasets,
   where “checked by hand only” let every one of them through.
 - The Arrhenius cross-check is about 5 times faster, with the same result.
+- **A physics check:** the conductivity, the diffusion coefficient and the activation energy a paper gives of one
+  material are set against each other, by the Nernst–Einstein relation and by the prefactor they imply. A value that none
+  agrees with is flagged (Verify tab, `physics_check` in `values.csv`, `python -m LocalExtraction.physics`).
 - The Arrhenius cross-check says which line it used, ln(σT) or ln(σ), with its R² and whether the slope changes along it.
   Conductivities that lie on no line no longer judge a value.
 - **A diffusion coefficient says which one it is:** the new column `diffusion_kind` tells tracer, self, jump and chemical
