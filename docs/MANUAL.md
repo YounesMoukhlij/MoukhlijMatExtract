@@ -695,6 +695,13 @@ mme-rank --source LocalExtraction/reproduced --domain <its domain> <the filters 
 - Each PDF is saved with a sidecar file recording its source, URL, licence and retrieval date. robots.txt and rate
   limits are respected.
 
+**The papers behind a result** (`mme-web pdfs SelectingTopMaterial/results/values.csv --top 20`):
+- **What:** the PDF of every paper behind the 20 best materials, in `source_pdfs/` of the database: copied when it is
+  still there, downloaded again from the legal sources when it was deleted. “Delete the extracted PDFs…” leaves it alone.
+- **`source_pdfs.csv`:** one line per paper: found or not, its address, and `same_file`, whether it is the very file the
+  values were read from. Another version of a paper can have other pages.
+- **Before you publish:** open each of them and check the value and its material.
+
 **How much was reached** (`mme-web coverage`, or **Coverage…** in the Web scraping window):
 - **By job:** for each job file, the papers found, screened, proposed, downloaded (with the share of those
   proposed), left without a legal copy, and extracted, with the activation energies its database holds.

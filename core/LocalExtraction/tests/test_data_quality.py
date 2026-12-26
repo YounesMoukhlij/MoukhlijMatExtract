@@ -122,6 +122,11 @@ class SpeciesTests(unittest.TestCase):
         self.assertIn("outside", plausibility("Activation_Energy", "0.01 eV", "Li+"))
         self.assertIn("transport of Co", plausibility("Activation_Energy", "0.4 eV", "Co"))
         self.assertIn("outside", plausibility("Ionic_Conductivity", "2 S/cm", "Li+"))
+        for stated in ("", "NONE", "298.1 K", "room temperature", "300-700 K"):
+            self.assertIn("outside", plausibility("Ionic_Conductivity", "0.2 S/cm", "Na+", temperature=stated))
+        self.assertEqual(plausibility("Ionic_Conductivity", "0.2 S/cm", "Na+", temperature="573.1 K"), "in range")
+        self.assertIn("1e-12–10 S/cm", plausibility("Ionic_Conductivity", "20 S/cm", "Na+", temperature="573.1 K"))
+        self.assertIn("outside", plausibility("Activation_Energy", "2 eV", "Na+", temperature="573.1 K"))
         self.assertEqual(plausibility("Electronic_Conductivity", "1e-9 S/cm", "electron"), "in range")
 
 

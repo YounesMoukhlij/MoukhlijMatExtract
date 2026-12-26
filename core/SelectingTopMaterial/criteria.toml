@@ -5,6 +5,9 @@
 # and point the program at another one:  python -m SelectingTopMaterial --criteria my_criteria.toml
 #
 # Decimals are written with a point (0.25), as in the database.
+#
+# These limits are conventions of this program, not values set by a publication: a study that uses them says so, or
+# sets and justifies its own.
 
 [[class]]
 name = "Superionic"

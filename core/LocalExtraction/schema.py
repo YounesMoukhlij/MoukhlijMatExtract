@@ -111,7 +111,7 @@ COLUMN: Dict[str, Tuple[str, str]] = {
     "mobile_ion": ("text", "The species that moves: Li+, Na+, K+, Ag+, Cu+, Mg2+, Zn2+, Ca2+, Al3+, H+, O2-, F-, "
                            "electron, or another element the sentence says moves (Co). NONE when neither the paper nor "
                            "the formula names one."),
-    "plausibility": ("text", "“in range”, or “check: …” for a value outside the range known for ion "
+    "plausibility": ("text", "“in range”, or “check: …” for a value outside the range usual for ion "
                              "conductors or carried by another species than a conducting ion (left out of the "
                              "ranking by default)."),
     "needs_check": ("text", "“no”, or “yes: …” with why a person should look at the value: out of range, "

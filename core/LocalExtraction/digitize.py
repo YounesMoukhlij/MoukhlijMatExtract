@@ -196,7 +196,7 @@ def add(database: Path, found: Fit, *, paper_id: str, page: int, figure: str, ma
         "activation_energy_eV": f"{found.energy_eV:.3f}", "reported_as": "slope of an Arrhenius plot",
         "extracted_from": SOURCE, "page": str(page), "figure": figure, "needs_check": "no",
         "plausibility": "in range" if 0.05 <= found.energy_eV <= 1.5 else
-        f"check: {found.energy_eV:.3f} eV is outside the 0.05–1.5 eV known for ion conductors",
+        f"check: {found.energy_eV:.3f} eV is outside the 0.05–1.5 eV usual for ion conductors",
         "energy_kind": "arrhenius", "temperature": f"{found.t_min:.1f}-{found.t_max:.1f} K", "data_origin": origin,
         "transport_component": component, "mobile_ion": ion, "attribution": attribution,
         "basis": "every answer: given by the person who digitized the plot", "source": f"{where}, points clicked by hand",

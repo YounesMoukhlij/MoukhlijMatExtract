@@ -132,6 +132,8 @@ help:
 	@echo "  make update         every job run before, searched for what was published since    YES=1 WORKERS=<n>"
 	@echo "                     ALL=1: every job never run too (the whole literature, every family and domain)"
 	@echo "  make web-check      test the setup: network, API keys, folders       JOB= PROBE_DOI=<an Elsevier DOI>"
+	@echo "  make source-pdfs    the PDFs behind a ranking, in one folder: copied, or downloaded again (legal sources)"
+	@echo "                      LIST=<values.csv of a ranking> TOP=<n> JOB=<job file> OUTPUT=<database> FOLDER=<folder>"
 	@echo "  make coverage       how far each job's papers went, and by publisher -> WebScraping/coverage/"
 	@echo "  make web-fetch      after the review: download what is approved, then extract   (STAGE=fetch; LIMIT= YES=1 ...)"
 	@echo "  make web-extract    only extract what is downloaded                              (STAGE=extract; REBUILD=1 ...)"
@@ -295,6 +297,10 @@ update:
 coverage:
 	$(PYTHON) -m WebScraping coverage $(call opt,OUTPUT,--output) $(call switch,VERBOSE,--verbose)
 
+# LIST=<values.csv of a ranking> TOP=<n> JOB=<job file> OUTPUT=<database> FOLDER=<folder>
+source-pdfs:
+	$(PYTHON) -m WebScraping pdfs $(call quote,$(LIST)) $(call opt,TOP,--top) $(call opt,JOB,--job) $(call opt,OUTPUT,--output) $(call opt,FOLDER,--folder) $(call switch,VERBOSE,--verbose)
+
 web-cathode:
 	$(PYTHON) -m WebScraping run --job configs/cathode/cathode.yaml --output WebScraping/web_output_cathode $(WEB_OPTS)
 
@@ -379,12 +385,12 @@ mme-help:
 .PHONY: demo reread help ml-export ml-gui app install install-locked lock dictionary commands manual test hooks clean version gui local local-rebuild local-gui \
         local-cathode local-anode web-cathode web-anode rank-cathode rank-anode mme-help \
         doi web web-check web-fetch web-extract \
-        web-dois web-gui coverage update rank rank-gui classify classify-gui gui-help local-help local-gui-help web-help \
+        web-dois web-gui coverage source-pdfs update rank rank-gui classify classify-gui gui-help local-help local-gui-help web-help \
         web-gui-help doi-help rank-help rank-gui-help classify-help classify-gui-help eval-sheet eval-score \
         eval-agree eval-benchmark eval-gold eval-reference eval-help paper
 
 # Every target that runs the program first makes sure .venv knows the package as it is now ($(STAMP)).
-test demo reread dictionary commands manual gui local local-rebuild local-gui local-cathode local-anode doi web web-check web-fetch web-extract web-dois web-gui coverage update web-cathode web-anode rank rank-gui rank-cathode rank-anode classify classify-gui eval-sheet eval-score eval-reference eval-agree eval-benchmark eval-gold paper: | $(STAMP)
+test demo reread dictionary commands manual gui local local-rebuild local-gui local-cathode local-anode doi web web-check web-fetch web-extract web-dois web-gui coverage source-pdfs update web-cathode web-anode rank rank-gui rank-cathode rank-anode classify classify-gui eval-sheet eval-score eval-reference eval-agree eval-benchmark eval-gold paper: | $(STAMP)
 
 # ---- 5 · ML datasets ----------------------------------------------------------------------------------
 ml-export:  ## a dataset for machine learning: make ml-export FAMILY=garnet TARGET=Ea COMPONENT=bulk ORIGIN=experimental

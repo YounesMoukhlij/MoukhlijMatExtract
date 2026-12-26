@@ -176,7 +176,8 @@ def work_out(row: Row, prop: str, main_ion: Tuple[Optional[str], int], domain: s
         if row["diffusion_kind"] == PREFACTOR:
             note = "; it is ".join(filter(None, (note, "the prefactor D0, not a diffusion coefficient")))
     row["basis"], row["n_assumed"] = basis, str(_assumed(basis))
-    row["plausibility"] = plausibility(prop, row[column], ion, str(row.get("reported_as", "")), note)
+    row["plausibility"] = plausibility(prop, row[column], ion, str(row.get("reported_as", "")), note,
+                                       row.get("temperature", ""))
     row["needs_check"] = needs_check(row["plausibility"], row.get("confidence", ""), row.get("material_link", ""), sentence, formula)
 
 

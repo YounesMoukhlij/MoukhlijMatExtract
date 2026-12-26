@@ -14,6 +14,7 @@ hand. How to use the commands, in order, and how to reproduce a result: [MANUAL.
 | [`mme-web`](#mme-web) | `python -m WebScraping run` | `make web` | search, review, download and extract |
 | [`mme-web gui`](#mme-web-gui) | `python -m WebScraping gui` | `make web-gui` | the same, in its window |
 | [`mme-web update`](#mme-web-update) | `python -m WebScraping update` | `make update` | every job run before, searched for the papers published since |
+| [`mme-web pdfs`](#mme-web-pdfs) | `python -m WebScraping pdfs` | `make source-pdfs` | the PDFs behind a ranking, in one folder |
 | [`mme-web coverage`](#mme-web-coverage) | `python -m WebScraping coverage` | `make coverage` | how far each job's papers went, and by publisher |
 | [`mme-classify`](#mme-classify) | `python -m Classification` | `make classify` | sorts the materials by crystal and structure family |
 | [`mme-classify gui`](#mme-classify-gui) | `python -m Classification gui` | `make classify-gui` | the same, in its window |
@@ -252,6 +253,27 @@ options:
   --workers, -w WORKERS
                         PDFs read at once while extracting
   --verbose, -v         Enable debug-level logging
+```
+
+## mme-web pdfs
+
+*2 · Web scraping* — the PDFs behind a ranking, in one folder. Same as `python -m WebScraping pdfs`; with make: `make source-pdfs`.
+
+```text
+usage: mme-web pdfs [-h] [--top N] [--job JOB] [--output OUTPUT] [--folder FOLDER] [--verbose]
+                    LIST
+
+positional arguments:
+  LIST                 A CSV with a paper_id column: the values.csv of a ranking, or your own
+
+options:
+  -h, --help           show this help message and exit
+  --top N              Only the papers of the N best materials (the rank column)
+  --job JOB            Job file: its papers folder and its download sources (default:
+                       configs/electrolyte/sse.yaml)
+  --output, -o OUTPUT  The database the papers are in (default: the job's own)
+  --folder FOLDER      Where to put the PDFs (default: source_pdfs/ in the database)
+  --verbose, -v        Enable debug-level logging
 ```
 
 ## mme-web coverage

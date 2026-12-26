@@ -8,7 +8,7 @@ transport of the electrolyte, and a ranking that takes them in is wrong. `mobile
 species off the value's sentence ("Co diffusion", "electron transfer", "Na+ migration"), else answers
 from the material's composition and the paper's main ion — saying "assumed" and why.
 
-`plausibility` flags the values outside the range known for ion conductors (0.05–1.5 eV, 1e-12–0.1 S/cm,
+`plausibility` flags the values outside the range usual for ion conductors (0.05–1.5 eV, 1e-12–0.1 S/cm,
 …) or carried by another species: "check: …", else "in range"."""
 
 from __future__ import annotations
@@ -169,14 +169,20 @@ def recorded_ion(ion, basis="") -> str:
     return "" if text.casefold() in ("", "none", "nan") or _GUESSED in str(basis or "") else text
 
 
-# The range known for each quantity, in the unit of the database. Outside it, a value is more often a
-# misreading (another property, a lost exponent, another species) than a record.
+# The range usual for each quantity, in the unit of the database. Outside it, a value is more often a misreading (another
+# property, a lost exponent, another species) than a record. These are conventions of this program, not limits of
+# physics or of a paper: docs/LIMITATIONS.md, section 5, says what each rests on.
 RANGES = {
     "Activation_Energy": (0.05, 1.5, "eV"),
     "Ionic_Conductivity": (1e-12, 0.1, "S/cm"),
     "Electronic_Conductivity": (1e-14, 1e4, "S/cm"),
     "Diffusion_Coefficient": (1e-16, 1e-3, "cm²/s"),
 }
+# An ionic conductivity grows with temperature: Na3Zr2Si2PO12 passes 0.1 S/cm near 300 °C. For a value stated at 100 °C
+# or more the upper limit is 10 S/cm: Nernst-Einstein gives 6.5 S/cm at 573 K for 2e22 ions per cm³ that all move as fast
+# as in a liquid (1e-4 cm²/s).
+_HOT_K, _HOT_CONDUCTIVITY = 373.0, 10.0
+_KELVIN = re.compile(r"\s*(\d+(?:\.\d+)?)\s*K\s*$")
 
 
 def _number(value) -> Optional[float]:
@@ -196,8 +202,10 @@ def _short(x: float) -> str:
 _NOT_MIGRATION_MARK = re.compile(r'\(of (a rotation|an interfacial charge transfer|an electron transfer|a reaction)\)\s*$')
 
 
-def plausibility(prop: str, value, species: str, reported_as: str = "", material_note: str = "") -> str:
-    """"in range", or "check: <why>" for a value outside the known range of its quantity, carried by a
+def plausibility(prop: str, value, species: str, reported_as: str = "", material_note: str = "",
+                 temperature: object = "") -> str:
+    """"in range", or "check: <why>" for a value outside the usual range of its quantity (at the `temperature` the paper
+    states, "573.1 K": it moves the upper limit of an ionic conductivity), carried by a
     species that is no conducting ion, (an activation energy) of something else than ion migration, or of a
     material that is no candidate electrolyte (`material_note`, from scope.material_scope)."""
     reasons = [f"it is {material_note}"] if material_note else []
@@ -206,8 +214,11 @@ def plausibility(prop: str, value, species: str, reported_as: str = "", material
         reasons.append(f"it is the activation energy of {kind.group(1)}, not of ion migration")
     number = _number(value)
     low, high, unit = RANGES.get(prop, (None, None, ""))
+    kelvin = _KELVIN.match(str(temperature or ""))
+    if prop == "Ionic_Conductivity" and kelvin and float(kelvin.group(1)) >= _HOT_K:
+        high = _HOT_CONDUCTIVITY
     if number is not None and low is not None and not (low <= number <= high):
-        reasons.append(f"{_short(number)} {unit} is outside the {_short(low)}–{_short(high)} {unit} known for ion "
+        reasons.append(f"{_short(number)} {unit} is outside the {_short(low)}–{_short(high)} {unit} usual for ion "
                        f"conductors")
     if prop != "Electronic_Conductivity" and species not in ION_SPECIES and species not in ("", "NONE"):
         what = "electrons" if species == ELECTRON else species
