@@ -105,7 +105,8 @@ Then use the installed commands (`mme-gui`, `mme-local` …) wherever this manua
 `~/Applications` (macOS), to the Start menu and the Desktop (Windows), or to the applications (Ubuntu).
 
 **Good to know before a long step.** The main window says this when it opens, until “Don't show this message again” is
-ticked; its button **Good to know** says it again. It also looks at your computer, and warns in red when Tesseract is
+ticked; its button **Good to know** says it again. It starts with the **API keys** to enter: each website, ✓ once its key
+is there, and the button **API keys…** to enter them. It also looks at your computer, and warns in red when Tesseract is
 missing, when less than 10 GB are free, when the results are in a cloud folder (OneDrive, Dropbox …), or when the
 computer cannot be kept awake.
 
@@ -119,6 +120,8 @@ computer cannot be kept awake.
 - **macOS and Ubuntu:** close a result file before a step ends. Excel, Numbers or LibreOffice keeps showing the old values,
   and saving there would put them back over the new ones.
 - **Every system:**
+  - Enter your API keys, one per website (Elsevier, Wiley, OpenAlex, Springer Nature …). Nearly all are free. The search
+    works without them, but finds and downloads fewer papers.
   - Leave the laptop open and plugged in: closing the lid, or an empty battery, can stop the step.
   - Open the program once: two copies on the same job can spoil its results.
   - A thousand PDFs take about 5 GB.

@@ -81,7 +81,7 @@ offers to create its working folder, `~/MoukhlijMatExtract`, where all your file
 |---|---|
 | **Windows** | Close the result files in Excel before a step ends: Windows does not let a program replace an open file. Pause Windows Update before a step of many hours. |
 | **Ubuntu** | Install what it leaves out: `sudo apt install python3-venv python3-tk tesseract-ocr`. |
-| **Every system** | Leave the laptop open and plugged in. Open the program once. Check a value against its paper before you publish it. Keep the PDFs for your own research. |
+| **Every system** | Enter your API keys, one per website (Elsevier, Wiley, OpenAlex …), nearly all free: without them fewer papers are found. Leave the laptop open and plugged in. Open the program once. Check a value against its paper before you publish it. Keep the PDFs for your own research. |
 
 The button **Good to know** of the main window says more, and warns when something is missing on your computer.
 
@@ -120,8 +120,8 @@ Before the first search:
    mme-web run --check
    ```
 
-API keys for other services (Scopus, Springer Nature, Elsevier …) are optional. Without any key, the open sources
-still work.
+API keys for other services (Scopus, Springer Nature, Elsevier …) open many more papers: enter them with
+**API keys…**. Without any key, the open sources still work.
 
 **What to search for** is set by a job file in `~/MoukhlijMatExtract/configs/`, in three folders:
 `electrolyte/`, `cathode/` and `anode/`. By default MME searches solid electrolytes. Other jobs are ready: one for all

@@ -1,6 +1,7 @@
 # mme/app/cautions.py
-"""“Good to know”: what a person should be careful of before a long step, on their own system (Windows, Ubuntu, macOS),
-and what this computer itself lacks (no Tesseract, a disk almost full, a results folder that a cloud synchronises).
+"""“Good to know”: the API keys to enter, website by website, what a person should be careful of before a long step, on
+their own system (Windows, Ubuntu, macOS), and what this computer itself lacks (no Tesseract, a disk almost full, a
+results folder that a cloud synchronises).
 
 Shown when the main window opens, until “Don't show this message again” is ticked; the button “Good to know” of the main
 window opens it at any time. The same cautions are in docs/MANUAL.md, § 2."""
@@ -10,7 +11,7 @@ from __future__ import annotations
 import shutil
 import sys
 from pathlib import Path
-from typing import List, NamedTuple, Optional
+from typing import List, NamedTuple, Optional, Tuple
 
 OFF = Path.home() / ".moukhlijmatextract" / "cautions-not-shown"
 LOW_DISK_GB = 10
@@ -24,6 +25,28 @@ class Caution(NamedTuple):
 
 def system(platform: str = sys.platform) -> str:
     return {"darwin": "macOS", "win32": "Windows"}.get(platform, "Linux")
+
+
+# --- The API keys -------------------------------------------------------------------------------------------------------
+KEYS_TITLE = "Enter your API keys"
+KEYS_TEXT = ("The program asks several websites for papers and data, and each website gives its own key. Without the keys the "
+             "search still works, but it finds and downloads fewer papers. Nearly all are free: the button says where to get "
+             "each one. Enter them once.")
+# Not in the list: the e-mail (the Web scraping window asks for it), an access without a key, the paid databases.
+_NOT_LISTED = ("Your contact e-mail", "BASE (Bielefeld)", "MPDS (Pearson's Crystal Data)", "ICSD (FIZ Karlsruhe)")
+
+
+def websites() -> List[Tuple[str, bool]]:
+    """(website, whether its key is set), as the cards of “API keys…” count them: by their first box."""
+    import os
+
+    from mme.web.averageScrap.job import KEY_GROUPS, read_env
+    try:
+        stored = read_env()
+    except (OSError, ValueError):  # a file that cannot be read: “API keys…” says it
+        stored = {}
+    names = [(group.organization, group.fields[0][0]) for group in KEY_GROUPS if group.organization not in _NOT_LISTED]
+    return [(website, bool((stored.get(name) or os.environ.get(name, "")).strip())) for website, name in names]
 
 
 # --- What this computer lacks ------------------------------------------------------------------------------------------
@@ -126,6 +149,53 @@ def want(yes: bool) -> None:
         pass  # a read-only home: shown again next time, nothing worse
 
 
+def _keys_section(window, root, red: str) -> None:
+    """The API keys first, on every system: why, each website with ✓ once its key is set, and the button to enter them."""
+    from tkinter import ttk
+
+    from mme.extraction.gui.progress import SAVED
+    from mme.extraction.gui import theme
+
+    green = SAVED["dark" if theme.is_dark(window) else "light"]
+    box = ttk.Frame(window.body, padding=(12, 8), relief="solid", borderwidth=1)
+    box.pack(fill="x", pady=(10, 4))
+    head = ttk.Frame(box)
+    head.pack(fill="x")
+    title = ttk.Label(head, font=("TkDefaultFont", 12, "bold"))
+    title.pack(side="left")
+    ttk.Label(box, text=KEYS_TEXT, wraplength=630, justify="left").pack(anchor="w", pady=(4, 6))
+    grid = ttk.Frame(box)
+    grid.pack(fill="x")
+    window.websites = {}  # website → its label
+
+    def show() -> None:
+        try:
+            if not window.winfo_exists():
+                return  # closed while the keys were entered
+        except Exception:  # the program is closing
+            return
+        every = websites()
+        entered = sum(there for _, there in every)
+        title.configure(text=f"{KEYS_TITLE} — {entered} of {len(every)} entered", foreground="" if entered else red)
+        for index, (website, there) in enumerate(every):
+            label = window.websites.get(website)
+            if label is None:
+                label = window.websites[website] = ttk.Label(grid)
+                label.grid(row=index // 4, column=index % 4, sticky="w", padx=(0, 18), pady=1)
+            label.configure(text=f"{'✓' if there else '○'}  {website}", foreground=green if there else "")
+
+    def enter() -> None:
+        from mme.extraction.gui.single import open_once  # the same window as “API keys…” of the Web scraping
+        from mme.web.averageScrap.gui.dialogs import SettingsDialog
+        # Over the main window, not this one: closing this one does not lose the keys being typed.
+        open_once("api-keys", "The API keys window", root, lambda: SettingsDialog(root, on_saved=show))
+
+    window.keys_title = title
+    window.keys_button = ttk.Button(head, text="API keys…", command=enter)
+    window.keys_button.pack(side="right")
+    show()
+
+
 def open_window(root, home: Optional[Path] = None, platform: str = sys.platform):
     """The window, over the main one. Returns it."""
     import tkinter as tk
@@ -139,9 +209,10 @@ def open_window(root, home: Optional[Path] = None, platform: str = sys.platform)
     window = Dialog(root, f"Good to know on {system(platform)}", keep_awake=False)
     window.resizable(False, False)
     ttk.Label(window.body, text=f"Good to know on {system(platform)}", font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
+    red = theme._MUST_SEE[0] if not theme.is_dark(window) else "#e57373"
+    _keys_section(window, root, red)
     table = ttk.Frame(window.body)
     table.pack(fill="x", pady=(8, 0))
-    red = theme._MUST_SEE[0] if not theme.is_dark(window) else "#e57373"
     rows = [(caution, True) for caution in found_here(home, platform)] + [(caution, False) for caution in for_system(platform)]
     for row, (caution, here) in enumerate(rows):
         title = ttk.Label(table, text=caution.title, font=("TkDefaultFont", 11, "bold"), wraplength=210, justify="left")
