@@ -8,6 +8,7 @@ its phases, what it is doing now, when each thing was searched or fetched, the t
     tracker.update("keywords", 148, 2128, "OpenAlex: “LLZO garnet”", {"new papers": 312})
     status.set(tracker.line())                  # the line of the window
     tracker.finish("done")                      # the pace of this run kept for the next estimate
+    tracker.give_result(outcome)                # what it did (result_card.Outcome), said in short in the details window
 
 The pace of each phase (seconds per item) is kept in ~/.moukhlijmatextract/timings.json, as a running mean of the
 runs finished: the estimate is the time on this computer, with this network. Before a phase has run once, a first
@@ -138,6 +139,8 @@ class Tracker:
         self.started: Optional[float] = None
         self.ended: Optional[float] = None
         self.outcome = ""
+        # What it did (result_card.Outcome), by step: a download followed by its extraction has two.
+        self.results: Dict[str, object] = {}
         self.estimate: Optional[float] = None
         self.estimate_measured = False
         self.listeners: List[Callable[[], None]] = []
@@ -150,7 +153,7 @@ class Tracker:
     def start(self, totals: Optional[Dict[str, int]] = None, before: Optional[Dict[str, int]] = None) -> None:
         """`before`: items of a phase an earlier run finished (they are skipped): its progress starts there, and neither
         the estimate nor the pace counts them."""
-        self.started, self.ended, self.outcome = time.time(), None, ""
+        self.started, self.ended, self.outcome, self.results = time.time(), None, "", {}
         self._high = 0.0
         self.before = {key: max(int(count), 0) for key, count in (before or {}).items() if key in self.phases}
         self._last_mark = self.started
@@ -225,6 +228,11 @@ class Tracker:
                 self.timings.record(self._timing_key(p.key), p.ended - p.started, items)
         word = {"done": "Finished", "stopped": "Stopped", "failed": "Failed"}.get(outcome, outcome)
         self.event("", f"{word} after {duration(now - self.started)}")
+        self._tell()
+
+    def give_result(self, outcome) -> None:
+        """What the step did (a result_card.Outcome): the details window says it in short."""
+        self.results[outcome.step or outcome.title] = outcome
         self._tell()
 
     # ---------------------------------------------------------------- read-outs
@@ -515,8 +523,12 @@ def _details_class():
             self.percent = ttk.Label(line, text="", width=6, anchor="e")
             self.percent.pack(side="left", padx=(8, 0))
 
+            # What the step did, once it says so (_show_results): its place is kept here, above the rest.
+            self.result_box = ttk.LabelFrame(body, text=" Result ", padding=8)
+            self._results_shown: List[object] = []
+
             # Now: what it does at this moment, the counters, and the pace chart beside them.
-            now_box = ttk.LabelFrame(body, text=" Now ", padding=8)
+            now_box = self.now_box = ttk.LabelFrame(body, text=" Now ", padding=8)
             now_box.pack(fill="x", pady=(8, 4))
             self.chart = tk.Canvas(now_box, width=260, height=70, highlightthickness=0, background=self.colours["card"])
             self.chart.pack(side="right", padx=(12, 0))
@@ -541,7 +553,7 @@ def _details_class():
                       style="Section.TLabel").pack(anchor="w", pady=(8, 2))
             table = ttk.Frame(body)
             table.pack(fill="both", expand=True)
-            self.timeline = ttk.Treeview(table, columns=("time", "phase", "what"), show="headings", height=8)
+            self.timeline = ttk.Treeview(table, columns=("time", "phase", "what"), show="headings", height=4)
             for column, width, stretch in (("time", 80, False), ("phase", 200, False), ("what", 520, True)):
                 self.timeline.heading(column, text=column.capitalize())
                 self.timeline.column(column, width=width, stretch=stretch, anchor="w")
@@ -656,6 +668,7 @@ def _details_class():
                 f"{name}: {value:,}" if isinstance(value, int) else f"{name}: {value}"
                 for name, value in t.counters.items()))
             self.saved.configure(text=t.stop_text() if running else "")
+            self._show_results(t)
             self.pause_button.configure(text="Resume" if paused else "Pause",
                                         state="normal" if running and t.controls else "disabled")
             self.stop_button.configure(state="normal" if running and t.controls else "disabled")
@@ -672,6 +685,26 @@ def _details_class():
             if len(rows) > 2000:  # the newest stay (inserted at the top); the oldest go
                 self.timeline.delete(*rows[2000:])
             self._draw_chart(t)
+
+        def _show_results(self, t: Tracker) -> None:
+            """What the step did, in short: its numbers and first findings (the result window has the whole of it)."""
+            from .result_card import in_short, look
+            results = list(t.results.values())
+            if len(results) == len(self._results_shown) and all(a is b for a, b in zip(results, self._results_shown)):
+                return
+            self._results_shown = results
+            for child in self.result_box.winfo_children():
+                child.destroy()
+            if not results:
+                self.result_box.pack_forget()
+                return
+            for outcome in results:
+                sign, colour = look(outcome.status)
+                ttk.Label(self.result_box, text=f"{sign}  {outcome.title}", foreground=colour,
+                          font=("TkDefaultFont", 12, "bold")).pack(anchor="w")
+                for line in in_short(outcome, 3 if len(results) == 1 else 2):
+                    WrapLabel(self.result_box, text=line, wraplength=700).pack(anchor="w", fill="x", padx=(18, 0))
+            self.result_box.pack(fill="x", pady=(8, 0), before=self.now_box)
 
         def _draw_chart(self, t: Tracker) -> None:
             """Items per minute, minute by minute (thin line, quiet axis)."""

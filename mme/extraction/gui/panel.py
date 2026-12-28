@@ -91,7 +91,7 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         self.results.pack(fill="x", pady=(8, 6))
 
         self.book = ttk.Notebook(self)
-        self.card = ResultCard(host)  # what the last run did, above the tables
+        self.card = ResultCard(host, tracker=lambda: self.tracker)  # what the last run did, above the tables
         self._run_shown = False  # the card shows what a run did, not only what the folder holds
         self.stack.below(self.book, cards=[self.card])
         from .verify import verify_tab  # a person checks each value against its page

@@ -16,6 +16,7 @@ from unittest import mock
 
 from mme.extraction.gui import progress
 from mme.extraction.gui.progress import Timings, Tracker
+from mme.extraction.gui.result_card import DONE, FAILED, WARNING, Outcome, ResultCard, Stat
 from mme.extraction.tests.test_gui import has_screen
 
 PHASES = [("keywords", "Searching the keywords", "searches"), ("records", "Completing the records", "papers"),
@@ -234,6 +235,52 @@ class DetailsWindowTests(unittest.TestCase):
         win = self.window()
         self.assertEqual(win.tiles["State"].cget("text"), "Stopped")
         self.assertEqual(str(win.stop_button.cget("state")), "disabled")
+
+    def said(self, win):
+        return [child.cget("text") for child in win.result_box.winfo_children()]
+
+    def test_once_ended_it_gives_the_result_in_short(self):
+        win = self.window()
+        self.assertFalse(win.result_box.winfo_manager())  # it runs: nothing to say yet
+        self.tracker.finish("done")
+        self.tracker.give_result(Outcome("Search finished", DONE, "A long explanation.", [
+            Stat("312", "new papers"), Stat("40", "proposed")], ["Best match: A", "Best match: B", "Best match: C"],
+            step="2 · Search"))
+        win.refresh()
+        self.assertTrue(win.result_box.winfo_manager())
+        self.assertEqual(self.said(win), ["✓  Search finished", "312 new papers · 40 proposed", "Best match: A", "Best match: B"])
+        self.tracker.start({"keywords": 4})  # run again: the earlier result goes
+        win.refresh()
+        self.assertFalse(win.result_box.winfo_manager())
+
+    def test_a_result_without_numbers_or_with_problems_says_why(self):
+        self.tracker.finish("failed")
+        self.tracker.give_result(Outcome("Search failed", FAILED, "OSError: no network", step="2 · Search"))
+        self.assertEqual(self.said(self.window()), ["✕  Search failed", "OSError: no network"])
+
+    def test_a_download_followed_by_its_extraction_gives_both(self):
+        card = ResultCard(self.root, tracker=lambda: self.tracker)
+        card.announce(Outcome("Download finished", DONE, stats=[Stat("12", "downloaded")], step="3 · Download"))
+        card.show(Outcome("Extraction finished", DONE, stats=[Stat("12", "articles read")], step="4 · Extract"))
+        card.announce(Outcome("Another check", DONE, step="Materials Project"), followed=False)
+        card.show(Outcome("Results in this folder"), bell=False)  # not what a step did
+        self.assertEqual(self.said(self.window()), ["✓  Download finished", "12 downloaded",
+                                                    "✓  Extraction finished", "12 articles read"])
+
+    def test_the_result_leaves_everything_in_view(self):
+        win = self.window()
+        long = "Highest ionic conductivity: Li6PS5Cl — 0.012 S/cm (a rather long title of a paper about electrolytes) " * 2
+        for step in ("3 · Download", "4 · Extract"):
+            self.tracker.give_result(Outcome(f"{step} finished", WARNING, long, [Stat("1,234", "articles read")] * 6,
+                                             [long, long], step=step))
+        win.refresh()
+        for _ in range(5):
+            win.update()
+        bottom = win.winfo_rooty() + win.winfo_height()
+        for child in win.winfo_children():
+            self.assertTrue(child.winfo_ismapped())
+            self.assertLessEqual(child.winfo_rooty() + child.winfo_height(), bottom)
+        self.assertGreater(win.timeline.winfo_height(), 40)
 
     def test_asked_again_it_comes_back_on_the_step_of_now(self):
         win = self.window()

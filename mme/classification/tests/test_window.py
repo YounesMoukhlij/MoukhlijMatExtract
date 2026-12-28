@@ -235,6 +235,7 @@ class WindowTests(unittest.TestCase):
         self.assertFalse(window.running)
         asked.assert_not_called()  # the window shows what was found, and so does the result
         self.assertEqual(self.root._mme_result.results["Materials Project"].outcome.stats[0].value, "2")
+        self.assertEqual(list(self.app.tracker.results), ["Classification"])  # “Progress details”: the classification's only
         self.assertIn("Last check", window.when.cget("text"))
         self.assertEqual(len(window.table), 2)
         self.assertIn("Done", window.step.cget("text"))

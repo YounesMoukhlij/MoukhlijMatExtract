@@ -351,7 +351,7 @@ class App:
         self._steps: queue.Queue = queue.Queue()
 
         self.book = ttk.Notebook(self.root)
-        self.card = ResultCard(host, padx=10)  # what the last classification found
+        self.card = ResultCard(host, tracker=lambda: self.tracker, padx=10)  # what the last classification found
         self.stack.below(self.book, cards=[self.card])
         self.classes: dict[str, Table] = {}
         self.trees: dict[str, ClassTree] = {}
@@ -534,7 +534,7 @@ class App:
 
         def result(title: str, status: str, detail: str, stats=(), lines=(), actions=()) -> None:
             self.card.announce(Outcome(title, status, detail, list(stats), list(lines), list(actions), started,
-                                       step="Materials Project"))
+                                       step="Materials Project"), followed=False)  # “Progress details” is the classification's
 
         def work() -> None:
             try:
