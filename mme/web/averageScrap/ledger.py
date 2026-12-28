@@ -524,6 +524,23 @@ class Ledger:
             return {(row["status"], row["decision"] or ""): row["n"] for row in self._db.execute(
                 "SELECT status, decision, COUNT(*) AS n FROM candidates GROUP BY status, decision")}
 
+    def last_row(self) -> int:
+        """The place of the last paper added: `decided_after` counts those added after it."""
+        with self._lock:
+            return int(self._db.execute("SELECT COALESCE(MAX(rowid), 0) AS n FROM candidates").fetchone()["n"])
+
+    def decided_after(self, row: int, min_score: float) -> List[Dict[str, Any]]:
+        """How the papers added after `row` (last_row) were decided: how many (n) have each status, decision and
+        decided_by, and what may have turned them down (duplicate, retracted, closed, low: under `min_score`; none: a score of 0 or less).
+        One query."""
+        with self._lock:
+            return [dict(group) for group in self._db.execute(
+                "SELECT status, COALESCE(decision, '') AS decision, COALESCE(decided_by, '') AS decided_by, "
+                "COALESCE(flags, '') LIKE '%\"duplicate-of%' AS duplicate, COALESCE(is_retracted, 0) AS retracted, "
+                "COALESCE(access, '') = 'closed' AS closed, COALESCE(score, 0) < ? AS low, "
+                "COALESCE(score, 0) <= 0 AS none, COUNT(*) AS n "
+                "FROM candidates WHERE rowid > ? GROUP BY 1, 2, 3, 4, 5, 6, 7, 8", [min_score, row])]
+
     # ------------------------------------------------------------------
     # The review list
     # ------------------------------------------------------------------

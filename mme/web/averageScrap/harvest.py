@@ -532,6 +532,34 @@ class Harvest:
         self.log_report()
         return added
 
+    def found_after(self, row: int) -> Dict[str, object]:
+        """What a search brought, from the ledger itself (a search stopped half-way too): the papers added after `row`
+        (Ledger.last_row before it) — found, accepted, refused and why (`reasons`), not judged yet, and those of the
+        accepted that the screening refused but a setting kept (`kept`), or that score 0 while the relevance score is off
+        (`off_topic`)."""
+        cfg = self.job.screen
+        by_words = cfg.relevance_score and not cfg.approve_rejected  # the score decides (screening._judge)
+        counts: Counter = Counter()
+        reasons: Counter = Counter()
+        for group in self.ledger.decided_after(row, cfg.min_score):
+            n = group["n"]
+            counts["found"] += n
+            if group["status"] == NEW:
+                counts["not_judged"] += n
+            elif group["decision"] == YES:
+                counts["accepted"] += n
+                counts["kept"] += n if group["decided_by"] == APPROVED_BY_SETTING else 0
+                counts["off_topic"] += n if group["none"] and not cfg.relevance_score else 0
+            else:
+                counts["refused"] += n
+                reasons["refused by hand" if group["decided_by"] == "hand" else
+                        "already in the list under another DOI" if group["duplicate"] else
+                        "retracted" if group["retracted"] else
+                        "no free copy known" if group["closed"] and not cfg.propose_closed and not (by_words and group["low"])
+                        else "off the topic"] += n
+        return {**{name: counts[name] for name in ("found", "accepted", "refused", "not_judged", "kept", "off_topic")},
+                "reasons": dict(reasons.most_common())}
+
     def snowball(self, refresh: bool = False) -> int:
         """Citation snowballing on OpenAlex. Each paper kept so far (decision "yes") that has an OpenAlex record
         gives the papers it cites and, the most cited first, up to search.snowball_citing papers citing it —
