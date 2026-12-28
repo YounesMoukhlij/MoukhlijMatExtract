@@ -158,6 +158,8 @@ opening a part makes it too. Every table names its articles (a title column).
 • A window opens with its result: done, with problems, or nothing new; the numbers; the main findings
   with their articles; and buttons for the next step. Steps that follow one another share it, a tab each.
   Once it is closed, the same result stays above the tables of the step's window.
+• After a search, ended or stopped: the new articles found, accepted and refused, and why. After a download: the
+  articles downloaded, those that were not and why, and those not tried yet.
 • “⏱ Progress details” gives the result in short too: the numbers and the first findings, or why it failed.
 • Pause holds a running step (what is under way finishes first); Resume goes on. Stop ends it;
   the next run goes on where it stopped.

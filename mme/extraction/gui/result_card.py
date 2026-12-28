@@ -184,7 +184,7 @@ class ResultCard(ttk.Frame):
 def in_short(outcome: Outcome, lines: int = 3) -> List[str]:
     """A result in a few lines: its numbers, then its first findings — and before them what it says of itself when it has
     no number or did not go to its end (why it failed, what was kept)."""
-    said = [stats_line(outcome.stats)] if outcome.stats else []
+    said = [stats_line(outcome.stats[:6])] if outcome.stats else []
     if outcome.detail and (not outcome.stats or outcome.status in (WARNING, FAILED)):
         said.append(outcome.detail)
     said = (said + outcome.highlights)[:lines]

@@ -251,13 +251,14 @@ class WindowTests(WindowTest):
         from mme.web.averageScrap.ledger import CLOSED, FAILED
         web = self.app.panel
         web._started, web._services, web._fetched_titles = time.time(), Counter(), []
-        web._searched(2, web._harvest().ledger.all())
+        ledger = web._harvest().ledger
+        web._searched(web._harvest().found_after(0), ledger.all())
         card = web.card.outcome
         self.assertEqual((card.title, card.status), ("Search finished", "done"))
-        self.assertEqual({s.label: s.value for s in card.stats}["proposed"], "1")  # the paper marked yes, not fetched
-        self.assertIn("Argyrodite conductors", card.highlights[0])
+        self.assertEqual({s.label: s.value for s in card.stats}["waiting to be downloaded"], "1")  # marked yes, not fetched
+        self.assertTrue(any("Argyrodite conductors" in line for line in card.highlights))
         self.assertIn("Download the 1 proposed", [label for label, _ in card.actions])
-        web._searched(0, web._harvest().ledger.all())
+        web._searched(web._harvest().found_after(ledger.last_row()), ledger.all())
         self.assertEqual(web.card.outcome.status, "nothing")
         web._services, web._fetched_titles = Counter({"pmc": 1}), ["Garnet conductors"]
         web._show_download_card({DOWNLOADED: 1, FAILED: 1, CLOSED: 0})
@@ -737,6 +738,54 @@ class WindowTests(WindowTest):
             self.assertTrue(self.pump(until=lambda: "10.1000_earlier.pdf" in self._extracted(), limit=120))
             self.assertTrue(self.pump(until=lambda: not web.running() and web.download_button.instate(["!disabled"])))
 
+    def shown(self, web):
+        return {stat.label: stat.value for stat in web.card.outcome.stats}
+
+    def test_the_result_of_a_search_says_how_many_were_found_accepted_and_refused_and_why(self):
+        web = self.app.panel
+        self._slow_steps()
+        harvest = web._harvest()
+        web.search_then_download.set(False)
+        screen = harvest.job.screen
+        screen.relevance_score, screen.approve_rejected, screen.propose_closed = True, False, True
+        screen.topic_words, screen.property_words, screen.exclude_words = ["garnet"], ["conductivity"], []
+
+        def discover(**kwargs):
+            for number, (title, retracted) in enumerate((
+                    ("Garnet electrolytes and their ionic conductivity", False), ("A history of medieval music", False),
+                    ("The breeding of alpine sheep in winter", False), ("Garnet conductivity, later withdrawn", True))):
+                harvest.ledger.add(Candidate(key=f"10.7/{number}", doi=f"10.7/{number}", title=title, year=2024,
+                                             is_retracted=retracted))
+            if stop:
+                web.stop_event.set()
+            return 0  # what it says is not relied on: the list is
+        for stop in (False, True):
+            if stop:
+                for number in range(4):
+                    harvest.ledger._db.execute("DELETE FROM candidates WHERE key = ?", [f"10.7/{number}"])
+            with mock.patch.object(harvest, "discover", side_effect=discover):
+                web.search()
+                self.assertTrue(self.pump(until=lambda: not web.running() and web.card.outcome is not None))
+            shown = self.shown(web)
+            self.assertEqual((shown["new articles found"], shown["accepted"], shown["refused"]), ("4", "1", "3"))
+            self.assertIn("Refused: 2 off the topic · 1 retracted", web.card.outcome.highlights)
+            self.assertEqual(web.card.outcome.title, "Search stopped" if stop else "Search finished")
+            from mme.extraction.gui.result_card import in_short
+            said = " ".join(in_short(web.tracker.results["2 · Search"]))  # the small window of the progress
+            for words in ("4 new articles found", "1 accepted", "3 refused", "2 off the topic"):
+                self.assertIn(words, said)
+
+    def test_with_the_relevance_score_off_the_result_says_that_nothing_is_refused_for_its_topic(self):
+        web = self.app.panel
+        harvest = web._harvest()
+        web._started, before = time.time(), harvest.ledger.last_row()
+        harvest.job.screen.relevance_score = False
+        harvest.ledger.add(Candidate(key="10.8/sheep", doi="10.8/sheep", title="The breeding of alpine sheep in winter",
+                                     access="open", decision="yes", status=SCREENED))
+        web._searched(harvest.found_after(before), harvest.ledger.all())
+        self.assertEqual((self.shown(web)["accepted"], self.shown(web)["refused"]), ("1", "0"))
+        self.assertIn("The relevance score is off", web.card.outcome.highlights[0])
+
     def test_after_stop_every_button_comes_back_and_the_status_says_where_things_are(self):
         """Stop, then anything: the buttons are back as soon as the step has ended (also when its thread
         is still alive a moment after saying so), and the status no longer says "Stopping"."""
@@ -759,7 +808,8 @@ class WindowTests(WindowTest):
                 self.assertTrue(self.pump(until=lambda: web.search_button.instate(["!disabled"]), limit=10))
                 self.assertFalse(web.running())
                 self.assertNotIn("Stopping", web.status.get())
-                self.assertEqual(web.card.outcome.title, "2 · Search stopped")  # its result, though it had none to give
+                self.assertEqual(web.card.outcome.title, "Search stopped")
+                self.assertEqual(self.shown(web)["new articles found"], "0")  # its result, though it found nothing
                 for button in web._steps():
                     self.assertTrue(button.instate(["!disabled"]), button.cget("text"))
 
@@ -914,6 +964,10 @@ class WindowTests(WindowTest):
             self.assertTrue(self.pump(until=lambda: not web.running(), limit=5))
             self.assertTrue(self.pump(until=lambda: web.card.outcome is not None, limit=5))
             self.assertEqual(web.card.outcome.title, "Search stopped")
+            shown, kept = self.shown(web), sum(c.key.startswith("10.2/") for c in web.harvest.ledger.all())
+            self.assertGreater(kept, 0)  # what was found before the stop is counted, not lost
+            self.assertEqual(shown["new articles found"], f"{kept}")
+            self.assertEqual(int(shown["accepted"]) + int(shown["refused"]), kept)
             first = list(asked)
             asked.clear()
             web.search()

@@ -993,8 +993,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
                 logging.getLogger(__name__).exception("A step of the web scraping failed")
                 self.app.post(self.activity.write, f"This step failed: {type(error).__name__}: {error}")
                 self.app.post(self.card.show, Card(f"{self._step_name()} failed", CARD_FAILED, f"{type(error).__name__}: {error}",
-                                                   actions=[("Show the log", lambda: self.book.select(self.activity))],
-                                                   started=self._started, step=self._step_name()))
+                                                   self._progress_stats(), self._pipeline_lines(),
+                                                   [("Show the log", lambda: self.book.select(self.activity))],
+                                                   self._started, step=self._step_name()))
             finally:
                 if unfollow is not None:
                     try:  # a last look: settings saved in the step's last second hold for what comes next
@@ -1021,6 +1022,14 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self._thread.start()
         self._buttons()
 
+    def _progress_stats(self) -> List[Stat]:
+        """How far the step went, from its progress: for a step stopped or failed before it had a result of its own."""
+        if self.tracker is None:
+            return []
+        stats = [Stat(number(p.done), p.unit or p.title.lower(), hint=f"of {number(p.total)} · {p.title}")
+                 for p in self.tracker.phases.values() if p.started is not None and p.total]
+        return stats + [Stat(number(n) if isinstance(n, int) else str(n), name) for name, n in self.tracker.counters.items()]
+
     def _step_name(self) -> str:
         """The step under way, as its button says it."""
         return self.tracker.title.removeprefix("Web scraping · ") if self.tracker is not None else "This step"
@@ -1042,7 +1051,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
         due, self._result_due = self._result_due, False
         if due and self.card.outcome is None:  # stopped before it had anything to say
             self.card.show(Card(f"{self._step_name()} stopped", WARNING, "What was finished is saved; the next run goes on "
-                                "from there.", started=self._started, step=self._step_name()))
+                                "from there.", self._progress_stats(), self._pipeline_lines(), started=self._started,
+                                step=self._step_name()))
         search_next, self._search_next = self._search_next and not self.stop_event.is_set(), False
         if search_next:
             self.after(50, lambda: self.search(chained=True))
@@ -1111,12 +1121,16 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self._run(self._search_work, harvest, self.job_file.get())
 
     def _search_work(self, harvest: Harvest, job_path: str) -> None:
-        added = harvest.discover(job_path=job_path, collect_dois=False)  # the DOIs: those "1 · Fetch DOIs" saved
-        harvest.on_step("screen")
-        harvest.screen(approve=False)  # the decisions stay proposals: the review is made in the table
+        before = harvest.ledger.last_row()
+        try:
+            harvest.discover(job_path=job_path, collect_dois=False)  # the DOIs: those "1 · Fetch DOIs" saved
+            harvest.on_step("screen")
+            harvest.screen(approve=False)  # the decisions stay proposals: the review is made in the table
+        except runcontrol.StepStopped:  # stopped in the middle: what was found is kept, and said below
+            pass
         harvest.on_step(None)
         self._papers_read = harvest.ledger.all()  # read here, once: the card and the table use it
-        self.app.post(self._searched, added, self._papers_read)
+        self.app.post(self._searched, harvest.found_after(before), self._papers_read)
 
     def _track(self, title: str, phases, totals, what: str, saved: str = "",
                before: Optional[Dict[str, int]] = None) -> Tracker:
@@ -1179,49 +1193,73 @@ class WebPanel(Pausable, ttk.LabelFrame):
             else:
                 self._step_labels[key].configure(text=text, foreground=_QUIET, font=_NORMAL_FONT)
 
-    def _searched(self, added: int, everything: List[Candidate]) -> None:
+    def _searched(self, found: Dict[str, object], everything: List[Candidate]) -> None:
+        """`found`: what this search brought (Harvest.found_after)."""
         # Searched to the end: the download follows, when asked for, once the buttons are back.
         # The box as it is now: ticked or unticked during the search, it holds.
         self._download_next, self._chain_download = self.search_then_download.get() and not self.stop_event.is_set(), False
         # Proposed: marked yes and not fetched yet, whatever screening left them as (screened or approved).
         proposed = sum(1 for c in everything if c.status in _REVIEWABLE and c.decision == YES)
-        self.activity.write(f"Search {'stopped' if self.stop_event.is_set() else 'finished'}: {added} papers new to "
-                            f"the ledger; {proposed} proposed for download by the screening. “3 · Download” takes "
+        self.activity.write(f"Search {'stopped' if self.stop_event.is_set() else 'finished'}: {found['found']:,} papers "
+                            f"new to the ledger, {found['accepted']:,} accepted, {found['refused']:,} refused; "
+                            f"{proposed:,} proposed for download by the screening. “3 · Download” takes "
                             "them as they are; changing a decision in the Candidates tab first is optional.")
         self.filter_var.set(_FILTERS[0])
         self.book.select(self.review)
-        self.card.show(self._search_card(added, proposed, everything))
+        self.card.show(self._search_card(found, everything))
 
-    def _search_card(self, added: int, proposed: int, everything: List[Candidate]) -> Card:
+    def _search_card(self, found: Dict[str, object], everything: List[Candidate]) -> Card:
+        """The result of a search, ended or stopped: how many articles it found, accepted and refused, and why."""
         waiting = [c for c in everything if c.status in _REVIEWABLE and c.decision == YES]
         closed = sum(1 for c in everything if c.status in _REVIEWABLE and "no-open-copy-known" in (c.flags or []))
-        best = sorted(waiting, key=lambda c: -c.score)[:3]
+        added, refused = found["found"], found["refused"]
+        if added:
+            stats = [Stat(number(added), "new articles found", hint=f"{number(len(everything))} in the list"),
+                     Stat(number(found["accepted"]), "accepted", GOOD, "of the new ones"),
+                     Stat(number(refused), "refused", BAD if refused else GREY, "of the new ones")]
+            if found["not_judged"]:
+                stats.append(Stat(number(found["not_judged"]), "not judged yet", GREY, "the next search judges them"))
+        else:  # nothing new: what the list holds
+            no = sum(1 for c in everything if c.status in _REVIEWABLE and c.decision != YES)
+            judged = sum(1 for c in everything if c.status != "new")
+            stats = [Stat("0", "new articles found", GREY, f"{number(len(everything))} in the list"),
+                     Stat(number(judged - no), "accepted", GOOD, "in the whole list"),
+                     Stat(number(no), "refused", BAD if no else GREY, "in the whole list")]
+        stats.append(Stat(number(len(waiting)), "waiting to be downloaded", GOOD, "in the whole list"))
+        lines = []
+        if found["reasons"]:
+            lines.append("Refused: " + " · ".join(f"{number(n)} {why}" for why, n in found["reasons"].items()))
+        if found["off_topic"]:
+            lines.append(f"The relevance score is off (Webscraping settings): {number(found['off_topic'])} of the accepted ones "
+                         "have a score of 0, off the topic most likely. Turned on, it refuses them.")
+        if found["kept"]:
+            lines.append(f"{number(found['kept'])} of the accepted ones were refused by the screening, then kept: “Download the "
+                         "papers the screening rejected” is on (Webscraping settings).")
         # The screening has decided already: the download takes its proposals as they are. Checking them is optional.
         actions = [(f"Download the {number(len(waiting))} proposed", self.download)] if waiting else []
         actions.append(("Check the list first (optional)" if waiting else "Review the candidates",
                         lambda: self.book.select(self.review)))
         if self.stop_event.is_set():
             return Card("Search stopped", WARNING,
-                        f"{number(added)} new paper{'s' if added != 1 else ''} kept. Press “2 · Search” again to go on: "
-                        "the searches already answered are skipped, the one cut short is run again.",
-                        [Stat(number(added), "new papers", hint=f"{number(len(everything))} in the list"),
-                         Stat(number(len(waiting)), "proposed", GOOD, "waiting to be downloaded")],
-                        self._pipeline_lines(), [("Search again", self.search), *actions], self._started, step="2 · Search")
+                        "What was found is kept. Press “2 · Search” again to go on: the searches already answered are "
+                        "skipped, the one cut short is run again.",
+                        stats, lines + self._pipeline_lines(), [("Search again", self.search), *actions], self._started,
+                        step="2 · Search")
+        stats += [Stat(number(closed), "no open copy known", GREY, "in the whole list"),
+                  Stat(number(_count_lines(self._doi_txt())), "DOIs searched with", hint="saved by “1 · Fetch DOIs”"),
+                  *self._watch_stats("search")]
         if not added:
             return Card("Search finished — nothing new", NOTHING,
                         f"The searches gave no paper the list did not have ({number(len(everything))} in it). Change "
-                        "or add searches in “Search settings…”.", actions=actions, started=self._started, step="2 · Search")
+                        "or add searches in “Search settings…”.", stats, self._pipeline_lines(), actions, self._started,
+                        step="2 · Search")
+        best = max(waiting, key=lambda c: c.score, default=None)
+        if best is not None:
+            lines.append(f"Best match: {best.title or best.key} ({best.year or 'year ?'}, score {best.score:g})")
         return Card("Search finished", "done",
-                    f"{number(added)} new paper{'s' if added != 1 else ''} found. The screening scored every paper and "
-                    f"proposes {number(proposed)} for download: download them now — checking or changing the list in the "
-                    "Candidates tab first is optional.",
-                    [Stat(number(added), "new papers", hint=f"{number(len(everything))} in the list"),
-                     Stat(number(len(waiting)), "proposed", GOOD, "waiting to be downloaded"),
-                     Stat(number(closed), "no open copy known", GREY, "kept aside"),
-                     Stat(number(_count_lines(self._doi_txt())), "DOIs searched with", hint="saved by “1 · Fetch DOIs”"),
-                     *self._watch_stats("search")],
-                    [f"Best match: {c.title or c.key} ({c.year or 'year ?'}, score {c.score:g})" for c in best]
-                    + self._watch_lines() + self._pipeline_lines(), actions, self._started, step="2 · Search")
+                    "The accepted articles are ready: download them now — checking or changing the list in the Candidates "
+                    "tab first is optional.",
+                    stats, lines + self._pipeline_lines() + self._watch_lines(), actions, self._started, step="2 · Search")
 
     # Re-screen ------------------------------------------------------------
     def rescreen(self) -> None:
@@ -1276,7 +1314,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
             f"{self.job_file.get()}." + (" Press “3 · Download” to fetch the proposed ones." if waiting else ""),
             [Stat(number(counts["proposed"]), "newly proposed", GOOD),
              Stat(number(counts["dropped"]), "no longer proposed", GREY),
-             Stat(number(len(waiting)), "proposed in all", GOOD, "waiting to be downloaded")],
+             Stat(number(len(waiting)), "proposed in all", GOOD, "waiting to be downloaded"),
+             Stat(number(sum(1 for c in everything if c.status in _REVIEWABLE and c.decision != YES)), "refused in all", GREY)],
             self._pipeline_lines(), actions, self._started, step="Re-screen"))
 
     # Test again -------------------------------------------------------------
@@ -1625,7 +1664,12 @@ class WebPanel(Pausable, ttk.LabelFrame):
         status = WARNING if stopped or (failed and got) else CARD_FAILED if failed and not got else \
             NOTHING if not got and not taken else "done"
         folder = self.job.fetch.folder if self.job else ""
-        by_hand_count = len(self._hand_rows())
+        by_hand_rows = self._hand_rows()
+        by_hand_count = len(by_hand_rows)
+        missed = {key for key, _ in getattr(self, "_missed", None) or ()}
+        why = Counter(row["reason"] for row in by_hand_rows if row["key"] in missed)  # of this download only
+        phase = self.tracker.phases.get("download") if self.tracker is not None else None
+        left = max(phase.total - phase.done, 0) if stopped and phase is not None else 0
         actions = [*([] if extracting else [("Extract them", self.extract)]), ("See every paper of this download",
                                                     lambda: (self.downloads.show(force=True), self.book.select(self.downloads))),
                    ("Open the papers folder", lambda: open_path(folder)), ("Show the log", lambda: self.book.select(self.activity))]
@@ -1639,9 +1683,12 @@ class WebPanel(Pausable, ttk.LabelFrame):
             [Stat(number(got), "downloaded", GOOD), Stat(number(failed), "failed", BAD, "tried again next time"),
              *([Stat(number(taken), "taken in by hand", GOOD, "from the by_hand folder")] if taken else []),
              Stat(number(closed), "no copy to be had", GREY),
+             *([Stat(number(left), "not tried yet", GREY, "the next download goes on with them")] if left else []),
              *([Stat(number(by_hand_count), "to get by hand", WARNING_COLOUR, "all downloads: see the list")]
                if by_hand_count else []), *self._watch_stats("download")],
-            ([self.notice.get()[2:]] if self.notice.get() else [])
+            (["Not downloaded: " + " · ".join(f"{number(n)} {reason[:1].lower() + reason[1:]}" for reason, n in why.most_common())]
+             if why else [])
+            + ([self.notice.get()[2:]] if self.notice.get() else [])
             + [f"From {service}: {number(n)}" for service, n in self._services.most_common(3)]
             + [f"Saved: {title}" for title in self._fetched_titles[:2]] + self._watch_lines() + self._pipeline_lines(),
             actions, self._started, step="3 · Download"))
