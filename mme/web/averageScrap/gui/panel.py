@@ -269,7 +269,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.results.pack(fill="x", pady=(0, 2))
 
         self.book = ttk.Notebook(self)
-        self.card = ResultCard(host)  # what the last step did, above the tabs
+        self.card = ResultCard(host, tracker=lambda: self.tracker)  # what the last step did, above the tabs
         self._result_due = False  # a step runs, and has not said its result yet
         self.stack.below(self.book, cards=[self.card])
         self.review = ttk.Frame(self.book, padding=(0, 6, 0, 0))

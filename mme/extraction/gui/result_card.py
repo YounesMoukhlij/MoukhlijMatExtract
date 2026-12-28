@@ -12,7 +12,8 @@
 
 A window makes one card (`ResultCard`), placed where it should appear; `show(Outcome)` fills it and
 makes it appear, `hide()` takes it away (a new run hides it). The tiles wrap when the window narrows.
-A step that has just ended also opens its result in a window of its own (result_window.py)."""
+A step that has just ended also opens its result in a window of its own (result_window.py), and gives it in short to
+“⏱ Progress details” (progress.py), when the card is told the step followed there (`tracker`)."""
 
 from __future__ import annotations
 
@@ -76,13 +77,14 @@ def took(seconds: float) -> str:
 
 class ResultCard(ttk.Frame):
     """The card; hidden until `show`. `pack_options` say where it goes when shown. `width`: what it will have, for the
-    tiles to be placed before it is drawn."""
+    tiles to be placed before it is drawn. `tracker`: gives the step followed in “⏱ Progress details” (its Tracker)."""
 
     def __init__(self, parent: tk.Misc, closable: bool = True, width: int = 900, tile_width: int = _TILE_WIDTH,
-                 **pack_options):
+                 tracker: Optional[Callable[[], object]] = None, **pack_options):
         super().__init__(parent, padding=(12, 8), relief="solid" if closable else "flat", borderwidth=1 if closable else 0)
         self._closable, self._width, self._tile_width = closable, width, tile_width
         self._pack = {"fill": "x", "pady": (4, 8), **pack_options}
+        self._tracker = tracker
         self.outcome: Optional[Outcome] = None
         self._tiles: List[ttk.Frame] = []
         self._tile_area: Optional[ttk.Frame] = None
@@ -93,7 +95,7 @@ class ResultCard(ttk.Frame):
         self.outcome = outcome
         for child in self.winfo_children():
             child.destroy()
-        sign, colour = _LOOK.get(outcome.status, _LOOK[DONE])
+        sign, colour = look(outcome.status)
 
         head = ttk.Frame(self)
         head.pack(fill="x")
@@ -136,9 +138,13 @@ class ResultCard(ttk.Frame):
         if bell:
             self.announce(outcome)
 
-    def announce(self, outcome: Outcome) -> None:
-        """The result of a step that has just ended, heard and in its window; the card stays as it is."""
+    def announce(self, outcome: Outcome, followed: bool = True) -> None:
+        """The result of a step that has just ended, heard and in its window; the card stays as it is. `followed`: it is
+        the step of “⏱ Progress details”, which says it too."""
         from .result_window import show_result
+        tracker = self._tracker() if followed and self._tracker is not None else None
+        if tracker is not None:
+            tracker.give_result(outcome)
         try:
             self.bell()
         except tk.TclError:
@@ -173,6 +179,21 @@ class ResultCard(ttk.Frame):
             tile.grid(row=index // columns, column=index % columns, sticky="nsew", padx=(0, 6), pady=(0, 6))
         for column in range(len(self._tiles)):
             self._tile_area.columnconfigure(column, weight=1 if column < columns else 0, uniform="tile" if column < columns else "")
+
+
+def in_short(outcome: Outcome, lines: int = 3) -> List[str]:
+    """A result in a few lines: its numbers, then its first findings — and before them what it says of itself when it has
+    no number or did not go to its end (why it failed, what was kept)."""
+    said = [stats_line(outcome.stats)] if outcome.stats else []
+    if outcome.detail and (not outcome.stats or outcome.status in (WARNING, FAILED)):
+        said.append(outcome.detail)
+    said = (said + outcome.highlights)[:lines]
+    return [line if len(line) <= 200 else line[:199].rstrip() + "…" for line in said]
+
+
+def look(status: str) -> Tuple[str, str]:
+    """(sign, colour) of a status."""
+    return _LOOK.get(status, _LOOK[DONE])
 
 
 def stats_line(stats: Sequence[Stat]) -> str:

@@ -21,7 +21,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from mme.extraction.gui.delete_outputs import delete_outputs_button
-from mme.extraction.gui.result_card import NOTHING, Outcome, ResultCard, Stat, number
+from mme.extraction.gui.result_card import FAILED, NOTHING, Outcome, ResultCard, Stat, number
 from mme.extraction.gui.widgets import open_path
 
 from . import loader
@@ -713,6 +713,7 @@ class App:
                 self._ranked(ticked, selections, written_by, top, out_dir)
             else:  # failed: the line says so, not the step it was at (“Reading the databases …”)
                 self.summary.set((problem or "The ranking failed.").split("\n")[0] + "  Press Rank to try again.")
+                tracker.give_result(Outcome("Ranking failed", FAILED, self.summary.get(), step="Ranking"))
 
         threading.Thread(target=work, name="ranking", daemon=True).start()
         self.root.after(50, finish)
@@ -798,10 +799,14 @@ class App:
         ranked = any(s.materials for s in self.selections.values())
         self.summary_label.pack_forget()  # its text is the card's detail
         first = next(iter(self.selections.values()))
-        self.card.show(Outcome(f"Ranking by {first.quantity.name} done — one ranking per mobile ion and component"
-                               if ranked else "Nothing to rank",
-                               "done" if ranked else NOTHING, self.summary.get(), stats if ranked else [],
-                               highlights[:6], actions, self._started if ended else None, step="Ranking"), bell=ended)
+        outcome = Outcome(f"Ranking by {first.quantity.name} done — one ranking per mobile ion and component"
+                          if ranked else "Nothing to rank",
+                          "done" if ranked else NOTHING, self.summary.get(), stats if ranked else [],
+                          highlights[:6], actions, self._started if ended else None, step="Ranking")
+        self.card.show(outcome, bell=ended)
+        # Here, not by the card: a ranking made again by itself rings no bell, and “Progress details” follows it too.
+        if self.tracker is not None and self.tracker.ended is not None:
+            self.tracker.give_result(outcome)
 
     def _buttons(self) -> None:
         """The file buttons: on when the ranking of the tab in front was written."""

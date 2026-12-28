@@ -651,6 +651,8 @@ class WindowTests(WindowTest):
         self.assertEqual(harvest.ledger.get("10.1000/chained").status, "extracted")
         # One window, a tab for each step that ended; the download's comes too although the extraction followed.
         results = web.winfo_toplevel()._mme_result.results
+        # “Progress details” follows the last step started, the download with its extraction: it says both.
+        self.assertEqual(list(web.tracker.results), ["3 · Download", "4 · Extract"])
         self.assertEqual(list(results), ["2 · Search", "3 · Download", "4 · Extract"])
         self.assertEqual(results["3 · Download"].outcome.stats[0].value, "2")  # it, and the one of setUp
         self.assertEqual(web.card.outcome.step, "4 · Extract")

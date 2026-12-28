@@ -71,6 +71,7 @@ class WindowTests(unittest.TestCase):
         while not hasattr(self.root, "_mme_result") and time.monotonic() < end:
             self.root.update()
         self.assertIn("Ranking by", self.root._mme_result.results["Ranking"].outcome.title)
+        self.assertIn("Ranking by", self.app.tracker.results["Ranking"].title)  # “Progress details” says it too
 
     def test_it_ranks_what_the_folder_holds_as_soon_as_it_opens_and_writes_nothing_yet(self):
         rows = self.rows()
