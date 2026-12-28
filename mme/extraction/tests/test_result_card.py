@@ -50,6 +50,11 @@ class OutcomeTests(Database):
         self.assertEqual((outcome.status, outcome.title), (NOTHING, "Nothing new to extract"))
         self.assertIn("already in the database (1 article)", outcome.detail)
 
+    def test_stopped_before_the_first_article_does_not_say_every_pdf_was_read(self):
+        outcome = extraction_outcome(self.folder, snapshot(self.folder), stopped=True, pdfs_pending=7)
+        self.assertEqual((outcome.status, outcome.title), (WARNING, "Extraction stopped"))
+        self.assertIn("7 PDF(s) are left to read", outcome.detail)
+
     def test_new_papers_their_values_and_the_lowest_with_its_article(self):
         before = snapshot(self.folder)
         self.papers([("old.pdf", "An old paper"), ("new.pdf", "Fast lithium argyrodites"), ("quiet.pdf", "A review")])

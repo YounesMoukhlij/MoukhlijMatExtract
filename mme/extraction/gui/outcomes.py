@@ -51,6 +51,11 @@ def extraction_outcome(output_dir: str, before: Set[str], *, failed: int = 0, st
     titles = dict(zip(papers["paper_id"], papers["title"])) if {"paper_id", "title"} <= set(papers.columns) else {}
     materials = database.table(output_dir, "materials")
 
+    if not new and not failed and stopped:
+        return Outcome("Extraction stopped", WARNING, prefix + "No article was read before the stop."
+                       + (f" {number(pdfs_pending)} PDF(s) are left to read." if pdfs_pending else ""),
+                       [Stat("0", "articles read", hint=f"{number(len(every))} in the database")],
+                       actions=list(actions or []), started=started, step=step)
     if not new and not failed:
         detail = (f"Every PDF is already in the database ({number(len(every))} article{'s' if len(every) != 1 else ''})."
                   if every else "There was no PDF to read.")
