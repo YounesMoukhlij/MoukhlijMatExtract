@@ -28,6 +28,8 @@ published.
 - The list of the papers not downloaded opens from the result of the download (“Papers not downloaded…”), no longer by
   itself.
 - An extraction that failed is said to have failed; it was said to have found nothing new.
+- “⏱ Progress details” gives the result in short once the step ends — the numbers, the first findings, or why it failed.
+  It said only “Done”, and how long it took.
 
 ### macOS, Windows and Ubuntu (December 2026)
 - “Good to know”, in the main window: what to be careful of on Windows, Ubuntu or macOS before a long step, and what is
