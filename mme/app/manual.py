@@ -100,8 +100,8 @@ Everything the program needs is installed with it. Two things are worth a check,
 • The language model — ties each value to its material; without it, fewer values are kept. “make install” installs it;
   otherwise, once:
 $ python -m spacy download en_core_web_sm
-• API keys — optional, and nearly all free. Set them with the “API keys…” button of the Web scraping window.
-  Without any key the open sources still work; each key just opens more papers.
+• API keys — one per website, nearly all free. Enter them with the “API keys…” button of “Good to know” or of the Web
+  scraping window. Without any key the open sources still work, but fewer papers are found and downloaded.
 
 § How to use it — the five steps
 Steps 1 and 2 build the database; step 3 classifies it; steps 4 and 5 use the classes. Everything is saved in the folder

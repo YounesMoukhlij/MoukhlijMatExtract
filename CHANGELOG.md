@@ -32,6 +32,8 @@ published.
   It said only “Done”, and how long it took.
 
 ### macOS, Windows and Ubuntu (December 2026)
+- “Good to know”, the window shown at the start, asks for the API keys first, on every system: each website, ✓ once its
+  key is there, and the button to enter them.
 - “Good to know”, in the main window: what to be careful of on Windows, Ubuntu or macOS before a long step, and what is
   missing on this computer (Tesseract, free space …). Shown at the start until told not to, and by its button.
 - Windows: the text is asked to be sharp on screens scaled above 100 %.
