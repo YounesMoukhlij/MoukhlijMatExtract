@@ -77,6 +77,31 @@ class CautionWindowTests(CautionTests):
         cautions.show_at_start(self.root)
         self.assertEqual(len(self.root.winfo_children()), 1)  # this window only: no other is opened
 
+    def test_it_asks_for_the_api_keys_on_every_system(self):
+        from mme.web.averageScrap import job
+        env = str(self.base / ".env")
+        no_keys = {name: "" for name, _, _ in job.ENV_SETTINGS}
+        with mock.patch.object(job, "ENV_PATH", env), mock.patch.object(job, "_env_file", return_value=env), \
+                mock.patch.dict("os.environ", no_keys):
+            for platform in ("win32", "linux", "darwin"):
+                window = cautions.open_window(self.root, self.base, platform)
+                self.assertIn("Enter your API keys — 0 of", window.keys_title.cget("text"))
+                self.assertTrue({"Elsevier", "Wiley", "OpenAlex", "Springer Nature", "Materials Project"} <= set(window.websites))
+                self.assertNotIn("Your contact e-mail", window.websites)
+                window.destroy()
+            window = cautions.open_window(self.root, self.base)
+            window.keys_button.invoke()
+            keys = [w for w in self.root.winfo_children() if w.winfo_class() == "Toplevel" and w is not window][0]
+            keys._vars["CORE_API_KEY"].set("a-key")
+            keys._save()  # saved: this window says so at once
+            self.assertIn("1 of", window.keys_title.cget("text"))
+            self.assertTrue(window.websites["CORE"].cget("text").startswith("✓"))
+            self.assertTrue(window.websites["Elsevier"].cget("text").startswith("○"))
+            window.keys_button.invoke()
+            window.destroy()
+            keys = [w for w in self.root.winfo_children() if w.winfo_class() == "Toplevel"][0]
+            keys._save()  # this window closed meanwhile: nothing to say, no error
+
     def test_it_waits_for_the_question_about_the_main_folder(self):
         self.root._mme_asking = True
         with mock.patch.object(cautions, "open_window") as opened:
