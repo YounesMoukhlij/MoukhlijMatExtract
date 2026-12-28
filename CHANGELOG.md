@@ -30,6 +30,11 @@ published.
 - An extraction that failed is said to have failed; it was said to have found nothing new.
 - “⏱ Progress details” gives the result in short once the step ends — the numbers, the first findings, or why it failed.
   It said only “Done”, and how long it took.
+- The result of a search says how many new articles it found, how many were accepted and refused, and why: off the topic,
+  no free copy known, retracted, already in the list. A stopped search says the same; its count could be lost (0 found).
+- The result of a download says why articles were not downloaded and, once stopped, how many were not tried yet. Any other
+  step stopped or failed says how far it went.
+- An extraction stopped before its first article no longer says that every PDF is in the database.
 
 ### macOS, Windows and Ubuntu (December 2026)
 - “Good to know”, the window shown at the start, asks for the API keys first, on every system: each website, ✓ once its
