@@ -6,6 +6,7 @@ import shutil
 import tempfile
 import time
 import unittest
+from concurrent.futures import wait
 from unittest import mock
 
 from mme.extraction import runcontrol
@@ -431,7 +432,27 @@ class LiveSettingsTests(unittest.TestCase):
                 self.set_during(number, approve_rejected=False)(name, number)
         with mock.patch.object(Harvest, "_left_out", late):
             asked, progress = self.download(on_paper, approve_rejected=True)
-        self.assertEqual(progress[-1], (len(asked), len(asked)))  # (the threads start in any order)
+        self.assertEqual(progress[-1], (len(progress), len(progress)))  # (a paper rejected before it is filed: not counted)
+        self.assertLessEqual(len(progress), len(asked))
+
+    def rejected_under_way(self, last):
+        """The counts said when the rejected papers leave as the third paper starts, those under way then being filed
+        after the others (`last`) or before them."""
+        def ended(futures, return_when=None):
+            return mock.Mock(done=sorted(wait(futures).done, key=lambda one: one.result() is not None
+                                         and one.result().key.startswith("10.1/r") == last))
+        for name in ("a", "b"):
+            self.paper(name)
+        for name in ("r1", "r2", "r3"):
+            self.paper(name, REJECTED)
+        with mock.patch("mme.web.averageScrap.harvest.wait", ended):
+            return self.download(self.set_during(3, approve_rejected=False), approve_rejected=True)[1]
+
+    def test_a_paper_rejected_while_under_way_and_filed_last_is_not_counted(self):
+        self.assertEqual(self.rejected_under_way(last=True), [(1, 2), (2, 2)])
+
+    def test_a_paper_rejected_while_under_way_and_filed_first_is_not_counted(self):
+        self.assertEqual(self.rejected_under_way(last=False), [(1, 2), (2, 2)])
 
     def test_the_count_ends_full_when_papers_leave_and_others_join(self):
         for name in ("a", "b"):
@@ -445,7 +466,7 @@ class LiveSettingsTests(unittest.TestCase):
                 self.set_during(1, approve_rejected=False, propose_closed=True)(name, number)
         asked, progress = self.download(on_paper, approve_rejected=True, propose_closed=False)
         self.assertIn("weak", asked)
-        self.assertEqual(progress[-1], (len(asked), len(asked)))
+        self.assertEqual(progress[-1], (len(progress), len(progress)))
         self.assertTrue(all(done <= total for done, total in progress), progress)
 
     def test_turned_off_then_on_during_a_download_they_are_downloaded_after_all(self):

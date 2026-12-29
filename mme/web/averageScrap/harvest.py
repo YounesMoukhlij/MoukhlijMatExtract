@@ -1750,14 +1750,16 @@ class Harvest:
                 logging.info(f"Semantic Scholar could not be asked ahead: {error}")
 
         count_lock = threading.Lock()
-        line = {c.key: c for c in todo}  # the papers whose turn has not come
-        passed = 0  # those left out when it came
-        leaving: set = set()  # those of the line that will be, with the settings `leaving_with`
+        line = {c.key: c for c in todo}  # the papers not filed yet
+        passed = 0  # those left out, as their turn came or while they were under way
+        done = 0    # those filed
+        leaving: set = set()  # those of the line that will be left out, with the settings `leaving_with`
         leaving_with: object = None
 
         def total_now() -> int:
             """The papers this batch takes, with the settings of now: those of the line that they leave out are not
-            counted, though their turn has not come (it may come after the last paper downloaded)."""
+            counted, though their turn has not come, or their download has not ended (either may come after the last
+            paper downloaded)."""
             nonlocal leaving, leaving_with
             if not (stop_event is not None and stop_event.is_set()):
                 self.follow_decisions()
@@ -1767,8 +1769,15 @@ class Harvest:
                     leaving, leaving_with = {key for key, c in line.items() if self._left_out(c)}, now
                 return len(todo) - passed - len(leaving)
 
-        def finish(paper: Paper, outcome: Optional[Outcome], done: int) -> None:
-            nonlocal missed
+        def leaves_line(key: str, out: bool) -> None:
+            nonlocal passed
+            with count_lock:
+                line.pop(key, None)
+                leaving.discard(key)
+                passed += out
+
+        def finish(paper: Paper, outcome: Optional[Outcome]) -> None:
+            nonlocal missed, done
             if outcome is None:
                 return
             if outcome.status != DOWNLOADED and NOT_ENTITLED_MARK in outcome.error:
@@ -1776,7 +1785,12 @@ class Harvest:
             with self._deciding:
                 candidate = self.ledger.get(paper.key) or paper
                 if outcome.status != DOWNLOADED and candidate.status == REJECTED:
-                    return  # rejected while it was under way (a setting changed): not a failed download
+                    # Rejected while it was under way (a setting changed): not a failed download, and not counted.
+                    leaves_line(paper.key, True)
+                    self._tried.discard(paper.key)  # let in again during this download, it is taken then
+                    return
+                leaves_line(paper.key, False)
+                done += 1
                 status = self._record(candidate, outcome, later)
                 if status == DOWNLOADED:
                     self._settle_copies(candidate)
@@ -1799,27 +1813,21 @@ class Harvest:
                       f"refused by {', '.join(outcome.refused)} — tried again at the end of this download"
                       if status == "waiting" else outcome.error[:120])
             total = before + total_now() + (0 if later else self._joining)
-            done += before
-            logging.info(f"[{done}/{total}] {status}: {candidate.key} {detail}")
+            logging.info(f"[{before + done}/{total}] {status}: {candidate.key} {detail}")
             if progress_callback is not None:
                 try:
                     most = cap() if cap is not None else None  # “Download at most” as it is now
-                    progress_callback(candidate, outcome, done, total if most is None else min(most, total))
+                    progress_callback(candidate, outcome, before + done, total if most is None else min(most, total))
                 except Exception as error:  # what shows the progress must not stop the run
                     logging.warning(f"progress_callback raised for {candidate.key}: {error}")
 
         throttle = livesettings.Throttle(lambda: self.job.fetch.workers, wait=lambda: runcontrol.check(stop_event))
 
         def take(candidate: Paper, *resume: Outcome) -> Optional[Outcome]:
-            nonlocal passed
             runcontrol.check(stop_event)  # its turn came: the settings as they are now
             self.follow_decisions()
-            out = self._left_out(candidate)
-            with count_lock:
-                line.pop(candidate.key, None)
-                leaving.discard(candidate.key)
-                passed += out
-            if out:
+            if self._left_out(candidate):
+                leaves_line(candidate.key, True)
                 with count_lock:
                     self._started_papers -= cap is not None and not resume
                     self._tried.discard(candidate.key)  # let in again during this download, it is taken then
@@ -1845,8 +1853,8 @@ class Harvest:
         stopped = lambda: stop_event is not None and stop_event.is_set()  # noqa: E731
         if spacing:
             ask_ahead([] if stopped() else todo)
-            for done, candidate in enumerate(todo, 1):
-                if done > 1:
+            for number, candidate in enumerate(todo):
+                if number:
                     self.client.pause(spacing)
                 if stopped():
                     break
@@ -1855,11 +1863,10 @@ class Harvest:
                     try:
                         outcome = run(candidate, outcome)
                     except runcontrol.StepStopped:  # stopped before the site's turn: kept for the next download
-                        finish(candidate, outcome, done)
+                        finish(candidate, outcome)
                         raise
-                finish(candidate, outcome, done)
+                finish(candidate, outcome)
         else:
-            done = 0
             aside: List[Tuple[Paper, Outcome]] = []  # papers whose sites wanted time: taken up at the end
 
             def in_turn(papers: List[Paper]) -> Iterator[Tuple[Paper, None]]:
@@ -1904,7 +1911,6 @@ class Harvest:
                     yield from wait(futures, return_when=FIRST_COMPLETED).done
 
             def filed(papers: Iterator, futures: Dict[Future, Tuple[Paper, Optional[Outcome]]]) -> bool:
-                nonlocal done
                 stop_said = False
                 for future in ended(papers, futures):
                     candidate, earlier = futures.pop(future)  # earlier: the outcome a resumed paper was set aside with
@@ -1917,8 +1923,7 @@ class Harvest:
                     elif outcome.later and earlier is None and not stopped():
                         aside.append((candidate, outcome))
                     else:
-                        done += 1
-                        finish(candidate, outcome, done)
+                        finish(candidate, outcome)
                     if stopped() and not stop_said:
                         stop_said = True
                         for pending in futures:
@@ -1946,8 +1951,7 @@ class Harvest:
                         drain(line_again)
                         aside.extend(line_again)  # stopped before their turn
                     for candidate, outcome in aside:  # set aside, and the step stopped before their sites' turn
-                        done += 1
-                        finish(candidate, outcome, done)
+                        finish(candidate, outcome)
                     aside.clear()
         self._resolver = None
         self.email_problem = self.email_problem or resolver.email_problem

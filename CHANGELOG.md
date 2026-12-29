@@ -69,6 +69,7 @@ Repaired.
   PDF left in it: its corrections reached the tables only.
 - A decision of the review list beside a title with a line separator (U+2028, U+0085) is read.
 - `mme-eval reference` downloads the curated databases again.
+- The count of a download ends full (“3 of 3”) when a setting changed meanwhile rejects a paper under way.
 - `database.xlsx`: a cell that begins with “=” is text. An equation or a sentence of a paper was stored as a formula
   (972 cells in 29,723 papers).
 - Ubuntu: the window of a result no longer changes its width without end, which froze the program.
