@@ -135,7 +135,9 @@ _TABLE_ORIGIN = (
 _COMPARED = re.compile(
     r'(?i)\b(?:agree\w*\s+(?:\w+\s+)?with|consistent\s+with|compar(?:ed|able|ing|ison|es?)\s+(?:(?:favou?rably|well|poorly)\s+)?(?:to|with)|'
     r'in\s+contrast\s+(?:to|with)|similar\s+to|close\s+to|match(?:es|ed|ing)?|versus|vs\.?|than|'
-    r'exceed(?:s|ed|ing)?|surpass\w*|outperform\w*|relative\s+to|on\s+par\s+with)\s+'
+    r'exceed(?:s|ed|ing)?|surpass\w*|outperform\w*|relative\s+to|on\s+par\s+with|'
+    # "reaches 1.5×10−5 S cm−1, above the values of Na2ZnCl4"
+    r'(?:above|below)(?=\s+(?:that|those|the\s+values?)\s+(?:of|for)\b))\s+'
     # To the end of the clause: the point of "0.37 eV" or "et al.10" does not end it, nor does the
     # comma before its examples ("... comparable to the best conductors, such as Li10GeP2S12.[57]")
     # or before what is said of it ("... than the barrier of LGPS, which ranges from 0.22 to 0.25 eV").
@@ -465,7 +467,9 @@ def comparison_clauses(text: str) -> List[Span]:
 _COMPARED_WITH = re.compile(
     r'(?i)\b(?:agree\w*\s+(?:\w+\s+)?with|consistent\s+with|compar(?:ed|able|ing|ison|es?)\s+(?:(?:favou?rably|well|poorly)\s+)?(?:to|with)|'
     r'in\s+contrast\s+(?:to|with)|similar\s+to|close\s+to|match(?:es|ed|ing)?|versus|vs\.?|than|unlike|'
-    r'exceed(?:s|ed|ing)?|surpass\w*|outperform\w*|relative\s+to|on\s+par\s+with)\s+'
+    r'exceed(?:s|ed|ing)?|surpass\w*|outperform\w*|relative\s+to|on\s+par\s+with|'
+    # "reaches 1.5×10−5 S cm−1, above the values of Na2ZnCl4"
+    r'(?:above|below)(?=\s+(?:that|those|the\s+values?)\s+(?:of|for)\b))\s+'
     # "compared with the result(s) of Li10SnP2S12", "... the reported data for LATP"; the text layer of a PDF
     # sometimes doubles such a phrase ("the result of the result of"), hence up to two.
     # ... and without "the": "lower than typical values reported for undoped LLZO".
@@ -676,8 +680,11 @@ _THERMAL_BEFORE = re.compile(r'\bk\s*_?\s*(?:B\s*_?\s*)?T\s*[=≈~:]?\s*$')
 # "barrier distributions ... with μ ≈ 0.93 eV and σ ≈ 0.69 eV": σ of an energy is the width of its distribution
 # (a conductivity has its own unit, so this σ is no conductivity).
 _SPREAD_BEFORE = re.compile(r'(?i)(?:\bσ|\bsigma|\bstd\.?|\bstandard\s+deviation(?:\s+of)?|\bFWHM(?:\s+of)?|\bwidth\s+of)\s*[≈=~∼:]?\s*$')
+_SAME_LIST = re.compile(r'(?:[\d.,;&\s–—-]|and|or)*')  # what stands between two numbers of one unit
+# "an activation energy of 0.155 eV and a pre-exponential factor of 3.50 S/cm"
+_PREFACTOR_BEFORE = re.compile(r'(?i)\b(?:pre-?\s?exponential(?:\s+(?:factor|term|constant))?|pre-?factor)s?\b[^.;,]{0,25}$')
 _ERROR_WORD = re.compile(
-    r'(?i)\b(?:RMSE|MAE|MSE|RMSD|MAPE|errors?|deviations?|uncertaint(?:y|ies)|accuracy|residuals?)\b')
+    r'(?i)\b(?:(?:RMSE|MAE|MSE|RMSD|MAPE)s?|errors?|deviations?|uncertaint(?:y|ies)|accuracy|residuals?)\b')
 _INPUT_WORD = re.compile(
     r'(?i)\b(?:assum(?:e|es|ed|ing|ption)|typical(?:ly)?|hypothetical(?:ly)?|desired|targets?|'
     r'criteri(?:on|a)|thresholds?|(?:upper|lower)[\s-]+(?:limit|bound)s?|cut-?offs?|priors?)\b'
@@ -689,20 +696,25 @@ _INPUT_REACH = 30  # characters before the keyword in which "assumes ..." / "typ
 
 
 def not_a_result(text: str, keyword_start: int, list_start: int, value: Optional[Span] = None,
-                 energy: bool = True) -> Optional[str]:
+                 energy: bool = True, unit_of_conductivity: bool = False) -> Optional[str]:
     """Why a number is not a result for a material, or None if it may be one.
 
     `keyword_start` is where the wording that names the quantity begins and `list_start` where the
     first number it introduces does (the start of the list, for "0.6, 1.2 and 1.5 eV"); `value` is
     the number itself when it is not that first one. `energy` tells an energy from a conductivity
-    or a diffusion coefficient."""
+    or a diffusion coefficient, `unit_of_conductivity` the first of these two from the second."""
     start, end = value or (list_start, list_start)
     before = text[:start]
     if _BOUND_BEFORE[energy].search(before):
         return "threshold"
-    if _CHANGE_BEFORE.search(before) or (value is not None and _DIFFERENCE_AFTER.search(text[end:])) \
+    # "underestimating the barriers by approximately 0.24 and 0.17 eV": both are changes.
+    listed = _SAME_LIST.fullmatch(text[list_start:start])
+    if _CHANGE_BEFORE.search(before) or (listed and _CHANGE_BEFORE.search(text[:list_start])) \
+            or (value is not None and _DIFFERENCE_AFTER.search(text[end:])) \
             or (start == list_start and _DIFFERENCE_BEFORE.search(text[:keyword_start])):
         return "a change or a difference"
+    if not energy and unit_of_conductivity and _PREFACTOR_BEFORE.search(text[:list_start]):
+        return "the prefactor of an Arrhenius law"
     if energy and _THERMAL_BEFORE.search(before):
         return "thermal energy"
     if energy and _SPREAD_BEFORE.search(before):

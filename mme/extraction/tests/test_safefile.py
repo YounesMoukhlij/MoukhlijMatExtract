@@ -89,12 +89,14 @@ class OpenInExcel(unittest.TestCase):
             with open_in_excel(path):
                 held.set()
                 let_go.wait(5)
-        program = threading.Thread(target=excel)
-        program.start()
-        held.wait(5)
-        threading.Timer(0.4, let_go.set).start()
-        safefile.replace(part, path)
-        program.join()
+        # Windows until the end: the file may be let go of between the refusal and the look at the system.
+        with mock.patch.object(safefile, "WINDOWS", True):
+            program = threading.Thread(target=excel)
+            program.start()
+            held.wait(5)
+            threading.Timer(0.4, let_go.set).start()
+            safefile.replace(part, path)
+            program.join()
         self.assertEqual(path.read_text(encoding="utf-8"), "new")
 
     def test_a_file_that_stays_open_is_named(self):

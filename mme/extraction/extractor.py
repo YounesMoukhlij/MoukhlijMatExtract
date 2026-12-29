@@ -9,6 +9,7 @@ from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional, Se
 import spacy
 
 from . import quantities
+from .bystanders import SALTS, bystanders, of_none
 from .chemistry import INERT, Abbreviations, ChemistryEngine
 from .config import (EA_PROPERTIES, MATERIAL_CATEGORIES, NUM, NUM_MAGNITUDE, QUANTITY_PROPERTIES,
                     TRANSPORT_PROPERTIES, SchemaConfig)
@@ -245,8 +246,9 @@ _TOPIC_MENTION_SHARE = 0.2
 # label ("0.04 eV in NLZC", "NLZC0.2-HT (0.31 eV)") or a variant ("the undoped sample") — is not a
 # value of the paragraph's topic.
 _SAMPLE_LABEL = r'(?=[A-Za-z0-9.+-]*[A-Z0-9][A-Za-z0-9.+-]*[A-Z0-9])[A-Z][A-Za-z0-9.+-]{2,}'
-_OWN_LABEL_AFTER = re.compile(rf'^\s*(?:\(\s*|,?\s*(?:for|in|of)\s+(?:the\s+)?)({_SAMPLE_LABEL})')
-_OWN_LABEL_BEFORE = re.compile(rf'({_SAMPLE_LABEL})\s*\(\s*[~≈∼]?\s*$')
+_OWN_LABEL_AFTER = re.compile(rf'^\s*(?:\(\s*|,?\s*(?:for|in|of)\s+(?:the\s+)?)({_SAMPLE_LABEL})'
+                              r'(?![A-Za-z0-9.+-]|\s+(?:is|was|reaches|reached)\b)')  # "0.25 eV, in LATP2 is 0.27 eV"
+_OWN_LABEL_BEFORE = re.compile(rf'({_SAMPLE_LABEL})\s*(?:\(\s*|\b(?:is|was|reaches|reached)\s+(?:about\s+|only\s+)?)[~≈∼]?\s*$')
 _ANY_LABEL = re.compile(rf'\b(?:of|for|in)\s+(?:the\s+)?({_SAMPLE_LABEL})')
 # ... or named with the quantity: "the activation energy of PL is higher (0.26 eV)".
 _OWN_LABEL_NAMED = re.compile(r'\b(?:of|for|in)\s+(?:the\s+)?([A-Z][A-Z0-9][A-Za-z0-9.+-]*)(?![A-Za-z0-9+])')
@@ -1140,7 +1142,8 @@ class ExtractorEngine:
             normalized = DataNormalizer.normalize(q.raw, q.kind)
             if normalized == "NONE" or (q.prop in EA_PROPERTIES and not float(normalized.split(" ", 1)[0]) > 0):
                 continue
-            reason = not_a_result(sent, q.anchor[0], q.list_start, q.span, energy=q.kind == "energy")
+            reason = not_a_result(sent, q.anchor[0], q.list_start, q.span, energy=q.kind == "energy",
+                                  unit_of_conductivity=q.prop.endswith("_Conductivity"))
             if reason:
                 logging.debug(f"Skipping {q.prop} {normalized!r} ({reason}): {sent[:120]!r}")
                 dismissed.append(q)
@@ -1239,8 +1242,9 @@ class ExtractorEngine:
             elsewhere = {apposed[k] for k, other in enumerate(found)
                          if k in apposed and k != i and other.prop == item.prop
                          and cls._bracketed_together(sent, other.span, materials[apposed[k]])}
+            aside = bystanders(sent, materials, item.span) if item.prop in QUANTITY_PROPERTIES else ()
             usable = [j for j, m in enumerate(materials)
-                      if not (item.prop in QUANTITY_PROPERTIES and (m["formula"] in INERT or j in added))
+                      if not (item.prop in QUANTITY_PROPERTIES and (m["formula"] in INERT or j in added or j in aside))
                       and not (numeric and (j in elsewhere or (item.prop, j) in spoken_for
                                             or (not in_comparison and j in compared_with)))]
             if numeric:
@@ -1284,9 +1288,15 @@ class ExtractorEngine:
             labelled = numeric and i not in apposed and (
                 cls._own_label(sent, materials, item)
                 or bool(in_comparison and not inside and _ANOTHER_CLASS.search(sent, in_comparison[0], in_comparison[1])))
+            nobodys = False  # of a composite with a polymer, of a class of materials, … (bystanders.py)
+            if item.prop in QUANTITY_PROPERTIES and i not in apposed:
+                previous = max((o.span for o in found if o.prop == item.prop and o.span[1] <= item.span[0]), default=None)
+                nobodys = bool(of_none(sent, materials, item.span, previous,
+                                       [m.span() for m in _CONTRAST.finditer(sent)], compared))
+                labelled = labelled or nobodys
             if i in apposed:
                 chosen = (materials[apposed[i]], "apposition")
-            elif i in in_order:
+            elif i in in_order and not nobodys:
                 chosen = (materials[in_order[i]], "list_alignment")
             elif i in in_turn and in_turn[i] in usable and not labelled:
                 chosen = (materials[in_turn[i]], "proximity")
@@ -1472,7 +1482,7 @@ class ExtractorEngine:
                           topical: bool) -> Optional[Tuple[Dict[str, Any], str, str]]:
         """The material a sentence that names none is about, from the sentences just before it:
         (mention, the sentence naming it, link method) — see _BACKREF_SENTENCES / _TOPIC_SENTENCES."""
-        recent = [(text, [m for m in mentions if m["formula"] not in INERT]) for text, mentions in recent]
+        recent = [(text, [m for m in mentions if m["formula"] not in INERT | SALTS]) for text, mentions in recent]
         if refers_back:
             named = next(((s, ms) for s, ms in recent[:_BACKREF_SENTENCES] if ms), None)
             if named and len({m["formula"] for m in named[1]}) == 1:
