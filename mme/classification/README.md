@@ -21,7 +21,7 @@ put in a made-up class. Each row says how its classes were decided.
 
 ## Set up (once)
 
-Install once, as the [main README](../../README.md#install) says (Tesseract included): `pip install moukhlijmatextract`,
+Install once, as the [main README](../../README.md#install) says (Tesseract included),
 or from the source code:
 
 ```bash

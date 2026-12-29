@@ -1,6 +1,6 @@
 # mme/app/tests/test_release.py
-"""What a release needs to be consistent: one version everywhere, and a publishing workflow that refuses a tag that
-is not that version."""
+"""What a release needs to be consistent: one version everywhere, the licence files in every copy, and the Pythons it is
+tested on."""
 
 import re
 import tomllib
@@ -30,14 +30,6 @@ class ReleaseTests(unittest.TestCase):
         tested = sorted({int(v) for v in re.findall(r'"3\.(\d+)"', workflow)})
         self.assertEqual(listed, list(range(lowest, first_refused)))
         self.assertEqual(tested, listed)
-
-    def test_the_publishing_workflow_runs_on_a_tag_and_checks_it(self):
-        workflow = (ROOT / ".github" / "workflows" / "publish.yml").read_text(encoding="utf-8")
-        self.assertIn('tags: ["v*"]', workflow)
-        self.assertIn('test "${GITHUB_REF_NAME}" = "v${version}"', workflow)
-        self.assertIn("twine check --strict", workflow)
-        self.assertIn("environment: pypi", workflow)
-        self.assertNotRegex(workflow, r"(?i)password|api[_-]?token")  # trusted publishing: no token anywhere
 
 
 if __name__ == "__main__":

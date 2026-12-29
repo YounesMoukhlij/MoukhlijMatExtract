@@ -52,7 +52,7 @@ class HomeTests(unittest.TestCase):
         self.assertEqual(docs, mme.home.shipped(mme.home.DOCS))
         for name in ("MANUAL.md", "COMMANDS.md", "DATA_DICTIONARY.md", "LIMITATIONS.md", "EVALUATION_PROTOCOL.md"):
             self.assertIn(name, docs)
-        self.assertNotIn("PUBLISHING.md", docs)  # the maintainer's guide stays in the repository's docs/ only
+        self.assertNotIn("RELEASING.md", docs)  # the maintainer's guide stays in the repository's docs/ only
 
     def test_a_job_file_the_user_edited_is_never_written_over(self):
         mme.home.populate(self.home)

@@ -14,7 +14,7 @@ papers, fetch the ones you can legally read, and extract from them with the pipe
 
 ## Set up (once)
 
-Install once, as the [main README](../../../README.md#install) says (Tesseract included): `pip install moukhlijmatextract`,
+Install once, as the [main README](../../../README.md#install) says (Tesseract included),
 or from the source code:
 
 ```bash

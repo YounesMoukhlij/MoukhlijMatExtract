@@ -24,7 +24,7 @@ from mme.extraction import safefile
 CONFIGS, DOCS = "configs", "docs"
 SUFFIX = {CONFIGS: ".yaml", DOCS: ".md"}
 JOB_FOLDERS = ("electrolyte", "cathode", "anode")  # the folders of configs/
-MAINTAINER_ONLY = {"PUBLISHING.md"}  # in the repository's docs/, not for a user's folder
+MAINTAINER_ONLY = {"RELEASING.md"}  # in the repository's docs/, not for a user's folder
 _HERE = Path(__file__).resolve().parent
 _SOURCE = _HERE.parents[1]  # the repository, when the code runs from a checkout
 _IN_SOURCE = {"configs": _SOURCE / "resources" / "configs", "docs": _SOURCE / "docs"}  # where each kind is there

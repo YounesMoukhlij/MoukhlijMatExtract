@@ -76,11 +76,11 @@ from the terminal.
 
 MME works the same on macOS, Windows and Ubuntu: the same commands, windows, files and results.
 
-**From PyPI:**
+**The program alone:**
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install moukhlijmatextract
+pip install https://github.com/YounesMoukhlij/MoukhlijMatExtract/archive/refs/heads/main.zip
 python -m spacy download en_core_web_sm                 # the English language model, once
 ```
 
@@ -714,7 +714,7 @@ Everything needed to reproduce a database or a ranking is recorded:
 **To reproduce a published database:**
 
 ```bash
-pip install moukhlijmatextract==<the version in its run manifest>
+pip install https://github.com/YounesMoukhlij/MoukhlijMatExtract/archive/<the commit or the tag the publication gives>.zip
 mme-local --input <the PDFs of the publication> --output LocalExtraction/reproduced --offline --domain <its domain>
 # compare activation_energy.csv etc. with the published ones (same values; rows may be in another order)
 mme-rank --source LocalExtraction/reproduced --domain <its domain> <the filters of the publication>
