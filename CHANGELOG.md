@@ -14,6 +14,11 @@ These change what an extraction reads.
 - **The material of a value.** A value named beside a salt, a class of materials, a composite with a polymer, the
   examples of a class or the other side of a comparison is no longer given to it: it is kept without a material
   (`unassigned_values.csv`). Of the 92 values this changes in 408 papers, 88 had a wrong material and 2 the right one.
+- **Doped samples.** A value of a doped sample is no longer stored under its parent compound when its sentence says it is doped:
+  “tantalum-doped cubic LLZO”, “LLZO doped with Al and Mg”, “1.46 mS/cm through Ga doping”, lists with “respectively”. It
+  goes to `Ga-doped Li7La3Zr2O12`, to the sample's own formula when the sentence writes it, or to no material when the
+  sentence does not say doped with what. `python -m mme.extraction.reread` does the same in a database that exists, without
+  the PDFs (`docs/LIMITATIONS.md` says how far to trust it).
 - **Numbers.** A power of ten whose × a table lost (“5.6 10-8” under S/cm) is read as 5.6 × 10⁻⁸; a pre-exponential
   factor in S/cm is no conductivity; the errors of a model (“MAEs of 15 meV”) and each number of “by 0.24 and 0.17 eV”
   are no activation energies. “VCr” and “VBr” are vacancies, not compounds.
@@ -39,6 +44,8 @@ Repaired.
 - A crash report never holds an API key.
 - A redirect obeys the robots.txt and the pace of the site it leads to, and takes no key there. A robots.txt that failed
   once is asked for again.
+- `python -m mme.extraction.reread` follows a value in `database.json` too when its sentence holds a control character the
+  PDF left in it: its corrections reached the tables only.
 - A decision of the review list beside a title with a line separator (U+2028, U+0085) is read.
 - `mme-eval reference` downloads the curated databases again.
 - Ubuntu: the window of a result no longer changes its width without end, which froze the program.

@@ -70,7 +70,7 @@ depend on the annotation and are not in this document**: report them from `Evalu
 **What the numbers mean.**
 - **The number itself** is read correctly almost always (95 % on an earlier round of 80 values).
 - **Most errors are in what it is a value of:**
-  - a doped sample stored under its parent formula ("Ga–LLZO" as Li7La3Zr2O12);
+  - a doped sample stored under its parent formula ("Ga–LLZO" as Li7La3Zr2O12); far fewer since (see below);
   - a composite or polymer electrolyte stored as its ceramic or its salt;
   - another member of a composition series;
   - a value the sentence gives for something else.
@@ -89,11 +89,14 @@ garnets and NASICONs whose PDF was at hand:
 |---|---|
 | 68 values drawn at random from papers not used to write the rules, two of a paper at the most | 25 of 34 conductivities and 22 to 26 of 34 activation energies had the right material: about three in four |
 | The values that the rules of `bystanders.py` leave without a material (63 of 589 conductivities, 29 of 442 energies) | 88 of 92 had a wrong one, 2 had the right one, 2 can be read both ways |
+| The values that the rules of `dopants.py` take from the parent compound, in a database of 29,723 papers read again from its sentences (741 of 40,568: 559 to the doped sample, 182 without a material); 60 of them drawn at random | 46 are right now; 11 had a wrong material and still have one, mostly because the parent itself was wrong; 3 are doubtful |
+| The values whose sentence speaks of doping and that these rules leave where they are; 40 drawn at random | 2 are still a doped sample under its parent |
 
-The rules help where one paper names many materials — reviews, composites with a polymer, tables run into the text —
-and little elsewhere. What stays wrong is mostly a doped sample stored under its parent. `material_link` =
-`proximity` does not mean "the nearest name in the text": it is the only material the value's own sentence names, or
-the one named since the value before it.
+The rules of `bystanders.py` help where one paper names many materials — reviews, composites with a polymer, tables run into the text —
+and little elsewhere. The first line of the table was measured before the rules on doped samples, and not again since.
+A doped sample still goes to its parent when only the rest of the paper says that it is doped, or in a table whose rows do
+not name it. `material_link` = `proximity` does not mean "the nearest name in the text": it is the only material the value's
+own sentence names, or the one named since the value before it.
 
 **What to do about it.** The values of a publication should be checked by a person; `mme-eval sheet` makes the
 workbook for that. The judgements behind this table are not kept in this repository: treat the figures as an
@@ -133,9 +136,10 @@ indication until an annotation replaces them.
   a battery ("NCA//Li", "a LiFePO4 full cell"), a reagent ("NaH2PO4 as a phosphate source"), a filler, the
   salt of a polymer electrolyte, a group of a longer name ("TpPa-SO3Li"); such a value is kept without a
   material (`unassigned_values.csv`), and so is that of a composite of a ceramic with a polymer. A doped sample a paper names after its parent ("Ta-LLZO", "the
-  Ta-doped LLZO", "Al-substituted Li7La3Zr2O12") is a material of its own, `Ta-doped Li7La3Zr2O12`, ranked
+  Ta-doped LLZO", "Al-substituted Li7La3Zr2O12", "LLZO doped with Al", "… through Al doping") is a material of its own, `Ta-doped Li7La3Zr2O12`, ranked
   apart from the parent; it carries the parent's composition, since the dopant's amount is not in its name. A
-  value whose sentence speaks of a doped sample without naming it is flagged (`needs_check`: doped sample). The
+  value of a doped sample whose sentence does not say doped with what is kept without a material; one whose sentence speaks
+  of doping in a way the rules do not settle is flagged (`needs_check`: doped sample). The
   worked example (`resources/examples/`) shows the first case.
 - **Transport component.** Bulk / grain boundary / total / surface is taken from the paper's words and from
   table headers (Ea,bulk, σ gb, σ tot); without them it is assumed (total for a conductivity) and the basis

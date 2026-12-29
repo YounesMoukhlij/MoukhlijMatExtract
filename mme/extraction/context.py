@@ -142,8 +142,8 @@ _COMPARED = re.compile(
     # comma before its examples ("... comparable to the best conductors, such as Li10GeP2S12.[57]")
     # or before what is said of it ("... than the barrier of LGPS, which ranges from 0.22 to 0.25 eV").
     # A citation in brackets is one thing, commas and all ("[31, 80]"); the next "than" opens a
-    # comparison of its own.
-    r'(?:(?!\bthan\b)(?:\[[^\]]{0,24}\]|[^.;,]|\.(?=\d)|,\s*(?=(?:such\s+as|including|like|namely)\b|e\.g\.'
+    # comparison of its own, and a "but" goes back to the subject ("smaller necks than undoped LLZO but lower energies of").
+    r'(?:(?!\b(?:than|but)\b)(?:\[[^\]]{0,24}\]|[^.;,]|\.(?=\d)|,\s*(?=(?:such\s+as|including|like|namely)\b|e\.g\.'
     r'|which\s+(?:ranges?|lies?|var(?:y|ies))\b|which\s+(?:is|are|was|were)\s+(?:measured|reported|found|determined|'
     r'calculated|computed|estimated|predicted|about|around|approximately|only|as\s+(?:high|low)|in\s+the\s+range|[~≈∼]?\s?\d))))*'
     r'(?:\.?\s?\[\d{1,3}(?:\s?[,–-]\s?\d{1,3})*\])?')
@@ -648,9 +648,11 @@ def structure_near(text: str, start: int, end: int, kind: str) -> List[Descripto
 def without_type_labels(text: str, mentions: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """The material mentions that really are mentions of a material. A name used as a structure
     type — "five LGPS-like structures", "NASICON-type Li1.3Al0.3Ti1.7(PO4)3", "Li3YCl6-type
-    Li3ErCl6" — describes the material next to it and says nothing about the one it names."""
+    Li3ErCl6" — describes the material next to it and says nothing about the one it names. Inside the name of a doped
+    sample ("Al-doped garnet-type LLZO") it is a part of that name."""
     labels = [hit[:2] for hit in find_structures(text) if hit[2] == "family"]
-    return [m for m in mentions if all(_gap((m["start"], m["end"]), label) > 0 for label in labels)]
+    return [m for m in mentions if all(_gap((m["start"], m["end"]), label) > 0
+                                       or (m.get("dopants") and m["start"] < label[0] and label[1] < m["end"]) for label in labels)]
 
 
 # ---------------------------------------------------------------------------

@@ -219,11 +219,14 @@ python -m mme.extraction.reread <results folder> --accept   # the copy takes the
 ```
 
 - The first command changes nothing in the database. In the copy, `reread_report.md` counts the values before and after,
-  and `reread_changes.csv` lists every value corrected or taken out, with its sentence and the reason.
+  and `reread_changes.csv` lists every value corrected, moved or taken out, with its sentence and the reason.
+- A value of a doped sample stored under its parent compound goes to the sample its sentence names ("improved to
+  1.46 mS/cm through Ga doping": from `Li7La3Zr2O12` to `Ga-doped Li7La3Zr2O12`), in every table and in `database.json`.
+  When the sentence does not say doped with what, the value goes to `unassigned_values.csv`.
 - An article held twice (two files, the same DOI and title) counts once.
 - `--accept` keeps the files as they were in `previous_<date>/`. It refuses if papers were added since the copy was made.
-- It cannot give a value to another material, read a value the database does not have, or read a table's cell again: that
-  takes the PDF.
+- It cannot choose another material in any other case, read a value the database does not have, or read a table's cell
+  again: that takes the PDF.
 
 ---
 
@@ -241,8 +244,8 @@ python -m mme.extraction.reread <results folder> --accept   # the copy takes the
 | `cathode` | cathode materials | solid electrolytes, interphase compounds and simple salts, alloys, lithiated carbon, molecules |
 | `anode` | alloys, carbons, titanates, niobates, conversion oxides | solid electrolytes, interphase compounds and simple salts, molecules |
 
-**In every domain**, a doped sample stored under its parent formula is flagged ("the Al-doped LLZO" saved as
-Li7La3Zr2O12), as is an energy that is not of ion migration (see `energy_kind` in § 7).
+**In every domain**, a value stored under a parent formula whose sentence still names a doped sample is flagged ("the
+Al-doped LLZO" saved as Li7La3Zr2O12), as is an energy that is not of ion migration (see `energy_kind` in § 7).
 
 **One run of each domain:**
 

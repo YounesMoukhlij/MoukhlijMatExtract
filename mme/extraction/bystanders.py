@@ -21,6 +21,7 @@ import re
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 Span = Tuple[int, int]
+ONCE_CHANGED = "the sample once changed"
 
 _POLYMER = re.compile(
     r'\b(?:PEO|PAN|PVDF|PMMA|PPC|PEG|PEGDA|PEGDME|PVA|PVP|PVC|PCL|PVB|PDMS|PTMC|PDOL|PETEA|CPEs?|SPEs?|GPEs?|HSEs?(?!\s+(?:functional|level|calc)))(?![A-Za-z\d])'
@@ -120,7 +121,7 @@ def of_none(sent: str, mentions: List[Dict[str, Any]], span: Span, before: Optio
         if _FROM_TO.search(between) and re.search(r'(?i)\bfrom\s+[^.;]{0,20}$', sent[:before[0]]) and _CHANGED.search(text) \
                 and _CHANGES.search(text) and len({m["formula"] for m in named}) == 1 \
                 and "doped" not in named[0]["formula"] and not named[0].get("series"):
-            return "the sample once changed"
+            return ONCE_CHANGED
     return ""
 
 

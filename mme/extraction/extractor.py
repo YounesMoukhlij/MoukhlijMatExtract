@@ -9,7 +9,7 @@ from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional, Se
 import spacy
 
 from . import quantities
-from .bystanders import SALTS, bystanders, of_none
+from .bystanders import ONCE_CHANGED, SALTS, bystanders, of_none
 from .chemistry import INERT, Abbreviations, ChemistryEngine
 from .config import (EA_PROPERTIES, MATERIAL_CATEGORIES, NUM, NUM_MAGNITUDE, QUANTITY_PROPERTIES,
                     TRANSPORT_PROPERTIES, SchemaConfig)
@@ -18,6 +18,8 @@ from .context import (AMBIENT_PRESSURE, EXPERIMENTAL, NEARBY, ROOM_TEMPERATURE, 
                      is_room_temperature, not_a_result, origin_of, pairs_off, preceding_values, pressure_point,
                      structure_near, structures_of, table_context, temperature_point, temperature_range,
                      value_context, without_type_labels)
+from .dopants import (DOPED, PARENT, UNDOPED, UNNAMED, Sample, doped, elements_of, is_undoped, sample_of, spelled_out, undoped,
+                      written_out)
 from .models import (EquationRecord, ExtractedField, FigureRecord, Material, NoLanguageModel, Relation, TableRecord,
                      WorkflowStep, as_written)
 from .normalizer import CANONICAL_UNITS, DataNormalizer
@@ -135,9 +137,11 @@ _THAT_OF = re.compile(r'(?i)\bthat\s+(?:of|for|in)\s+(?:the\s+)?(?:[\w.+-]+[\s-]
 _COPULA = re.compile(r'(?i)^\s+(?:(?:is|was|are|were|being|reaches|reached)\s+)?(?:[~≈∼]\s*|about\s+|only\s+)?$')
 # A material named as what was added to another — "1 wt% MgF2 additive", "the addition of Li3BO3",
 # "coated with LiNbO3", "Al2O3 filler" — is not what the value was measured on.
-_ADDED_AFTER = re.compile(r'(?i)^[\s-]*(?:additives?|addition|added|dopants?|doping|doped|coatings?|coated|modified|'
+# ("LLZO doped with Al" is the sample itself.)
+_ADDED_AFTER = re.compile(r'(?i)^[\s-]*(?:additives?|addition|added|dopants?|doping|doped(?!\s+(?:with|by|using)\b)|coatings?|coated|modified|'
                           r'containing|fillers?|precursors?|sintering\s+aids?|flux|contents?|amounts?|concentrations?|'
                           r'incorporation|(?:nano)?particles|cathodes?|anodes?|electrodes?)(?![a-z])')
+_MOLAR = re.compile(r'(?i)\b(?:mol|at)\.?\s?%\s*$')
 # A material named in a role that is never the sample a value was measured on — the electrode of a battery
 # ("NCA//Li", "a LiFePO4 full cell", "LiCoO2-based batteries"), a reagent ("NaH2PO4 as a new phosphate
 # source", "LiTFSI as the salt") — takes no value, not even one standing right next to it.
@@ -252,7 +256,7 @@ _OWN_LABEL_BEFORE = re.compile(rf'({_SAMPLE_LABEL})\s*(?:\(\s*|\b(?:is|was|reach
 _ANY_LABEL = re.compile(rf'\b(?:of|for|in)\s+(?:the\s+)?({_SAMPLE_LABEL})')
 # ... or named with the quantity: "the activation energy of PL is higher (0.26 eV)".
 _OWN_LABEL_NAMED = re.compile(r'\b(?:of|for|in)\s+(?:the\s+)?([A-Z][A-Z0-9][A-Za-z0-9.+-]*)(?![A-Za-z0-9+])')
-_CONTRAST = re.compile(r'(?i)(?:[,;]\s*(?:\[[^\]]{1,12}\]\s*)?(?:but|whereas|while|although|however)|\bwhereas)\b')
+_CONTRAST = re.compile(r'(?i)(?:[,;]\s*(?:\[[^\]]{1,12}\]\s*)?(?:but(?!\s+also\b)|whereas|while|although|however)|\bwhereas)\b')
 # All that stands between two numbers of one list.
 _LIST_JOIN = re.compile(r'(?i)\s*(?:[,;&–—-]|,?\s*(?:and|or)|to|vs\.?|versus)?\s*')
 # What a comparison is made with when it names no material: another kind of thing altogether.
@@ -1201,7 +1205,10 @@ class ExtractorEngine:
                     (j - 1) in compared_with and (_COORDINATED.fullmatch(between) or re.fullmatch(r'\s*\(\s*', between))):
                 compared_with.add(j)
         added = roles | {j for j, m in enumerate(materials)
-                         if _ADDED_AFTER.match(sent[m["end"]:]) or _ADDED_BEFORE.search(sent[:m["start"]])}
+                         if _ADDED_AFTER.match(sent[m["end"]:]) or (_ADDED_BEFORE.search(sent[:m["start"]])
+                                                                    # "1-5 mol% Bi2O3-doped GDC": how much Bi2O3
+                                                                    and not (m.get("dopants") and (_MOLAR.search(sent[:m["start"]])
+                                                                             or any(len(elements_of(d)) > 1 for d in m["dopants"]))))}
 
         # "A and B, with σ = 82 mS/cm (Ea = 0.17 eV) and σ = 177 mS/cm (Ea = 0.11 eV)": materials named
         # together, then as many values of a property, each in its own clause — in the same order.
@@ -1241,7 +1248,10 @@ class ExtractorEngine:
             # LiPON)" — is that value's alone.
             elsewhere = {apposed[k] for k, other in enumerate(found)
                          if k in apposed and k != i and other.prop == item.prop
-                         and cls._bracketed_together(sent, other.span, materials[apposed[k]])}
+                         and (cls._bracketed_together(sent, other.span, materials[apposed[k]])
+                              # "0.32 eV in 0.15Ca-NZSP, compared to 0.37 eV for the pristine NZSP"
+                              or (item.span[1] <= materials[apposed[k]]["start"]
+                                  and is_undoped(sent[:materials[apposed[k]]["start"]])))}
             aside = bystanders(sent, materials, item.span) if item.prop in QUANTITY_PROPERTIES else ()
             usable = [j for j, m in enumerate(materials)
                       if not (item.prop in QUANTITY_PROPERTIES and (m["formula"] in INERT or j in added or j in aside))
@@ -1288,11 +1298,11 @@ class ExtractorEngine:
             labelled = numeric and i not in apposed and (
                 cls._own_label(sent, materials, item)
                 or bool(in_comparison and not inside and _ANOTHER_CLASS.search(sent, in_comparison[0], in_comparison[1])))
-            nobodys = False  # of a composite with a polymer, of a class of materials, … (bystanders.py)
+            nobodys, why = False, ""  # of a composite with a polymer, of a class of materials, … (bystanders.py)
             if item.prop in QUANTITY_PROPERTIES and i not in apposed:
                 previous = max((o.span for o in found if o.prop == item.prop and o.span[1] <= item.span[0]), default=None)
-                nobodys = bool(of_none(sent, materials, item.span, previous,
-                                       [m.span() for m in _CONTRAST.finditer(sent)], compared))
+                why = of_none(sent, materials, item.span, previous, [m.span() for m in _CONTRAST.finditer(sent)], compared)
+                nobodys = bool(why)
                 labelled = labelled or nobodys
             if i in apposed:
                 chosen = (materials[apposed[i]], "apposition")
@@ -1309,12 +1319,21 @@ class ExtractorEngine:
                 chosen = cls._choose_material(parse, sent, free, item, len(waiting), waiting.index(i)) if free else None
                 if not free:
                     usable = []
+            changed = why == ONCE_CHANGED and len({materials[j]["formula"] for j in usable}) == 1
+            if chosen is None and changed:
+                chosen = (materials[usable[0]], "proximity")
             if chosen is not None:
                 cand, method = chosen
                 member = cls._member(sent, cand, item, found) if numeric else None
+                sample = cls._sample(sent, member or cand, materials, item, found, compared)
+                # Of a doped sample, and the sentence does not say doped with what: not of the parent, at any rate.
+                written = spelled_out(sent, cand, materials) is not None
+                if (sample.state == UNNAMED and not written) or (changed and sample.state != DOPED):
+                    continue
                 if member:
                     results["series"][member["formula"]] = member["series"]
-                material = get_or_create_material(member or cand, score, page, section, sent, source_type)
+                named = cls._as_doped(results, sent, member or cand, sample, [m for j, m in enumerate(materials) if j not in apposed.values()])
+                material = get_or_create_material(named, score, page, section, sent, source_type)
                 cls._link(results, item.field, material, method, min(0.99, score + 0.1))
                 if numeric:
                     results["notes"][id(item.field)].descriptors = list(stated[materials.index(cand)])
@@ -1336,12 +1355,39 @@ class ExtractorEngine:
                     cand, earlier_sentence, method = earlier
                     if cand.get("series"):
                         results["series"][cand["formula"]] = cand["series"]
+                    sample = cls._sample(sent, cand, materials, item, found, compared)
+                    if sample.state == UNNAMED:
+                        continue
+                    cand = cls._as_doped(results, sent, cand, sample, ())
                     material = get_or_create_material(cand, score, page, section, earlier_sentence, source_type)
                     cls._link(results, item.field, material, method, max(0.01, score - 0.1))
 
         for cand in materials:
             get_or_create_material(cand, score, page, section, sent, source_type)
         return materials
+
+    @staticmethod
+    def _sample(sent: str, cand: Dict[str, Any], materials: Sequence[Dict[str, Any]], item: _Found, found: Sequence[_Found],
+                compared: Sequence[Tuple[int, int]]) -> Sample:
+        """Whether a transport value tied to a compound is of that compound, or of a doped sample its sentence speaks of."""
+        if item.prop not in QUANTITY_PROPERTIES:
+            return Sample(PARENT)
+        siblings = [other.span for other in found if (other.cat, other.prop) == (item.cat, item.prop)]
+        return sample_of(sent, cand, materials, item.span, siblings, pairs_off(sent),
+                         [m.span() for m in _CONTRAST.finditer(sent)], compared)
+
+    @staticmethod
+    def _as_doped(results: Dict[str, Any], sent: str, cand: Dict[str, Any], sample: Sample,
+                  materials: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+        """The material of a value: the compound its sentence names, or its doped sample. That one is as much a material of
+        the paper as its parent, and has the structure stated with it."""
+        if sample.state == UNDOPED:
+            return undoped(cand)
+        if sample.state != DOPED:
+            return spelled_out(sent, cand, materials) or cand
+        named = written_out(cand, sample.dopants, materials) or doped(cand, sample.dopants)
+        results["series"][named["formula"]] = cand["formula"]
+        return named
 
     @staticmethod
     def _member(sent: str, mention: Dict[str, Any], item: _Found, found: Sequence[_Found]) -> Optional[Dict[str, Any]]:
@@ -1530,7 +1576,9 @@ class ExtractorEngine:
         variable_column = cls._variable_column(block, caption_material)
         # Rows told apart by a composition variable whose formula cannot be worked out ("LATP-xSn (x = 0–0.4)")
         # are different materials: none of them is the one formula the caption names.
-        if not variable_column and material_column == "NONE" and cls._varies_by_variable(block):
+        # Nor is one the last sample of a list: "conductivities for Al3+-, Nb5+-, Ta5+- and W6+-substituted LLZO".
+        if caption_material and caption_material.get("apart") or (
+                not variable_column and material_column == "NONE" and cls._varies_by_variable(block)):
             caption_material = None
         # The rows of a table of fillers or additives ("Influence of inorganic fillers on ionic conductivity")
         # name what was added to a polymer electrolyte, not what the conductivity was measured on.
