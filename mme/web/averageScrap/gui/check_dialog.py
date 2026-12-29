@@ -21,6 +21,7 @@ from typing import Callable, Dict, Iterator, List, Optional
 
 from mme.extraction.gui import theme
 from mme.extraction.gui.dialogs import Dialog
+from mme.extraction.gui.progress import still, turn
 from mme.extraction.gui.widgets import Scrolled
 
 from ..doctor import ESSENTIAL, GROUPS, MISSING, NOT_FREE, PROBLEM, WORKS, Finding, findings
@@ -191,7 +192,7 @@ class CheckDialog(Dialog):
         self.again.configure(state="disabled")
         self.copy_button.configure(state="disabled")
         self.progress.pack(side="right")
-        self.progress.start(12)
+        turn(self.progress)
         self._say("muted", "…", "Checking the setup", "Each service of the job is asked one small question.")
         self._count()
         answers: "queue.SimpleQueue" = queue.SimpleQueue()
@@ -232,7 +233,7 @@ class CheckDialog(Dialog):
 
     def _ended(self) -> None:
         self.running = False
-        self.progress.stop()
+        still(self.progress)
         self.progress.pack_forget()
         self.again.configure(state="normal")
         self.copy_button.configure(state="normal")

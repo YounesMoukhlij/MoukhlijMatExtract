@@ -625,10 +625,9 @@ class App:
         self.root.configure(cursor="watch")
         self.rank_button.configure(state="disabled")
         steps: list = []  # (phase, done, total, what it does), said by the working thread
-        self.rank_progress.configure(mode="indeterminate", value=0)
         self.rank_progress.pack(side="left", padx=(8, 0), after=self.rank_button)
-        self.rank_progress.start(12)
-        from mme.extraction.gui.progress import Tracker, show_fraction, style_running
+        from mme.extraction.gui.progress import Tracker, show_fraction, still, style_running, turn
+        turn(self.rank_progress)
         will_write = self.write_var.get() if write is None else write
         phases = [("rank", "Reading the databases and ranking", "")]
         if will_write:
@@ -693,10 +692,10 @@ class App:
                         self.summary.set(tracker.line())
                     except tk.TclError:
                         return  # the window was closed meanwhile
-                self.root.after(50, finish)
+                self.root.after(200, finish)
                 return
             self._ranking = False
-            self.rank_progress.stop()
+            still(self.rank_progress)
             self.rank_progress.pack_forget()
             tracker.finish("done" if done[0][0] is not None and not done[0][2] else "failed")
             style_running(self.summary_label, False)
