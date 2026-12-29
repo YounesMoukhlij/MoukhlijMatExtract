@@ -466,6 +466,58 @@ class ParallelSourceTests(unittest.TestCase):
         self.assertIn(f"Missed searches: 4, asked again by the next run — Web of Science: 3 ({refused}); "
                       "Moody: 1 (failed (HTTP 400)). Listed one by one in ", out.getvalue())
 
+    def test_the_keywords_missed_by_the_most_sources_are_asked_first(self):
+        asked = []
+
+        def answering(name):
+            def search(keyword, limit, years):
+                asked.append((name, keyword))
+                return []
+            return name, search
+        missed = {("A", "k4"): {}, ("B", "k4"): {}, ("B", "k 2"): {}, ("B", "e 3"): {}, ("Gone", "k1"): {}}
+        searched = {gd.search_key("B", "e3", None): {"depth": 0, "at": ""}}
+        with redirect_stdout(io.StringIO()):
+            gd.collect({}, ["k1", "K-2", "k3", "k4"], [answering("A"), answering("B")], 100, None, extra=["e1", "e 3"],
+                       used={}, searched=searched, missed=missed)
+        self.assertEqual([keyword for name, keyword in asked if name == "B"], ["k4", "K-2", "k1", "k3", "e 3", "e1"])
+
+    def test_a_run_stopped_early_keeps_the_searches_missed_before_that_it_did_not_come_to(self):
+        import tempfile
+        sources, years, depths = [("A", source({})), ("B", source({}))], [2000, 2020], {"k1": 100, "K-2": 100, "e1": 40}
+        with tempfile.TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
+            path = Path(folder) / "dois_x.missed.csv"
+            self.assertEqual(gd.load_missed(path), {})
+            gd.report_missed([("A", "k1", True, "failed (HTTP 400)"), ("A", "k 2", True, "refused"), ("B", "e1", False, "not reached"),
+                              ("B", "gone", False, "refused"), ("Left out", "k1", True, "refused")], path)
+            before = gd.load_missed(path)
+        self.assertEqual(len(before), 5)
+        searched = {gd.search_key("A", "k1", years): {"depth": 100, "at": gd.datetime.now(gd.timezone.utc).isoformat()}}
+        self.assertEqual(gd.still_missed(before, [], searched, sources, years, depths),
+                         [("A", "K-2", True, "refused"), ("B", "e1", False, "not reached")])
+        now = [("B", "e1", False, "refused: too many requests, or no answer")]  # missed again: said once, as it is now
+        self.assertEqual(gd.still_missed(before, now, searched, sources, years, depths), [("A", "K-2", True, "refused")])
+
+    def test_a_source_whose_limit_is_used_up_for_hours_is_not_waited_for(self):
+        from mme.web.averageScrap.http import HttpError
+        asked, waits = [], []
+
+        def used_up(keyword, limit, years):
+            asked.append(keyword)
+            raise HttpError("https://api.example.org/v1", 429, rest=7200.0)
+        used, searched, sources = {}, {}, [("Spent", used_up), ("Up", source({"k1": ["a"], "k2": ["b"], "k3": ["c"]}))]
+        with redirect_stdout(io.StringIO()), mock.patch.object(gd.runcontrol, "sleep", waits.append):
+            gd.collect({}, ["k1", "k2", "k3"], sources, 100, None, used=used, searched=searched)
+            gd.recheck({}, used, searched, None)
+        self.assertEqual((asked, waits), (["k1"], []))
+        self.assertEqual([(name, keyword) for name, keyword, _, _ in gd.missed_searches(used, searched, sources, None)],
+                         [("Spent", "k1"), ("Spent", "k2"), ("Spent", "k3")])
+
+    def test_a_403_that_says_the_limit_is_used_up_is_asked_later_and_a_wrong_key_is_not(self):
+        from mme.web.averageScrap.http import HttpError
+        spent, wrong = HttpError("https://x", 403, "Developer Over Rate", over_limit=True), HttpError("https://x", 403, "Forbidden")
+        self.assertEqual((gd.refused_now(spent), gd.denied(spent)), (True, False))
+        self.assertEqual((gd.refused_now(wrong), gd.denied(wrong)), (False, True))
+
     def test_a_search_the_count_cut_short_or_never_reached_is_not_missed(self):
         used, searched = {}, {}
         sources = [("Up", source({"k1": ["a", "b", "c"], "k2": ["d"]}))]
@@ -911,6 +963,19 @@ class SettingsChangedDuringARun(unittest.TestCase):
         self.assertIn("API keys (IEEE_API_KEY)", said)
         self.assertNotIn("missed", said)
         self.assertEqual(len([one for one in self.asked if one[0] == "openalex"]), 3)
+
+    def test_a_run_asks_first_what_the_run_before_missed(self):
+        self.save(["k1", "k2", "k3"], sources=["a"])
+
+        def refuses(name, keyword):
+            if keyword == "k3":
+                raise gd.requests.HTTPError("no", response=mock.Mock(status_code=400, text=""))
+        self.fetch(refuses)
+        self.asked.clear()
+        said = self.fetch(lambda *asked: None, "--refresh")
+        self.assertEqual([keyword for _, keyword, _, _ in self.asked], ["k3", "k1", "k2"])
+        self.assertIn("1 searches missed by earlier runs are asked first: a (1)", said)
+        self.assertFalse(gd.missed_path(self.csv).exists())  # answered now
 
     def test_the_number_of_dois_asked_for_holds_over_a_change(self):
         self.save(["k1", "k2", "k3", "k4"], sources=["a"])

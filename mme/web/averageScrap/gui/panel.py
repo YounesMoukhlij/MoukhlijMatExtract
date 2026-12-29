@@ -38,7 +38,7 @@ from ..job import Job, load_job
 from ..resolve import REFUSED_EMAIL, email_advice
 from ..ledger import (APPROVED, APPROVED_BY_SETTING, CLOSED, DOWNLOADED, EXTRACTED, FAILED, NO, REJECTED, SCREENED, YES,
                       Listed, abstract_basis, listed)
-from .. import by_hand
+from .. import by_hand, retry
 from ..screening import REJECTED_BUT_KEPT
 from .check_dialog import CheckDialog
 from .dialogs import MissedDialog, OPTIONS_TEXT, RetryDialog, tip_wanted, want_tip
@@ -1573,9 +1573,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
         elif harvest.withdraw_rejected():  # turned off since: they are not downloaded any more
             chained = False
         candidates = list(self._candidates.values()) if chained and self._candidates else harvest.ledger.listed()
-        # What the fetch will take: every paper marked yes that is not fetched yet, and the failed ones that have tries left.
-        wanted = [c for c in candidates if (c.status in _REVIEWABLE and c.decision == YES)
-                  or (c.status == FAILED and c.attempts < MAX_ATTEMPTS)]
+        # What the fetch will take: every paper marked yes that is not fetched yet, and those earlier downloads missed.
+        wanted = [c for c in candidates if (c.status in _REVIEWABLE and c.decision == YES) or retry.wanted(c)]
         hand = by_hand.waiting(harvest.folder)  # PDFs saved by hand: the download is what takes them in
         again = harvest.decisions_outdated()  # a filter changed: the download first decides the papers again
         if again:
@@ -1758,7 +1757,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         if self.harvest is None:
             return []
         t = self.harvest.watcher.tally
-        waiting = len(self.harvest.watcher.pending(kind))  # a search given up (refused too often) no longer waits
+        waiting = len(self.harvest.watcher.pending(kind))
         if kind == "search":
             stats = [Stat(number(len(t.keywords)), "keywords checked",
                           hint=f"{number(t.searches_answered)} of {number(t.searches_asked)} searches answered")]

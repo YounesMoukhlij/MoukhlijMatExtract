@@ -60,7 +60,7 @@ class JStage(Source):
                       **({"pubyearfrom": years[0], "pubyearto": years[1]} if years else {})}
             response = self.client.get(API, params=params)
             if response.status_code != 200:
-                raise HttpError(API, response.status_code, response.text[:200].replace("\n", " "))
+                raise HttpError.of(API, response)
             page = parse_feed(response.text, f"jstage: {query}")
             for candidate in page:
                 if in_years(candidate.year, years):

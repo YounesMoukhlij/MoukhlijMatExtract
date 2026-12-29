@@ -17,6 +17,7 @@ import logging
 import os
 import threading
 import time
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Callable, Dict, Optional
 
@@ -31,6 +32,38 @@ FOLDER = ".rate_limits"
 # A moment recorded further ahead than this many intervals is stale (the clock went back, a file left by a run that
 # asked to slow down long ago): it is not waited for.
 _STALE_INTERVALS = 120
+
+
+def _seconds(text) -> Optional[float]:
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        return None
+
+
+def limit_reset(response) -> float:
+    """Seconds until a refusing host takes requests again, as its headers say; 0 when they do not say.
+    Retry-After (seconds, or a date) wins. Otherwise X-RateLimit-Reset counts only when a X-RateLimit-Remaining*
+    header says nothing is left: OpenAlex sends the reset of its daily budget with every answer, a refusal for
+    asking too fast included, and that one must not rest the source for hours."""
+    headers = response.headers
+    given = headers.get("Retry-After")
+    if given:
+        seconds = _seconds(given)
+        if seconds is None:
+            try:
+                seconds = parsedate_to_datetime(given).timestamp() - time.time()
+            except (TypeError, ValueError, IndexError):
+                seconds = 0.0
+        return max(0.0, seconds)
+    left = [_seconds(value) for name, value in headers.items() if name.lower().startswith("x-ratelimit-remaining")]
+    reset = _seconds(headers.get("X-RateLimit-Reset"))
+    if not reset or not any(value is not None and value <= 0 for value in left):
+        return 0.0
+    if reset > 1e11:  # a moment in milliseconds
+        reset /= 1000
+    return max(0.0, reset - time.time()) if reset > 1e9 else reset  # a moment (epoch seconds) or seconds from now
+
 
 _local = threading.Lock()  # the threads of one process, before the file lock that keeps the other processes apart
 

@@ -72,7 +72,7 @@ class ArXiv:
         # A 429 comes straight back (no pauses): the search switches to OpenAlex's copy instead of insisting.
         response = self.client.get(API, params=params, no_retry={429})
         if response.status_code != 200:
-            raise HttpError(API, response.status_code, response.text[:200].replace("\n", " "))
+            raise HttpError.of(API, response)
         return response.text
 
     def available(self) -> bool:

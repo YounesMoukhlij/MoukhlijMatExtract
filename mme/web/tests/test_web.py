@@ -801,53 +801,133 @@ class ScreeningTests(unittest.TestCase):
         abstracts.fill(self.ledger, finder, workers=1, wanted=lambda: on["value"])
         self.assertEqual(finder.find.call_count, 1)
 
-    def test_a_search_refused_too_often_is_given_up_even_when_it_was_never_sent(self):
+    def test_a_search_refused_again_and_again_is_never_given_up(self):
         from mme.web.averageScrap.watcher import MAX_TRIES, SEARCH, Watcher
         watcher = Watcher(self.ledger)
-        for _ in range(MAX_TRIES + 1):
-            watcher.defer(SEARCH, "garnet", "springernature", "not asked: the source kept refusing")
-        watcher.defer(SEARCH, "nasicon", "springernature", "too many requests (HTTP 429)")
-        self.assertTrue(watcher.given_up(SEARCH, "garnet", "springernature"))
-        self.assertFalse(watcher.given_up(SEARCH, "nasicon", "springernature"))
-        self.assertEqual([row["item"] for row in watcher.pending(SEARCH)], ["nasicon"])  # the rounds skip it
-        self.assertIn("Given up for 30 days (refused more than 6 times): 1 searches.", watcher.report()[-1])
+        for _ in range(3 * MAX_TRIES):
+            watcher.defer(SEARCH, "garnet", "openalex", "too many requests (HTTP 429)")
+        watcher.keep(SEARCH, ["garnet", "nasicon"], "openalex", "not asked: the source kept refusing")
+        waiting = {row["item"]: (row["tries"], row["reason"]) for row in watcher.pending(SEARCH)}
+        self.assertEqual(waiting, {"garnet": (3 * MAX_TRIES, "too many requests (HTTP 429)"),  # (its own reason stays)
+                                   "nasicon": (0, "not asked: the source kept refusing")})     # not refused: not counted
+        self.assertEqual(watcher.report()[-1], "Asked first by the next search: openalex 2.")
 
-    def test_a_given_up_search_is_not_asked_and_the_rest_still_are(self):
-        from mme.web.averageScrap.watcher import MAX_TRIES, SEARCH
-        job = Job(search=SearchConfig(queries=["garnet", "nasicon"], abstract_sources=[]), screen=self.cfg)
-        harvest = Harvest.__new__(Harvest)
-        harvest.job, harvest.ledger, harvest._keyword_tally = job, self.ledger, None
+    def searching(self, queries, names, answer):
+        """A Harvest that searches `names` for `queries`; `answer(name, query)` gives the papers, or raises. Returns it,
+        and the list of what is asked: (source, query)."""
         from mme.web.averageScrap.watcher import Watcher
-        harvest.watcher = Watcher(self.ledger)
-        harvest.on_progress = lambda *a: None
-        for _ in range(MAX_TRIES + 1):
-            harvest.watcher.defer(SEARCH, "garnet", "springernature", "not asked: the source kept refusing")
-        source = mock.Mock()
-        source.search.return_value = iter([])
-        harvest._search_queries(source, "springernature", ["garnet", "nasicon"], refresh=False)
-        self.assertEqual([c.args[0] for c in source.search.call_args_list], ["nasicon"])
-
-    def test_the_search_starts_from_the_answered_and_given_up_searches_and_says_what_was_not_answered(self):
-        from mme.web.averageScrap.http import HttpError
-        from mme.web.averageScrap.watcher import MAX_TRIES, SEARCH, Watcher
-        job = Job(search=SearchConfig(queries=["garnet", "nasicon", "llzo"], sources=["openalex"], abstract_sources=[]),
-                  screen=self.cfg)
         harvest = Harvest.__new__(Harvest)
-        harvest.job, harvest.ledger, harvest._keyword_tally = job, self.ledger, None
-        harvest.watcher = Watcher(self.ledger, sleep=lambda s: None)
-        seen = []
-        harvest.on_progress = lambda *args: seen.append(args)
-        self.ledger.mark_searched(harvest._search_key("openalex", "garnet"), job.search.max_per_query)  # answered
-        for _ in range(MAX_TRIES + 1):
-            harvest.watcher.defer(SEARCH, "nasicon", "openalex", "too many requests (HTTP 429)")  # given up
-        source = mock.Mock()
-        source.search.side_effect = HttpError("u", 400, "bad query")  # "llzo": not answered
-        harvest._source = lambda name: source
-        with mock.patch("mme.web.averageScrap.harvest.ROUNDS_MINUTES", ()):
+        harvest.job = Job(search=SearchConfig(queries=list(queries), sources=list(names), abstract_sources=[]), screen=self.cfg)
+        harvest.ledger, harvest._keyword_tally = self.ledger, None
+        harvest.watcher = Watcher(self.ledger, sleep=lambda s: None, say=lambda text: None)
+        harvest.on_progress = lambda *args: self.progress.append(args)
+        self.progress, asked = [], []
+
+        def make(name):
+            def search(query, years, limit, preprints):
+                asked.append((name, query))
+                return iter(answer(name, query) or [])
+            return mock.Mock(search=search, key_name=f"{name.upper()}_KEY")
+        harvest._source = make
+        harvest._new_search()
+        return harvest, asked
+
+    def test_the_searches_an_earlier_run_missed_are_asked_first_whatever_their_source(self):
+        from mme.web.averageScrap.watcher import MAX_TRIES, SEARCH
+        harvest, asked = self.searching(["q1", "q2", "q3"], ["core", "doaj", "openalex"], lambda name, query: None)
+        for _ in range(MAX_TRIES + 1):  # however often
+            for query in ("q1", "q3"):
+                harvest.watcher.defer(SEARCH, query, "openalex", "too many requests (HTTP 429)")
+        harvest.watcher.keep(SEARCH, ["q2"], "doaj", "not asked: the source kept refusing")
+        harvest.watcher.keep(SEARCH, ["gone"], "doaj", "not asked")  # a keyword taken off the job since
+        with self.assertLogs(level="INFO") as said:
             harvest._search_all(refresh=False)
-        self.assertEqual(seen[0][1:3], (2, 3))  # started from the answered one and the given-up one
-        self.assertEqual([c.args[0] for c in source.search.call_args_list], ["llzo"])
-        self.assertEqual(seen[-1][1:4], (3, 3, "1 not answered (refused, key refused or cut short) — asked again next run"))
+        self.assertEqual(asked[:3], [("doaj", "q2"), ("openalex", "q1"), ("openalex", "q3")])
+        self.assertEqual(sorted(asked), sorted((name, q) for name in ("core", "doaj", "openalex") for q in ("q1", "q2", "q3")))
+        self.assertEqual(harvest.watcher.pending(SEARCH), [])  # all answered
+        self.assertIn("3 searches missed by an earlier run are asked first: openalex 2, doaj 1.", "\n".join(said.output))
+
+    def test_a_source_that_refuses_rests_while_the_others_are_asked_then_has_its_turn_in_the_same_run(self):
+        from mme.web.averageScrap import retry
+        from mme.web.averageScrap.http import HttpError
+        from mme.web.averageScrap.watcher import SEARCH
+        clock, queries = [0.0], [f"q{n}" for n in range(1, 6)]
+
+        def answer(name, query):
+            clock[0] += 200
+            if name == "core" and clock[0] < 1500:
+                raise HttpError("https://x", 429)
+        harvest, asked = self.searching(queries, ["core", "doaj", "osti"], answer)
+        with mock.patch.object(retry.time, "monotonic", lambda: clock[0]), \
+                mock.patch.object(retry.Rests.__init__, "__defaults__", (lambda: clock[0],)):
+            harvest._search_all(refresh=False)
+        self.assertEqual(asked[:3], [("core", q) for q in queries[:3]])  # refused three times: it rests 10 minutes
+        back = [n for n, (name, _) in enumerate(asked) if name == "core"][3]
+        self.assertIn(asked[back - 1][0], ("doaj", "osti"))
+        self.assertLess(back, len(asked) - 5)  # it did not wait for the end of the search
+        self.assertEqual(sorted(set(asked[3:])), sorted((name, q) for name in ("core", "doaj", "osti") for q in queries))
+        self.assertEqual(harvest.watcher.pending(SEARCH), [])
+
+    def test_a_limit_used_up_for_hours_is_met_once_and_not_waited_for(self):
+        from mme.web.averageScrap.http import HttpError
+        from mme.web.averageScrap.watcher import SEARCH
+
+        def answer(name, query):
+            if name == "openalex":
+                raise HttpError("https://x", 429, rest=6 * 3600.0)
+        harvest, asked = self.searching(["q1", "q2", "q3"], ["openalex", "doaj"], answer)
+        waits = []
+        harvest.watcher.sleep = waits.append
+        with self.assertLogs(level="INFO") as said:
+            harvest._search_all(refresh=False)
+        self.assertEqual([one for one in asked if one[0] == "openalex"], [("openalex", "q1")])
+        self.assertEqual(waits, [])  # the rounds last half an hour: useless
+        self.assertEqual(sorted((row["item"], row["tries"]) for row in harvest.watcher.pending(SEARCH)),
+                         [("q1", 1), ("q2", 0), ("q3", 0)])
+        self.assertIn("openalex: it says its limit is used up, so it is left alone for 6.0 hours", "\n".join(said.output))
+
+    def test_a_key_refused_after_answers_is_a_limit_used_up(self):
+        from mme.web.averageScrap.http import HttpError
+        from mme.web.averageScrap.watcher import SEARCH
+        good = {"ieee": 2, "scopus": 0}
+
+        def answer(name, query):
+            good[name] -= 1
+            if good[name] < 0:
+                raise HttpError("https://x", 403, "Forbidden")
+        harvest, asked = self.searching(["q1", "q2", "q3", "q4"], ["scopus", "ieee"], answer)
+        with mock.patch("mme.web.averageScrap.harvest.ROUNDS_MINUTES", ()), self.assertLogs(level="WARNING") as said:
+            harvest._search_all(refresh=False)
+        self.assertEqual(asked, [("scopus", "q1"), ("ieee", "q1"), ("ieee", "q2"), ("ieee", "q3"), ("ieee", "q4")])
+        self.assertEqual(harvest._keys_refused, {"scopus"})
+        reasons = {(row["service"], row["item"]): row["reason"] for row in harvest.watcher.pending(SEARCH)}
+        self.assertEqual(set(reasons), {("ieee", "q3"), ("ieee", "q4"), *(("scopus", f"q{n}") for n in range(1, 5))})
+        self.assertEqual(reasons["ieee", "q3"], "its limit is used up, it seems (HTTP 403)")
+        self.assertEqual((reasons["scopus", "q1"], reasons["scopus", "q2"]),
+                         ("key refused (HTTP 403)", "not asked: the source refused its key"))
+        self.assertIn("is SCOPUS_KEY right?", "\n".join(said.output))
+        self.assertNotIn("IEEE_KEY", "\n".join(said.output))
+
+    def test_the_search_starts_from_the_answered_searches_and_says_what_was_not_answered(self):
+        from mme.web.averageScrap.http import HttpError
+        from mme.web.averageScrap.watcher import SEARCH
+
+        def answer(name, query):
+            if query == "llzo":
+                raise HttpError("u", 400, "bad query")
+        harvest, asked = self.searching(["garnet", "nasicon", "llzo"], ["openalex"], answer)
+        self.ledger.mark_searched(harvest._search_key("openalex", "garnet"), harvest.job.search.max_per_query)  # answered
+        harvest._search_all(refresh=False)
+        self.assertEqual(self.progress[0][1:3], (1, 3))  # started from the answered one
+        self.assertEqual(asked, [("openalex", "nasicon"), ("openalex", "llzo")])  # llzo once: a round would not help
+        self.assertEqual(self.progress[-1][1:4],
+                         (3, 3, "1 not answered (refused, key refused or cut short) — asked again next run"))
+        self.assertEqual([row["item"] for row in harvest.watcher.pending(SEARCH)], ["llzo"])
+        harvest.watcher.keep(SEARCH, ["garnet"], "openalex", "not asked")  # answered since: off the list, not asked
+        del asked[:]
+        harvest._search_all(refresh=False)
+        self.assertEqual(asked, [("openalex", "llzo")])
+        self.assertEqual([row["item"] for row in harvest.watcher.pending(SEARCH)], ["llzo"])
 
     def test_a_closed_paper_is_proposed_when_the_job_wants_the_repositories_asked(self):
         self.ledger.add(candidate(title="Garnet solid electrolytes ionic conductivity", oa_status="closed", access=""))

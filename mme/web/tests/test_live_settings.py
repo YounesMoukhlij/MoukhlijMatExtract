@@ -555,6 +555,39 @@ class LiveSettingsTests(unittest.TestCase):
         self.assertEqual(sorted(asked[2:]), ["a", "b", "given-up"])
         self.assertEqual(self.download(lambda *asked: None)[0], [])  # once: the next download has nothing new
 
+    def test_a_download_tries_the_missed_papers_first_and_keeps_when_they_were_tried(self):
+        old = "2026-01-01T00:00:00+00:00"
+        for name in ("n1", "n2", "n3"):
+            self.paper(name)
+        self.paper("failed", FAILED, tried_at=old, misses=1)
+        self.paper("three-times", CLOSED, tried_at=old, misses=3, attempts=3, error="crossref: HTTP 500")
+        self.paper("no-copy", CLOSED, tried_at=old, misses=1, attempts=1, error="no legal copy found")
+        self.harvest.watcher.defer("download", "10.1/failed", "", "OSTI")
+
+        def line(most=None):
+            return [c.key.split("/")[1] for c in self.harvest._line(most)]
+        self.assertEqual(line(), ["failed", "three-times", "n1", "n2", "n3", "no-copy"])
+        self.assertEqual(line(3)[:3], ["failed", "three-times", "n1"])
+        self.assertEqual(line(2)[:2], ["failed", "n1"])  # half of the places for the new ones
+        # (the first papers of the line start together: the order they are asked in is not the test's)
+        asked, _ = self.download(lambda *asked: None, outcome=lambda one, which: Outcome(one.key, FAILED, error="HTTP 500"))
+        self.assertEqual(sorted(asked), ["failed", "n1", "n2", "n3", "no-copy", "three-times"])
+        tries = {name: self.harvest.ledger.get(f"10.1/{name}") for name in ("n1", "failed", "three-times")}
+        self.assertEqual({name: c.misses for name, c in tries.items()}, {"n1": 1, "failed": 2, "three-times": 4})
+        self.assertTrue(all(c.tried_at > old for c in tries.values()))
+        self.paper("n4")
+        now = line()  # those missed once first, those missed twice today after the new one; the closed one waits for its day
+        self.assertEqual((sorted(now[:3]), now[3], sorted(now[4:])), (["n1", "n2", "n3"], "n4", ["failed", "no-copy"]))
+
+    def test_a_stop_or_a_later_round_is_no_other_miss(self):
+        self.paper("a", FAILED, misses=1)
+        for outcome, later, misses in ((Outcome("10.1/a", FAILED, later=[mock.Mock(url="https://slow.org/a.pdf")]), False, 1),
+                                       (Outcome("10.1/a", FAILED, error="HTTP 500"), True, 1),
+                                       (Outcome("10.1/a", FAILED, error="HTTP 500"), False, 2),
+                                       (Outcome("10.1/a", DOWNLOADED, file="a.pdf"), False, 0)):
+            self.harvest._record(self.harvest.ledger.get("10.1/a"), outcome, later)
+            self.assertEqual(self.harvest.ledger.get("10.1/a").misses, misses)
+
     def test_a_paper_under_way_as_a_source_a_key_or_a_size_changes_is_asked_again_with_it(self):
         """Another paper starts and follows the change while this one, asked without it, has not ended."""
         for change in ("source", "key", "size"):

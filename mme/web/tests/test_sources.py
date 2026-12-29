@@ -828,14 +828,14 @@ class DiscoveryTests(unittest.TestCase):
         with self.assertLogs(level="INFO") as said:
             harvest.discover()
         # First pass: three searches refused (each asked four times by the client), the other seven not asked;
-        # then four rounds — after 2, 5, 10 and 15 minutes — of two tries each.
-        self.assertEqual(session.hits("doaj.org"), 3 * 4 + 4 * 2 * 4)
+        # then four rounds — after 2, 5, 10 and 15 minutes — of one search each: it says whether the site is back.
+        self.assertEqual(session.hits("doaj.org"), 3 * 4 + 4 * 1 * 4)
         self.assertEqual(sum(self.waits) / 60, 2 + 5 + 10 + 15)
         waiting = harvest.ledger.watch_list("search")
         self.assertEqual(sorted(row["item"] for row in waiting), sorted(queries))  # all kept for the next run
         self.assertIsNone(harvest.ledger.searched("doaj|query 0|None|True", 200))
         report = "\n".join(said.output)
-        self.assertIn("searches (keyword × source): 11 asked, 0 answered, 11 refused", report)
+        self.assertIn("searches (keyword × source): 7 asked, 0 answered, 7 refused", report)
         self.assertIn("waiting on the watch list: 10 searches (10 keywords)", report)
 
     def test_a_search_refused_then_answered_on_a_later_round_comes_off_the_watch_list(self):

@@ -48,6 +48,17 @@ Speed.
   11 %): the window is drawn again when what it shows has changed, and progress lines once a second.
 - PyMuPDF no longer loads onnxruntime, which reported its use to Microsoft and could keep the program from ending.
 
+What was missed goes first.
+- **Search, download and Fetch DOIs** begin with what the earlier runs missed, every source's. A search refused more than
+  six times is no longer given up for 30 days, so `--refresh` is not needed to have it asked again.
+- **A source that refuses** rests while the others are asked, and is tried again during the same search. One that says its
+  limit is used up until a given time is left alone until then: each of its keywords cost minutes of tries.
+- **A paper missed again and again** (a site that turns programs away) comes before the new ones after 1, 2, 4 … 30 days
+  only. With “Download at most”, the missed papers take half of the places. A paper closed after three failed tries is
+  tried again, and one without a legal copy after 30 days.
+- **A key refused** by a source that answered before in the same search is taken for a limit used up, no longer for a wrong key.
+- **Fetch DOIs** stopped early no longer loses the list of the searches missed before.
+
 Repaired.
 - Two extractions into the same folder, from two programs, no longer lose papers: the second waits for the first, and
   says which program it waits for.

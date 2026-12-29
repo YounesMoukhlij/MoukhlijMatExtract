@@ -4,53 +4,44 @@ busy (HTTP 5xx) or does not answer refuses a check that would have worked a litt
 of one keyword in one source, or the lookups and the download of one DOI. Such a check is not taken
 for an answer ("nothing found", "no legal copy"): the watcher puts it on its watch list (kept in the
 ledger, so it survives the end of the run), checks it again after a pause — 2, 5, 10 then 15 minutes
-— and leaves what is still refused after the last round for the next run, which checks it first.
-A search refused more than MAX_TRIES times (over every run: a service out of its quota, or gone) is given up: it
-stays on the list, is not asked again for SEARCH_KEPT_DAYS days (like a search answered), then is tried once more.
+— and leaves what is still refused after the last round for the next run, which checks it first (retry.py).
+Nothing on the list is given up, however often it was refused: a service out of its quota today has a new one tomorrow.
 
 It also counts what was checked, and says it at the end: how many keywords and searches, how many
 DOIs, how each ended, what a later try brought, what is still waiting — for this run, and in total."""
 
 import logging
-from datetime import datetime, timezone
+from collections import Counter
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional, Set
+from typing import Callable, Dict, Iterable, List, Optional, Set
 
 import requests
 
 from mme.extraction import runcontrol
 from mme.web.averageScrap.http import HttpError
-from mme.web.averageScrap.ledger import CLOSED, DOWNLOADED, EXTRACTED, FAILED, SEARCH_KEPT_DAYS, Ledger
+from mme.web.averageScrap.ledger import CLOSED, DOWNLOADED, EXTRACTED, FAILED, Ledger
 
 SEARCH, DOWNLOAD = "search", "download"
 ROUNDS_MINUTES = (2, 5, 10, 15)  # the pauses before each new check of what was refused, within one run
-MAX_TRIES = 6                    # refusals of one check (over every run) before it is given up
+MAX_TRIES = 6                    # refusals of one paper's download (over every run) before one counts as a failed try
 _TICK = 10                       # seconds between two updates of the countdown
-
-
-def _given_up(row: Dict) -> bool:
-    """A search refused more than MAX_TRIES times, the last time less than SEARCH_KEPT_DAYS days ago."""
-    if (row.get("tries") or 0) <= MAX_TRIES:
-        return False
-    try:
-        last = datetime.fromisoformat(row.get("last_at") or "")
-    except (TypeError, ValueError):
-        return False
-    return (datetime.now(timezone.utc) - last).total_seconds() < SEARCH_KEPT_DAYS * 86400
 
 
 def is_refusal(error: BaseException) -> bool:
     """Whether a failure is a site's "not now" (worth asking again later) rather than an answer:
-    too many requests, a busy or failing server, a connection that broke or timed out."""
+    too many requests, a limit used up, a busy or failing server, a connection that broke or timed out."""
     if isinstance(error, HttpError):
-        return error.status in (408, 425, 429) or error.status >= 500
+        return error.status in (408, 425, 429) or error.status >= 500 or error.over_limit
     return isinstance(error, requests.RequestException)
 
 
 def refusal_text(error: BaseException) -> str:
+    """Why a check was not made, in a few words."""
     if isinstance(error, HttpError):
+        if error.over_limit:
+            return f"its limit is used up (HTTP {error.status})"
         return {429: "too many requests (HTTP 429)", 503: "busy (HTTP 503)"}.get(error.status, f"HTTP {error.status}")
-    return f"no answer ({type(error).__name__})"
+    return f"{'no answer' if isinstance(error, requests.RequestException) else 'not readable'} ({type(error).__name__})"
 
 
 @dataclass
@@ -84,21 +75,18 @@ class Watcher:
         """A refused check, to be made again; returns how many times it has been refused (all runs)."""
         return self.ledger.watch_add(kind, item, service, reason)
 
+    def keep(self, kind: str, items: Iterable[str], service: str, reason: str) -> None:
+        """Checks not made because their site kept refusing others: listed for later. They were not refused themselves,
+        so no refusal is counted."""
+        self.ledger.watch_keep(kind, items, service, reason)
+
     def done(self, kind: str, item: str, service: Optional[str] = None) -> bool:
         """A check made (answered either way): off the list. True if it had been waiting."""
         return self.ledger.watch_remove(kind, item, service)
 
     def pending(self, kind: str) -> List[Dict[str, str]]:
-        """What waits to be checked again (a search given up does not)."""
-        return [row for row in self.ledger.watch_list(kind) if not (kind == SEARCH and _given_up(row))]
-
-    def given_up(self, kind: str, item: str, service: str) -> bool:
-        """Whether this search was refused more than MAX_TRIES times and is left alone for now."""
-        row = self.ledger.watch_get(kind, item, service)
-        return kind == SEARCH and row is not None and _given_up(row)
-
-    def given_up_count(self) -> int:
-        return sum(1 for row in self.ledger.watch_list(SEARCH) if _given_up(row))
+        """What waits to be checked again."""
+        return self.ledger.watch_list(kind)
 
     def forget(self, kind: str, keep: Callable[[Dict[str, str]], bool]) -> None:
         """Drops what no longer belongs to the job (a keyword or source taken out of it)."""
@@ -190,7 +178,7 @@ class Watcher:
                      f"{counts.get(CLOSED, 0):,} with no legal copy, {counts.get(FAILED, 0):,} to try again); "
                      f"waiting on the watch list: {len(searches_waiting):,} searches "
                      f"({len({r['item'] for r in searches_waiting}):,} keywords) and {len(dois_waiting):,} DOIs.")
-        given_up = self.given_up_count()
-        if given_up:
-            lines.append(f"Given up for {SEARCH_KEPT_DAYS} days (refused more than {MAX_TRIES} times): {given_up:,} searches.")
+        if searches_waiting:
+            by_source = Counter(row["service"] for row in searches_waiting)
+            lines.append("Asked first by the next search: " + ", ".join(f"{name} {n:,}" for name, n in by_source.most_common()) + ".")
         return lines

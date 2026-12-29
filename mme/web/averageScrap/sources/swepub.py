@@ -52,7 +52,7 @@ class SwePub(Source):
             response = self.client.get(API, params={"query": query, "database": "swepub", "format": "mods", "n": _PAGE,
                                                     "start": page * _PAGE + 1})
             if response.status_code != 200:
-                raise HttpError(API, response.status_code, response.text[:200].replace("\n", " "))
+                raise HttpError.of(API, response)
             try:
                 records = list(ET.fromstring(response.content).iter(f"{_MODS}mods"))
             except ET.ParseError as error:
