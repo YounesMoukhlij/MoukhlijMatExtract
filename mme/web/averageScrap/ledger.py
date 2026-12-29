@@ -6,6 +6,7 @@ second run picks up where the last one stopped and never downloads a paper twice
 edited in a spreadsheet; `apply_decisions` reads the edits back."""
 
 import csv
+import io
 import json
 import os
 import sqlite3
@@ -579,9 +580,11 @@ class Ledger:
             text = raw.decode("utf-8-sig")
         except UnicodeDecodeError:
             text = raw.decode("cp1252")
-        header = text.splitlines()[0] if text.strip() else ""
+        # Read as a file, not cut with splitlines(): that also cuts at the signs U+2028, U+0085 and others, which some titles
+        # hold. The row was then two halves, and the decision written in it was ignored without a word.
+        header = io.StringIO(text, newline="").readline()
         delimiter = max((",", ";", "\t"), key=header.count)
-        return list(csv.DictReader(text.splitlines(), delimiter=delimiter))
+        return list(csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter))
 
     def _states(self) -> Dict[str, Tuple[str, str]]:
         """key -> (status, decision) of every candidate, in one query (a review list holds tens of

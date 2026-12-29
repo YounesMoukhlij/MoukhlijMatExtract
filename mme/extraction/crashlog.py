@@ -32,6 +32,7 @@ def _folder() -> Path:
 def report(exc_type, exc, tb, where: str = "") -> Optional[Path]:
     """Writes one crash; returns the file (None when even that could not be written)."""
     from .about import version_text
+    from .keysafe import hide_keys
     try:
         tk = ""
         if "tkinter" in sys.modules:
@@ -46,7 +47,7 @@ def report(exc_type, exc, tb, where: str = "") -> Optional[Path]:
         folder = _folder()
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"crash_{datetime.now():%Y%m%d_%H%M%S_%f}.log"
-        path.write_text("\n".join(lines), encoding="utf-8")
+        path.write_text(hide_keys("\n".join(lines)), encoding="utf-8")
         return path
     except Exception:  # a crash report must never cause a second crash
         return None
@@ -95,7 +96,8 @@ def watch(root) -> None:
         traceback.print_exception(exc_type, exc, tb)
         try:
             from tkinter import messagebox
-            messagebox.showerror("MoukhlijMatExtract", f"Something went wrong: {exc_type.__name__}: {exc}\n\n"
+            from .keysafe import hide_keys
+            messagebox.showerror("MoukhlijMatExtract", f"Something went wrong: {exc_type.__name__}: {hide_keys(exc)}\n\n"
                                                        f"{_said(path)}", parent=root)
         except Exception:
             pass

@@ -30,6 +30,17 @@ class CrashLogTests(unittest.TestCase):
         except ZeroDivisionError:
             return sys.exc_info()
 
+    def test_a_report_never_holds_a_key(self):
+        try:
+            raise OSError("no answer from https://api.example.org/works?q=x&api_key=abcdef123456")
+        except OSError:
+            with mock.patch.dict("os.environ", {"ELSEVIER_API_KEY": "0123456789secret"}), \
+                    mock.patch.object(sys, "argv", ["mme-web", "0123456789secret"]):
+                text = crashlog.report(*sys.exc_info()).read_text(encoding="utf-8")
+        self.assertNotIn("abcdef123456", text)
+        self.assertNotIn("0123456789secret", text)
+        self.assertIn("api.example.org", text)
+
     def test_a_crash_is_written_with_what_is_needed_to_understand_it(self):
         path = crashlog.report(*self.boom(), where="mme-rank")
         self.assertEqual(path.parent, self.home / "logs")

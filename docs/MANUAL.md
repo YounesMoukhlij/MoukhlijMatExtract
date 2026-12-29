@@ -67,7 +67,7 @@ from the terminal.
 ## 2 · Install and check the installation
 
 **Requirements:**
-- Python 3.11 or newer.
+- Python 3.11, 3.12 or 3.13.
 - Tesseract OCR, for scanned PDFs: `brew install tesseract`, `sudo apt install tesseract-ocr`, or the Windows
   installer.
 - Tk, for the windows only: included with python.org Python; `brew install python-tk@3.13`;

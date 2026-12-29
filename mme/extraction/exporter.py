@@ -25,6 +25,7 @@ from .energy import energy_kind
 from .scope import DOMAINS, ELECTROLYTE, material_scope
 from .species import mobile_species, paper_ion, plausibility
 from .study import technique
+from mme.extraction.folderlock import hold
 from mme.extraction.safefile import MOMENT, put_in_place, replace, until_free
 
 # Characters XML (and therefore .xlsx) cannot store: the control characters, the lone surrogates and the two
@@ -481,6 +482,12 @@ class StrictExporter:
 
     @classmethod
     def upgrade(cls, output_dir: str) -> str:
+        """See _upgrade. FolderBusy while an extraction writes the folder."""
+        with hold(output_dir, wait=False):
+            return cls._upgrade(output_dir)
+
+    @classmethod
+    def _upgrade(cls, output_dir: str) -> str:
         """Brings a database of an earlier version up to date in place, so that new articles are added to
         it: the columns it lacks are filled for the rows already there — the moving ion and the
         plausibility of each value worked out from its own sentence, material and number (as this
@@ -569,8 +576,16 @@ class StrictExporter:
                      f"the files as they were are in {kept}.")
         return kept
 
+    @classmethod
+    def archive(cls, output_dir: str) -> str:
+        """See _archive. FolderBusy while an extraction writes the folder."""
+        if not os.path.isdir(output_dir):
+            return ""
+        with hold(output_dir, wait=False):
+            return cls._archive(output_dir)
+
     @staticmethod
-    def archive(output_dir: str) -> str:
+    def _archive(output_dir: str) -> str:
         """Moves the database files of a folder into a dated sub-folder of it, so that the database
         can be rebuilt from the PDFs without anything being deleted. Returns that sub-folder ("" if
         there was nothing to move). The rebuild then brings back every paper of it — those whose
@@ -959,10 +974,11 @@ class StrictExporter:
             return
         frames = {name: self._strict_none(pd.DataFrame(rows, columns=COLUMNS[name]))
                   for name, rows in self._build_rows(new_dataset, self.domain).items()}
-        self._append(frames, [self._paper_to_nested_dict(p) for p in new_dataset], {p.pid for p in new_dataset},
-                     streaming=streaming)
-        if excel:
-            self.export_excel()
+        with hold(self.output_dir):  # held by the run already, or taken for this save alone
+            self._append(frames, [self._paper_to_nested_dict(p) for p in new_dataset], {p.pid for p in new_dataset},
+                         streaming=streaming)
+            if excel:
+                self.export_excel()
 
     def carry_over(self, archived: str, paper_ids: Set[str]) -> int:
         """Adds the rows of these papers from an archived database (a `previous_<date>` folder): the
@@ -979,7 +995,8 @@ class StrictExporter:
         brought = set(frames["papers"]["paper_id"])
         records = [r for r in self._read_json(os.path.join(archived, "database.json"))
                    if (r.get("paper_id") or r.get("filename")) in brought]
-        self._append(frames, records, set())
+        with hold(self.output_dir):
+            self._append(frames, records, set())
         return len(brought)
 
     def _append(self, frames: Dict[str, pd.DataFrame], records: List[Dict[str, Any]], replaced: Set[str],

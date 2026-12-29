@@ -133,7 +133,7 @@ def load(name: str, folder: Path) -> pd.DataFrame:
                          "conductivity_S_cm": _float(r.get("ionic_conductivity_s_cm_1")), "temperature_K": None})
         return pd.DataFrame(rows, columns=COLUMNS)
     if name == "liverpool":
-        lines = (folder / "LiIonDatabase.csv").read_text(encoding="utf-8-sig").splitlines()
+        lines = (folder / "LiIonDatabase.csv").read_text(encoding="utf-8-sig").split("\n")
         start = next(i for i, line in enumerate(lines) if line.startswith("ID,"))  # after the licence text
         table = pd.read_csv(io.StringIO("\n".join(lines[start:])), dtype=str)
         for r in table.itertuples(index=False):
