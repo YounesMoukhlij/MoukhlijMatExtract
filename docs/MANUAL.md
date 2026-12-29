@@ -448,11 +448,15 @@ temperature), the R² of that line, and whether the slope changes along it. Cond
 - **Nernst–Einstein:** a conductivity and a diffusion coefficient at the same temperature give the density of mobile
   ions, σ·kB·T/(q²·D). It has to be between 10^19 and 10^24 per cm³. Chemical diffusion coefficients are not compared.
 - **Prefactor:** an activation energy and the conductivity at room temperature give the σ0 of σT = σ0·exp(−Ea/kBT).
-  An attempt frequency of 10^13 Hz gives about 10^4.4 S·K/cm; between 10^0 and 10^10 is accepted.
+  An attempt frequency of 10^13 Hz gives about 10^4.4 S·K/cm; 10^2 to 10^7 is usual, and between 10^0 and 10^10 is
+  accepted.
 
-A value that no other of its paper agrees with is flagged, in the Verify tab and as `physics_check` in the ranking's
-`values.csv`. Either number may be the wrong one, so nothing is removed. The limits are conventions of this program,
-explained in `mme/extraction/physics.py`. `python -m mme.extraction.physics <database>` lists the flags.
+Each value the paper gives something to set against has a verdict, that of its partner that agrees best: `agrees`,
+`unusual` (accepted, but outside the usual range) or `disagrees`. It is said in the Verify tab and as `physics_check` in
+the ranking's `values.csv` ("nothing to compare" for the other values). Either number of a pair may be the wrong one, so
+nothing is removed. The limits are conventions of this program, explained in `mme/extraction/physics.py`; what they find
+and miss is measured in [LIMITATIONS.md](LIMITATIONS.md). `python -m mme.extraction.physics <database>` says how many
+values could be judged, how many lie far from the same material in other papers, and lists what disagrees.
 
 **Checking the values by hand — the Verify tab** (windows 1 and 2):
 - **What it shows:** every value with its sentence, beside the page of the PDF it was read from (the sentence marked

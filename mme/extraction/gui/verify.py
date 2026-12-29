@@ -88,7 +88,7 @@ class VerifyView(ttk.Frame):
         self._followed = 0
         self.store: Optional[Verifications] = None
         self.checks = {}
-        self.physics: Dict[str, str] = {}  # the values the rest of their paper does not agree with (physics.py)
+        self.physics: Dict[str, physics.Verdict] = {}  # what the rest of its paper says of a value (physics.py)
         self._page_image = None
         self._reading: object = None  # the reading under way: an older one, ended, is not shown
         self._loaded = threading.Event()
@@ -364,7 +364,7 @@ class VerifyView(ttk.Frame):
         followed = store.follow(rows.values())
         return {"rows": rows, "pairs": paired, "store": store, "followed": followed,
                 "comparison": Comparison(rows, store.get, prop), "opinions": opinion.Opinions.of(folder, self._home, prop),
-                "checks": cross_check(folder) if prop is ENERGY else {}, "physics": physics.cross_check(folder, prop)}
+                "checks": cross_check(folder) if prop is ENERGY else {}, "physics": physics.verdicts(folder, prop)}
 
     def _apply(self, prop: Property, read: dict) -> None:
         """The values read, into the list and its boxes (the main thread)."""
@@ -764,7 +764,9 @@ class VerifyView(ttk.Frame):
         if check is not None and check.status != NOT_CHECKABLE:
             self.details.insert("end", f"Arrhenius: {check.text}\n", "warn" if check.status == INCONSISTENT else "muted")
         if key in self.physics:
-            self.details.insert("end", f"Physics: {self.physics[key].removeprefix('check: ')}\n", "warn")
+            said = self.physics[key]
+            self.details.insert("end", f"Physics: {said.status}: {said.text}\n",
+                                "warn" if said.status == physics.DISAGREES else "muted")
         place = self.comparison.place(key) if self.comparison is not None else None
         if place is not None:
             self.details.insert("end", f"Other papers: {self.place_text(place)}\n", "far" if place.far else "muted")

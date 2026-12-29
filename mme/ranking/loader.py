@@ -178,7 +178,7 @@ def _load_database(path: Path, root: Path | None, claimed: dict[str, str], verif
     digitized = digitize.values(folder, verifications) if energy else []
     checked = Verifications.of(folder, verifications, prop)  # the checks by hand (the Verify tab)
     arrhenius = cross_check(folder) if energy else {}
-    physical = physics.cross_check(folder, prop)
+    physical = {identity: f"{found.status}: {found.text}" for identity, found in physics.verdicts(folder, prop).items()}
     for row in [*rows, *digitized]:
         identity = row_id(row, prop)
         verdict = checked.get(identity)

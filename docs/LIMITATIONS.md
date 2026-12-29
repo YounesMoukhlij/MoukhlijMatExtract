@@ -157,6 +157,24 @@ removed for a flag, and an unflagged value can be wrong.
 | … up to 10 S/cm when 100 °C or more is stated | Nernst-Einstein gives 6.5 S/cm at 300 °C for 2 × 10²² ions per cm³ moving as fast as in a liquid (10⁻⁴ cm²/s) | — |
 | Ionic conductivity from 1e-12 S/cm, electronic 1e-14–1e4 S/cm, diffusion 1e-16–1e-3 cm²/s | Wide on purpose: about what a laboratory measures, up to a good electronic conductor and beyond a liquid | Values computed or extrapolated to low temperature |
 
+**What the prefactor check finds** (`python -m mme.extraction.physics`). An activation energy and the conductivity near
+room temperature of the same material, paper and component give a prefactor. Measured on 2026-12-29 on a database of
+29,723 papers on garnets and NASICONs, for the 1,368 measured energies that have such a conductivity, with errors put in
+on purpose:
+
+| The pair | Outside 10^2–10^7 ("unusual" or worse) | Outside 10^0–10^10 ("disagrees") |
+|---|---:|---:|
+| As extracted | 25 % | 9 % |
+| The energy of another paper | 37 % | 15 % |
+| The conductivity 1,000 times too high (a unit misread) | 59 % | 14 % |
+| The conductivity 1,000 times too low | 61 % | 23 % |
+| The energy doubled | 79 % | 50 % |
+| The energy halved | 54 % | 11 % |
+
+So the check finds numbers and units misread, not materials mixed up: most energies of another paper pass, because ion
+conductors resemble each other. "Agrees" is no proof that a value is right. The median prefactor of the pairs, 10^4.5
+S·K/cm, is the one the theory gives (10^4.4). Of the 8,667 energies of the papers' own, 1,655 could be judged.
+
 The classes of the ranking (`criteria*.toml`: below 0.25 eV, above 1 mS/cm, …) are conventions too. A study that uses
 them says so, or sets its own in a copy of the file (`--criteria`).
 

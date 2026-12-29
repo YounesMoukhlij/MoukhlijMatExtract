@@ -1,5 +1,7 @@
 """The values of one paper against each other: Nernst–Einstein, and the prefactor."""
+import contextlib
 import csv
+import io
 import math
 import tempfile
 import unittest
@@ -68,6 +70,46 @@ class CrossCheck(unittest.TestCase):
             self.assertEqual(physics.cross_check(self.folder, DIFFUSION), {}, change)
         self.write(ENERGY, {"value": "1.6", "energy_kind": "migration_barrier"})
         self.assertEqual(physics.cross_check(self.folder, ENERGY), {})
+
+    def test_each_value_that_can_be_judged_has_a_verdict(self):
+        """σ = 3e-4 S/cm at 298 K: 0.36 eV gives 10^5.0 S·K/cm, 0.55 eV 10^8.2, 1.6 eV 10^26."""
+        for energy, status in (("0.36", physics.AGREES), ("0.55", physics.UNUSUAL), ("1.6", physics.DISAGREES)):
+            sigma, = self.write(IONIC, {"value": "3e-4"})
+            identity, = self.write(ENERGY, {"value": energy})
+            found = physics.verdicts(self.folder, ENERGY)
+            self.assertEqual(found[identity].status, status)
+            self.assertIn("σ = 0.0003 S/cm", found[identity].text)
+            self.assertEqual(physics.verdicts(self.folder, IONIC)[sigma].status, status)
+            self.assertEqual(identity in physics.cross_check(self.folder, ENERGY), status == physics.DISAGREES)
+
+    def test_a_value_with_nothing_beside_it_has_no_verdict(self):
+        self.write(ENERGY, {"value": "0.36"})
+        self.assertEqual(physics.verdicts(self.folder, ENERGY), {})
+
+    def test_the_best_partner_speaks(self):
+        self.write(IONIC, {"value": "3e-14"}, {"value": "3e-4"})
+        energy, = self.write(ENERGY, {"value": "0.36"})
+        found = physics.verdicts(self.folder, ENERGY)[energy]
+        self.assertEqual(found.status, physics.AGREES)
+        self.assertIn("σ = 0.0003 S/cm", found.text)
+
+    def test_two_checks_that_differ_give_the_worse(self):
+        sigma, = self.write(IONIC, {"value": "3e-4"})
+        self.write(ENERGY, {"value": "0.36"})
+        self.write(DIFFUSION, {"value": "5e-19"})
+        found = physics.verdicts(self.folder, IONIC)[sigma]
+        self.assertEqual(found.status, physics.DISAGREES)
+        self.assertNotIn("prefactor", found.text)  # that one agrees
+
+    def test_the_command_says_how_many_values_it_could_judge(self):
+        self.write(IONIC, {"value": "3e-4"})
+        self.write(ENERGY, {"value": "1.6"}, {"value": "0.4", "material_formula": "Li3PS4"})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(physics.main([str(self.folder)]), 0)
+        self.assertIn("2 different values of the papers' own; 1 have", out.getvalue())
+        self.assertIn("0 agree, 0 are unusual, 1 disagree", out.getvalue())
+        self.assertIn("Li7La3Zr2O12 (A.pdf), 1.6 eV", out.getvalue())
 
 
 if __name__ == "__main__":

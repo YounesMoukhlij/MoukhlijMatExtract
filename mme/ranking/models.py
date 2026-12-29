@@ -82,7 +82,7 @@ class Measurement:
     verification: str = ""        # a person's check of it: correct / corrected; "" when not checked
     arrhenius: str = ""           # the Arrhenius cross-check (mme.extraction.arrhenius): consistent / inconsistent / ""
     arrhenius_text: str = ""      # what the cross-check found, in words
-    physics: str = ""             # what no other value of its paper agrees with (mme.extraction.physics), "" if none
+    physics: str = ""             # "agrees: …", "unusual: …", "disagrees: …" (mme.extraction.physics); "" when its paper has nothing to compare
     temperature_assumed: bool = False  # no temperature given: taken to be room temperature (a conductivity)
     # The families 3 · Classification gave the material (mme/classification/link.py): "" when it was not classified.
     crystal_family: str = ""
