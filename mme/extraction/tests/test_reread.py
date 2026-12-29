@@ -152,3 +152,99 @@ def test_a_database_that_grew_since_is_not_replaced(database):
     with pytest.raises(RuntimeError, match="changed since"):
         reread.accept(database)
     assert not list(database.glob("previous_*"))
+
+
+def under_its_parent(database, sentence, formula="Li7La3Zr2O12", composition='{"La": 3.0, "Li": 7.0, "O": 12.0, "Zr": 2.0}'):
+    """The conductivity of a.pdf as an earlier version stored it: this sentence, and the parent compound as its material."""
+    row = next(r for r in table(database, "ionic_conductivity") if r["paper_id"] == "a.pdf")
+    old, was = row["sentence"], row["material_formula"]
+    cells = {"sentence": sentence, "material_formula": formula, "composition": composition}
+    for name in ("ionic_conductivity", "properties", "relations"):
+        edit(database, name, lambda rows: [{**r, **{k: v for k, v in cells.items() if k in r}}
+                                           if r["paper_id"] == "a.pdf" and r["sentence"] == old else r for r in rows])
+    edit(database, "materials", lambda rows: [{**r, "raw_formula": formula, "normalized_formula": formula, "elements": composition}
+                                              if r["paper_id"] == "a.pdf" and r["normalized_formula"] == was else r for r in rows])
+    whole = database / "database.json"
+    papers = json.loads(whole.read_text(encoding="utf-8"))
+
+    def as_before(node):
+        if isinstance(node, list):
+            return [as_before(n) for n in node]
+        if not isinstance(node, dict):
+            return node
+        node = {k: as_before(v) for k, v in node.items()}
+        if node.get("sentence") == old:
+            node["sentence"] = sentence
+        for key in ("material_formula", "normalized_formula", "raw_formula"):
+            if node.get(key) == was:
+                node[key] = formula
+        return node
+
+    papers["papers"] = [as_before(p) if p["paper_id"] == "a.pdf" else p for p in papers["papers"]]
+    whole.write_text(json.dumps(papers, indent=2, ensure_ascii=False), encoding="utf-8")
+    return row
+
+
+def in_json(folder):
+    """(where the value stands, its material) of the conductivities of a.pdf in database.json."""
+    paper = next(p for p in json.loads((folder / "database.json").read_text(encoding="utf-8"))["papers"] if p["paper_id"] == "a.pdf")
+    under = {m["normalized_formula"]: [v["material_formula"] for v in m["properties"] if "S/cm" in v["unit"]] for m in paper["materials"]}
+    level = [v["material_formula"] for v in paper["paper_level_properties"]["ELECTROCHEMICAL"]["Ionic_Conductivity"]]
+    return under, level, [r["material_formula"] for r in paper["relations"] if r["property_name"] == "Ionic_Conductivity"]
+
+
+def test_a_value_of_a_doped_sample_leaves_the_parent_compound(database):
+    value = table(database, "ionic_conductivity")[0]["raw_value"]
+    before = under_its_parent(database, f"The ionic conductivity of LLZO was increased to {value} through Ga doping.")
+    ids = {r["material_id"] for r in table(database, "materials") if r["paper_id"] == "a.pdf"}
+    reread.reread(database)
+    copy, name = database / "reread", "Ga-doped Li7La3Zr2O12"
+    row = next(r for r in table(copy, "ionic_conductivity") if r["paper_id"] == "a.pdf")
+    assert (row["material_formula"], row[SIGMA]) == (name, before[SIGMA]) and row["material_id"] not in ids
+    material = next(r for r in table(copy, "materials") if r["normalized_formula"] == name)
+    assert (material["paper_id"], material["material_id"]) == ("a.pdf", row["material_id"])
+    assert json.loads(material["elements"]) == json.loads(row["composition"]) == {"La": 3.0, "Li": 7.0, "O": 12.0, "Zr": 2.0}
+    for repeated in ("properties", "relations"):
+        assert [(r["material_formula"], r["material_id"]) for r in table(copy, repeated) if (r["paper_id"], r["property_name"]) ==
+                ("a.pdf", "Ionic_Conductivity")] == [(name, row["material_id"])]
+    summary = next(r for r in table(copy, "summary") if r["paper_id"] == "a.pdf")
+    assert name in summary["materials"] and name in summary["highlights"] and summary["n_materials"] == str(len(ids) + 1)
+    assert next(r for r in table(copy, "papers") if r["paper_id"] == "a.pdf")["n_materials"] == str(len(ids) + 1)
+    under, level, relations = in_json(copy)
+    assert under[name] == level == relations == [name] and under["Li7La3Zr2O12"] == []
+    change, = table(copy, "reread_changes")
+    assert (change["change"], change["material_formula"], change["new_material"]) == (reread.RENAMED, "Li7La3Zr2O12", name)
+
+
+def test_a_doped_sample_written_as_a_formula_has_its_own_composition(database):
+    value = table(database, "ionic_conductivity")[0]["raw_value"]
+    under_its_parent(database, f"The garnet was LLZO doped with niobium (Li6.75La3Zr1.75Nb0.25O12) and had an ionic conductivity of {value}.")
+    reread.reread(database)
+    row = next(r for r in table(database / "reread", "ionic_conductivity") if r["paper_id"] == "a.pdf")
+    assert "Nb0.25" in row["material_formula"] and "doped" not in row["material_formula"]
+    assert json.loads(row["composition"]) == {"La": 3.0, "Li": 6.75, "Nb": 0.25, "O": 12.0, "Zr": 1.75} and "Nb5+" in row["ionic_radii"]
+
+
+def test_a_value_of_a_doped_sample_nobody_names_has_no_material(database):
+    value = table(database, "ionic_conductivity")[0]["raw_value"]
+    under_its_parent(database, f"LLZO reaches a high ionic conductivity of {value} after doping.")
+    reread.reread(database)
+    copy = database / "reread"
+    assert "a.pdf" not in {r["paper_id"] for r in table(copy, "ionic_conductivity")}
+    for repeated in ("properties", "relations"):
+        assert ("a.pdf", "Ionic_Conductivity") not in {(r["paper_id"], r["property_name"]) for r in table(copy, repeated)}
+    row, = table(copy, "unassigned_values")
+    assert (row["paper_id"], row["raw_value"], row["property_name"]) == ("a.pdf", value, "Ionic_Conductivity")
+    assert "structure: " not in row["basis"]
+    under, level, relations = in_json(copy)
+    assert under["Li7La3Zr2O12"] == [] and level == ["NONE"] and relations == []
+    assert changes(copy) == {("a.pdf", "ionic_conductivity", reread.UNASSIGNED)}
+    assert next(r for r in table(copy, "summary") if r["paper_id"] == "a.pdf")["n_ionic_conductivity"] == "0"
+
+
+def test_a_value_of_the_parent_compound_stays_with_it(database):
+    value = table(database, "ionic_conductivity")[0]["raw_value"]
+    under_its_parent(database, f"The ionic conductivity of undoped LLZO is {value}, below that of the Ga-doped one.")
+    reread.reread(database)
+    assert changes(database / "reread") == set()
+    assert {r["material_formula"] for r in table(database / "reread", "ionic_conductivity") if r["paper_id"] == "a.pdf"} == {"Li7La3Zr2O12"}

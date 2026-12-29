@@ -11,7 +11,7 @@ import re
 import shutil
 from dataclasses import asdict
 from datetime import datetime
-from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Set, Tuple
 
 import pandas as pd
 
@@ -786,6 +786,11 @@ class StrictExporter:
                 "section": t.section, "headers": json.dumps(t.headers, ensure_ascii=False),
                 "rows": json.dumps(t.rows, ensure_ascii=False), "material_column": material_column}
 
+    @staticmethod
+    def names_text(names: Sequence[str]) -> str:
+        """The materials of a paper, for summary.csv."""
+        return " | ".join(names[:12]) + (" | …" if len(names) > 12 else "") if names else "no material named"
+
     @classmethod
     def _summary_row(cls, paper: PaperData, counts: Dict[str, int], other: int) -> Dict[str, Any]:
         """One line on a paper: what it is, its materials, and how many values of each kind it gave."""
@@ -802,7 +807,7 @@ class StrictExporter:
             "paper_id": paper.pid, "title": html.unescape(meta.get("title", ExtractedField.empty()).normalized_value),
             "publication_year": meta.get("publication_year", ExtractedField.empty()).normalized_value,
             "origin": paper.origin, "n_materials": len(names),
-            "materials": " | ".join(names[:12]) + (" | …" if len(names) > 12 else "") if names else "no material named",
+            "materials": cls.names_text(names),
             **{f"n_{table}": counts.get(table, 0) for _, table, _, _ in QUANTITY_TABLES},
             "n_other_properties": other,
             "highlights": " · ".join(best) or "no transport value tied to a material",
