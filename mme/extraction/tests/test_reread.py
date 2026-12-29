@@ -216,6 +216,15 @@ def test_a_value_of_a_doped_sample_leaves_the_parent_compound(database):
     assert (change["change"], change["material_formula"], change["new_material"]) == (reread.RENAMED, "Li7La3Zr2O12", name)
 
 
+def test_a_sentence_with_a_control_character_is_followed_in_the_json(database):
+    value = table(database, "ionic_conductivity")[0]["raw_value"]
+    under_its_parent(database, f"The ionic conductivity of LLZO at 25 C was increased to {value} through Ga doping.")
+    whole = database / "database.json"  # as the PDF gave it: the tables have none
+    whole.write_text(whole.read_text(encoding="utf-8").replace("LLZO at 25 C", "LLZO at 25 \\u0003C"), encoding="utf-8")
+    reread.reread(database)
+    assert in_json(database / "reread")[1:] == (["Ga-doped Li7La3Zr2O12"], ["Ga-doped Li7La3Zr2O12"])
+
+
 def test_a_doped_sample_written_as_a_formula_has_its_own_composition(database):
     value = table(database, "ionic_conductivity")[0]["raw_value"]
     under_its_parent(database, f"The garnet was LLZO doped with niobium (Li6.75La3Zr1.75Nb0.25O12) and had an ionic conductivity of {value}.")
