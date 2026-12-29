@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .conditions import condition
+from .identity import composition, material_key
 
 COLUMNS = ("measurement_id", "duplicate_of", "duplicate_kind", "n_papers", "original_paper")
 DROPPED = ("same paper", "cited")
@@ -100,11 +101,7 @@ def material_of(row: Dict[str, object]) -> str:
     if key:
         return key
     formula = str(row.get("material_formula", "") or "").strip()
-    try:
-        from mme.classification.classify import composition, material_key
-        return material_key(composition(str(row.get("composition", "") or "")), formula)
-    except Exception:
-        return "formula:" + "".join(formula.split())
+    return material_key(composition(row.get("composition", "")), formula)
 
 
 def row_key(row: Dict[str, object], column: str) -> str:

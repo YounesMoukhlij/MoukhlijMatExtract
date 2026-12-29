@@ -1,4 +1,4 @@
-# mme/extraction/candidates.py
+# mme/ranking/candidates.py
 """The values behind the best-ranked materials, for the Verify tab: which ones a study rests on, to check them first.
 
 The database is ranked as "Rank…" does it — one ranking for each ion and transport component, with the checks made so
@@ -11,6 +11,14 @@ import logging
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+
+from mme.classification.link import Link
+
+from .about import DEFAULT_RESULTS, NAME
+from .criteria import POLICIES, Criteria, criteria_file
+from .loader import load
+from .models import Filters, ranking_title
+from .selection import select_each
 
 
 @dataclass(frozen=True)
@@ -60,12 +68,6 @@ def _last_ranking(folder: Path, results: Path) -> Optional[dict]:
 def rank(folder: Path, home: Optional[Path] = None) -> Candidates:
     """Ranks the activation energies of a database; `home`: the main folder (~/MoukhlijMatExtract by default). Raises
     ValueError when the database has none that can be ranked."""
-    from mme.classification.link import Link
-    from mme.ranking.about import DEFAULT_RESULTS, NAME
-    from mme.ranking.criteria import POLICIES, Criteria, criteria_file
-    from mme.ranking.loader import load
-    from mme.ranking.models import Filters, ranking_title
-    from mme.ranking.selection import select_each
     folder = Path(folder)
     saved = _last_ranking(folder, DEFAULT_RESULTS if home is None else Path(home) / NAME / "results") or {}
     # One file is one ion and one component: every ranking is made here. The values not checked yet must be in it.

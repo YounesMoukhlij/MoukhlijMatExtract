@@ -12,7 +12,7 @@ one by one, against the page of the PDF they were read from.
 Which values: every one, the clean set (the paper's own, measured, unflagged, …), or the materials with both a clean
 activation energy and a clean conductivity in one paper, or those far from what the other papers report for the same
 material (mme.extraction.compare; "Compare papers…" shows them side by side), or those behind the best-ranked materials
-(mme.extraction.candidates), in the order of the ranking; of every crystal family or of one (3 · Classification).
+(mme.ranking.candidates), in the order of the ranking; of every crystal family or of one (3 · Classification).
 Turned on ("AI opinion…"), an AI model of this computer says of each value whether it agrees (mme.extraction.opinion):
 an opinion beside the value, never a check.
 Among every value, the most worth checking come first: those the Arrhenius cross-check disputes, those the extraction
@@ -32,10 +32,10 @@ import webbrowser
 from collections import Counter
 from pathlib import Path
 from tkinter import messagebox, ttk
-from typing import Callable, Dict, Optional, Sequence
+from typing import TYPE_CHECKING, Callable, Dict, Optional, Sequence
 from urllib.parse import quote
 
-from .. import candidates, database, digitize, opinion, physics, runcontrol
+from .. import database, digitize, opinion, physics, runcontrol
 from ..arrhenius import INCONSISTENT, NOT_CHECKABLE, cross_check
 from ..compare import Comparison, Place
 from ..conditions import condition, shown
@@ -43,6 +43,9 @@ from ..verification import (CORRECT, CORRECTED, ELECTRONIC, ENERGY, IONIC, PROPE
                             is_clean, pair, pairs, row_id)
 from . import busy, theme
 from .widgets import Table, WrapLabel, open_path
+
+if TYPE_CHECKING:
+    from mme.ranking.candidates import Candidates
 
 EVERY, CLEAN, PAIRS = "every value", "the clean set", "Ea and σ of one material"
 FAR = "far from other papers"
@@ -93,7 +96,7 @@ class VerifyView(ttk.Frame):
         self._reading: object = None  # the reading under way: an older one, ended, is not shown
         self._loaded = threading.Event()
         self.comparison: Optional[Comparison] = None  # each value among the other papers' values
-        self.candidates: Optional[candidates.Candidates] = None  # the ranking, once the top candidates are asked for
+        self.candidates: Optional["Candidates"] = None  # the ranking, once the top candidates are asked for
         self._behind: dict = {}     # the values behind the materials chosen → (their ranking, their material)
         self._ranking: object = None  # the ranking under way: an older one, ended, is not shown
         self._ranked_with = ""      # the checks it was made with
@@ -471,6 +474,7 @@ class VerifyView(ttk.Frame):
         """Ranks the materials with the checks made so far, on a thread of its own; the list follows."""
         if self.store is None or not self.rows:
             return
+        from mme.ranking import candidates  # the ranking stands above the extraction: only this window reaches up to it
         folder, token, checks = self.folder(), object(), self.store.digest()
         self._ranking, self._ranking_problem = token, ""
         self.rank_button.configure(state="disabled")

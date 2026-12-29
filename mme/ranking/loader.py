@@ -10,16 +10,15 @@ and nothing here can change a database. A folder written by an earlier version h
 from __future__ import annotations
 
 import csv
-import json
 import math
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from mme.extraction.chemistry import dopant_suffix, doping
 from mme.extraction.conditions import condition, shown
 from mme.extraction.exporter import article_title
+from mme.extraction.identity import composition as composition_of, elements as elements_of, material_key as key_of, polymorph
 from mme.extraction.species import recorded_ion
 
 from .criteria import ACTIVATION_ENERGY, QUANTITIES, Quantity
@@ -36,19 +35,6 @@ _ENERGY_COLUMNS = ACTIVATION_ENERGY.columns
 TABLES = tuple(q.table for q in QUANTITIES.values())  # a folder holding one of them is a database: never written into
 _MISSING = {"", "none", "nan", "null", "n/a", "na", "unspecified", "unknown"}
 _DEFAULT_CONFIDENCE = 0.5
-
-_ELEMENTS = frozenset(
-    "H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y "
-    "Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re "
-    "Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg "
-    "Cn Nh Fl Mc Lv Ts Og".split())
-_SUBSCRIPTS = str.maketrans("₀₁₂₃₄₅₆₇₈₉₊₋", "0123456789+-")
-
-_CRYSTAL_SYSTEMS = ("cubic", "tetragonal", "orthorhombic", "monoclinic", "hexagonal", "trigonal",
-                    "rhombohedral", "triclinic")
-_DISORDERED = ("amorphous", "glass-ceramic", "glass", "glassy")
-_GREEK = {"α": "α", "alpha": "α", "β": "β", "ꞵ": "β", "beta": "β", "γ": "γ", "gamma": "γ", "δ": "δ", "delta": "δ"}
-_GREEK_PHASE = re.compile(rf"({'|'.join(_GREEK)})(?:[\s\-−‐–]*(?:phase|form|type|polymorph))?", re.IGNORECASE)
 
 
 def _quantity(quantity: str | Quantity) -> Quantity:
@@ -76,42 +62,10 @@ def job_databases(project_root: Path, quantity: str | Quantity = ACTIVATION_ENER
     return sorted(p for p in folder.glob("web_output_*") if p.is_dir() and (p / table).is_file())
 
 
-def polymorph(structure: str) -> str:
-    """The phase a structure names — "cubic | garnet" → "cubic", "β-phase" → "β-phase" — and
-    nothing when it only names a family (garnet, NASICON): two phases of one composition are two
-    materials to whoever asks for them apart, a family is not."""
-    for label in (part.strip() for part in structure.split("|")):
-        lowered = label.casefold()
-        if lowered in _CRYSTAL_SYSTEMS or lowered in _DISORDERED:
-            return lowered
-        greek = _GREEK_PHASE.fullmatch(label)
-        if greek:
-            return f"{_GREEK[greek.group(1).casefold()]}-phase"
-    return ""
-
-
 def material_key(formula: str, composition: str = "") -> tuple[str, tuple[str, ...]]:
-    """What makes two rows the same material, and the elements it is made of: the composition
-    when the database gives it — Li1.3Al0.3Ti1.7(PO4)3 and Li1.3Ti1.7Al0.3(PO4)3 are one
-    material — otherwise the formula as it is spelled.
-
-    The composition of a sample named after its parent ("Ga-doped Li7La3Zr2O12") is the parent's: the dopant is added
-    to it ("La3 Li7 O12 Zr2 + Ga"), so that it is never taken for the undoped compound."""
-    try:
-        amounts = json.loads(composition) if composition else None
-    except ValueError:
-        amounts = None
-    if isinstance(amounts, dict) and amounts:
-        parts = []
-        for element, amount in sorted(amounts.items()):
-            if isinstance(amount, (int, float)) and not isinstance(amount, bool):
-                parts.append(f"{element}{round(float(amount), 4):g}")
-            else:  # a variable composition: Na1-xLa1-xZrxCl4 has "1-x" of Na
-                parts.append(f"{element}[{''.join(str(amount).split())}]")
-        return " ".join(parts) + dopant_suffix(formula), tuple(sorted({*amounts, *doping(formula)[0]}))
-    spelled = "".join(formula.translate(_SUBSCRIPTS).split())
-    elements = sorted({symbol for symbol in re.findall(r"[A-Z][a-z]?", spelled) if symbol in _ELEMENTS})
-    return f"formula:{spelled}", tuple(elements)
+    """What makes two rows the same material (mme.extraction.identity), and the elements it is made of."""
+    amounts = composition_of(composition)
+    return key_of(amounts, formula), elements_of(amounts, formula)
 
 
 def load(databases: Sequence[Path], root: Path | None = None, verifications: Path | None = None,

@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from statistics import median
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
+from .identity import composition as composition_of, material_key, polymorph
 from .verification import ENERGY, Property, Verdict, _at_room_temperature, apply
 
 MIN_PAPERS = 3
@@ -155,7 +156,6 @@ class Comparison:
         return apply(self.rows[identity], self.verdict(identity)) or self.rows[identity]
 
     def _put(self, identity: str) -> None:
-        from mme.ranking.loader import polymorph
         row = apply(self.rows[identity], self.verdict(identity)) if identity in self.rows else None
         if row is None:  # marked wrong, or no longer there
             return
@@ -178,9 +178,7 @@ class Comparison:
         """What makes two values of one material, as in the ranking: a doped sample is not its parent."""
         known = self._keys.get((formula, composition))
         if known is None:
-            from mme.ranking.loader import material_key
-            known = material_key(formula, "" if composition.upper() == "NONE" else composition)[0]
-            self._keys[(formula, composition)] = known
+            known = self._keys[(formula, composition)] = material_key(composition_of(composition), formula)
         return known
 
     @staticmethod

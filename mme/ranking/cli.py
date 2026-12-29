@@ -24,6 +24,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from mme.extraction.about import command_name, enter_project_home, version_text
+from mme.extraction.identity import ELEMENTS
 from mme.extraction.done import already_done, fingerprint, mark_done
 from mme.extraction.provenance import Run
 
@@ -444,7 +445,7 @@ def _confidence(text: str) -> float:
 
 def _element(text: str) -> str:
     symbol = text.strip().capitalize()
-    if symbol not in loader._ELEMENTS:
+    if symbol not in ELEMENTS:
         raise argparse.ArgumentTypeError(f"{text!r} is not the symbol of an element (Li, Na, ...)")
     return symbol
 

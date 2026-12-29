@@ -34,6 +34,7 @@ from collections import Counter
 from typing import Dict, Iterable, List, Optional, Tuple
 
 from mme.extraction.conditions import condition
+from mme.extraction.identity import composition, material_key
 from mme.extraction.safefile import put_folder_in_place
 
 READY = "Ready for ML"
@@ -266,11 +267,7 @@ def material_of(row: Dict[str, str]) -> str:
     if key:
         return key
     formula = (row.get("material_formula") or "").strip()
-    try:
-        from mme.classification.classify import composition, material_key
-        return material_key(composition(row.get("composition", "") or ""), formula)
-    except Exception:
-        return formula
+    return material_key(composition(row.get("composition", "")), formula)
 
 
 def _verdicts(root: Path, table: str):
