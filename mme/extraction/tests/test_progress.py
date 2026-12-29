@@ -268,7 +268,14 @@ class DetailsWindowTests(unittest.TestCase):
                                                     "✓  Extraction finished", "12 articles read"])
 
     def test_the_result_leaves_everything_in_view(self):
-        win = self.window()
+        for size in ("980x760", "980x640", "760x560"):  # the last: the smallest it goes, on a small laptop
+            with self.subTest(size=size):
+                win = self.window()
+                win.geometry(size)
+                self.the_result_leaves_everything_in_view(win)
+                win.destroy()
+
+    def the_result_leaves_everything_in_view(self, win):
         long = "Highest ionic conductivity: Li6PS5Cl — 0.012 S/cm (a rather long title of a paper about electrolytes) " * 2
         for step in ("3 · Download", "4 · Extract"):
             self.tracker.give_result(Outcome(f"{step} finished", WARNING, long, [Stat("1,234", "articles read")] * 6,
@@ -280,6 +287,7 @@ class DetailsWindowTests(unittest.TestCase):
         for child in win.winfo_children():
             self.assertTrue(child.winfo_ismapped())
             self.assertLessEqual(child.winfo_rooty() + child.winfo_height(), bottom)
+        self.assertTrue(win.timeline.winfo_ismapped())  # pushed out, it keeps the height it had
         self.assertGreater(win.timeline.winfo_height(), 40)
 
     def test_asked_again_it_comes_back_on_the_step_of_now(self):
