@@ -98,9 +98,9 @@ def download(name: str, folder: Path, refresh: bool = False, get: Optional[Calla
             continue
         if get is None:
             import requests
-            from mme.web.averageScrap.http import PRODUCT, VERSION
+            from mme.web.averageScrap.http import user_agent
             try:
-                response = requests.get(url, timeout=60, headers={"User-Agent": f"{PRODUCT}/{VERSION}"})
+                response = requests.get(url, timeout=60, headers={"User-Agent": user_agent()})
             except requests.exceptions.SSLError as error:
                 # The certificate is not checked away: the user downloads the file with a browser instead.
                 raise RuntimeError(f"its server's certificate could not be verified ({error.__class__.__name__}). "

@@ -18,6 +18,12 @@ from mme.web.averageScrap import ratelimit  # the pace of a host shared by every
 
 PRODUCT = "MoukhlijMatExtract"
 
+
+def user_agent(contact: str = "") -> str:
+    """How the program names itself to every service it asks."""
+    return f"{PRODUCT}/{about.version() or 'dev'}" + (f" (mailto:{contact})" if contact else "")
+
+
 # Seconds between two requests to the same host. APIs state their own limits; any other host (a
 # publisher, a repository) gets a conservative default, or the Crawl-delay of its robots.txt if
 # that is longer (arxiv.org asks generic crawlers for 15 s).
@@ -206,7 +212,7 @@ class PoliteClient:
 
     def set_contact(self, contact: str) -> None:
         """The address the services are told (the polite way to ask), changed during a step too."""
-        self.session.headers["User-Agent"] = f"{PRODUCT}/{about.version() or 'dev'}" + (f" (mailto:{contact})" if contact else "")
+        self.session.headers["User-Agent"] = user_agent(contact)
 
     # ------------------------------------------------------------------
     # Spacing
