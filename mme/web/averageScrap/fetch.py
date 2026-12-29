@@ -24,7 +24,7 @@ import requests
 
 from mme.extraction import runcontrol, safefile
 
-from mme.web.averageScrap.http import Disallowed, PoliteClient
+from mme.web.averageScrap.http import Disallowed, PoliteClient, RobotsUnread
 from mme.web.averageScrap.ids import file_stem
 from mme.web.averageScrap.ledger import CLOSED, DOWNLOADED, FAILED, Candidate
 from mme.web.averageScrap.resolve import FetchOption, Resolver
@@ -292,6 +292,8 @@ class Downloader:
         try:
             response = self.client.get(option.url, headers=option.headers or None, stream=True, api=option.api,
                                        no_retry={429} if option.service in _ALLOWANCE or not patient else ())
+        except RobotsUnread:  # "network error": tried again later, as a site that does not answer
+            return None, "network error (the site's robots.txt could not be read)"
         except Disallowed:
             return None, "robots.txt does not allow it"
         except requests.RequestException as error:

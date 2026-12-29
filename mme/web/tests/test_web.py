@@ -23,18 +23,20 @@ os.environ["MME_OFFLINE"] = "1"  # the tests never go on the network
 
 import pandas as pd
 import pymupdf
+import requests
 
 from mme.web.averageScrap import by_hand, ratelimit, screening
 from mme.web.averageScrap.elsevier import Elsevier
 from mme.web.averageScrap.fetch import HAND_LIST, SITE_BLOCKED_MARK, Downloader, Outcome, SiteBlocks, check_pdf
 from mme.web.averageScrap.harvest import Harvest
-from mme.web.averageScrap.http import Disallowed, HttpError, PoliteClient
+from mme.web.averageScrap.http import Disallowed, HttpError, PoliteClient, RobotsUnread
 from mme.web.averageScrap.doctor import check as check_setup
 from mme.web.averageScrap.ids import aps_doi, arxiv_id, candidate_key, file_stem, normalize_doi
 from mme.web.averageScrap.job import (SOURCES, ExtractConfig, FetchConfig, Job, ScreenConfig, SearchConfig, dump_job, load_job, read_env,
                      save_env)
 from mme.web.averageScrap.ledger import (APPROVED, CLOSED, DOWNLOADED, FAILED, REJECTED, SCREENED, Candidate, Ledger)
 from mme.web.averageScrap.resolve import FetchOption, Resolver
+from mme.extraction import about
 from mme.extraction.parser import DamagedPDF
 from mme.web.averageScrap.sidecar import read_provenance
 from mme.web.averageScrap.sources.arxiv import ArXiv, build_query, parse_feed
@@ -76,7 +78,7 @@ class FakeSession:
     def post(self, url, json=None, data=None, headers=None, timeout=None):
         return self.get(url, params=json if json is not None else data, headers=headers)
 
-    def get(self, url, params=None, headers=None, stream=False, timeout=None):
+    def get(self, url, params=None, headers=None, stream=False, timeout=None, allow_redirects=True):
         self.calls.append((url, params, headers))
         for fragment, answer in self.routes:
             if fragment in url:
@@ -334,8 +336,9 @@ class HttpTests(unittest.TestCase):
         plain, polite = FakeSession(), FakeSession()
         client_for(plain)
         client_for(polite, contact="me@example.org")
-        self.assertEqual(plain.headers["User-Agent"], "MoukhlijMatExtract/1.0.0")
-        self.assertEqual(polite.headers["User-Agent"], "MoukhlijMatExtract/1.0.0 (mailto:me@example.org)")
+        name = f"MoukhlijMatExtract/{about.version() or 'dev'}"  # the version installed, never one written by hand
+        self.assertEqual(plain.headers["User-Agent"], name)
+        self.assertEqual(polite.headers["User-Agent"], f"{name} (mailto:me@example.org)")
 
     def test_robots_txt_is_obeyed_for_files_and_its_crawl_delay_slows_the_host(self):
         robots = "User-agent: *\nDisallow: /private\nCrawl-delay: 7\n"
@@ -372,6 +375,54 @@ class HttpTests(unittest.TestCase):
         self.assertFalse(client.allowed("https://journals.plos.org/plosone/user"))
         self.assertTrue(client.allowed("https://journals.plos.org/plosone/article?id=1"))
         self.assertEqual(client._crawl_delay["journals.plos.org"], 30.0)
+
+    def test_the_site_a_redirect_leads_to_is_asked_by_its_own_robots_txt_and_pace(self):
+        forbidden = FakeResponse(200, "User-agent: *\nDisallow: /pdf\n")
+        session = FakeSession([("doi.org/robots.txt", FakeResponse(404)), ("publisher.org/robots.txt", forbidden),
+                               ("doi.org/10.1/x", FakeResponse(302, headers={"Location": "https://publisher.org/pdf/x"})),
+                               ("doi.org/10.1/y", FakeResponse(302, headers={"Location": "https://publisher.org/open/y"})),
+                               ("publisher.org/open", FakeResponse(302, headers={"Location": "/open/é.pdf"})),
+                               ("publisher.org/pdf", FakeResponse(200, b"%PDF"))])
+        client = client_for(session)
+        with self.assertRaises(Disallowed):
+            client.get("https://doi.org/10.1/x", api=False)
+        self.assertEqual(session.hits("publisher.org/pdf"), 0)  # never asked for what its robots.txt forbids
+        session.routes.insert(0, ("open/é.pdf", FakeResponse(200, b"%PDF")))
+        self.assertEqual(client.get("https://doi.org/10.1/y", api=False).status_code, 200)
+        self.assertIn("publisher.org", client._last)  # spaced as a request to the publisher, not to doi.org
+
+    def test_a_key_is_not_sent_on_to_another_site(self):
+        key = {"X-ELS-APIKey": "secret", "Authorization": "Bearer secret", "Accept": "application/pdf"}
+        session = FakeSession([("api.elsevier.com/a", FakeResponse(302, headers={"Location": "https://api.elsevier.com/b"})),
+                               ("api.elsevier.com/b", FakeResponse(307, headers={"Location": "https://cdn.example.net/c"})),
+                               ("cdn.example.net", FakeResponse(200, b"%PDF"))])
+        client_for(session).get("https://api.elsevier.com/a", params={"view": "FULL"}, headers=key)
+        self.assertEqual([(url.split("/")[2], params, headers) for url, params, headers in session.calls],
+                         [("api.elsevier.com", {"view": "FULL"}, key), ("api.elsevier.com", None, key),
+                          ("cdn.example.net", None, {"Accept": "application/pdf"})])
+
+    def test_redirects_without_end_or_out_of_the_web_are_an_error(self):
+        around = FakeSession([("a.org", FakeResponse(302, headers={"Location": "https://a.org/again"}))])
+        with self.assertRaises(requests.TooManyRedirects):
+            client_for(around).get("https://a.org/x")
+        with self.assertRaises(requests.RequestException):
+            client_for(FakeSession([("a.org", FakeResponse(302, headers={"Location": "file:///etc/passwd"}))])).get("https://a.org/x")
+
+    def test_a_robots_txt_that_failed_once_is_asked_for_again(self):
+        """One request that failed kept a site out of the whole run."""
+        now = [0.0]
+        session = FakeSession([("robots.txt", FakeResponse(503)), ("a.org", FakeResponse(200, b"x"))])
+        client = PoliteClient(session=session, sleep=lambda seconds: None, clock=lambda: now[0])
+        with self.assertRaises(RobotsUnread):
+            client.get("https://a.org/x.pdf", api=False)
+        asked = session.hits("robots.txt")
+        self.assertFalse(client.allowed("https://a.org/y.pdf"))
+        self.assertEqual(session.hits("robots.txt"), asked)  # not at every paper
+        session.routes[0] = ("robots.txt", FakeResponse(200, "User-agent: *\nDisallow: /private\n"))
+        now[0] += 301
+        self.assertEqual(client.get("https://a.org/x.pdf", api=False).status_code, 200)
+        with self.assertRaises(Disallowed):
+            client.get("https://a.org/private/x.pdf", api=False)
 
     def test_robots_rules_for_a_missing_or_broken_robots_txt(self):
         self.assertTrue(client_for(FakeSession([("robots.txt", FakeResponse(404))])).allowed("https://a.org/x.pdf"))
@@ -435,6 +486,25 @@ class LedgerTests(unittest.TestCase):
         with open(path, "w", encoding="utf-8", newline="") as f:
             f.write("decision,key,abstract\nyes,a,short\nno,z," + "x" * 300_000 + "\n")
         self.assertEqual(self.ledger.apply_decisions(path)["approved"], 1)
+
+    def test_a_decision_beside_a_title_with_a_line_separator_is_read(self):
+        """U+2028, U+0085, a form feed: Python's splitlines() cuts a text there, and the row's decision was lost."""
+        for n, sign in enumerate(("\u2028", "\x85", "\x0c", "\n")):
+            c = candidate(key=f"sign{n}", title=f"Fast ions{sign} in garnets {n}", doi=f"10.1000/sign.{n}")
+            self.ledger.add(c)
+            self.ledger.update(c.key, status=SCREENED)
+        path = os.path.join(self.folder, "review_signs.csv")
+        self.ledger.write_review(path)
+        text = Path(path).read_text(encoding="utf-8-sig")
+        with open(path, encoding="utf-8-sig", newline="") as f:
+            rows = list(csv.DictReader(f))
+        for delimiter in (",", ";"):
+            with open(path, "w", encoding="utf-8-sig", newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=list(rows[0]), delimiter=delimiter)
+                writer.writeheader()
+                writer.writerows({**row, "decision": "yes"} for row in rows)
+            read = self.ledger._read_review(path)
+            self.assertEqual([r["decision"] for r in read], ["yes"] * len(rows), text)
 
     def test_the_review_list_round_trip(self):
         for key, score in (("a", 4.0), ("b", 2.0), ("c", 3.0)):
@@ -1242,7 +1312,7 @@ class ResolverTests(unittest.TestCase):
         timeouts = []
 
         class Timed(FakeSession):
-            def get(self, url, params=None, headers=None, stream=False, timeout=None):
+            def get(self, url, params=None, headers=None, stream=False, timeout=None, allow_redirects=True):
                 timeouts.append((url, timeout))
                 return super().get(url, params, headers, stream, timeout)
 
