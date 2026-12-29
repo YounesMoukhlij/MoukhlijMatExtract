@@ -4,6 +4,7 @@
 import time
 import tkinter as tk
 import unittest
+from unittest import mock
 
 from mme.extraction.gui.result_card import DONE, WARNING, Outcome, ResultCard, Stat
 from mme.extraction.tests.test_gui import has_screen
@@ -107,6 +108,21 @@ class ResultWindowTests(unittest.TestCase):
             self.assertEqual(placed.setdefault(width, columns), columns)  # the same on the way back
             self.assertEqual(self.card._needed, needed)
         self.assertGreater(placed[1240], placed[300])
+
+    def test_no_result_makes_its_window_wider_whatever_the_letters_of_the_system(self):
+        """Three tiles that needed 20 pixels more than the window had: it grew, they were placed for the new width, it
+        shrank, without end (Ubuntu). The tiles are now placed once, and never need more than the window has."""
+        from mme.extraction.gui import result_window
+        for tile_width in range(200, 400, 7):  # the letters of a system decide how wide a tile is
+            with mock.patch.object(result_window, "TILE_WIDTH", tile_width):
+                window = result_window.show_result(self.card, self.outcome())
+            self.root.update_idletasks()
+            card = window.results["2 · Search"]
+            self.assertLessEqual(card.winfo_reqwidth(), window._width - 2, tile_width)
+            places = [(tile.grid_info()["row"], tile.grid_info()["column"]) for tile in card._tiles]
+            card._tile_area.event_generate("<Configure>", width=3000, height=50)
+            self.assertEqual([(tile.grid_info()["row"], tile.grid_info()["column"]) for tile in card._tiles], places)
+        window.destroy()
 
     def test_a_result_opens_in_view_while_the_main_window_is_minimised(self):
         self.root.iconify()

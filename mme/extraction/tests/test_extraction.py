@@ -840,7 +840,7 @@ class PipelineTests(unittest.TestCase):
     """A PDF through the whole of Project 1: every table of the database it writes is complete."""
 
     def test_no_table_has_an_open_cell(self):
-        import pymupdf
+        from mme.extraction.pdflib import pymupdf
         from mme.extraction.cli import run_extraction
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, True)

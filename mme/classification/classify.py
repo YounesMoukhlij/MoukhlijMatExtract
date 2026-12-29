@@ -471,20 +471,37 @@ def analogous(a: "Material", b: "Material") -> bool:
     perovskite titanate, DyGaO3 (a perovskite) none of the garnet Gd3Ga5O12 — and Li3ScCl6 none of Li3YCl6, as the
     Li3MX6 halides change structure with the size of M (only the symmetry their papers state tells them apart:
     step 5)."""
-    kind_a, kind_b = composition_type(a.amounts), composition_type(b.amounts)
-    if not kind_a or not kind_b or a.kind() != b.kind():
-        return False
-    if any(abs(u - v) > 0.15 * max(u, v, 0.1) for u, v in zip(kind_a[1:], kind_b[1:])):
-        return False
-    # The large and the small sites filled alike: CaFeSi2O6 (a pyroxene) has the cations of the garnet Ca3Fe2(SiO4)3,
-    # and the composition type, but not their proportions.
-    sites_a, sites_b = site_contents(a.amounts), site_contents(b.amounts)
-    room = max(0.1 * max(sum(sites_a), sum(sites_b)), 0.03)  # a dopant: up to a tenth of the framework
-    if any(abs(u - v) > max(0.15 * max(u, v), room) for u, v in zip(sites_a, sites_b)):
-        return False
-    (mobile_a, main_a, anions_a), (mobile_b, main_b, anions_b) = roles(a.amounts), roles(b.amounts)
-    centres_a, centres_b = (main_a & _POLYANION_CENTRES) - anions_a, (main_b & _POLYANION_CENTRES) - anions_b
-    return mobile_a == mobile_b and anions_a == anions_b and centres_a == centres_b and bool(main_a & main_b)
+    return _Signature.of(a).analogous(_Signature.of(b))
+
+
+@dataclass(frozen=True)
+class _Signature:
+    """What `analogous` compares of a material, worked out once: compared pair by pair, thousands of materials had it
+    worked out millions of times."""
+    key: tuple | None  # what must be the same: the composition type and family, the mobile cations, anions and centres
+    stoichiometry: tuple[float, ...] = ()
+    sites: tuple[float, float] = (0.0, 0.0)
+    main: frozenset = frozenset()
+
+    @classmethod
+    def of(cls, m: "Material") -> "_Signature":
+        kind = composition_type(m.amounts)
+        if not kind:
+            return cls(None)
+        mobile, main, anions = roles(m.amounts)
+        return cls((m.kind(), mobile, anions, (main & _POLYANION_CENTRES) - anions), kind[1:], site_contents(m.amounts), main)
+
+    def analogous(self, other: "_Signature") -> bool:
+        if self.key is None or self.key != other.key:
+            return False
+        if any(abs(u - v) > 0.15 * max(u, v, 0.1) for u, v in zip(self.stoichiometry, other.stoichiometry)):
+            return False
+        # The large and the small sites filled alike: CaFeSi2O6 (a pyroxene) has the cations of the garnet Ca3Fe2(SiO4)3,
+        # and the composition type, but not their proportions.
+        room = max(0.1 * max(sum(self.sites), sum(other.sites)), 0.03)  # a dopant: up to a tenth of the framework
+        if any(abs(u - v) > max(0.15 * max(u, v), room) for u, v in zip(self.sites, other.sites)):
+            return False
+        return bool(self.main & other.main)
 
 
 def classify_the_rest(materials: list["Material"]) -> None:
@@ -496,12 +513,19 @@ def classify_the_rest(materials: list["Material"]) -> None:
                    # A perovskite known by its composition alone speaks for itself only: the rule has already judged
                    # its variants, and what it left out (the layered Li2La2Ti3O10) is none.
                    and not (m.structure_type == "perovskite" and m.structure_type_basis.startswith(BY_COMPOSITION_TYPE))]
+    # Only the materials of its own type, ions and anions can be its analogues: the others are not looked at.
+    alike_by_key: dict[tuple, list[tuple[_Signature, "Material"]]] = {}
+    for other in established:
+        signature = _Signature.of(other)
+        if signature.key is not None:
+            alike_by_key.setdefault(signature.key, []).append((signature, other))
     for m in materials:
         if m.structure_type != UNCLASSIFIED:
             continue
         kind = m.kind()
         # nor from its analogues, for a material of a type named after a compound (see Material.classify)
-        alike = [] if m.prototypes else [other for other in established if analogous(m, other)]
+        mine = _Signature.of(m)
+        alike = [] if m.prototypes else [other for signature, other in alike_by_key.get(mine.key, ()) if mine.analogous(signature)]
         votes = Counter(other.structure_type for other in alike)
         if votes:
             label, count = votes.most_common(1)[0]

@@ -369,7 +369,7 @@ class WindowTests(WindowTest):
         """“Get the rest with my browser…”: the pages of the papers left open in the browser; a PDF saved into the
         Downloads folder is moved into by_hand and taken in, and its line says so. Nothing else there is touched."""
         import tempfile
-        import pymupdf
+        from mme.extraction.pdflib import pymupdf
         from mme.web.averageScrap.gui import browser_helper as module
         from mme.web.tests.test_web import make_pdf
         self.download_with("")  # 10.1000/wanted: no copy found, on the hand list

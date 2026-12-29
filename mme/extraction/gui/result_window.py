@@ -40,7 +40,7 @@ class ResultWindow(Dialog):
         if card is not None:
             self.book.forget(card)
             card.destroy()
-        card = ResultCard(self.book, closable=False, width=self._width, tile_width=TILE_WIDTH)
+        card = ResultCard(self.book, closable=False, width=self._width, tile_width=TILE_WIDTH, fixed=True)
         card.show(replace(outcome, actions=[(label, self._then(action)) for label, action in outcome.actions]), bell=False,
                   pack=False)
         self.book.add(card, text=f" {step} ")

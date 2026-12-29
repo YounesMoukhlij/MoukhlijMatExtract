@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import pymupdf
+from mme.extraction.pdflib import pymupdf
 
 from mme.web.averageScrap import browser_helper
 from mme.web.averageScrap.browser_helper import DownloadsWatcher, next_batch, to_open

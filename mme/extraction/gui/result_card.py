@@ -78,12 +78,19 @@ def took(seconds: float) -> str:
 
 class ResultCard(ttk.Frame):
     """The card; hidden until `show`. `pack_options` say where it goes when shown. `width`: what it will have, for the
-    tiles to be placed before it is drawn. `tracker`: gives the step followed in “⏱ Progress details” (its Tracker)."""
+    tiles to be placed before it is drawn. `tracker`: gives the step followed in “⏱ Progress details” (its Tracker).
+
+    `fixed`: the card is in a window as wide as what it holds, `width` at the least. Its tiles are then placed once, for
+    that width. Placed again at each new width, they changed the width they were placed for: on Ubuntu, three tiles
+    needed 774 pixels and had 754, two were placed on a line instead, the window took back its width, three were placed
+    — without end, and the program froze as a step ended."""
+
+    PADDING = 12
 
     def __init__(self, parent: tk.Misc, closable: bool = True, width: int = 900, tile_width: int = _TILE_WIDTH,
-                 tracker: Optional[Callable[[], object]] = None, **pack_options):
-        super().__init__(parent, padding=(12, 8), relief="solid" if closable else "flat", borderwidth=1 if closable else 0)
-        self._closable, self._width, self._tile_width = closable, width, tile_width
+                 fixed: bool = False, tracker: Optional[Callable[[], object]] = None, **pack_options):
+        super().__init__(parent, padding=(self.PADDING, 8), relief="solid" if closable else "flat", borderwidth=1 if closable else 0)
+        self._closable, self._width, self._tile_width, self._fixed = closable, width, tile_width, fixed
         self._pack = {"fill": "x", "pady": (4, 8), **pack_options}
         self._tracker = tracker
         self.outcome: Optional[Outcome] = None
@@ -119,8 +126,11 @@ class ResultCard(ttk.Frame):
             self._tile_area.pack(fill="x", pady=(8, 0))
             self._needed = self._tile_width
             self._tiles = [self._tile(self._tile_area, stat) for stat in outcome.stats]
-            self._tile_area.bind("<Configure>", lambda e: self._arrange(e.width))
-            self._arrange(self.winfo_width() if self.winfo_width() > 1 else self._width)
+            if self._fixed:
+                self._arrange(self._width - 2 * self.PADDING - 4)  # 4: the borders of the card and of its tab
+            else:
+                self._tile_area.bind("<Configure>", lambda e: self._arrange(e.width))
+                self._arrange(self.winfo_width() if self.winfo_width() > 1 else self._width)
 
         if outcome.highlights:
             lines = ttk.Frame(self)
@@ -177,7 +187,7 @@ class ResultCard(ttk.Frame):
         # As wide as its number and label need with the letters of this system (wider on Ubuntu), so no word is cut: 22 is
         # the padding and the border, 6 the gap to the next tile. The small line below them only counts for its longest
         # word, never for the width it has now: it wraps to its tile, so the tiles would be placed by a width that
-        # placing them changes. On Ubuntu that went round without end, and the window froze.
+        # placing them changes.
         self._needed = max(self._needed, value.winfo_reqwidth() + 6 + label.winfo_reqwidth() + 22 + 6, words + 6 + 22 + 6)
         return tile
 

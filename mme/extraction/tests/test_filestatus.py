@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 
-import pymupdf
+from mme.extraction.pdflib import pymupdf
 
 from mme.extraction import filestatus
 from mme.extraction.parser import DamagedPDF

@@ -614,6 +614,16 @@ class ReferenceTests(unittest.TestCase):
         text = reference.report([reference.compare(curated, self.out, {})], {}, "t", {"cde": [result]})
         self.assertIn("| cde | X | 2 | 1 (50.0 %) | 1 (50.0 %)", text)
 
+    def test_a_database_is_downloaded_under_the_name_of_the_program(self):
+        from mme.evaluation import reference
+        from mme.web.averageScrap.http import user_agent
+        reply = mock.Mock(content=b"a,b\n")
+        with mock.patch("requests.get", return_value=reply) as get:
+            folder = reference.download("liverpool", self.base / "curated")
+        self.assertEqual(get.call_args.kwargs["headers"], {"User-Agent": user_agent()})
+        for name in reference.DATABASES["liverpool"]["files"]:
+            self.assertEqual((folder / name).read_bytes(), b"a,b\n")
+
     def test_the_doi_fields_of_the_databases(self):
         from mme.evaluation.reference import _doi, dois_of
         self.assertEqual(dois_of(_doi("10.1/A|https://doi.org/10.2/b")), ["10.1/a", "10.2/b"])

@@ -832,7 +832,7 @@ class VerifyView(ttk.Frame):
             self.canvas.configure(scrollregion=(0, 0, 1, 1))
             return
         try:
-            import pymupdf as fitz
+            from mme.extraction.pdflib import pymupdf as fitz
             with fitz.open(str(path)) as document:
                 number = int(float(row.get("page") or 1))
                 page = document[max(0, min(number - 1, len(document) - 1))]

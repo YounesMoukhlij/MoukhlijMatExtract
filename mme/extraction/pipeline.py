@@ -7,24 +7,23 @@ import logging
 import os
 import re
 import threading
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, Iterable, List, Optional, Set
+from typing import Callable, Dict, Iterable, Iterator, List, Optional, Set
 
 import pandas as pd
 
-from . import filestatus, folderlock, fulltext, livesettings, metadata, runcontrol
+from . import filestatus, folderlock, fulltext, livesettings, metadata, readers, runcontrol, waiting
 from .duplicates import is_a_copy
 from .exporter import CATEGORY_FIELDS, StrictExporter, read_table
 from .extractor import ExtractorEngine, require_language_model
 from .models import ExtractedField, PaperData
-from .parser import DocumentParser
 from .provenance import Run
-from .ranking import Ranker
 
-# Papers are saved to the database in batches of this many, so a crash or a Ctrl-C part-way through
-# a long run loses at most one batch instead of everything.
+# Papers are saved in batches of this many, so a crash or a Ctrl-C part-way through a long run loses at most one
+# batch instead of everything: beside the database first, merged into it when enough of them wait (waiting.py).
 BATCH_SIZE = 50
 MAX_WORKERS = 32  # the most PDFs read at once the window allows (its “PDFs read at once”)
 _META_KEYS = ("title", "authors", "journal", "doi", "publication_year")
@@ -148,6 +147,7 @@ class NaLiXPipeline:
         # What came of each PDF of a run (filestatus.py: extraction_status.csv), and why a PDF gave no paper.
         self.status: Optional[filestatus.ExtractionStatus] = None
         self.errors: Dict[str, BaseException] = {}
+        self._readers: Optional[readers.Readers] = None  # the programs that read the PDFs of a run (readers.py)
 
     def set_options(self, properties: Optional[Iterable[str]] = None, require_material: bool = False) -> None:
         """The wished properties and require_material changed during the step: the PDFs read from now on follow
@@ -307,80 +307,81 @@ class NaLiXPipeline:
             paper.materials = [m for m in paper.materials if m.properties]
 
     def process_document(self, filename: str, path: Optional[str] = None, xml: str = "") -> Optional[PaperData]:
-        filepath = path or os.path.join(self.input_dir, filename)
-        read_from = ""
-
+        """The paper of a PDF (or of its publisher's XML), None when it cannot be read. Read in a program of its own
+        when the run started some (readers.py), here otherwise."""
         try:
-            if xml:
-                pdf = filepath if os.path.isfile(filepath) else None
-                (raw_meta, blocks, references), read_from = fulltext.read(pdf, xml)
-                filepath = pdf or xml
-            else:
-                raw_meta, blocks, references = DocumentParser(filepath).parse()
-
-            extra = self.provenance(filename) if self.provenance else {}
-            # What a source reported about the paper beats what can be guessed from its first page.
-            for key in ("title", "authors", "journal", "publication_year"):
-                if extra.get(key):
-                    raw_meta[key] = extra[key]
-            if extra:
-                # The DOI above all: the first DOI printed in a preprint is usually one of its references,
-                # so for a paper the source knows, the guess is dropped when the source reported no DOI.
-                raw_meta["doi"] = extra.get("doi") or "NONE"
-
-            # The first page as read, and its title as the parser read it from the page's largest type
-            # (the reading order can move a line of a title elsewhere on the page).
-            first_page = " ".join(b["text"] for b in blocks if str(b.get("page")) == "1") + "\n" + raw_meta.get("title", "")
-            extra = self._complete(filepath, raw_meta, dict(extra), first_page,
-                                   own=read_from.startswith(fulltext.READ))
-            if read_from:
-                extra["read_from"] = read_from
-
-            # Format Metadata into ExtractedFields
-            metadata_fields = {
-                k: ExtractedField(v, v, 1.0, "1", "Metadata", v, "Metadata") if v != "NONE" else ExtractedField.empty()
-                for k, v in raw_meta.items()
-            }
-
-            title = raw_meta.get("title", "NONE")
-            extracted_raw = ExtractorEngine.extract_all(blocks, title="" if title == "NONE" else title,
-                                                        references=len(references))
-            ranked = Ranker.process(extracted_raw)
-
-            paper = PaperData(
-                filename=filename,
-                metadata=metadata_fields,
-                materials=ranked["materials"],
-                electrochemical=ranked["ELECTROCHEMICAL"],
-                thermodynamic=ranked["THERMODYNAMIC"],
-                mechanical=ranked["MECHANICAL"],
-                structural=ranked["STRUCTURAL"],
-                electronic=ranked["ELECTRONIC"],
-                thermal=ranked["THERMAL"],
-                spectroscopy=ranked["SPECTROSCOPY"],
-                dft=ranked["DFT"],
-                aimd=ranked["AIMD"],
-                ml=ranked["ML"],
-                synthesis=ranked["SYNTHESIS"],
-                characterization=ranked["CHARACTERIZATION"],
-                battery_perf={},
-                interfaces={},
-                relations=ranked["relations"],
-                workflow=ranked["workflow"],
-                figures=ranked["figures"],
-                tables=ranked["tables"],
-                equations=ranked["equations"],
-                references=references,
-                origin=self.origin,
-                provenance=extra,
-            )
-            if self.properties is not None or self.require_material:
-                self._restrict(paper)
-            return paper
+            if self._readers is None:
+                return self._document(readers.Here(), filename, path, xml)
+            with self._readers.reader() as reader:
+                return self._document(reader, filename, path, xml)
         except Exception as e:
             logging.error(f"Failed {filename}: {str(e)}")
             self.errors[filename] = e  # read by the run: damaged file, or another failure (extraction_status.csv)
             return None
+
+    def _document(self, reader: "readers.Here | readers.Reader", filename: str, path: Optional[str], xml: str) -> PaperData:
+        filepath = path or os.path.join(self.input_dir, filename)
+        pdf = filepath if not xml or os.path.isfile(filepath) else None
+        reading = reader.open(pdf, xml)
+        filepath = pdf or xml
+        raw_meta, references, read_from = reading.raw_meta, reading.references, reading.read_from
+
+        extra = self.provenance(filename) if self.provenance else {}
+        # What a source reported about the paper beats what can be guessed from its first page.
+        for key in ("title", "authors", "journal", "publication_year"):
+            if extra.get(key):
+                raw_meta[key] = extra[key]
+        if extra:
+            # The DOI above all: the first DOI printed in a preprint is usually one of its references,
+            # so for a paper the source knows, the guess is dropped when the source reported no DOI.
+            raw_meta["doi"] = extra.get("doi") or "NONE"
+
+        # The first page as read, and its title as the parser read it from the page's largest type
+        # (the reading order can move a line of a title elsewhere on the page).
+        first_page = reading.first_page + "\n" + raw_meta.get("title", "")
+        extra = self._complete(filepath, raw_meta, dict(extra), first_page, own=read_from.startswith(fulltext.READ))
+        if read_from:
+            extra["read_from"] = read_from
+
+        # Format Metadata into ExtractedFields
+        metadata_fields = {
+            k: ExtractedField(v, v, 1.0, "1", "Metadata", v, "Metadata") if v != "NONE" else ExtractedField.empty()
+            for k, v in raw_meta.items()
+        }
+
+        title = raw_meta.get("title", "NONE")
+        ranked = reader.extract("" if title == "NONE" else title)
+
+        paper = PaperData(
+            filename=filename,
+            metadata=metadata_fields,
+            materials=ranked["materials"],
+            electrochemical=ranked["ELECTROCHEMICAL"],
+            thermodynamic=ranked["THERMODYNAMIC"],
+            mechanical=ranked["MECHANICAL"],
+            structural=ranked["STRUCTURAL"],
+            electronic=ranked["ELECTRONIC"],
+            thermal=ranked["THERMAL"],
+            spectroscopy=ranked["SPECTROSCOPY"],
+            dft=ranked["DFT"],
+            aimd=ranked["AIMD"],
+            ml=ranked["ML"],
+            synthesis=ranked["SYNTHESIS"],
+            characterization=ranked["CHARACTERIZATION"],
+            battery_perf={},
+            interfaces={},
+            relations=ranked["relations"],
+            workflow=ranked["workflow"],
+            figures=ranked["figures"],
+            tables=ranked["tables"],
+            equations=ranked["equations"],
+            references=references,
+            origin=self.origin,
+            provenance=extra,
+        )
+        if self.properties is not None or self.require_material:
+            self._restrict(paper)
+        return paper
 
     def _complete(self, filepath: str, raw_meta: Dict[str, str], extra: Dict[str, str], first_page: str,
                   own: bool = False) -> Dict[str, str]:
@@ -481,6 +482,9 @@ class NaLiXPipeline:
             "workers": workers_now(), "origin": self.origin, "metadata_lookup": self.lookup,
             "properties": sorted(self.properties) if self.properties else "all",
             "require_material": self.require_material, "domain": self.domain})
+        found = StrictExporter.merge_waiting(self.output_dir)
+        if found:
+            logging.info(f"{found} paper(s) read by a run that was cut short were merged into the database.")
         known = self.known_papers()
         rebuilt_from = StrictExporter.pending_rebuilds(self.output_dir)
         status = self.status = filestatus.ExtractionStatus(self.output_dir, self.input_dir, self.properties)
@@ -490,6 +494,8 @@ class NaLiXPipeline:
 
         if not work:
             self._save_status(status)
+            if found and not rebuilt_from:
+                self._workbook()
             if rebuilt_from:
                 self._bring_back(rebuilt_from)
             elif not any(f.lower().endswith((".pdf", ".xml")) for f in os.listdir(self.input_dir)):
@@ -506,28 +512,43 @@ class NaLiXPipeline:
 
         exporter = StrictExporter(self.output_dir, domain=self.domain)
         pending: List[PaperData] = []
+        stored = len(known)
         added = 0
+        kept = 0  # the papers of this run on the disk beside the database, not merged into it yet
         stopped = False
 
-        def save() -> None:
-            nonlocal pending, added
+        def save(merge: bool = False) -> None:
+            nonlocal pending, added, kept
             if pending:
-                exporter.export(pending, excel=False)  # the workbook is built once, at the end
-                added += len(pending)
+                exporter.add_waiting(pending)
+                kept += len(pending)
                 pending = []
+            merge = kept > 0 and (merge or waiting.due(kept, stored + added, batch_size))
+            if merge:
+                exporter.merge_waiting(self.output_dir)  # the workbook is built once, at the end
+                added, kept = added + kept, 0
                 logging.info(f"Saved {added} paper(s) to the database so far.")
             if self.cache is not None:
                 self.cache.save()
-            self._save_status(status, quiet=True)
+            self._save_status(status, quiet=True, known=merge)
 
-        # 3. Process only the new files (spaCy/pint/pymatgen are safe to share read-only
-        # across these worker threads — see the module-level notes in extractor.py/normalizer.py).
+        # 3. Process only the new files, each in a reader of its own when there are several (readers.py), else in the
+        # threads below (spaCy/pint/pymatgen are safe to share read-only across them).
         # Submitted (rather than mapped) so a stop request can cancel PDFs that haven't started yet.
         # As many threads as could be asked for; the throttle lets `max_workers` of them read at once, read again as
         # each PDF starts.
-        throttle = livesettings.Throttle(workers_now, wait=lambda: runcontrol.check(stop_event))
+        check = lambda: runcontrol.check(stop_event)
+        at_once = workers_now
+        if readers.wanted(len(new_pdfs), MAX_WORKERS if callable(max_workers) else workers_now()):
+            most_readers = readers.most()
+            at_once = lambda: min(workers_now(), most_readers)
+            self._readers = readers.Readers(at_once, check)
+            if workers_now() > most_readers:
+                logging.info(f"{most_readers} PDFs are read at once: as many as this computer has the cores and the "
+                             "memory for.")
+        throttle = livesettings.Throttle(at_once, wait=check)
         most = MAX_WORKERS if callable(max_workers) else max(1, int(max_workers))
-        with concurrent.futures.ThreadPoolExecutor(max_workers=most) as executor:
+        with self._reading(), concurrent.futures.ThreadPoolExecutor(max_workers=most) as executor:
             # Each PDF waits for its turn while the step is paused (Pause in the window)
             futures = {executor.submit(runcontrol.task(stop_event, livesettings.wrap(throttle, self.process_document),
                                                        w.filename, w.path, *([w.xml] if w.xml else []))): w
@@ -545,7 +566,7 @@ class NaLiXPipeline:
                         for pending_future in futures:
                             pending_future.cancel()
                         logging.info(f"Stop requested — the PDFs being read were left off (read again next run); "
-                                     f"{added + len(pending)}/{len(new_pdfs)} finished.")
+                                     f"{added + kept + len(pending)}/{len(new_pdfs)} finished.")
                         stopped = True
                         break
                     if r:
@@ -580,7 +601,7 @@ class NaLiXPipeline:
                         for pending_future in futures:
                             pending_future.cancel()
                         logging.info(f"Stop requested — cancelled remaining queued PDFs "
-                                     f"({added + len(pending)}/{len(new_pdfs)} finished).")
+                                     f"({added + kept + len(pending)}/{len(new_pdfs)} finished).")
                         stopped = True
                         break
             except BaseException:
@@ -589,19 +610,18 @@ class NaLiXPipeline:
                 # folder — before the error was said, and none of their work was saved.
                 for queued in futures:
                     queued.cancel()
+                if self._readers is not None:
+                    self._readers.close()  # those being read too
                 raise
 
         # 4. Export what is left (appended to the database), the papers of a rebuild whose PDF is gone,
         # then the workbook
-        save()
+        save(merge=True)
         if rebuilt_from and not stopped:
             added += self._bring_back(rebuilt_from, excel=False)
+        if added or found:
+            self._workbook()
         if added:
-            try:  # the workbook is a copy of the CSV files: failing to build it must not undo the rest of the run
-                exporter.export_excel()
-            except Exception as error:
-                logging.warning(f"database.xlsx could not be built ({type(error).__name__}: {error}); the CSV files "
-                                "and database.json hold every paper.")
             logging.info(f"Successfully added {added} new papers to the database.")
         self._save_status(status)
         try:  # what this run did, with what — appended to <output>/run_manifest.json
@@ -611,10 +631,28 @@ class NaLiXPipeline:
             logging.warning(f"The run could not be recorded in {self.output_dir}: {error}")
         return added
 
-    def _save_status(self, status: "filestatus.ExtractionStatus", quiet: bool = False) -> None:
-        """Writes extraction_status.csv (what came of every PDF); a file that cannot be written is said, not fatal."""
+    @contextmanager
+    def _reading(self) -> Iterator[None]:
+        """The readers of the run end with it."""
         try:
-            status.save(self.known_papers())
+            yield
+        finally:
+            if self._readers is not None:
+                self._readers.close()
+                self._readers = None
+
+    def _workbook(self) -> None:
+        try:  # the workbook is a copy of the CSV files: failing to build it must not undo the rest of the run
+            StrictExporter(self.output_dir, domain=self.domain).export_excel()
+        except Exception as error:
+            logging.warning(f"database.xlsx could not be built ({type(error).__name__}: {error}); the CSV files "
+                            "and database.json hold every paper.")
+
+    def _save_status(self, status: "filestatus.ExtractionStatus", quiet: bool = False, known: bool = True) -> None:
+        """Writes extraction_status.csv (what came of every PDF); a file that cannot be written is said, not fatal.
+        `known`: False when the database has not changed since the last time (papers.csv is not read again)."""
+        try:
+            status.save(self.known_papers() if known else None)
         except Exception as error:
             logging.warning(f"The extraction status could not be written to {filestatus.path_of(self.output_dir)}: {error}")
             return

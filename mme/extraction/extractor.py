@@ -81,6 +81,8 @@ _ARRHENIUS_FORM = re.compile(r'exp.*(?:E_?a|E\s?a\b|k_?B|RT|kT)')
 _CELL_UNIT = r'\s*([A-Za-zΩ°μ%][A-Za-zΩ°μ%/\.\d⁻¹²³⁰⁴⁵⁶⁷⁸⁹\^-]*)?'
 _CELL_NUM_UNIT = re.compile(rf'[~≈∼]?\s*{NUM}{_CELL_UNIT}')
 _CELL_MAGNITUDE_UNIT = re.compile(rf'[~≈∼]?\s*{NUM_MAGNITUDE}{_CELL_UNIT}')
+# A power of ten whose "×" the table lost: "5.6 10-8" under "σ (S cm−1)" is 5.6 × 10−8, not 5.6.
+_LOST_TIMES = re.compile(r'^([~≈∼]?\s*\d+(?:\.\d+)?)\s+(?=10\s?[-−–]\s?\d{1,2}(?!\d|\.\d))')
 # The unit of a column: in round or square brackets, "Ea (eV)", "σ [S cm−1]", or after a slash, "σ / S cm−1".
 _HEADER_UNIT = re.compile(r'\(([^)]+)\)|\[([^\]]+)\]|(?<![A-Za-z0-9])/\s*([A-Za-zµμΩ°Å][^/()\[\]]*?)\s*$')
 _FILLER_CAPTION = re.compile(r'(?i)\b(?:fillers?|additives?|plasticizers?)\b')
@@ -1711,6 +1713,8 @@ class ExtractorEngine:
         _, norm_type = SchemaConfig.SCHEMA[cat][prop]
         pattern = _CELL_MAGNITUDE_UNIT if norm_type in ("conductivity", "diffusion") else _CELL_NUM_UNIT
         cell = quantities.without_errors(cell_value.strip())
+        if pattern is _CELL_MAGNITUDE_UNIT:
+            cell = _LOST_TIMES.sub(r"\1 × ", cell)
         m = pattern.match(cell)
         if not m:
             return None

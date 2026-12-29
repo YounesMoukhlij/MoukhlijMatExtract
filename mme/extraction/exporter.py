@@ -15,6 +15,7 @@ from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Set,
 
 import pandas as pd
 
+from . import waiting
 from .chemistry import ChemistryEngine, common_radii
 from .conditions import CONDITIONS, split, split_columns
 from .models import ExtractedField, Material, PaperData, TableRecord, as_written
@@ -484,7 +485,9 @@ class StrictExporter:
     def upgrade(cls, output_dir: str) -> str:
         """See _upgrade. FolderBusy while an extraction writes the folder."""
         with hold(output_dir, wait=False):
-            return cls._upgrade(output_dir)
+            kept = cls._upgrade(output_dir)
+            cls.merge_waiting(output_dir)  # after: they would fill the columns the rows already there lack
+            return kept
 
     @classmethod
     def _upgrade(cls, output_dir: str) -> str:
@@ -582,6 +585,7 @@ class StrictExporter:
         if not os.path.isdir(output_dir):
             return ""
         with hold(output_dir, wait=False):
+            cls.merge_waiting(output_dir)
             return cls._archive(output_dir)
 
     @staticmethod
@@ -972,13 +976,44 @@ class StrictExporter:
         the database in memory; False merges it whole, as the program did before."""
         if not new_dataset:
             return
-        frames = {name: self._strict_none(pd.DataFrame(rows, columns=COLUMNS[name]))
-                  for name, rows in self._build_rows(new_dataset, self.domain).items()}
+        frames = self._frames(new_dataset)
         with hold(self.output_dir):  # held by the run already, or taken for this save alone
             self._append(frames, [self._paper_to_nested_dict(p) for p in new_dataset], {p.pid for p in new_dataset},
                          streaming=streaming)
             if excel:
                 self.export_excel()
+
+    def _frames(self, papers: List[PaperData]) -> Dict[str, pd.DataFrame]:
+        """The rows of these papers in every table."""
+        return {name: self._strict_none(pd.DataFrame(rows, columns=COLUMNS[name]))
+                for name, rows in self._build_rows(papers, self.domain).items()}
+
+    def add_waiting(self, papers: List[PaperData]) -> None:
+        """Keeps these papers beside the database, whole and on the disk, to be merged into it later (waiting.py)."""
+        lines = []
+        for paper in papers:
+            rows = {name: (list(frame.columns), frame.values.tolist())
+                    for name, frame in self._frames([paper]).items() if len(frame)}
+            lines.append({"paper_id": paper.pid, "rows": rows, "record": self._paper_to_nested_dict(paper)})
+        with hold(self.output_dir):
+            waiting.add(self.output_dir, lines)
+
+    @classmethod
+    def merge_waiting(cls, output_dir: str) -> int:
+        """Merges the papers waiting beside the database into it, as `export` would have. Returns how many."""
+        papers = waiting.papers(output_dir)
+        if papers:
+            frames = {}
+            for name in TABLE_NAMES:
+                rows = waiting.rows_of(papers, name)
+                columns = dict.fromkeys([*COLUMNS[name], *(column for row in rows[:1] for column in row)])
+                # As they were given, whole numbers too; a column missing: read by an earlier version, then cut short.
+                frame = pd.DataFrame(rows, columns=list(columns), dtype=object)
+                frames[name] = cls._strict_none(frame.where(frame.notna(), NOT_RECORDED))
+            with hold(output_dir):
+                cls(output_dir)._append(frames, [p["record"] for p in papers], {p["paper_id"] for p in papers})
+        waiting.clear(output_dir)
+        return len(papers)
 
     def carry_over(self, archived: str, paper_ids: Set[str]) -> int:
         """Adds the rows of these papers from an archived database (a `previous_<date>` folder): the

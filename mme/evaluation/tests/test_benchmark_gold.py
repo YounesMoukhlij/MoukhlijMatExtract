@@ -77,7 +77,7 @@ class BenchmarkAndGoldTests(unittest.TestCase):
         self._link_pdfs(self.book)
 
     def _link_pdfs(self, book_path: Path) -> None:
-        import pymupdf
+        from mme.extraction.pdflib import pymupdf
         folder = self.base / "pdfs"
         folder.mkdir(exist_ok=True)
         for name, text in TEXTS.items():

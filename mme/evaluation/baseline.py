@@ -150,7 +150,7 @@ def find_in_text(text: str, paper: str = "", title: str = "") -> List[Item]:
 
 def predict(annotation: Annotation, workbook: Path) -> List[Item]:
     """The baseline's values for the papers annotated (their PDFs read where they are on this computer)."""
-    import pymupdf
+    from mme.extraction.pdflib import pymupdf
     pdfs = pdf_paths(workbook)
     items: List[Item] = []
     for paper in annotation.done:
