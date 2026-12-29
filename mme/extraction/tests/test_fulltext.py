@@ -60,6 +60,19 @@ class Reading(unittest.TestCase):
         self.assertEqual(block["table_number"], "2")
         self.assertEqual(block["text"].count("cubic"), 2)
 
+    def test_the_formulas_of_a_table_are_read_whole(self):
+        from mme.extraction.chemistry import ChemistryEngine
+        table = ('<table-wrap><label>Table 1</label><caption><p>Conductivities</p></caption><table><thead><tr><th>Material</th>'
+                 '<th>σ (S/cm)</th></tr></thead><tbody>'
+                 '<tr><td>Li<sub>2.5</sub>Zr<sub>0.5</sub>In<sub>0.5</sub>Cl<sub>6</sub></td><td>1.4e-3</td></tr>'
+                 '<tr><td>Li<sub>2+</sub><italic><sub>x</sub></italic>Zr<sub>1\u2010</sub><italic><sub>x</sub></italic>In<italic>'
+                 '<sub>x</sub></italic>Cl<sub>6</sub></td><td>1.0e-3</td></tr>'
+                 '<tr><td>Na<sub>3</sub>Zr<sub>3\u2013</sub><italic><sub>x</sub></italic>Si<sub>2</sub>P<italic><sub>x</sub></italic>'
+                 'O<sub>11.5+</sub><italic><sub>x</sub></italic><sub>/2</sub></td><td>5e-3</td></tr></tbody></table></table-wrap>')
+        text = next(b for b in self.blocks(table) if b["type"] == "Table")["text"]
+        self.assertEqual([m["formula"] for m in ChemistryEngine.find_materials(text)],
+                         ["Li2.5Zr0.5In0.5Cl6", "Li2+xZr1-xInxCl6", "Na3Zr3-xSi2PxO11.5+x/2"])
+
     def test_a_quantity_under_a_group_title_is_still_found(self):
         self.assertEqual(_title(["Electrochemical properties", "Ea (eV)"]), "Ea (eV) Electrochemical properties")
         self.assertEqual(_title(["Bulk", "σ / S cm−1"]), "σ (S cm−1) Bulk")

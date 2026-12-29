@@ -22,6 +22,9 @@ These change what an extraction reads.
 - **Numbers.** A power of ten whose × a table lost (“5.6 10-8” under S/cm) is read as 5.6 × 10⁻⁸; a pre-exponential
   factor in S/cm is no conductivity; the errors of a model (“MAEs of 15 meV”) and each number of “by 0.24 and 0.17 eV”
   are no activation energies. “VCr” and “VBr” are vacancies, not compounds.
+- **Formulas.** A share of the variable is counted: `O11.5+x/2` was read as `O11.5+x`, or cut the formula short. The hyphen
+  U+2010 of Wiley's and other publishers' texts is read as the usual one: `Li2+xZr1‐xInxCl6` was read as `Li2+xZr`. Of the
+  25,428 sentences of a database, 60 give other formulas; papers read from their XML gain the most.
 - **Sections.** A line of text that begins like the title of a section is no longer taken for one.
 
 Physics.

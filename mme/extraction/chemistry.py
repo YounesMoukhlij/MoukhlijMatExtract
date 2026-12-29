@@ -46,7 +46,7 @@ _SIGN = r'[−–+-]'  # U+2212, en dash, plus, hyphen
 # dash can only open such an expression when the variable follows it ("Li7-xLa3Zr2O12"); before an
 # element it joins two formulas ("Li2S-P2S5").
 _VARIABLES = "xyzδ"
-_VAR_TERM = rf'(?:{_NUMBER})?[{_VARIABLES}](?![a-z])'
+_VAR_TERM = rf'(?:{_NUMBER})?[{_VARIABLES}](?![a-z])(?:/[2-9](?!\d))?'
 _FRACTION = r'\d{1,2}/(?:[2-9]|[1-9]\d)(?!\d)'  # "2/3", and "7/16" of Li3/8Sr7/16Ta3/4Hf1/4O3
 _VARIABLE = (rf'(?:(?:{_FRACTION}|{_NUMBER})\s?{_SIGN}\s?{_VAR_TERM}(?:\s?{_SIGN}\s?{_VAR_TERM})?'
              rf'|{_VAR_TERM}(?:\s?{_SIGN}\s?{_VAR_TERM})?)')
@@ -81,7 +81,7 @@ _SHARES_AS_SUBSCRIPTS = re.compile(rf'(?:\((?:{_ATOM})+\){_NUMBER}){{2,4}}')
 _SHARE_REGEX = re.compile(rf'\(((?:{_ATOM})+)\)({_NUMBER})')
 _UNIT_REGEX = re.compile(rf'\(((?:{_ATOM})+)\)({_SUBSCRIPT})|({_ELEMENT})({_SUBSCRIPT})')
 _ATOM_REGEX = re.compile(rf'({_ELEMENT})({_SUBSCRIPT})')
-_TERM_REGEX = re.compile(rf'([+-]?)({_NUMBER})?([{_VARIABLES}])?')
+_TERM_REGEX = re.compile(rf'([+-]?)({_NUMBER})?([{_VARIABLES}])?(?:/([2-9]))?')  # "+x/2": half of x
 # The values a sentence gives a composition variable: "x = 0.5", "x = 0.25 and 0.6", "x = 0.25 and
 # x = 0.6" — not the 7.5 of "x = 0.25 and 7.5 mS/cm", and none at all for a range ("x = 0–1").
 _SHARE = rf'{_NUMBER}(?!\d|\.\d|\s*(?:[×x*]\s?10|[mμµ]?S\b|[mk]?eV\b|kJ|K\b|°|%|[GMk]?Pa\b|[cmμn]m\b|wt\b|mol\b))'
@@ -316,7 +316,7 @@ def _evaluate(expression: str, values: Dict[str, float]) -> Optional[Amount]:
             return None
         amount = float(term.group(2)) if term.group(2) else 1.0
         if term.group(3):
-            amount *= values[term.group(3)]
+            amount *= values[term.group(3)] / float(term.group(4) or 1)
         total += -amount if term.group(1) == "-" else amount
         position = term.end()
     return round(total, 6)
