@@ -223,6 +223,9 @@ python -m mme.extraction.reread <results folder> --accept   # the copy takes the
 - A value of a doped sample stored under its parent compound goes to the sample its sentence names ("improved to
   1.46 mS/cm through Ga doping": from `Li7La3Zr2O12` to `Ga-doped Li7La3Zr2O12`), in every table and in `database.json`.
   When the sentence does not say doped with what, the value goes to `unassigned_values.csv`.
+- So does a value whose sentence names its material for something else (a composite with a polymer, an impurity, an example, the
+  other side of a comparison): it goes to the compound the sentence gives it for, or to `unassigned_values.csv`.
+- The moving ion, the kind of energy, and whether a value is `cited`, are read again.
 - An article held twice (two files, the same DOI and title) counts once.
 - `--accept` keeps the files as they were in `previous_<date>/`. It refuses if papers were added since the copy was made.
 - It cannot choose another material in any other case, read a value the database does not have, or read a table's cell

@@ -18,6 +18,8 @@ import re
 from collections import Counter
 from typing import Iterable, List, Optional, Tuple
 
+from .chemistry import _amounts
+
 STATED = "stated"
 
 # The conducting ions of solid electrolytes, the most common first: (symbol, name, ion as written).
@@ -109,6 +111,39 @@ def carriers_of(formula: str) -> List[str]:
     return [ion for symbol, _, ion in CARRIERS if symbol in symbols]
 
 
+# The ions of one charge are the carriers of a compound that holds one: the Al3+ of Li1.3Al0.3Ti1.7(PO4)3 and the Mg2+ of
+# Li2.1Zr0.95Mg0.05Cl6 are dopants, however often the paper names them.
+_ONE_CHARGE = frozenset(ion for _, _, ion in CARRIERS if ion[-2:-1].isalpha())
+_SAID_TO_MOVE = {ion: re.compile(
+    rf"\b(?:{symbol}(?:\s?\d?\s?\+)?|(?i:{name}))(?:[- ](?:ions?|cations?))?\s+(?:self-?)?{_MOVES}"
+    rf"|{_MOVES}\s+(?:(?:barriers?|energ(?:y|ies)|coefficients?)\s+)?(?:of|for)\s+(?:the\s+)?(?:{symbol}(?![a-z])|(?i:{name}))")
+    for symbol, name, ion in CARRIERS if ion not in _ONE_CHARGE}
+# A compound mostly of these and oxygen conducts O2-, whatever is dissolved in it: Ce0.9Ca0.1O1.9, (La,Sr)(Ga,Mg)O3.
+_OXIDE_ION_HOSTS = frozenset("Ce Zr Hf Bi Th Y Sc La Pr Nd Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Ga".split())
+_ANION_ELEMENTS = frozenset("O F S Se Te Cl Br I N H".split())
+_A_TRACE = 0.1  # of the cations: less than that of an element is a dopant, not the lattice an ion moves on
+
+
+def _anion_carrier(formula: str) -> Tuple[str, str]:
+    """(the anion that moves in a compound, why), when its composition says so: a fluoride with no cation of one charge to
+    speak of (LaF3, Ce0.95Ca0.05F2.95), an oxide-ion conductor with a trace of Li or Ca in it. ("", "") otherwise."""
+    amounts = _amounts(formula.split("-doped ")[-1], {}) or {}
+    if not amounts or not all(isinstance(a, float) for a in amounts.values()):
+        return "", ""
+    anions = _ANION_ELEMENTS & set(amounts)
+    cations = {e: a for e, a in amounts.items() if e not in _ANION_ELEMENTS}
+    total = sum(cations.values())
+    if not total or "C" in cations:
+        return "", ""
+    carriers = {e: cations[e] / total for e, _, ion in CARRIERS if e in cations and (ion in _ONE_CHARGE or anions == {"O"})}
+    if anions == {"F"} and sum(carriers.values()) <= _A_TRACE and not {"B", "P"} & set(cations):
+        return "F-", "a fluoride with no other mobile ion"
+    if anions == {"O"} and carriers and sum(carriers.values()) <= _A_TRACE \
+            and sum(a for e, a in cations.items() if e in _OXIDE_ION_HOSTS) / total >= 0.5:
+        return "O2-", f"an oxide-ion conductor with a little {next(iter(carriers))} in it"
+    return "", ""
+
+
 def paper_ion(sentences: Iterable[str]) -> Tuple[Optional[str], int]:
     """The conducting ion a paper's values name most, and how many name it."""
     counts = Counter(ion for s in sentences for ion, _ in stated_species(s) if ion in ION_SPECIES)
@@ -129,8 +164,12 @@ def mobile_species(prop: str, sentence: str, formula: str, main_ion: Optional[st
     `main_ion`: the ion the paper's values name most (paper_ion)."""
     if prop == "Electronic_Conductivity":
         return ELECTRON, "the property (an electronic conductivity is carried by electrons and holes)"
-    stated = stated_species(sentence)
     ions = carriers_of(formula)
+    of_one_charge = [ion for ion in ions if ion in _ONE_CHARGE]
+    stated = [(species, words) for species, words in stated_species(sentence)
+              if not (of_one_charge and species in _SAID_TO_MOVE and not _SAID_TO_MOVE[species].search(sentence))]
+    if of_one_charge and main_ion in _SAID_TO_MOVE:
+        main_ion = None  # the dopant this paper is about
     if stated:
         foreign = [s for s in stated if s[0] not in ION_SPECIES and s[0] != ELECTRON]
         if foreign:
@@ -146,6 +185,9 @@ def mobile_species(prop: str, sentence: str, formula: str, main_ion: Optional[st
             return species, f'{STATED} ("{_quote(words)}")'
         species, words = stated[0]
         return species, f'{STATED} ("{_quote(words)}")'
+    anion, why = _anion_carrier(formula)
+    if anion:
+        return anion, f"assumed ({formula} is {why})"
     if len(ions) == 1:
         return ions[0], f"assumed (the only conducting-ion element of {formula})"
     if ions:

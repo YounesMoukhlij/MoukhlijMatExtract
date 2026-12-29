@@ -177,6 +177,21 @@ def _amount_before(before: str) -> Tuple[str, int]:
     return f"{float(m.group(1)):g}{f' {m.group(2)}' if m.group(2) else ''}%", m.start()
 
 
+# "Na3Zr2Si2PO12-0.15Ga": what was put in, hung on the formula.
+_DOPANT_SUFFIX = re.compile(r'[-–]\d+(?:\.\d+)?([A-Z][a-z])(?![A-Za-z\d])')
+
+
+def _with_dopant_suffix(text: str, results: List[Dict[str, Any]]) -> None:
+    """Each formula with a dopant and its amount hung on it becomes that doped sample: "Ga-doped Na3Zr2Si2PO12"."""
+    for r in results:
+        suffix = _DOPANT_SUFFIX.match(text, r["end"])
+        elements = r.get("elements")
+        if suffix and suffix.group(1) in _ELEMENT_SYMBOLS and isinstance(elements, dict) and len(elements) > 1 \
+                and suffix.group(1) not in elements and not r.get("dopants") and not r.get("open_series"):
+            r.update(formula=f"{suffix.group(1)}-doped {r['formula']}", dopants=[suffix.group(1)], parent=r["formula"],
+                     raw=text[r["start"]:suffix.end()], end=suffix.end())
+
+
 def _with_dopants(text: str, results: List[Dict[str, Any]], glued: Sequence[Dict[str, Any]]) -> None:
     """Each material named with dopants before it becomes that doped sample: "Ta-LLZO" → "Ta-doped Li7La3Zr2O12",
     with the parent's composition and `dopants`. The amount of a single dopant is kept when it is written before it
@@ -985,7 +1000,8 @@ class ChemistryEngine:
         if named:
             results = [r for r in results
                        if not any(n["start"] < r["end"] and r["start"] < n["end"] for n in named)] + named
-        # "Ta-LLZO", "Ta-doped Li7La3Zr2O12": the doped sample, not its parent.
+        # "Ta-LLZO", "Ta-doped Li7La3Zr2O12", "Na3Zr2Si2PO12-0.15Ga": the doped sample, not its parent.
+        _with_dopant_suffix(text, results)
         _with_dopants(text, results, [r for r in results if r.get("is_known_alias")])
 
         return sorted(results, key=lambda r: r["start"])

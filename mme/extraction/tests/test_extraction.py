@@ -138,6 +138,17 @@ class OneActivationEnergyTests(unittest.TestCase):
             "ELECTROCHEMICAL"]["Activation_Energy"]
         self.assertEqual(barrier.reported_as, "activation energy (of a rotation)")
 
+    def test_a_reaction_is_marked_as_one(self):
+        for text in ("The activation energy for the hydration of Li7La3Zr2O12 is 0.40 eV.",
+                     "The activation energy of the hydrogenation of LiAlH4 is 0.40 eV.",
+                     "The blue line is the rate constant k1 for the reaction of Li7La3Zr2O12; its activation energy is 0.40 eV."):
+            with self.subTest(text=text):
+                barrier, = extract(text)["ELECTROCHEMICAL"]["Activation_Energy"]
+                self.assertEqual(barrier.reported_as, "activation energy (of a reaction)")
+        barrier, = extract("The hopping rate constants of Li+ in Li7La3Zr2O12 gave an activation energy of 0.40 eV.")[
+            "ELECTROCHEMICAL"]["Activation_Energy"]
+        self.assertEqual(barrier.reported_as, "activation energy")
+
     def test_an_old_job_file_still_loads(self):
         from mme.web.averageScrap.job import load_job
         folder = tempfile.mkdtemp()
@@ -631,6 +642,12 @@ class ContextTests(unittest.TestCase):
     def test_is_quoted(self):
         self.assertTrue(is_quoted("e.g., LLZO (σRT = 1 mS/cm, Ea = 0.3 eV)3, and others"))
         self.assertTrue(is_quoted("NMR studies determined the activation energy of Li3PS4 to be 0.40 eV40."))
+        self.assertTrue(is_quoted("Published barriers for the corresponding vacancy hop in LTP are 0.40 eV from PBE NEB"))
+        self.assertTrue(is_quoted("The activation barriers are 0.41, 0.44, and 0.45 eV. 23"))
+        self.assertTrue(is_quoted("It has a room temperature ionic conductivity of 10−3 S cm−1.40,41"))
+        self.assertFalse(is_quoted("The activation barriers are 0.41, 0.44, and 0.45 eV."))
+        near = "Its barrier is very close to that in the Na-ion conductor Na2Ti3O7 (~0.19 eV), and to others.[49–51]"
+        self.assertTrue(is_quoted(near, value=(near.index("0.19"), near.index("0.19") + 4)))
         self.assertTrue(is_quoted("Their study proposed that vacancies reduce the activation energy to 0.11 eV"))
         self.assertFalse(is_quoted("LATP with (PO4)3 units shows 0.3 eV."))
         text = "The measured activation energy (0.41 eV) is in good agreement with published values from Asano et al.10"

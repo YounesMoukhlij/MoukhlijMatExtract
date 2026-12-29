@@ -1,10 +1,15 @@
 # mme/extraction/resample.py
-"""The doped samples a database holds under their parent compound, found from the sentences it keeps (for reread.py).
+"""The values a database holds under a wrong material, found from the sentences it keeps (for reread.py).
 
 An earlier version stored "1.46 mS/cm through Ga-doping" under Li7La3Zr2O12. The sentence alone says better, so today's
 rules (dopants.py) are asked again: the value goes to "Ga-doped Li7La3Zr2O12", to the doped sample's own formula when the
-sentence writes it, or, when the sentence does not say doped with what, to no material (unassigned_values.csv). Any other
-choice of a material rests on the whole paper, which the database does not keep: it stays as it is."""
+sentence writes it, or, when the sentence does not say doped with what, to no material (unassigned_values.csv).
+
+An earlier version also took any material a sentence names for that of its value. When the sentence names the stored one and
+today's rules (bystanders.py) refuse it, for a reason that needs no more than the sentence — a composite with a polymer, a
+table run into the text, an example, an impurity, what is absent —, the value has no material; when they give it to another
+compound the sentence writes out, it has that one. Any other choice rests on the whole paper, which the database does not
+keep: it stays as it is."""
 
 from __future__ import annotations
 
@@ -15,6 +20,7 @@ from typing import Any, Collection, Dict, List, NamedTuple, Optional, Sequence, 
 
 import pandas as pd
 
+from .bystanders import ONCE_CHANGED, TABLE_TEXT, WITH_POLYMER, bystanders, is_table_text, of_none
 from .chemistry import ChemistryEngine
 from .context import comparison_clauses, pairs_off, without_type_labels
 from .dopants import DOPED, UNNAMED, doped, sample_of, speaks_of_doping, written_out
@@ -31,9 +37,15 @@ class Named(NamedTuple):
     """The sample a value is of. "NONE": a doped one, and the sentence does not say which."""
     formula: str
     elements: Optional[Dict[str, Any]] = None  # of a formula of its own; None: the parent's
+    another: bool = False  # another compound: it has not the structure of the one the value was stored under
 
 
 UNTOLD = Named("NONE")
+# Why a value is not of the material it is stored under, whatever the rest of the paper says. (A class of materials, or the
+# second number of a "vs.", is of the material named in one sentence out of two: of 31 read, 2026-12-29.)
+_FOR_SURE = {WITH_POLYMER: "it is of a composite with a polymer", TABLE_TEXT: "a table run into the text: what stands beside a number is chance",
+             ONCE_CHANGED: "it is of the sample once changed, and the sentence does not say into what"}
+_IN_PASSING = "the sentence names the material in passing (an example, an impurity, what is absent, another sentence)"
 
 
 class Resampler:
@@ -41,6 +53,7 @@ class Resampler:
 
     def __init__(self) -> None:
         self._read: Dict[str, Tuple[List[Row], Dict[Tuple[str, str], Set[str]]]] = {}
+        self._named: Dict[str, List[Row]] = {}
 
     def _sentence(self, sentence: str) -> Tuple[List[Row], Dict[Tuple[str, str], Set[str]]]:
         """The materials the sentence names, and those an extraction of today gives its values: (property, value) -> names."""
@@ -62,6 +75,32 @@ class Resampler:
         mentions, given = self._sentence(sentence)
         named = self._sample(sentence, formula, elements, quantity, given.get((quantity.prop, normalized), set()), mentions, siblings)
         return named if named and named.formula != formula else None
+
+    def elsewhere(self, sentence: str, formula: str, quantity: Quantity, normalized: str, siblings: Sequence[Span]) -> Optional[Tuple[Named, str]]:
+        """(the material a value stored under `formula` is of, why), when its sentence names `formula` for something else; None
+        when nothing speaks against it."""
+        if sentence not in self._named:
+            self._named[sentence] = without_type_labels(sentence, ChemistryEngine.find_materials(sentence))
+        mentions = self._named[sentence]
+        stored = {j for j, m in enumerate(mentions) if m["formula"] == formula}
+        if not stored:
+            return None  # named by a label only the paper explains
+        before = max((s for s in siblings if s[1] <= quantity.span[0]), default=None)
+        why = _FOR_SURE.get(of_none(sentence, mentions, quantity.span, before, [m.span() for m in _CONTRAST.finditer(sentence)],
+                                    comparison_clauses(sentence)), "")
+        if not why and stored <= bystanders(sentence, mentions, quantity.span):
+            why = _IN_PASSING
+        if not why and len({m["formula"] for m in mentions}) < 2:
+            return None
+        given = self._sentence(sentence)[1].get((quantity.prop, normalized))
+        if not given or formula in given or any(name.endswith(f"-doped {formula}") for name in given):
+            return None
+        chosen = next((m for m in mentions if {m["formula"]} == given and _is_definite(m.get("elements"))), None)
+        if chosen is not None and not is_table_text(sentence):
+            if _CARRIERS & set(mentions[min(stored)].get("elements") or ()) and not _CARRIERS & set(chosen["elements"]):
+                return UNTOLD, _IN_PASSING  # the V2O5 beside the NaClO4 of a solution, the ZrO2 of a coating
+            return Named(chosen["formula"], chosen["elements"], another=True), "the sentence gives it for that one"
+        return (UNTOLD, why) if why and given == {"NONE"} else None
 
     @staticmethod
     def _sample(sentence: str, formula: str, elements: Dict[str, Any], quantity: Quantity, today: Set[str], mentions: Sequence[Row],
@@ -87,6 +126,14 @@ class Resampler:
         return Named(written["formula"], written["elements"]) if written else Named(doped(parent, sample.dopants)["formula"])
 
 
+_CARRIERS = {"Li", "Na", "K"}
+
+
+def _is_definite(elements: object) -> bool:
+    """Whether a composition is read whole: no "1-x" in it, and more than one element."""
+    return isinstance(elements, dict) and len(elements) > 1 and all(isinstance(a, (int, float)) for a in elements.values())
+
+
 class PaperMaterials:
     """The rows of materials.csv of some papers, and the doped samples added to them."""
 
@@ -104,8 +151,9 @@ class PaperMaterials:
         """What the row of a value says of its material, once that is `named` — a material of its paper from now on."""
         rows = self._rows[value["paper_id"]]
         row = next((r for r in rows if r["normalized_formula"] == named.formula), None) or self._add(value, named)
-        return {"material_id": row["material_id"], "material_formula": named.formula, "composition": row["elements"],
-                "ionic_radii": row["ionic_radii"]}
+        cells = {"material_id": row["material_id"], "material_formula": named.formula, "composition": row["elements"],
+                 "ionic_radii": row["ionic_radii"]}
+        return {**cells, "structure": _structure(named)} if named.another else cells
 
     def _add(self, value: Row, named: Named) -> Row:
         rows = self._rows[value["paper_id"]]
@@ -120,10 +168,19 @@ class PaperMaterials:
                                 "Text", ionic_radii=ChemistryEngine.ionic_radii(named.elements))
             row["elements"], row["elements_basis"] = StrictExporter.composition_of(material)
             row["ionic_radii"], row["ionic_radii_basis"] = StrictExporter.radii_of(material)
+        if named.another:
+            row["structure"], row["structure_basis"] = _structure(named), KNOWN
         row = {c: row[c] for c in self._columns}
         rows.append(row)
         self.added[value["paper_id"]].append(row)
         return row
+
+
+KNOWN = "known for this composition"
+
+
+def _structure(named: Named) -> str:
+    return ChemistryEngine.structure_family(named.elements) or ChemistryEngine.compound_class(named.elements, named.formula)
 
 
 def with_added(piece: pd.DataFrame, added: Dict[str, List[Row]]) -> pd.DataFrame:

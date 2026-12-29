@@ -9,7 +9,7 @@ from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional, Se
 import spacy
 
 from . import quantities
-from .bystanders import ONCE_CHANGED, SALTS, bystanders, of_none
+from .bystanders import ONCE_CHANGED, SALTS, bystanders, of_none, other_side
 from .chemistry import INERT, Abbreviations, ChemistryEngine
 from .config import (EA_PROPERTIES, MATERIAL_CATEGORIES, NUM, NUM_MAGNITUDE, QUANTITY_PROPERTIES,
                     TRANSPORT_PROPERTIES, SchemaConfig)
@@ -129,10 +129,11 @@ _REFERS_BACK = re.compile(
 # Ea = 0.3 eV)", "... than that of LATP is 0.7 mS/cm".
 _APPOSED_AFTER = re.compile(
     r'(?i)^\s*(?:(?:at|under)\s+[^,;()]{1,30}?)?\)?\s*'  # "... (10−7 S/cm at ambient temperature) in Li14ZnGe4O16"
-    r'(?:\(\s*|,?\s*(?:(?:found|obtained|reported|measured|observed|calculated|computed|predicted|'
+    r'(?:\(\s*(?:(?:for|in|of)\s+(?:the\s+)?(?:[\w.+-]+[\s-]+){0,2}?)?|,?\s*(?:(?:found|obtained|reported|measured|observed|calculated|computed|predicted|'
     r'determined|achieved)\s+)?(?:for|in|of)\s+(?:the\s+|that\s+of\s+)?(?:[\w.+-]+[\s-]+){0,2}?)$')
 _APPOSED_BEFORE = re.compile(
     r'^\s*(?:\(\s*(?:[^()]{0,40}?,\s*)?|[:=]\s*)(?:(?:E\s?_?\s?a|σ\w*|D\w*)\s*[=:≈~]\s*)?(?:[~≈∼]\s*|ca\.\s*|about\s+)?$')
+_SAYS_ITS_OWN = re.compile(r'\s*\((?:for|in|of)\s[^()]*(?:\([^()]*\)[^()]*)*\)\s*(?:to|and)\s')
 _THAT_OF = re.compile(r'(?i)\bthat\s+(?:of|for|in)\s+(?:the\s+)?(?:[\w.+-]+[\s-]+){0,2}$')
 _COPULA = re.compile(r'(?i)^\s+(?:(?:is|was|are|were|being|reaches|reached)\s+)?(?:[~≈∼]\s*|about\s+|only\s+)?$')
 # A material named as what was added to another — "1 wt% MgF2 additive", "the addition of Li3BO3",
@@ -185,7 +186,8 @@ _MISSED_BREAK = re.compile(r'(?<=[A-Za-z)\]%])\.(?:\d{1,3}|\[\d{1,3})(?:\s?[,–
 # An activation energy of something other than an ion's hop: the rotation of an anion group.
 _ROTATION = re.compile(r'(?i)\b(?:re)?orientation(?:al|s)?\b|\brotation(?:al|s)?\b|\brotat(?:e|es|ing)\b')
 _REACTION = (r'(?:nucleation|crystalli[sz]ation|decomposition|grain[\s-]growth|sintering|densification|desorption'
-             r'|dehydration|dehydrogenation|degradation|phase[\s-]transformation|transformation|reaction)')
+             r'|(?:de)?hydration|(?:de)?hydrogenation|degradation|phase[\s-]transformation|transformation|carbonation|polymeri[sz]ation'
+             r'|dissociation|oxidation|combustion|hydrolysis|reaction)')
 # Activation energies of something other than an ion's migration through the solid. They are kept, but marked
 # in `reported_as` like a rotation is, and flagged by species.plausibility so a screening leaves them out:
 # "the activation energy of the exchange current density ... (0.70 eV)", "a charge-transfer activation
@@ -206,7 +208,9 @@ _NOT_MIGRATION = (
     # energy of crystallization" — not "a decomposition temperature above 190 °C and a low activation energy".
     ("a reaction", re.compile(
         rf'(?i)\b{_REACTION}\s+(?:activation\s+)?(?:energ(?:y|ies)|barriers?|enthalp(?:y|ies))\b'
-        rf'|\b(?:activation\s+energ(?:y|ies)|barriers?)\s+(?:of|for)\s+(?:the\s+)?(?:[\w-]+\s+){{0,2}}{_REACTION}')),
+        rf'|\b(?:activation\s+energ(?:y|ies)|barriers?)\s+(?:of|for)\s+(?:the\s+)?(?:[\w-]+\s+){{0,2}}{_REACTION}'
+        # "the reaction rate constant k and the activation energy" (an ion's jumps have a rate constant too)
+        r'|\breaction\s+rate\s+constants?\b')),
     # ... or an electron's own motion: a small polaron, a trap, the ionization of a dopant, a semiconductor's slope.
     ("an electron transfer", re.compile(
         r'(?i)\belectron[\s-]transfer\b|\btransfer\s+of\s+electrons\b|\bwork\s+function\b|\bpolarons?\b|\bpolaronic\b'
@@ -218,6 +222,8 @@ _NOT_MIGRATION = (
 # motion of an ion.
 _ELSEWHERE = (
     ("a reaction", re.compile(
+        # "the rate constant k1 for the reaction from LLZ to Li ...; the activation energies are 0.088 and 0.159 eV"
+        rf'(?i:\brate\s+constants?\b[^.;]{{0,30}}\b(?:of|for)\s+(?:the\s+)?{_REACTION}\b)|'
         r'\b(?:OER|HER|ORR|NRR|CO2RR|HOR)\b|(?<![A-Za-z])\*?(?:OOH|COOH|CHO|NNH|OH)\*|\*(?:OOH|COOH|CHO|NNH|OH)\b'
         r'|(?i:\b(?:oxygen|hydrogen)[\s-](?:evolution|reduction|dissociation|oxidation|desorption|spillover)\b'
         r'|\bwater[\s-](?:splitting|dissociation|oxidation|electrolysis)\b|\b(?:H2O?|O2|N2|CO2?|CH4|NH3)\s+(?:dissociation|activation|'
@@ -1180,7 +1186,9 @@ class ExtractorEngine:
         # where the material after the last number is the first of another list, nor where the
         # sentence itself pairs its lists off ("..., respectively").
         paired = pairs_off(sent)
-        sharing = {item.group for item in found if item.span[1] != item.anchor[1]}
+        # (Unless each number says its own: "0.21 (for tetragonal Na3PS4) to 0.15 eV (for cubic Na3PSe4)".)
+        sharing = {item.group for item in found if item.span[1] != item.anchor[1]
+                   and not _SAYS_ITS_OWN.match(sent, item.span[1])}
         roles = {j for j, m in enumerate(materials)
                  if _ROLE_AFTER.match(sent[m["end"]:]) or _ROLE_BEFORE.search(sent[:m["start"]])}
         apposed: Dict[int, int] = {}
@@ -1194,6 +1202,21 @@ class ExtractorEngine:
         # the LLTO ceramic") is that value's, though the value itself is no result.
         spoken_for = {(q.prop, j) for q in dismissed for j in [cls._apposed(sent, materials, q.span)] if j is not None}
         compared = comparison_clauses(sent)
+        # "A is more conductive than B (0.78 vs. 0.11 mS/cm)": the second number is B's, and the first is not.
+        first_of_two = set()
+        for i, item in enumerate(found):
+            previous = max((k for k, o in enumerate(found) if o.prop == item.prop and o.span[1] <= item.span[0]),
+                           key=lambda k: found[k].span, default=None)
+            other, one_compound = other_side(sent, materials, found[previous].span, item.span, compared) \
+                if previous is not None and item.prop in QUANTITY_PROPERTIES and i not in apposed else (None, False)
+            if other is not None:
+                apposed[i] = other
+            if one_compound:  # "the model matches the measured value of NaTaCl6 (2.5 vs. 3.3 mS/cm)"
+                apposed.setdefault(previous, other)
+            elif other is not None:
+                first_of_two.add(previous)
+                if apposed.get(previous) == other:  # "... than LATP (1.69 × 10−3 vs. 4.02 × 10−4 S/cm)"
+                    del apposed[previous]
         # ... "than that for LGPS or Li6.25PS5.25Cl0.75": and what is named together with it.
         # It is that mention which is compared with, not the compound wherever it is named: "β-LZC
         # shows a lower barrier (0.68 eV) than α-LZC (0.97 eV)" compares two forms of one compound.
@@ -1243,7 +1266,7 @@ class ExtractorEngine:
             # A filler or a precursor is named next to a conductivity without it being its own; and
             # what a comparison names ("Similar to the β-Li3PS4 results, the activation energy
             # (0.67 eV) ...") is the other party, unless the value stands in the comparison too.
-            in_comparison = next((c for c in compared if c[0] <= item.span[0] < c[1]), None)
+            in_comparison = next((c for c in compared if c[0] <= item.span[0] < c[1] and i not in first_of_two), None)
             # A material bracketed with another value of the same property — "(Ea = 0.55 eV for
             # LiPON)" — is that value's alone.
             elsewhere = {apposed[k] for k, other in enumerate(found)
@@ -1256,7 +1279,8 @@ class ExtractorEngine:
             usable = [j for j, m in enumerate(materials)
                       if not (item.prop in QUANTITY_PROPERTIES and (m["formula"] in INERT or j in added or j in aside))
                       and not (numeric and (j in elsewhere or (item.prop, j) in spoken_for
-                                            or (not in_comparison and j in compared_with)))]
+                                            or (j in compared_with and not (
+                                                in_comparison and in_comparison[0] <= m["start"] < in_comparison[1]))))]
             if numeric:
                 # "A shows 0.3 eV, whereas B shows 0.5 eV": each clause has its own subject. A value
                 # keeps to the materials its clause names before it; else to those on its side of the
@@ -1296,7 +1320,7 @@ class ExtractorEngine:
             # material. Nor is anything the material of a value quoted for a class the comparison
             # leaves unnamed ("... exceeds that of typical superionic conductors (0.1–0.3 eV)").
             labelled = numeric and i not in apposed and (
-                cls._own_label(sent, materials, item)
+                cls._own_label(sent, materials, item, in_comparison[0] if in_comparison and inside else 0)
                 or bool(in_comparison and not inside and _ANOTHER_CLASS.search(sent, in_comparison[0], in_comparison[1])))
             nobodys, why = False, ""  # of a composite with a polymer, of a class of materials, … (bystanders.py)
             if item.prop in QUANTITY_PROPERTIES and i not in apposed:
@@ -1438,13 +1462,15 @@ class ExtractorEngine:
             and sent.find(")", right) != -1
 
     @staticmethod
-    def _own_label(sent: str, materials: List[Dict[str, Any]], item: _Found) -> bool:
+    def _own_label(sent: str, materials: List[Dict[str, Any]], item: _Found, since: int = 0) -> bool:
         """Whether a value is attached to a sample label that is no material of the sentence:
-        "PLL (0.13 eV)", "0.04 eV in NLZC", "the activation energy of PL is 0.26 eV"."""
+        "PLL (0.13 eV)", "0.04 eV in NLZC", "the activation energy of PL is 0.26 eV". `since` is where the comparison the value
+        stands in begins: "the energy of NZLSP is 0.30 eV, lower than that of NZSP (0.36 eV)" names NZLSP with the other value."""
         after = _OWN_LABEL_AFTER.match(sent[item.span[1]:])
         before = _OWN_LABEL_BEFORE.search(sent[:item.span[0]])
-        named = _OWN_LABEL_NAMED.search(sent[item.anchor[0]:item.list_start]) if item.anchor[0] < item.list_start else None
-        for label, offset in ((after, item.span[1]), (before, 0), (named, item.anchor[0])):
+        since = max(since, item.anchor[0])
+        named = _OWN_LABEL_NAMED.search(sent[since:item.list_start]) if since < item.list_start else None
+        for label, offset in ((after, item.span[1]), (before, 0), (named, since)):
             if label and label.group(1).upper().rstrip("S") not in {name.rstrip("S") for name in _NOT_A_LABEL}:
                 start = label.start(1) + offset
                 if not any(m["start"] <= start < m["end"] for m in materials):

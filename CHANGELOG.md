@@ -14,6 +14,17 @@ These change what an extraction reads.
 - **The material of a value.** A value named beside a salt, a class of materials, a composite with a polymer, the
   examples of a class or the other side of a comparison is no longer given to it: it is kept without a material
   (`unassigned_values.csv`). Of the 92 values this changes in 408 papers, 88 had a wrong material and 2 the right one.
+- **Materials named in passing.** A value is no longer given to what a sample does not hold (“without residual LiBr”), to an
+  impurity, a crucible, a compound it only resembles, or the salt of a solution. In “A is more conductive than B (0.78 vs. 0.11 mS/cm)”
+  each number goes to its own compound. “Na3Zr2Si2PO12-0.15Ga” is the Ga-doped sample. A ceramic stays the material of its value when
+  the sentence only compares it with polymers, and in “the LLZTO ceramic has …”.
+- **What is no ion conductor.** A formula without a metal (HF, CF3, BCF4) is flagged: it is a molecule, a group or an
+  abbreviation (“HF”: high frequency).
+- **The moving ion.** A dopant is not the ion that moves: Al3+ in Li1.3Al0.3Ti1.7(PO4)3 counts only when the sentence says that it
+  migrates. The ion of a fluoride without lithium or sodium is F−, that of a ceria or a zirconia with a trace of lithium O2−.
+- **Cited values, energies of a reaction.** “Published barriers” and a citation after the full stop (“0.45 eV. 23”) make a value
+  `cited`; the energy of a hydration, an oxidation or a dissociation is marked “(of a reaction)”.
+- **Reading a database again** (`python -m mme.extraction.reread`) applies all this without the PDFs, except the dopant hung on a formula.
 - **Doped samples.** A value of a doped sample is no longer stored under its parent compound when its sentence says it is doped:
   “tantalum-doped cubic LLZO”, “LLZO doped with Al and Mg”, “1.46 mS/cm through Ga doping”, lists with “respectively”. It
   goes to `Ga-doped Li7La3Zr2O12`, to the sample's own formula when the sentence writes it, or to no material when the
