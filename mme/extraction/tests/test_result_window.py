@@ -93,6 +93,21 @@ class ResultWindowTests(unittest.TestCase):
                 for tile in card._tiles:
                     self.assertGreaterEqual(tile.winfo_width() + 1, tile.winfo_reqwidth())
 
+    def test_the_tiles_are_placed_by_the_width_alone(self):
+        """Placed by the width each tile had after the last placing, they went from two on a line to one and back without
+        end with the wide letters of Ubuntu: the window froze, and the tests with it."""
+        outcome = self.outcome()
+        outcome.stats[0] = Stat("23", "new papers", hint="83,498 in the list, every source of the search together " * 2)
+        self.card.show(outcome, bell=False)
+        needed, placed = self.card._needed, {}
+        for width in (300, 420, 560, 640, 900, 1240, 900, 640, 560, 420, 300):
+            self.root.geometry(f"{width}x600")
+            self.settle()
+            columns = 1 + max(int(tile.grid_info()["column"]) for tile in self.card._tiles)
+            self.assertEqual(placed.setdefault(width, columns), columns)  # the same on the way back
+            self.assertEqual(self.card._needed, needed)
+        self.assertGreater(placed[1240], placed[300])
+
     def test_a_result_opens_in_view_while_the_main_window_is_minimised(self):
         self.root.iconify()
         end = time.monotonic() + 3

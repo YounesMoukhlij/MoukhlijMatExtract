@@ -474,7 +474,7 @@ def _details_class():
     from tkinter import filedialog, ttk
 
     from . import design, layout, theme
-    from .widgets import WrapLabel
+    from .widgets import Scrolled, WrapLabel
 
     class DetailsWindow(tk.Toplevel):
         def __init__(self, parent, tracker: Tracker, origin: str):
@@ -485,7 +485,7 @@ def _details_class():
             theme.apply(self)
             self.colours, self.dark = theme.palette(self), theme.is_dark(self)
             design.header(self, "Progress details", origin, compact=True, flow=False)
-            # The buttons first, at the bottom: a short window shrinks the timeline, never cuts them off.
+            # The buttons first, at the bottom: a short window never cuts them off.
             buttons = ttk.Frame(self, padding=(16, 6, 16, 8))
             buttons.pack(side="bottom", fill="x")
             self.pause_button = ttk.Button(buttons, text="Pause", command=self._pause)
@@ -494,8 +494,18 @@ def _details_class():
             self.stop_button.pack(side="left", padx=(6, 0))
             ttk.Button(buttons, text="Save the timeline (CSV)…", command=self._save).pack(side="left", padx=(12, 0))
             design.back_button(buttons, self).pack(side="right")
-            body = ttk.Frame(self, padding=(16, 10, 16, 6))
-            body.pack(fill="both", expand=True)
+            whole = ttk.Frame(self, padding=(16, 10, 16, 6))
+            whole.pack(fill="both", expand=True)
+            # The timeline next, below: it keeps its four lines on a small screen, where the result of a step pushed it
+            # out of the window, and takes the room left on a large one. What stands above it then scrolls.
+            table = ttk.Frame(whole)
+            table.pack(side="bottom", fill="both", expand=True)
+            ttk.Label(table, text="Timeline — what was searched or fetched, and when (the newest first)",
+                      style="Section.TLabel").pack(anchor="w", pady=(8, 2))
+            self.upper = Scrolled(whole)
+            self.upper.pack(side="top", fill="x")
+            body = self.upper.inner
+            body.bind("<Configure>", lambda event: self.upper.configure(height=body.winfo_reqheight()), add="+")
 
             self.step_title = ttk.Label(body, text="", font=("TkDefaultFont", 14, "bold"))
             self.step_title.pack(anchor="w")
@@ -549,10 +559,6 @@ def _details_class():
             self.phase_box = ttk.LabelFrame(body, text=" The phases of the step ", padding=8)
             self.phase_box.pack(fill="x", pady=(4, 4))
 
-            ttk.Label(body, text="Timeline — what was searched or fetched, and when (the newest first)",
-                      style="Section.TLabel").pack(anchor="w", pady=(8, 2))
-            table = ttk.Frame(body)
-            table.pack(fill="both", expand=True)
             self.timeline = ttk.Treeview(table, columns=("time", "phase", "what"), show="headings", height=4)
             for column, width, stretch in (("time", 80, False), ("phase", 200, False), ("what", 520, True)):
                 self.timeline.heading(column, text=column.capitalize())

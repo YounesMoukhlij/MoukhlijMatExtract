@@ -21,6 +21,7 @@ import time
 import tkinter as tk
 from dataclasses import dataclass, field
 from datetime import datetime
+from tkinter import font as tkfont
 from tkinter import ttk
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -87,6 +88,7 @@ class ResultCard(ttk.Frame):
         self._tracker = tracker
         self.outcome: Optional[Outcome] = None
         self._tiles: List[ttk.Frame] = []
+        self._needed = tile_width  # the width of a tile: the widest of them, measured once when they are made
         self._tile_area: Optional[ttk.Frame] = None
 
     # ------------------------------------------------------------------
@@ -115,6 +117,7 @@ class ResultCard(ttk.Frame):
         if outcome.stats:
             self._tile_area = ttk.Frame(self)
             self._tile_area.pack(fill="x", pady=(8, 0))
+            self._needed = self._tile_width
             self._tiles = [self._tile(self._tile_area, stat) for stat in outcome.stats]
             self._tile_area.bind("<Configure>", lambda e: self._arrange(e.width))
             self._arrange(self.winfo_width() if self.winfo_width() > 1 else self._width)
@@ -161,20 +164,28 @@ class ResultCard(ttk.Frame):
         tk.Frame(tile, height=3, background=stat.accent or ACCENT).pack(fill="x", pady=(0, 4))
         line = ttk.Frame(tile)
         line.pack(fill="x")
-        ttk.Label(line, text=stat.value, font=("TkDefaultFont", 18, "bold")).pack(side="left")
-        ttk.Label(line, text=stat.label).pack(side="left", padx=(6, 0), anchor="s", pady=(0, 2))
+        value = ttk.Label(line, text=stat.value, font=("TkDefaultFont", 18, "bold"))
+        value.pack(side="left")
+        label = ttk.Label(line, text=stat.label)
+        label.pack(side="left", padx=(6, 0), anchor="s", pady=(0, 2))
+        words = 0
         if stat.hint:
-            WrapLabel(tile, text=stat.hint, foreground=GREY, font=("TkDefaultFont", 10),
+            letters = ("TkDefaultFont", 10)
+            WrapLabel(tile, text=stat.hint, foreground=GREY, font=letters,
                       wraplength=self._tile_width - 30).pack(fill="x", anchor="w")
+            words = max(tkfont.Font(self, font=letters).measure(word) for word in stat.hint.split() or [""])
+        # As wide as its number and label need with the letters of this system (wider on Ubuntu), so no word is cut: 22 is
+        # the padding and the border, 6 the gap to the next tile. The small line below them only counts for its longest
+        # word, never for the width it has now: it wraps to its tile, so the tiles would be placed by a width that
+        # placing them changes. On Ubuntu that went round without end, and the window froze.
+        self._needed = max(self._needed, value.winfo_reqwidth() + 6 + label.winfo_reqwidth() + 22 + 6, words + 6 + 22 + 6)
         return tile
 
     def _arrange(self, width: int) -> None:
         """As many tiles on a line as the width holds; the rest go below."""
         if not self._tiles:
             return
-        # At least as wide as the longest of them needs with the letters of this system (wider on Ubuntu): no word is cut.
-        needed = max(self._tile_width, max(tile.winfo_reqwidth() for tile in self._tiles) + 6)
-        columns = max(1, min(len(self._tiles), max(width, needed) // needed))
+        columns = max(1, min(len(self._tiles), width // self._needed))
         for index, tile in enumerate(self._tiles):
             tile.grid(row=index // columns, column=index % columns, sticky="nsew", padx=(0, 6), pady=(0, 6))
         for column in range(len(self._tiles)):

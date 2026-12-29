@@ -16,4 +16,4 @@ Send2Trash>=1.8   # "Delete outputs…" moves files to the Trash, not deleted fo
 matplotlib>=3.8   # the charts of the Statistics windows, saved as 300 dpi PNG and SVG
 
 # make test
-pytest
+pytest>=9
