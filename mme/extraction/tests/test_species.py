@@ -2,7 +2,7 @@
 import pytest
 
 from mme.extraction.scope import material_scope
-from mme.extraction.species import mobile_species
+from mme.extraction.species import mobile_species, plausibility
 
 
 def ion(formula, sentence="It has an activation energy of 0.3 eV.", main_ion=None):
@@ -43,6 +43,14 @@ def test_a_fluoride_in_a_paper_on_lithium():
 def test_what_holds_no_metal_is_flagged(formula):
     assert "no metal" in material_scope(formula)
     assert "no metal" in material_scope("IO", '{"I": 1.0, "O": 1.0}')
+
+
+@pytest.mark.parametrize("formula", ["HF", "LiF", "LiPF6", "LiCoO2", "H2O"])
+def test_the_flag_reads_as_a_sentence(formula):
+    """"check: it is a formula with no metal …", not "check: it is it holds …": the note follows "it is"."""
+    note = material_scope(formula)
+    assert note.split()[0] in ("a", "an")
+    assert plausibility("Activation_Energy", 0.3, "Li+", material_note=note).startswith(f"check: it is {note}")
 
 
 @pytest.mark.parametrize("formula", ["BN", "C3N4", "P2S5", "BPO4", "NH4H2PO4", "Li6PS5Cl", "LiBH4", "Li2B12H12", "SiO2"])

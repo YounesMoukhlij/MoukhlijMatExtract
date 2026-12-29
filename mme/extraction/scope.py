@@ -182,7 +182,7 @@ def material_scope(formula: str, composition: Union[str, Composition, None] = No
         elements = set(amounts)
         if len(elements) > 1 and elements <= _NO_METAL and elements not in _AMMONIUM_SOLID \
                 and not any(elements <= solid for solid in _SOLIDS_WITHOUT_METAL):
-            return "it holds no metal: a molecule, a group or an abbreviation, not a solid ion conductor"
+            return "a formula with no metal (a molecule, a group or an abbreviation), not a solid ion conductor"
         if not elements & _ANION_FORMERS:
             return "a metal or an alloy (an electrode), not an electrolyte" if len(elements) > 1 else "a metal, not an electrolyte"
         cations = {e: a for e, a in numeric.items() if e not in _ANION_FORMERS}
