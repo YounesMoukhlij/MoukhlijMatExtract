@@ -445,14 +445,57 @@ def details_button(parent, tracker_of: Callable[[], Optional[Tracker]], origin: 
     return ttk.Button(parent, text="⏱ Progress details", command=open_it)
 
 
+def change(widget, **options) -> None:
+    """`configure`, for the options that differ from what the widget shows. Tk draws a widget again for any `configure`, and
+    on macOS the whole window with it: forty of them twice a second kept a quarter of a core busy, with nothing new said."""
+    def shows(option: str, value) -> bool:
+        now = widget.cget(option)
+        if isinstance(value, (int, float)):
+            try:
+                return float(now) == value
+            except (TypeError, ValueError):
+                return False
+        return str(now) == (" ".join(map(str, value)) if isinstance(value, tuple) else str(value))
+    new = {option: value for option, value in options.items() if not shows(option, value)}
+    if new:
+        widget.configure(**new)
+
+
+def turn(bar) -> None:
+    """Has a progress bar go back and forth until `still`, at the speed of `bar.start(12)` with fewer pictures: that asked
+    for 83 a second, and each draws the whole window on macOS."""
+    still(bar)
+    if bar.tk.call("tk", "windowingsystem") != "aqua":
+        bar.configure(mode="indeterminate")
+        bar.tk.call("ttk::progressbar::start", str(bar), 50, 4)
+        return
+    bar.configure(mode="indeterminate", value=1)
+
+    def picture(phase: int) -> None:
+        try:
+            bar.configure(phase=phase % 120)
+            bar.turning = bar.after(200, picture, phase + 8)
+        except Exception:  # its window was closed
+            pass
+    picture(0)
+
+
+def still(bar) -> None:
+    """Ends `turn`."""
+    waiting, bar.turning = getattr(bar, "turning", None), None
+    if waiting is not None:
+        bar.after_cancel(waiting)
+    bar.stop()
+
+
 def show_fraction(bar, tracker: Tracker) -> None:
     """A window's progress bar set to how far the whole step is: the same number the details window shows, so the
     two never disagree (a bar of the phase alone read 80 % while the details said 0 %)."""
     import tkinter as tk
     try:
         if str(bar.cget("mode")) != "determinate":
-            bar.stop()
-        bar.configure(mode="determinate", maximum=1000, value=int(round(1000 * tracker.fraction())))
+            still(bar)
+        change(bar, mode="determinate", maximum=1000, value=int(round(1000 * tracker.fraction())))
     except tk.TclError:
         pass  # the window was closed meanwhile
 
@@ -575,6 +618,7 @@ def _details_class():
             self.tracker: Optional[Tracker] = None
             self._phase_rows: Dict[str, Tuple] = {}
             self._shown_events = 0
+            self._chart_drawn: Optional[Tuple] = None
             self.follow(tracker)
             self._tick()
 
@@ -617,7 +661,7 @@ def _details_class():
                 if not self.winfo_exists():
                     return
                 self.refresh()
-                self._after = self.after(500, self._tick)
+                self._after = self.after(1000, self._tick)  # (the times shown are in seconds)
             except tk.TclError:
                 return
 
@@ -647,18 +691,18 @@ def _details_class():
                          {"done": "Done", "stopped": "Stopped", "failed": "Failed"}.get(t.outcome, "–"),
             }
             for name, value in values.items():
-                self.tiles[name].configure(text=value)
+                change(self.tiles[name], text=value)
             per = t.pace_parts()[1]
-            self.captions["Pace"].configure(text=f"Pace ({per})" if per else "Pace")
+            change(self.captions["Pace"], text=f"Pace ({per})" if per else "Pace")
             fraction = t.fraction()
-            self.overall.configure(value=int(fraction * 1000))
-            self.percent.configure(text=f"{100 * fraction:.0f} %")
+            change(self.overall, value=int(fraction * 1000))
+            change(self.percent, text=f"{100 * fraction:.0f} %")
             for key, (mark, name, bar, count) in self._phase_rows.items():
                 p = t.phases[key]
                 state = p.state()
-                mark.configure(text={"done": "✓", "now": "▶", "next": "○"}[state])
-                name.configure(font=("TkDefaultFont", 11, "bold") if state == "now" else ("TkDefaultFont", 11))
-                bar.configure(value=int(1000 * p.done / p.total) if p.total else (1000 if state == "done" else 0))
+                change(mark, text={"done": "✓", "now": "▶", "next": "○"}[state])
+                change(name, font=("TkDefaultFont", 11, "bold") if state == "now" else ("TkDefaultFont", 11))
+                change(bar, value=int(1000 * p.done / p.total) if p.total else (1000 if state == "done" else 0))
                 spent = ((p.ended or time.time()) - p.started) if p.started else 0
                 words = f"{p.done:,} of {p.total:,} {p.unit}".strip() if p.total else ("done" if state == "done" else "")
                 if p.started:
@@ -667,17 +711,17 @@ def _details_class():
                         part = t.phase_left(p)
                         if part is not None:
                             words += f" · {duration(part)} left"
-                count.configure(text=words)
-            self.now.configure(text=(t.line() if running else
-                                     f"{values['State']} — {t.title}, in {duration(t.elapsed())}"))
-            self.counters.configure(text="   ".join(
+                change(count, text=words)
+            change(self.now, text=(t.line() if running else
+                                   f"{values['State']} — {t.title}, in {duration(t.elapsed())}"))
+            change(self.counters, text="   ".join(
                 f"{name}: {value:,}" if isinstance(value, int) else f"{name}: {value}"
                 for name, value in t.counters.items()))
-            self.saved.configure(text=t.stop_text() if running else "")
+            change(self.saved, text=t.stop_text() if running else "")
             self._show_results(t)
-            self.pause_button.configure(text="Resume" if paused else "Pause",
-                                        state="normal" if running and t.controls else "disabled")
-            self.stop_button.configure(state="normal" if running and t.controls else "disabled")
+            change(self.pause_button, text="Resume" if paused else "Pause",
+                   state="normal" if running and t.controls else "disabled")
+            change(self.stop_button, state="normal" if running and t.controls else "disabled")
             # The events said since the last look (the deque keeps the last 2,000, so its length stops growing: a
             # long search went on, its timeline did not).
             unseen = min(t.events_said - self._shown_events, len(t.events))
@@ -715,9 +759,13 @@ def _details_class():
         def _draw_chart(self, t: Tracker) -> None:
             """Items per minute, minute by minute (thin line, quiet axis)."""
             canvas = self.chart
-            canvas.delete("all")
             width, height = max(canvas.winfo_width(), 200), int(canvas.cget("height"))
             samples = list(t.samples)
+            drawn = (id(t), width, len(samples), samples[-1] if samples else None)
+            if drawn == self._chart_drawn:
+                return  # nothing more was done since
+            self._chart_drawn = drawn
+            canvas.delete("all")
             if len(samples) < 2:
                 canvas.create_text(8, height / 2, text="The pace is drawn once a few items are done.", anchor="w",
                                    fill=self.colours["muted"], font=("TkDefaultFont", 10))

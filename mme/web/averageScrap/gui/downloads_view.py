@@ -12,6 +12,7 @@ from tkinter import messagebox, ttk
 from typing import Callable, Dict, List, Optional
 
 from mme.extraction.gui import theme
+from mme.extraction.gui.widgets import Row
 
 from .. import download_log
 from ..download_log import GOT, MISSED, WAITING
@@ -34,11 +35,12 @@ class DownloadsView(ttk.Frame):
     def __init__(self, parent: tk.Misc, folder: Callable[[], Optional[str]], missed: Callable[[], None],
                  tried: Optional[Callable[[], List[Dict[str, str]]]] = None):
         """`tried()`: a line for every paper downloaded or tried so far, from the ledger (“Every paper tried so far”)."""
-        from mme.extraction.gui.widgets import Table, WrapLabel
+        from mme.extraction.gui.widgets import LongTable, WrapLabel
         super().__init__(parent, padding=(0, 6, 0, 0))
         self.folder, self.tried = folder, tried
         self.rows: Dict[str, Dict[str, str]] = {}
-        self._read_at = 0.0
+        self._read_at, self._took = 0.0, 0.0
+        self._log = download_log.Follower()
         WrapLabel(self, text=INFO, foreground="#6b7280", justify="left").pack(fill="x", pady=(0, 6))
         self.summary = tk.StringVar()
         ttk.Label(self, textvariable=self.summary, font=("TkDefaultFont", 12, "bold")).pack(anchor="w", pady=(0, 4))
@@ -62,7 +64,7 @@ class DownloadsView(ttk.Frame):
         ttk.Button(bar, text="Papers to get by hand…", command=missed).pack(side="right")
         ttk.Button(bar, text="Open the log (CSV)", command=self._open_log).pack(side="right", padx=(0, 6))
         ttk.Button(bar, text="Refresh", command=lambda: self.show(force=True)).pack(side="right", padx=(0, 6))
-        self.table = Table(self, _COLUMNS, on_open=self._open, stretch="title")
+        self.table = LongTable(self, _COLUMNS, on_open=self._open, stretch="title")
         self.table.tag(GOT, foreground="#1a7f37")
         self.table.tag(MISSED, foreground="#b3261e")
         self.table.tag(WAITING, foreground="#8c8c8c")
@@ -71,32 +73,38 @@ class DownloadsView(ttk.Frame):
 
     # ------------------------------------------------------------------ reading
     def show(self, force: bool = False) -> None:
-        """Reads the log again (at most every _EVERY seconds unless `force`) and shows the last run."""
-        if not force and time.monotonic() - self._read_at < _EVERY:
+        """Reads what the log has more (at most every _EVERY seconds unless `force`, and longer apart when a long list
+        takes its time: a twentieth of the window's time at most) and shows the last run."""
+        if not force and time.monotonic() - self._read_at < max(_EVERY, 20 * self._took):
             return
-        self._read_at = time.monotonic()
+        began = self._read_at = time.monotonic()
         folder = self.folder()
         if self.range_var.get() == EVERY and self.tried is not None:
             rows = self.tried()
         else:
-            rows = download_log.last_run(download_log.read(folder)) if folder else []
+            rows = self._log.last_run(folder) if folder else []
         self.rows = {row["key"]: row for row in rows}
         self._fill()
+        self._read_at = time.monotonic()
+        self._took = self._read_at - began
 
     def _fill(self) -> None:
         wanted = _WANTED.get(self.filter_var.get())
         text = self.search_var.get().strip().lower()
-        lines = []
-        for key, row in self.rows.items():
-            if wanted and row["result"] != wanted:
-                continue
-            if text and text not in f"{row['title']} {row['journal']} {row['doi']} {row['why']} {row['source']}".lower():
-                continue
-            from_or_why = (f"from {row['source']}" if row["result"] == GOT else row["why"])
-            lines.append((key, [row["time"][:16] if self.range_var.get() == EVERY else row["time"][11:16], _MARK.get(row["result"], row["result"]), row["title"] or row["doi"],
-                                from_or_why, row["what_to_do"], row["year"], row["journal"]], (row["result"],)))
-        lines.sort(key=lambda line: self.rows[line[0]]["time"], reverse=True)  # the latest first
-        self.table.fill(lines)
+        rows, every = self.rows, self.range_var.get() == EVERY
+
+        def shown(row: Dict[str, str]) -> bool:
+            return (not wanted or row["result"] == wanted) and (
+                not text or text in f"{row['title']} {row['journal']} {row['doi']} {row['why']} {row['source']}".lower())
+
+        def line(key: str) -> Row:
+            row = rows[key]
+            return (key, [row["time"][:16] if every else row["time"][11:16], _MARK.get(row["result"], row["result"]),
+                          row["title"] or row["doi"], f"from {row['source']}" if row["result"] == GOT else row["why"],
+                          row["what_to_do"], row["year"], row["journal"]], (row["result"],))
+        keys = [key for key, row in rows.items() if shown(row)]
+        keys.sort(key=lambda key: rows[key]["time"], reverse=True)  # the latest first
+        self.table.fill_from(keys, line)
         self.summary.set(self.summary_text())
 
     def summary_text(self) -> str:

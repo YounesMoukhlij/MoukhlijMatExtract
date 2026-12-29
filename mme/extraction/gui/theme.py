@@ -98,6 +98,9 @@ def apply(root: tk.Misc) -> None:
     style.configure("Treeview.Heading", font=("TkDefaultFont", 11, "bold"), padding=(6, 4))
     style.map("Treeview", background=[("selected", colours["accent"])], foreground=[("selected", "white")])
     style.configure("TNotebook.Tab", padding=(14, 5))
+    # A bar neither empty nor full shimmers on macOS: ten pictures a second of its whole window, a third of a core for as
+    # long as a step runs. Its length says how far the step is (a bar that has to move: progress.turn).
+    style.configure("TProgressbar", period=0, maxphase=0)
     style.configure("Sash", sashthickness=8, gripcount=12)  # the lines between areas: easy to catch and drag
     style.configure("TLabelframe.Label", font=("TkDefaultFont", 11, "bold"), foreground=colours["accent"])
     style.configure("Muted.TLabel", foreground=colours["muted"])

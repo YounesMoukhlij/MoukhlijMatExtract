@@ -11,16 +11,17 @@
 
 import logging
 import threading
-from concurrent.futures import ThreadPoolExecutor
+from collections import deque
+from concurrent.futures import Future, ThreadPoolExecutor
 
 from mme.extraction import runcontrol
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Deque, Dict, Iterable, Iterator, List, Optional, Tuple
 
 import requests
 
 from mme.web.averageScrap import sources
 from mme.web.averageScrap.http import HttpError, PoliteClient
-from mme.web.averageScrap.ledger import DOWNLOADED, EXTRACTED, NEW, REJECTED, SCREENED, Candidate, Ledger
+from mme.web.averageScrap.ledger import NEW, REJECTED, SCREENED, Candidate, Ledger
 from mme.web.averageScrap.sources.openalex import OpenAlex
 
 _PATIENCE = 3  # answers in a row a service may fail (too many requests, an error, no answer) before it is left alone
@@ -36,7 +37,8 @@ _OPENALEX_BATCH = 50
 def complete_from_openalex(ledger: Ledger, client: PoliteClient, contact: str = "",
                            progress: Optional[Callable[[int, int], None]] = None) -> int:
     """OpenAlex's record merged into every new paper another source found. Returns how many it knew."""
-    waiting = {c.doi: c for c in ledger.all(NEW) if c.doi and not c.openalex_id and ASKED_OPENALEX not in c.abstract_asked}
+    waiting = {c.doi: c.key for c in ledger.each(NEW)
+               if c.doi and not c.openalex_id and ASKED_OPENALEX not in c.abstract_asked}
     todo = list(waiting)
     if not todo:
         return 0
@@ -50,7 +52,7 @@ def complete_from_openalex(ledger: Ledger, client: PoliteClient, contact: str = 
                 known += 1
             # Asked: a DOI OpenAlex does not know is not asked again by every search.
             for doi in batch:
-                paper = ledger.get(waiting[doi].key)
+                paper = ledger.get(waiting[doi])
                 if paper is not None and ASKED_OPENALEX not in paper.abstract_asked:
                     ledger.update(paper.key, abstract_asked=[*paper.abstract_asked, ASKED_OPENALEX])
             if progress is not None:
@@ -129,6 +131,22 @@ class AbstractFinder:
         return "", "", answered
 
 
+def in_turn(pool: ThreadPoolExecutor, call: Callable, items: Iterable, ahead: int = 32) -> Iterator:
+    """`pool.map`, with no more than `ahead` items handed to the pool at a time: a hundred thousand papers handed over at
+    once take hundreds of megabytes before the first is looked at."""
+    line: Deque[Future] = deque()
+    try:
+        for item in items:
+            line.append(pool.submit(call, item))
+            if len(line) >= ahead:
+                yield line.popleft().result()
+        while line:
+            yield line.popleft().result()
+    finally:  # stopped or failed: those not started are dropped
+        for future in line:
+            future.cancel()
+
+
 def fill(ledger: Ledger, finder: AbstractFinder, workers: int = 4,
          progress: Optional[Callable[[int, int, int], None]] = None,
          wanted: Callable[[], bool] = lambda: True) -> int:
@@ -137,17 +155,17 @@ def fill(ledger: Ledger, finder: AbstractFinder, workers: int = 4,
     waiting or declined is screened again (it goes back to "new"). Returns how many abstracts were found.
     `wanted` turning false (the articles filter unticked meanwhile) ends the lookups: the papers not asked yet
     are left as they are, for a later run."""
-    todo = [c for c in ledger.all() if not c.abstract and c.doi and c.status not in (DOWNLOADED, EXTRACTED)
-            and finder.pending(c)]
+    todo = [c.key for c in ledger.each(keys=ledger.without_abstract()) if finder.pending(c)]
     if not todo:
         return 0
     logging.info(f"Abstracts: looking for the abstract of {len(todo)} paper(s) that came without one ...")
     found = 0
     lock = threading.Lock()
 
-    def one(candidate: Candidate) -> None:
+    def one(key: str) -> None:
         nonlocal found
-        if not wanted():
+        candidate = ledger.get(key) if wanted() else None
+        if candidate is None:
             return  # the articles filter was turned off: nobody is asked any more
         text, by, answered = finder.find(candidate)
         changes: Dict[str, object] = {"abstract_asked": [*candidate.abstract_asked, *answered]}
@@ -161,7 +179,7 @@ def fill(ledger: Ledger, finder: AbstractFinder, workers: int = 4,
 
     control = runcontrol.current()  # the step these lookups are for: they pause and stop with it
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for done, _ in enumerate(pool.map(lambda c: runcontrol.task(control, one, c)(), todo), 1):
+        for done, _ in enumerate(in_turn(pool, lambda key: runcontrol.task(control, one, key)(), todo), 1):
             if progress is not None:
                 progress(done, len(todo), found)
             if (done % 50 == 0 or done == len(todo)) and wanted():

@@ -94,9 +94,9 @@ def _cross_validated(x: np.ndarray, y: np.ndarray) -> float:
 def refresh(ledger: Ledger) -> Report:
     """Trains on the decisions by hand and writes the guess of every paper still waiting (model_yes); without enough
     decisions, clears the guesses. Returns what was done."""
-    everything = ledger.all()
+    everything = ledger.listed()
     labelled = [c for c in everything if c.decided_by == "hand" and c.decision in ("yes", "no")]
-    waiting = [c for c in everything if c.status == SCREENED and c.decided_by != "hand"]
+    waiting = [c.key for c in everything if c.status == SCREENED and c.decided_by != "hand"]
     y = np.array([1.0 if c.decision == "yes" else 0.0 for c in labelled], dtype=np.float32)
     yes = int(y.sum())
     if len(labelled) < MIN_LABELS or yes < MIN_EACH or len(labelled) - yes < MIN_EACH:
@@ -105,12 +105,11 @@ def refresh(ledger: Ledger) -> Report:
         return Report(False, len(labelled), yes, text=(
             f"Learning from your decisions: {len(labelled)} decision(s) by hand ({yes} yes) — it starts at "
             f"{MIN_LABELS} decisions by hand, {MIN_EACH} yes and {MIN_EACH} no at least."))
-    x = _matrix([_features(c) for c in labelled])
+    x = _matrix([_features(c) for c in ledger.each(keys=[c.key for c in labelled])])
     accuracy = _cross_validated(x, y)
     model = _fit(x, y)
     changes = []
-    for start in range(0, len(waiting), 256):  # in blocks of 256 papers: about 33 MB at a time
-        block = waiting[start:start + 256]
+    for block in ledger.batches(keys=waiting, size=256):  # in blocks of 256 papers: about 33 MB at a time
         guesses = _predict(_matrix([_features(c) for c in block]), model)
         changes += [(c.key, {"model_yes": round(float(p), 3)}) for c, p in zip(block, guesses)]
     changes += [(c.key, {"model_yes": -1.0}) for c in labelled if c.model_yes >= 0]

@@ -36,6 +36,12 @@ Speed.
 - **Saving:** papers read are on the disk every 50, and merged into the database a tenth of it at a time (500 papers at
   the most). A merge into 29,723 papers takes half a minute; it was done every 50 papers.
 - **Classification:** five times faster on 7,400 papers (7 s instead of 37 s), same files.
+- **Web scraping with a long list** (measured on 221,000 papers): the window takes 0.3 GB instead of 2.2 GB, 3 GB after
+  a step, and shows the list in 4 s instead of 20 s. The search, the download and the review list go through the papers a
+  few at a time (writing `candidates.csv`: 0.09 GB instead of 1.6 GB; reading it: 0.3 GB instead of 2.5 GB). “Download
+  at most” looks up the papers it will take, no longer every paper in line.
+- **Windows on macOS:** a step that says how far it is no longer keeps half a processor core busy with drawing (now 6 to
+  11 %): the window is drawn again when what it shows has changed, and progress lines once a second.
 - PyMuPDF no longer loads onnxruntime, which reported its use to Microsoft and could keep the program from ending.
 
 Repaired.

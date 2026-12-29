@@ -10,6 +10,7 @@ paper whose PDF is deleted before it is extracted (a damaged one) is downloaded 
 already extracted is not (its values are in the database)."""
 
 import csv
+import io
 import os
 import threading
 from datetime import datetime
@@ -18,7 +19,7 @@ from typing import Dict, List, Optional
 from mme.extraction import safefile
 from mme.web.averageScrap import by_hand
 from mme.web.averageScrap.ids import file_stem
-from mme.web.averageScrap.ledger import APPROVED, CLOSED, DOWNLOADED, EXTRACTED, FAILED, Candidate, Ledger
+from mme.web.averageScrap.ledger import APPROVED, CLOSED, DOWNLOADED, EXTRACTED, FAILED, Candidate, Ledger, Paper
 
 LOG_NAME = "download_log.csv"
 COLUMNS = ("time", "run", "result", "doi", "title", "year", "journal", "source", "why", "what_to_do", "file",
@@ -33,7 +34,7 @@ def path_of(folder: str) -> str:
     return os.path.join(folder, LOG_NAME)
 
 
-def result_of(c: Candidate) -> str:
+def result_of(c: Paper) -> str:
     """What came of a paper's download, in one word: downloaded, not downloaded, or waiting."""
     if c.status in (DOWNLOADED, EXTRACTED):
         return GOT
@@ -42,7 +43,7 @@ def result_of(c: Candidate) -> str:
     return MISSED
 
 
-def entry(c: Candidate, run: str, when: Optional[datetime] = None) -> Dict[str, str]:
+def entry(c: Paper, run: str, when: Optional[datetime] = None) -> Dict[str, str]:
     """The line of the log for a paper, as it stands in the ledger after its download."""
     result = result_of(c)
     if result == GOT:
@@ -56,7 +57,7 @@ def entry(c: Candidate, run: str, when: Optional[datetime] = None) -> Dict[str, 
             "doi": c.doi, "title": c.title, "year": str(c.year or ""), "journal": c.journal,
             "source": c.source_used if result == GOT else "", "why": why, "what_to_do": todo,
             "file": c.file if result == GOT else "",
-            "link": f"https://doi.org/{c.doi}" if c.doi else (c.landing_url or ""),
+            "link": f"https://doi.org/{c.doi}" if c.doi else (getattr(c, "landing_url", "") or ""),
             "detail": (c.error or "")[:300] if result != GOT else "", "key": c.key}
 
 
@@ -94,6 +95,53 @@ def last_run(rows: List[Dict[str, str]]) -> List[Dict[str, str]]:
     return list(latest.values())
 
 
+class Follower:
+    """The latest run of a log that grows, read on from where the last reading ended: a window that shows a download
+    under way looks every second or two, and the whole log is 20 MB after 60,000 papers."""
+
+    _RUNS = 4  # kept: two downloads of a folder can write their lines among each other's
+
+    def __init__(self) -> None:
+        self._begin("")
+
+    def _begin(self, path: str) -> None:
+        self._path, self._at = path, 0
+        self._head: List[str] = []
+        self._runs: Dict[str, Dict[str, Dict[str, str]]] = {}  # run -> key -> line, the latest run last
+
+    def last_run(self, folder: str) -> List[Dict[str, str]]:
+        """`last_run(read(folder))`."""
+        path = path_of(folder)
+        try:
+            if path != self._path or os.path.getsize(path) < self._at:  # another folder, or a log begun again
+                self._begin(path)
+            with open(path, "rb") as f:
+                f.seek(self._at)
+                more = f.read()
+        except OSError:
+            self._begin("")
+            return []
+        if self._at == 0 and b"\r\n" not in more[:4096]:  # written by another program: read as a whole each time
+            return last_run(read(folder))
+        end = more.rfind(b"\r\n") + 2
+        while end > 2 and more.count(b'"', 0, end) % 2:  # an end of line inside a cell, or a line half written
+            end = more.rfind(b"\r\n", 0, end - 2) + 2
+        if end >= 2:
+            self._at += end
+            for cells in csv.reader(io.StringIO(more[:end].decode("utf-8-sig", "replace"), newline="")):
+                if not self._head:
+                    self._head = cells
+                    continue
+                row = dict(zip(self._head, cells))
+                if row.get("key") and row.get("result"):
+                    lines = self._runs.pop(row.get("run", ""), {})
+                    lines[row["key"]] = row
+                    self._runs[row.get("run", "")] = lines
+                    if len(self._runs) > self._RUNS:
+                        del self._runs[next(iter(self._runs))]
+        return list(next(reversed(self._runs.values())).values()) if self._runs else []
+
+
 # ----------------------------------------------------------------------
 # download_status.csv: where every paper to download stands now
 # ----------------------------------------------------------------------
@@ -105,7 +153,7 @@ DAMAGED, PDF_DELETED, EXTRACTED_GONE, TO_DOWNLOAD = "damaged", "PDF deleted", "e
 STATUS_ORDER = (DAMAGED, MISSED, WAITING, PDF_DELETED, TO_DOWNLOAD, GOT, "extracted", EXTRACTED_GONE)
 
 
-def file_of(c: Candidate) -> str:
+def file_of(c: Paper) -> str:
     """The name of the paper's PDF in the papers folder."""
     return c.file or f"{file_stem(c.key)}.pdf"
 
@@ -116,7 +164,7 @@ def status_rows(folder: str, ledger: Ledger, output_dir: str = "") -> List[Dict[
     from mme.extraction import filestatus  # the extraction's record of each PDF
     extraction = {row["file"]: row for row in filestatus.read(output_dir)} if output_dir else {}
     rows = []
-    for c in ledger.all(APPROVED, DOWNLOADED, EXTRACTED, FAILED, CLOSED):
+    for c in ledger.listed(APPROVED, DOWNLOADED, EXTRACTED, FAILED, CLOSED):
         name = file_of(c)
         here = os.path.isfile(os.path.join(folder, name))
         read = extraction.get(name, {}) if c.status in (DOWNLOADED, EXTRACTED) else {}
@@ -148,7 +196,8 @@ def status_rows(folder: str, ledger: Ledger, output_dir: str = "") -> List[Dict[
                      "file": name if c.status in (DOWNLOADED, EXTRACTED) else "",
                      "extraction": read.get("result", ""), "why": why, "what_to_do": todo,
                      "source": c.source_used if c.status in (DOWNLOADED, EXTRACTED) else "",
-                     "link": f"https://doi.org/{c.doi}" if c.doi else (c.landing_url or ""), "key": c.key})
+                     "link": f"https://doi.org/{c.doi}" if c.doi else (ledger.get(c.key) or Candidate(c.key)).landing_url or "",
+                     "key": c.key})
     order = {status: n for n, status in enumerate(STATUS_ORDER)}
     rows.sort(key=lambda r: (order.get(r["status"], len(STATUS_ORDER)), r["doi"] or r["key"]))
     return rows

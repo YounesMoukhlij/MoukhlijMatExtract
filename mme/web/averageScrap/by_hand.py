@@ -21,7 +21,7 @@ from typing import Dict, List, Optional
 from mme.extraction import safefile
 from mme.web.averageScrap.fetch import _NOT_NOW, NOT_ENTITLED_MARK, SITE_BLOCKED_MARK, check_pdf, save_copy
 from mme.web.averageScrap.ids import file_stem, normalize_doi
-from mme.web.averageScrap.ledger import CLOSED, DOWNLOADED, FAILED, Candidate, Ledger
+from mme.web.averageScrap.ledger import CLOSED, DOWNLOADED, FAILED, Ledger, Listed, Paper
 from mme.web.averageScrap.openalex_files import HELD_MARK
 from mme.web.averageScrap.resolve import FetchOption
 
@@ -51,7 +51,7 @@ _OPEN_FIRST = {"gold": 0, "diamond": 0, "hybrid": 1, "bronze": 2, "green": 3}
 HAND_COLUMNS = ("doi", "title", "year", "journal", "open_access", "reason", "what_to_do", "link", "detail")
 
 
-def reason_of(c: Candidate) -> str:
+def reason_of(c: Paper) -> str:
     """Why this paper (failed or closed) has no PDF yet: one of REASONS."""
     error = c.error or ""
     if c.status == FAILED and HELD_MARK in error:
@@ -73,9 +73,8 @@ def missed_rows(folder: str, ledger: Ledger, keys: Optional[set] = None) -> List
     """The papers the downloads could not get (failed or closed), as the rows of the hand list: those `keys`
     only when given. A paper whose PDF is in the folder already is left out."""
     rows = []
-    for c in ledger.all(FAILED, CLOSED):
-        if keys is not None and c.key not in keys:
-            continue
+    for c in ledger.each(FAILED, CLOSED) if keys is None else ledger.each(
+            FAILED, CLOSED, keys=[key for key in ledger.keys(FAILED, CLOSED) if key in keys]):
         if os.path.isfile(os.path.join(folder, f"{file_stem(c.key)}.pdf")):
             continue
         reason = reason_of(c)
@@ -164,7 +163,7 @@ def take_in(folder: str, ledger: Ledger, hand_list: str) -> int:
     if not files:
         return 0
     wanted = read_hand_list(hand_list)
-    by_doi: Dict[str, Candidate] = {c.doi.lower(): c for c in ledger.all() if c.doi}
+    by_doi: Dict[str, Listed] = {c.doi.lower(): c for c in ledger.listed() if c.doi}
     taken = 0
     for name in files:
         path = os.path.join(box, name)
@@ -190,7 +189,8 @@ def take_in(folder: str, ledger: Ledger, hand_list: str) -> int:
                    else f"not taken in: {check_pdf(data, candidate.title).reason}")
             logging.warning(f"By hand: {name} names {doi}, {why} — left in {box}.")
             continue
-        doi, candidate, check = match
+        doi, found, check = match
+        candidate = ledger.get(found.key) or found
         link = wanted[doi].get("link") or f"https://doi.org/{doi}"
         outcome = save_copy(folder, candidate, FetchOption(BY_HAND_SERVICE, link, license=candidate.license), data, check)
         ledger.update(candidate.key, status=DOWNLOADED, file=outcome.file, sha256=outcome.sha256,

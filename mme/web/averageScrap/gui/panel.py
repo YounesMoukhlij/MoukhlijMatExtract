@@ -25,10 +25,10 @@ from mme.extraction.gui.result_card import BAD, FAILED as CARD_FAILED, GOOD, GRE
 from mme.extraction.gui.results import ResultsLine, pending_pdfs
 from mme.extraction.gui.summary import Tally, final_line, final_summary, paper_line, summarize_paper
 from mme.extraction.gui import busy, theme
-from mme.extraction.gui.progress import (Tracker, details_button, show_fraction, show_stop_note, stop_note,
+from mme.extraction.gui.progress import (Tracker, details_button, show_fraction, show_stop_note, still, stop_note, turn,
                                          style_running)
 from mme.extraction.gui.progress_text import Pace
-from mme.extraction.gui.widgets import FolderRow, LogPane, Pausable, Row, Stopped, Table, WrapLabel, open_path
+from mme.extraction.gui.widgets import FolderRow, LogPane, LongTable, Pausable, Row, Stopped, WrapLabel, open_path
 from mme.extraction.models import PaperData
 
 from ..about import DEFAULT_OUTPUT, output_for
@@ -37,7 +37,7 @@ from ..harvest import MAX_ATTEMPTS, SEARCH_STEPS, Harvest
 from ..job import Job, load_job
 from ..resolve import REFUSED_EMAIL, email_advice
 from ..ledger import (APPROVED, APPROVED_BY_SETTING, CLOSED, DOWNLOADED, EXTRACTED, FAILED, NO, REJECTED, SCREENED, YES,
-                      Candidate, abstract_basis)
+                      Listed, abstract_basis, listed)
 from .. import by_hand
 from ..screening import REJECTED_BUT_KEPT
 from .check_dialog import CheckDialog
@@ -68,7 +68,7 @@ _PIPELINE_EVERY = 3.0  # seconds between two counts of the whole pipeline while 
 _MARK = {YES: "✓", NO: "✗"}
 
 
-def _state(c: Candidate) -> str:
+def _state(c: Listed) -> str:
     """Where a candidate stands, in a few words."""
     if c.status in _FETCHED:
         return f"{c.status} ({c.source_used})" if c.source_used else c.status
@@ -82,7 +82,7 @@ def _state(c: Candidate) -> str:
     return {SCREENED: "to review", APPROVED: "approved", REJECTED: "rejected"}.get(c.status, c.status)
 
 
-def _row(c: Candidate) -> Row:
+def _row(c: Listed) -> Row:
     tags = ("done",) if c.status in _FETCHED else ("failed",) if c.status in (FAILED, CLOSED) else \
         ("no",) if c.decision == NO else ()
     guess = f"{c.model_yes:.2f}" if c.model_yes >= 0 and c.status == SCREENED else ""  # learn.py: its chance of a yes
@@ -90,7 +90,7 @@ def _row(c: Candidate) -> Row:
                     c.title, c.journal, " ".join(c.flags)], tags)
 
 
-def _shown(c: Candidate, wanted: str, text: str) -> bool:
+def _shown(c: Listed, wanted: str, text: str) -> bool:
     if text and text not in f"{c.title} {c.journal} {c.doi} {' '.join(c.flags)} {c.publisher}".lower():
         return False
     if wanted == "Downloaded":
@@ -175,7 +175,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         # A step is under way: set by _run, cleared by _finished on the window's thread — after everything the step posted
         # before it (its card, its table) is shown, so that "not running" means its results are on the screen.
         self._working = False
-        self._candidates: Dict[str, Candidate] = {}
+        self._candidates: Dict[str, Listed] = {}  # every paper of the job, without what only its details show
         self._papers = Tally()  # the papers of the run, counted for its summary (not kept: they are in the database)
         self._done = self._total = 0
         self._pace = Pace()  # the time left of the step under way (made again as each step starts)
@@ -298,7 +298,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.again_button.pack(side="right", padx=(0, 4))
         self.counts = tk.StringVar()
         WrapLabel(decide, textvariable=self.counts).pack(side="left", fill="x", expand=True, padx=(6, 0))
-        self.table = Table(self.review, _COLUMNS, on_open=self._details, stretch="title")
+        self.table = LongTable(self.review, _COLUMNS, on_open=self._details, stretch="title")
         self.table.tag("no", foreground="#9a9a9a")
         self.table.tag("done", foreground="#1a7f37")
         self.table.tag("failed", foreground="#b3261e")
@@ -490,7 +490,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         from .. import download_log
         harvest = self._harvest()
         rows = []
-        for c in harvest.ledger.all(DOWNLOADED, EXTRACTED, FAILED, CLOSED):
+        for c in harvest.ledger.each(DOWNLOADED, EXTRACTED, FAILED, CLOSED):
             row = download_log.entry(c, "so far")
             row["time"] = (c.retrieved_at or "").replace("T", " ")[:19]
             rows.append(row)
@@ -564,7 +564,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         def read() -> None:
             try:
                 harvest.ledger.take_decisions(harvest.review_path)  # a list reviewed in a spreadsheet counts
-                papers = harvest.ledger.all()
+                papers = harvest.ledger.listed()
             except Exception:  # the table is read again by the window then
                 papers = None
             post(self._papers_at_open, harvest, papers)
@@ -572,7 +572,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         thread.start()
         busy.during(self, thread.is_alive, "Reading the list of papers")
 
-    def _papers_at_open(self, harvest: Harvest, papers: Optional[List[Candidate]]) -> None:
+    def _papers_at_open(self, harvest: Harvest, papers: Optional[List[Listed]]) -> None:
         if harvest is not self.harvest or self.running():
             return  # another job since, or a step under way: it fills the table when it ends
         self.show_candidates(papers=papers)
@@ -816,7 +816,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
     # ------------------------------------------------------------------
     # The candidates and their review
     # ------------------------------------------------------------------
-    def show_candidates(self, reload: bool = True, papers: Optional[List[Candidate]] = None) -> None:
+    def show_candidates(self, reload: bool = True, papers: Optional[List[Listed]] = None) -> None:
         """The Candidates tab. `reload`: read the ledger again (after a step or a decision); without it, a
         filter or a word typed works on the papers already read — tens of thousands of them. `papers`:
         the list a step read on its own thread (the window then reads nothing)."""
@@ -826,12 +826,13 @@ class WebPanel(Pausable, ttk.LabelFrame):
             candidates = papers
             self._candidates = {c.key: c for c in candidates}
         elif reload or not self._candidates:
-            candidates = self.harvest.ledger.all() if self.harvest is not None else []
+            candidates = self.harvest.ledger.listed() if self.harvest is not None else []
             self._candidates = {c.key: c for c in candidates}
         else:
             candidates = list(self._candidates.values())
         wanted, text = self.filter_var.get(), self.search_var.get().strip().lower()
-        self.table.fill([_row(c) for c in candidates if _shown(c, wanted, text)])
+        papers_shown = self._candidates
+        self.table.fill_from([c.key for c in candidates if _shown(c, wanted, text)], lambda key: _row(papers_shown[key]))
         if not candidates:
             self.counts.set("the selected rows. Nothing searched yet: press “2 · Search”." if self.job is not None else "")
         else:
@@ -874,7 +875,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
             return False
 
     def _details(self, key: str) -> None:
-        c = self._candidates.get(key)
+        c = self.harvest.ledger.get(key) if self.harvest is not None else None
         if c is None:
             return
         link = f"https://doi.org/{c.doi}" if c.doi else (f"https://arxiv.org/abs/{c.arxiv_id}" if c.arxiv_id else c.landing_url)
@@ -950,7 +951,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
             note.set("")
             return
         try:
-            note.set(self.harvest.pipeline())
+            text = self.harvest.pipeline()
+            if text != note.get():
+                note.set(text)
         except Exception as error:  # a ledger closed meanwhile (another job): the line waits for the next count
             logging.debug(f"The pipeline could not be counted: {error}")
 
@@ -1008,7 +1011,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
                 papers = None
                 if self.harvest is not None:
                     try:
-                        papers = self._papers_read or self.harvest.ledger.all()
+                        papers = self._papers_read or self.harvest.ledger.listed()
                     except Exception:
                         papers = None
                 self._papers_read = None
@@ -1034,14 +1037,14 @@ class WebPanel(Pausable, ttk.LabelFrame):
         """The step under way, as its button says it."""
         return self.tracker.title.removeprefix("Web scraping · ") if self.tracker is not None else "This step"
 
-    def _finished(self, papers: Optional[List[Candidate]] = None) -> None:
+    def _finished(self, papers: Optional[List[Listed]] = None) -> None:
         self._working = False  # here, after what the step posted before (running(): its results are shown)
         if self.tracker is not None and self.tracker.ended is None:
             self.tracker.finish("failed" if getattr(self, "_step_failed", False) else
                                 "stopped" if self.stop_event.is_set() else "done")
         style_running(self.status_label, False)
         show_stop_note(self.stop_note, self.tracker, False)
-        self.progress.stop()
+        still(self.progress)
         self.progress.configure(mode="determinate", value=0)
         self._show_progress(False)
         for button in self._steps():
@@ -1089,8 +1092,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         harvest = self._harvest()
         self.status.set(f"Searching with {saved:,} saved DOIs and {len(s.queries)} saved keywords …" if saved else
                         f"Searching with the {len(s.queries)} saved keywords only (no DOI saved) …")
-        self.progress.configure(mode="indeterminate")
-        self.progress.start(12)
+        turn(self.progress)
         self.activity.write(f"--- Search: {len(s.queries)} saved keywords in {', '.join(s.sources)}; "
                             + (f"{saved:,} saved DOIs ({self._doi_csv()})" if saved else "no DOI saved"))
         self._current(self.search_button)
@@ -1129,7 +1131,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         except runcontrol.StepStopped:  # stopped in the middle: what was found is kept, and said below
             pass
         harvest.on_step(None)
-        self._papers_read = harvest.ledger.all()  # read here, once: the card and the table use it
+        self._papers_read = harvest.ledger.listed()  # read here, once: the card and the table use it
         self.app.post(self._searched, harvest.found_after(before), self._papers_read)
 
     def _track(self, title: str, phases, totals, what: str, saved: str = "",
@@ -1161,10 +1163,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
         if tracker is not None and phase in tracker.phases:
             tracker.update(phase, done, total, detail,
                            {"new papers": new} if phase in ("keywords", "fulltext", "snowball") else None)
-            show_fraction(self.progress, tracker)  # the whole step: the number the details window shows too
-            self.show_status(tracker.line())  # (a pause or a lost network stays said)
+            self.show_progress(self.progress, tracker)  # the whole step: the number the details window shows too  # (a pause or a lost network stays said)
             return
-        self.progress.stop()
+        still(self.progress)
         self.progress.configure(mode="determinate", maximum=total, value=min(done, total))
         text = f"{title} — {done:,} of {total:,} {things}"
         if detail:
@@ -1193,7 +1194,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
             else:
                 self._step_labels[key].configure(text=text, foreground=_QUIET, font=_NORMAL_FONT)
 
-    def _searched(self, found: Dict[str, object], everything: List[Candidate]) -> None:
+    def _searched(self, found: Dict[str, object], everything: List[Listed]) -> None:
         """`found`: what this search brought (Harvest.found_after)."""
         # Searched to the end: the download follows, when asked for, once the buttons are back.
         # The box as it is now: ticked or unticked during the search, it holds.
@@ -1208,7 +1209,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.book.select(self.review)
         self.card.show(self._search_card(found, everything))
 
-    def _search_card(self, found: Dict[str, object], everything: List[Candidate]) -> Card:
+    def _search_card(self, found: Dict[str, object], everything: List[Listed]) -> Card:
         """The result of a search, ended or stopped: how many articles it found, accepted and refused, and why."""
         waiting = [c for c in everything if c.status in _REVIEWABLE and c.decision == YES]
         closed = sum(1 for c in everything if c.status in _REVIEWABLE and "no-open-copy-known" in (c.flags or []))
@@ -1287,8 +1288,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
 
     def _start_rescreen(self, harvest: Harvest, waiting: int, keep_hand: bool = False) -> None:
         self.status.set(f"Re-screening {waiting:,} paper(s) …")
-        self.progress.configure(mode="indeterminate")
-        self.progress.start(12)
+        turn(self.progress)
         self.activity.write(f"--- Re-screen of {waiting:,} paper(s) with the settings of {self.job_file.get()}"
                             + (" (the yes or no set by hand kept)" if keep_hand else ""))
         self._track("Re-screen", [("screen", "Scoring the papers again", "papers")], {"screen": waiting},
@@ -1297,10 +1297,10 @@ class WebPanel(Pausable, ttk.LabelFrame):
 
     def _rescreen_work(self, harvest: Harvest, keep_hand: bool = False) -> None:
         counts = harvest.rescreen(keep_hand=keep_hand)
-        self._papers_read = harvest.ledger.all()
+        self._papers_read = harvest.ledger.listed()
         self.app.post(self._rescreened, counts, self._papers_read)
 
-    def _rescreened(self, counts: Dict[str, int], everything: List[Candidate]) -> None:
+    def _rescreened(self, counts: Dict[str, int], everything: List[Listed]) -> None:
         waiting = [c for c in everything if c.status in _REVIEWABLE and c.decision == YES]
         changed = counts["proposed"] or counts["dropped"]
         actions = [("Review the candidates", lambda: self.book.select(self.review))]
@@ -1336,8 +1336,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
             return
         harvest = self._harvest()
         self.status.set("Putting the papers back in line …")
-        self.progress.configure(mode="indeterminate")
-        self.progress.start(12)
+        turn(self.progress)
         self.activity.write(f"--- Test again: the {', '.join(kinds)} papers put back in line"
                             + (", those answered No included" if hand else ""))
         self._track("Test again", [("screen", "Checking the papers again", "papers")], {},
@@ -1346,7 +1345,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
 
     def _test_again_work(self, harvest: Harvest, kinds: List[str], hand: bool) -> None:
         back = harvest.put_back(kinds, hand)
-        self._papers_read = harvest.ledger.all()
+        self._papers_read = harvest.ledger.listed()
         self.app.post(self._tested_again, back, kinds)
 
     def _tested_again(self, back: Dict[str, int], kinds: List[str]) -> None:
@@ -1431,8 +1430,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         harvest = self._harvest()
         self.status.set(f"Fetching {count:,} new DOIs …" if count else
                         "Fetching DOIs with no limit — press Stop to end; every DOI found is kept …")
-        self.progress.configure(mode="indeterminate")
-        self.progress.start(12)
+        turn(self.progress)
         self.activity.write("--- Fetch DOIs" + (f": {count:,} new" if count else ": no limit (until Stop)"))
         self.book.select(self.activity)
         self._current(self.fetch_dois_button)
@@ -1486,8 +1484,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         done_n, total_n = int(done), max(int(total), 1)
         if self.tracker is not None and "late" in self.tracker.phases:
             self.tracker.update("late", done_n, total_n, f"left: {left}", {"new DOIs so far": so_far})
-            show_fraction(self.progress, self.tracker)
-            self.show_status(self.tracker.line())
+            self.show_progress(self.progress, self.tracker)
             return
         self.show_status(f"Fetch DOIs — keywords done, waiting for the slower sites: {done_n:,} of {total_n:,} searches · "
                          f"left: {left} · new DOIs so far: {so_far}")
@@ -1512,10 +1509,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
             # The time is reckoned on the keywords: a slow source leaves thousands of searches for the next run.
             self.tracker.update("dois", done_n, total_n, "", {"new DOIs so far": so_far},
                                 timed=(int(at) - 1, int(to_go)) if at and to_go else None)
-            show_fraction(self.progress, self.tracker)
-            self.show_status(self.tracker.line())
+            self.show_progress(self.progress, self.tracker)
             return
-        self.progress.stop()
+        still(self.progress)
         self.progress.configure(mode="determinate", maximum=total_n, value=min(done_n, total_n))
         self.show_status(f"Fetch DOIs — {done_n:,} of {total_n:,} searches · new DOIs so far: {so_far}"
                          + self._pace.left("dois", done_n, total_n))
@@ -1576,7 +1572,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
                 chained = False  # the table no longer shows them as they are now
         elif harvest.withdraw_rejected():  # turned off since: they are not downloaded any more
             chained = False
-        candidates = list(self._candidates.values()) if chained and self._candidates else harvest.ledger.all()
+        candidates = list(self._candidates.values()) if chained and self._candidates else harvest.ledger.listed()
         # What the fetch will take: every paper marked yes that is not fetched yet, and the failed ones that have tries left.
         wanted = [c for c in candidates if (c.status in _REVIEWABLE and c.decision == YES)
                   or (c.status == FAILED and c.attempts < MAX_ATTEMPTS)]
@@ -1737,8 +1733,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self.tracker.update("download", done, total, f"{key}: {got}" + (f" via {outcome.service}" if
                                                                            outcome.service and got == "downloaded" else "")
                                 + (" · rejected by the screening, kept (Webscraping settings)" if kept else ""))
-            show_fraction(self.progress, self.tracker)
-            self.show_status(self.tracker.line())
+            self.show_progress(self.progress, self.tracker)
         else:
             self.progress.configure(maximum=max(total, 1), value=done)
             self.show_status(f"Downloading — {done:,} of {total:,} papers" + self._pace.left("download", done, total))
@@ -1753,8 +1748,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
         else:
             self._missed.append((key, outcome.status))
         if candidate is not None:
-            self._candidates[key] = candidate
-            self.table.update_row(_row(candidate))
+            self._candidates[key] = listed(candidate)
+            self.table.update_row(_row(self._candidates[key]))
         self.downloads.show()  # its line in the Downloads tab (the log is read at most every 1.5 s)
         self.show_pipeline()
 
@@ -1833,8 +1828,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self._done += 1
         if self.tracker is not None and "extract" in self.tracker.phases:
             self.tracker.update("extract", self._done, self._total, filename)
-            show_fraction(self.progress, self.tracker)
-            self.show_status(self.tracker.line())
+            self.show_progress(self.progress, self.tracker)
         else:
             self.progress.configure(value=self._done)
             self.show_status(f"Extracting — {self._done:,} of {self._total:,} PDFs · {filename}"

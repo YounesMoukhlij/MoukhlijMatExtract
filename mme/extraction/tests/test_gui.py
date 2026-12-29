@@ -131,6 +131,9 @@ class WindowTest(unittest.TestCase):
                 self.asked.append((_n, k.get("message") or (a[1] if len(a) > 1 else ""))), self.answer)[1])
             patcher.start()
             self.addCleanup(patcher.stop)
+        every_line = mock.patch("mme.extraction.gui.widgets.SAY_EVERY", 0.0)  # each progress line shown at once
+        every_line.start()
+        self.addCleanup(every_line.stop)
         self.choice = "add"  # the answer to "There is already data here": add / new / None (Cancel)
         self.choices = []
         patcher = mock.patch("mme.extraction.gui.dialogs.ask_choice", side_effect=lambda parent, title, message, options: (

@@ -17,7 +17,10 @@ from . import logline
 # One row of a table: (its identifier, the cell texts in column order, the tags that colour it).
 Row = Tuple[str, Sequence[str], Sequence[str]]
 _MAX_LOG_LINES = 5000
-_FLUSH_MS = 50  # how often the log shows the lines written since (in one go)
+_FLUSH_MS = 200  # how often the log shows the lines written since (in one go)
+# Seconds between two progress lines shown: the latest of those said meanwhile is. Each one draws the window again, whole
+# on macOS (80 ms of work): five a second kept half a core busy for as long as a step ran.
+SAY_EVERY = 1.0
 
 
 
@@ -85,6 +88,8 @@ class Pausable:
     def pause_button(self, parent: tk.Misc) -> ttk.Button:
         self._pause = ttk.Button(parent, text="Pause", command=self.toggle_pause, state="disabled")
         self._held, self._offline = "", False
+        self._said, self._said_at = "", float("-inf")  # the progress line shown, and when
+        self._saying: Optional[Callable[[], None]] = None  # what waits to be shown
         return self._pause
 
     def set_pause_button(self, busy: bool) -> None:
@@ -116,10 +121,39 @@ class Pausable:
     def on_resume(self) -> None:
         """What else resuming takes."""
 
-    def show_status(self, text: str) -> None:
+    def show_status(self, text: str, also: Optional[Callable[[], None]] = None) -> None:
+        """A progress line (`also`: what is shown with it, the progress bar say), at most every SAY_EVERY seconds: the
+        latest is shown once they have passed, unless the window said something else meanwhile."""
         self._held = text
-        if not self._notice():
-            self.status.set(text)
+
+        def say() -> None:
+            self._said_at = time.monotonic()
+            if also is not None:
+                also()
+            if not self._notice():
+                self.status.set(text)
+                self._said = text
+        wait = self._said_at + SAY_EVERY - time.monotonic()
+        if wait <= 0 or self.status.get() != self._said:
+            self._saying = None
+            say()
+            return
+        waiting, self._saying = self._saying is not None, say
+        if not waiting:
+            self.after(int(1000 * wait) + 1, self._say_held)
+
+    def _say_held(self) -> None:
+        say, self._saying = self._saying, None
+        try:
+            if say is not None and self.running() and self.status.get() == self._said:
+                say()
+        except tk.TclError:  # the window is closing
+            pass
+
+    def show_progress(self, bar: ttk.Progressbar, tracker) -> None:
+        """The line and the bar of the step under way."""
+        from .progress import show_fraction
+        self.show_status(tracker.line(), lambda: show_fraction(bar, tracker))
 
     def connection_changed(self, online: bool) -> None:
         if not self.running() or online != self._offline:
@@ -459,6 +493,85 @@ class Table(ttk.Frame):
 
     def __len__(self) -> int:
         return len(self._rows)
+
+
+class LongTable(Table):
+    """A table for tens or hundreds of thousands of rows. It holds their identifiers and `make`, which gives the row of
+    one; the first FIRST rows are drawn, the others as they are scrolled to. (Every row drawn at once: 220,000 papers
+    took a gigabyte in the window, and seconds each time the table was filled.)"""
+
+    FIRST = 1000
+
+    def __init__(self, *args, **options):
+        super().__init__(*args, **options)
+        self._make: Callable[[str], Row] = lambda identifier: (identifier, [], ())
+        self._order: List[str] = []  # as shown; the first `_drawn` of them are in the tree
+        self._drawn = 0
+        self._more_due = False
+        bar = next(child for child in self.winfo_children()
+                   if isinstance(child, ttk.Scrollbar) and str(child.cget("orient")) == "vertical")
+
+        def scrolled(first: str, last: str) -> None:
+            bar.set(first, last)
+            if self._drawn < len(self._order) and float(last) > 0.9 and not self._more_due and self.tree.winfo_ismapped():
+                self._more_due = True
+                self.after_idle(self._draw_more)
+        self.tree.configure(yscrollcommand=scrolled)
+
+    def fill_from(self, identifiers: Sequence[str], make: Callable[[str], Row]) -> None:
+        """Shows the rows of these identifiers; `make` gives the row of one, as it is when it is drawn."""
+        self._make = make
+        self._rows = list(identifiers)
+        self._show()
+
+    def fill(self, rows: Sequence[Row]) -> None:
+        known = {row[0]: row for row in rows}
+        self.fill_from(list(known), known.__getitem__)
+
+    def _show(self) -> None:
+        self._order = self._rows
+        if self._sorted is not None:
+            column, reverse = self._sorted
+            index, make = self.columns.index(column), self._make
+            self._order = sorted(self._rows, key=lambda key: _sort_key(str(make(key)[1][index])), reverse=reverse)
+        selected, top, drawn = set(self.tree.selection()), self.tree.yview()[0], self._drawn
+        self.tree.delete(*self.tree.get_children())
+        self._drawn = 0
+        # Scrolled down: as many rows as before, so that the same place is shown again.
+        self._draw(max(self.FIRST, drawn if top > 0 else 0))
+        kept = [key for key in self._order[:self._drawn] if key in selected]
+        if kept:
+            self.tree.selection_set(kept)
+        self.tree.yview_moveto(top)
+
+    def _draw(self, count: int) -> None:
+        """Draws rows until `count` are."""
+        for index in range(self._drawn, min(count, len(self._order))):
+            identifier, values, tags = self._make(self._order[index])
+            self.tree.insert("", "end", iid=identifier, values=list(values),
+                             tags=[*tags, "stripe"] if index % 2 else list(tags))
+        self._drawn = min(max(count, self._drawn), len(self._order))
+
+    def _draw_more(self) -> None:
+        self._more_due = False
+        try:
+            self._draw(2 * self._drawn)
+        except tk.TclError:  # the window is closing
+            pass
+
+    def update_row(self, row: Row) -> None:
+        """Changes one row where it stands; one not drawn yet is made as it is then."""
+        identifier, values, tags = row
+        if self.tree.exists(identifier):
+            striped = "stripe" in self.tree.item(identifier, "tags")
+            self.tree.item(identifier, values=list(values), tags=[*tags, "stripe"] if striped else list(tags))
+
+    def remove_row(self, identifier: str) -> None:
+        self._rows = [key for key in self._rows if key != identifier]
+        self._order = [key for key in self._order if key != identifier]
+        if self.tree.exists(identifier):
+            self.tree.delete(identifier)
+            self._drawn -= 1
 
 
 class FolderRow(ttk.Frame):

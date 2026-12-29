@@ -212,6 +212,17 @@ class FetchOption:
     landing: bool = False        # a web page that may point to the PDF (citation_pdf_url), not the PDF itself
 
 
+def _copies_only(record: Any) -> Optional[Dict[str, Any]]:
+    """What the download reads of a Semantic Scholar record, None when it names no copy: kept for every paper in line."""
+    if not isinstance(record, dict):
+        return None
+    preprint, copy = (record.get("externalIds") or {}).get("ArXiv"), record.get("openAccessPdf") or {}
+    if not preprint and not copy.get("url"):
+        return None
+    return {"externalIds": {"ArXiv": preprint},
+            "openAccessPdf": {name: copy.get(name) for name in ("url", "status", "license")}}
+
+
 class Resolver:
     def __init__(self, client: PoliteClient, sources: List[str], contact: str = "",
                  elsevier: Optional[Elsevier] = None, wiley: Optional[Wiley] = None):
@@ -221,6 +232,7 @@ class Resolver:
         # Semantic Scholar's answers asked ahead for a whole download (prefetch): DOI -> its record, None when it does
         # not know the paper. A DOI not in it is asked on its own.
         self._s2_known: Dict[str, Optional[Dict[str, Any]]] = {}
+        self._s2_batches = True  # its batches are asked for: until one is refused
         self._warned_unpaywall = False
         # Why Unpaywall could not be asked, if so: no contact e-mail, or one it refuses (a made-up or
         # mistyped address — any real address gets the same answers). The window tells the user.
@@ -638,8 +650,8 @@ class Resolver:
     def prefetch(self, candidates: List[Candidate]) -> int:
         """Semantic Scholar asked about the DOIs of these papers ahead, S2_BATCH_SIZE in one request (its batch
         endpoint), instead of one request a paper during the download. Returns how many DOIs it answered for. A batch
-        it refuses or that fails ends the prefetch: the papers left are asked one by one, as before."""
-        if "semanticscholar" not in self.sources:
+        it refuses or that fails ends the prefetch, of this call and the next: the papers left are asked one by one."""
+        if "semanticscholar" not in self.sources or not self._s2_batches:
             return 0
         dois = list(dict.fromkeys(c.doi for c in candidates if c.doi and c.doi not in self._s2_known))
         answered = 0
@@ -651,13 +663,15 @@ class Resolver:
             except (HttpError, requests.RequestException, ValueError) as error:
                 logging.info(f"Semantic Scholar: the batch of {len(chunk)} DOIs was not answered ({error}); the papers "
                              "left are asked one by one.")
+                self._s2_batches = False
                 break
             if not isinstance(records, list) or len(records) != len(chunk):
                 logging.info("Semantic Scholar: its batch answer could not be read; the papers left are asked one by one.")
+                self._s2_batches = False
                 break
             with self._lock:
                 for doi, record in zip(chunk, records):
-                    self._s2_known[doi] = record if isinstance(record, dict) else None
+                    self._s2_known[doi] = _copies_only(record)
             answered += len(chunk)
         if answered:
             logging.info(f"Semantic Scholar: {answered:,} DOI(s) asked in {-(-answered // S2_BATCH_SIZE)} request(s).")
