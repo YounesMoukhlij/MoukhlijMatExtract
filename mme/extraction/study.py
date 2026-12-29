@@ -114,7 +114,7 @@ _PRESSURE_IS_A_VARIABLE = 4
 # "(Wang et al., 2024)", "their study proposed ...", a superscript citation run into a word, a
 # unit or a bracket ("conductors.9", "coworkers1", "0.40 eV40.", "(σRT = 1 mS/cm, Ea = 0.3 eV)3,").
 _QUOTED = re.compile(
-    r'(?i:\bet\s+al\b|\bref(?:s|erences?)?\.?\s*\[?\d|\bliterature\b|\belsewhere\b|\bpublished\s+(?:values?|data|results?)'
+    r'(?i:\bet\s+al\b|\bref(?:s|erences?)?\.?\s*\[?\d|\bliterature\b|\belsewhere\b|\bpublished\s+(?:\w+\s+)?(?:values?|data|results?|barriers?|energ(?:y|ies)|conductivit(?:y|ies)|reports?)'
     r'|\b(?:previous(?:ly)?|earlier|prior)\s+(?:\w+\s+)?(?:works?|stud(?:y|ies)|reports?|reported|experiments?|calculations?'
     # "in previous AIMD", "the previous predictions of 0.20 eV", "previously calculated"
     r'|predictions?|predicted|simulations?|simulated|results?|values?|estimates?|estimated|findings?|investigations?'
@@ -124,8 +124,11 @@ _QUOTED = re.compile(
     r'|\breported\b(?!\s+(?:in\s+)?(?:here|this|table|fig)))'
     r'|\[\d{1,3}(?:\s?[,–-]\s?\d{1,3})*\]|\(\s?[A-Z][a-z]+(?:\s+et\s+al\.?)?,?\s+(?:19|20)\d{2}[a-z]?\s?\)'
     r'|[a-z]{4,}\.?\d{1,3}(?:[,–-]\s?\d{1,3})*(?=[\s,.;)]|$)'
+    # ... or after the full stop: "a barrier of 0.45 eV. 23", "10−3 S cm−1.40,41"
+    r'|(?:\beV|\bcm\s?[−–-]\s?1|\bmol\s?[−–-]\s?1|\bS\s?/\s?cm)\s?\.\s?\d{1,3}(?:\s?[,–−-]\s?\d{1,3})*\s*$'
     r'|\beV\d{1,3}(?=[\s,.;)]|$)|\([^()]*\s[^()]*\)\d{1,3}(?:\s?[,–-]\s?\d{1,3})*(?=[\s,.;]|$)'
     r'|(?i:\b(?:has|have)\s+(?:also\s+)?been\s+(?:studied|reported|investigated|explored|shown|demonstrated|proposed)\b)')
+_CLOSING_CITATION = re.compile(r'\[\d{1,3}(?:\s?[,–-]\s?\d{1,3})*\]\s*\.?\s*$')
 _OWN_WORK = re.compile(r'(?i)\b(?:in\s+this\s+(?:work|study|paper|letter|article|contribution)|here(?:in)?,?\s+we|'
                        r'we\s+(?:report|find|found|obtain\w*|measure\w*|calculate\w*|comput\w+|predict\w*|observe\w*|'
                        r'synthesi[sz]ed|prepared|show|demonstrate\w*)|our\s+(?:\w+\s+)?(?:results?|calculations?|'
@@ -164,7 +167,9 @@ def is_quoted(sentence: str, section: str = "", value: Optional[Tuple[int, int]]
     clauses = comparison_clauses(sentence)
     inside = next((c for c in clauses if value is not None and c[0] <= value[0] < c[1]), None)
     if inside is not None:
-        own = sentence[inside[0]:inside[1]]
+        # The source of what a paper compares itself with closes the sentence: "... close to that of Na2Ti3O7 (0.19 eV).[49–51]"
+        closing = _CLOSING_CITATION.search(sentence, inside[1])
+        own = sentence[inside[0]:inside[1]] + (closing.group() if closing else "")
     else:
         own = list(sentence)
         for start, end in clauses:

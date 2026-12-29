@@ -91,9 +91,13 @@ garnets and NASICONs whose PDF was at hand:
 | The values that the rules of `bystanders.py` leave without a material (63 of 589 conductivities, 29 of 442 energies) | 88 of 92 had a wrong one, 2 had the right one, 2 can be read both ways |
 | The values that the rules of `dopants.py` take from the parent compound, in a database of 29,723 papers read again from its sentences (741 of 40,568: 559 to the doped sample, 182 without a material); 60 of them drawn at random | 46 are right now; 11 had a wrong material and still have one, mostly because the parent itself was wrong; 3 are doubtful |
 | The values whose sentence speaks of doping and that these rules leave where they are; 40 drawn at random | 2 are still a doped sample under its parent |
+| 60 activation energies that a ranking would use, one a paper, drawn at random from the same database after the rules on doped samples | 35 right, 17 wrong, 8 doubtful. The material is wrong in 10 of the 17; the others are the moving ion, a cited value taken for the paper's own, or the energy of something else |
+| The values that the rules written after that take from a material their sentence only names in passing, in the same database (of the values a ranking would use: 305 left without a material, 54 given to another compound and 2 to a doped sample); 52 drawn at random, none from the papers of those 60 energies | of 30 left without a material, 26 had a wrong one and 2 the right one; of 22 moved, 16 are right now and 6 were wrong and still are |
 
 The rules of `bystanders.py` help where one paper names many materials — reviews, composites with a polymer, tables run into the text —
 and little elsewhere. The first line of the table was measured before the rules on doped samples, and not again since.
+Of the 17 wrong energies of the 60, reading the database again corrects, flags, marks as cited or takes the material from 14, and
+leaves 3; the rules were written from these 17, so this says nothing of other papers, and the share of right values has not been measured again since.
 A doped sample still goes to its parent when only the rest of the paper says that it is doped, or in a table whose rows do
 not name it. `material_link` = `proximity` does not mean "the nearest name in the text": it is the only material the value's
 own sentence names, or the one named since the value before it.

@@ -12,10 +12,13 @@ they are read. Every value keeps its sentence, though, so the rules of today can
     plausibility and `needs_check`; the temperature and pressure the paper does not state go to their own columns;
   - a value of a doped sample stored under its parent compound ("1.46 mS/cm through Ga-doping", under Li7La3Zr2O12) goes to
     the sample its sentence names, or to unassigned_values.csv when it does not say doped with what (resample.py);
+  - so does a value whose sentence names its material for something else: "PEO with LLZO filler reached 10−4 S/cm", "without
+    residual LiBr". It goes to the compound the sentence gives it for, or to unassigned_values.csv;
+  - a value whose sentence cites its source is `cited`;
   - an article counts once: the rows of a paper written twice are kept once, and a second file of an article (the same
     DOI and title) gives no values.
 
-What it cannot do, for want of the PDF: choose another material for a value in any other case, read a value the database
+What it cannot do, for want of the PDF: choose a material by what the rest of the paper says, read a value the database
 does not have, or read a table's cell again (a cell keeps its number and its material; its flags are worked out again).
 
 The copy holds every table, database.json, and two files to decide with: `reread_report.md` (counts before and after)
@@ -49,14 +52,14 @@ from .exporter import (_CONDITION_BASIS, _SCOPED, COLUMNS, NOT_RECORDED, QUANTIT
 from .extractor import _ROTATION, ExtractorEngine
 from .normalizer import DataNormalizer
 from .provenance import Run, extracted_with
-from .resample import UNTOLD, Named, PaperMaterials, Resampler, of_no_material, rehome, with_added
+from .resample import KNOWN, UNTOLD, Named, PaperMaterials, Resampler, of_no_material, rehome, with_added
 from .review import needs_check
 from .folderlock import hold
 from .safefile import MOMENT, replace, until_free
 from .schema import write_csv
 from .scope import ELECTROLYTE, material_scope
 from .species import mobile_species, paper_ion, plausibility
-from .study import technique
+from .study import is_quoted, technique
 from .workbook import ILLEGAL_XML_CHARS
 
 # The copy stands in the database's folder, as previous_<date> does: beside it, it would be taken for another database.
@@ -66,10 +69,11 @@ CHANGE_COLUMNS = ("change", "table", "paper_id", "material_formula", "new_materi
                   "new_raw", "why", "sentence")
 CORRECTED, REMOVED, MOVED, REPEATED, SECOND_FILE = ("corrected", "taken out", "moved to another quantity", "repeated row",
                                                     "second file of an article")
-RENAMED, UNASSIGNED = "given to the doped sample", "left without a material"
+RENAMED, ANOTHER, UNASSIGNED = "given to the doped sample", "given to another compound", "left without a material"
 _TABLE_OF = {prop: (table, value, unit) for prop, table, value, unit in QUANTITY_TABLES}
 _MARK = re.compile(r"\s*\(of [^)]*\)\s*$")  # "activation energy (of a reaction)"
 _BASIS_PART = re.compile(r" \| (?=(?:structure|temperature|pressure|origin|component|ion|kind): )")
+_FORMULA = re.compile(r"[A-Z][a-z]?[\d.()x+−–-]*[A-Z][\w.()+−–-]*|\b[A-Z]{3,}\b")  # "Li6PS5Cl", "LLZO": anything like a compound's name
 _SAME = 1e-3  # two readings of one number: the tables round what the sentence gives
 
 Row = Dict[str, Any]
@@ -173,6 +177,8 @@ def work_out(row: Row, prop: str, main_ion: Tuple[Optional[str], int], domain: s
         row["reported_as"] = f"{name} (of {what})" if what else name
     ion, why = mobile_species(prop, sentence, "" if formula in ("NONE", "nan") else formula, *main_ion)
     row["mobile_ion"], basis = ion, _with_basis(basis, "ion", why)
+    if row.get("attribution") == "this work" and reading is not None and is_quoted(sentence, "", reading.q.span):
+        row["attribution"] = "cited"
     note = material_scope(formula, str(row.get("composition", "")), sentence, at, domain) if prop in _SCOPED else ""
     if prop == "Activation_Energy":
         kind, why = energy_kind(str(row.get("reported_as", "")), sentence, str(row.get("data_origin", "")), technique(sentence), None, at)
@@ -252,7 +258,7 @@ def _reread_values(folder: Path, twice: Set[str], second: Set[str], domain: str)
             sentences[pid].append(sentence)
     main_ions = {pid: paper_ion(found) for pid, found in sentences.items()}
     result.materials = PaperMaterials(read_table(str(folder / "materials.csv")),
-                                      {pid for pid, found in sentences.items() if any(map(speaks_of_doping, found))})
+                                      {pid for pid, found in sentences.items() if any(map(_may_move, found))})
     resampler = Resampler()
     read: Dict[str, List[_Reading]] = {}
     kept: Dict[str, List[Row]] = {prop: [] for prop in _TABLE_OF}
@@ -314,10 +320,21 @@ def _reread_values(folder: Path, twice: Set[str], second: Set[str], domain: str)
                 result.homes[key, row["material_id"]] = {"material_id": "NONE"}
                 result.fate[key] = _fate(target, reading, row, changed)
                 continue
+            why = "the sentence gives it for the doped sample"
+            if named is None and reading is not None and row.get("material_id", "NONE") != "NONE" and "composition" in row:
+                named, why = resampler.elsewhere(sentence, row["material_formula"], reading.q, reading.normalized,
+                                                 _siblings(read[sentence], reading)) or (None, "")
+                if named == UNTOLD:
+                    note(UNASSIGNED, new_table, row, old, why)
+                    result.homes[key, row["material_id"]] = {"material_id": "NONE"}
+                    result.fate[key] = _fate(target, reading, row, changed)
+                    continue
             if named:
-                note(RENAMED, new_table, row, old, "the sentence gives it for the doped sample", material=named.formula)
+                note(ANOTHER if named.another else RENAMED, new_table, row, old, why, material=named.formula)
                 had, cells = row["material_id"], result.materials.cells(row, named)
                 row.update({k: v for k, v in cells.items() if k in row})
+                if named.another:
+                    row["basis"] = _with_basis(str(row.get("basis", "")), "structure", KNOWN)
                 result.homes[key, had] = cells
             work_out(row, target, main_ions[pid], domain, reading)
             result.fate[key] = _fate(target, reading, row, changed)
@@ -334,16 +351,25 @@ def _reread_values(folder: Path, twice: Set[str], second: Set[str], domain: str)
 
 def _fate(prop: str, reading: Optional[_Reading], row: Row, changed: bool) -> Dict[str, str]:
     return {"property_name": prop, "normalized_value": reading.normalized if reading is not None and changed else "",
-            "raw_value": row["raw_value"], "mobile_ion": row["mobile_ion"], "reported_as": row["reported_as"]}
+            "raw_value": row["raw_value"], "mobile_ion": row["mobile_ion"], "reported_as": row["reported_as"],
+            "attribution": row.get("attribution", "")}
 
 
 def _of_a_doped_sample(resampler: Resampler, row: Row, reading: _Reading, found: Sequence[_Reading]) -> Optional[Named]:
     """The sample a value stored under a parent compound is of, when its sentence tells (resample.py)."""
     if row.get("material_id", "NONE") == "NONE" or "composition" not in row:
         return None
-    siblings = [r.q.span for r in found if not r.dismissed and r.q.prop == reading.q.prop]
     return resampler.sample(row["sentence"], row["material_formula"], _elements(row["composition"]), reading.q, reading.normalized,
-                            siblings)
+                            _siblings(found, reading))
+
+
+def _siblings(found: Sequence[_Reading], reading: _Reading) -> List[Tuple[int, int]]:
+    return [r.q.span for r in found if not r.dismissed and r.q.prop == reading.q.prop]
+
+
+def _may_move(sentence: str) -> bool:
+    """Whether a value of the sentence can go to a material its paper does not have yet: a doped sample, or one of several."""
+    return speaks_of_doping(sentence) or len(_FORMULA.findall(sentence)) > 1
 
 
 def _elements(composition: str) -> Dict[str, Any]:
@@ -410,12 +436,16 @@ def _follow(piece: pd.DataFrame, name: str, result: _Result) -> pd.DataFrame:
                     row["unit"] = fate["normalized_value"].split(" ", 1)[1]
                     if "raw_value" in row:
                         row["raw_value"] = fate["raw_value"]
+                if fate["attribution"] and "attribution" in row:
+                    row["attribution"] = fate["attribution"]
             home = result.homes.get((_key(row["paper_id"], before, row["sentence"]), row.get("material_id", "")))
             if home and home["material_id"] == "NONE":
                 if name == "properties":
                     result.unassigned.append(of_no_material(row))
                 continue
             row.update({k: v for k, v in (home or {}).items() if k in row})
+            if home and "structure" in home and "basis" in row:
+                row["basis"] = _with_basis(str(row["basis"]), "structure", KNOWN)
         rows.append(row)
     piece = pd.DataFrame(rows, columns=list(piece.columns))
     return piece[_in_order(piece.columns, name)]
@@ -461,7 +491,7 @@ def _json(source: Path, target: Path, second: Set[str], result: _Result, dois: D
             if fate:
                 if fate["normalized_value"]:
                     node[value], node["unit"] = fate["normalized_value"], fate["normalized_value"].split(" ", 1)[1]
-                node.update({k: fate[k] for k in ("raw_value", "mobile_ion", "reported_as") if k in node})
+                node.update({k: fate[k] for k in ("raw_value", "mobile_ion", "reported_as", "attribution") if k in node and fate[k]})
             home = result.homes.get((key, node.get("material_id", "")))
             if home and home["material_id"] == "NONE":
                 if "extraction_method" in node:  # a relation ties a value to a material
@@ -470,7 +500,9 @@ def _json(source: Path, target: Path, second: Set[str], result: _Result, dois: D
                 if isinstance(node.get("basis"), dict):
                     node["basis"].pop("structure", None)
             elif home:
-                node.update({k: home[k] for k in ("material_id", "material_formula") if k in node})
+                node.update({k: home[k] for k in ("material_id", "material_formula", "structure") if k in node and k in home})
+                if "structure" in home and isinstance(node.get("basis"), dict):
+                    node["basis"]["structure"] = KNOWN
             return node
         return {k: follow(v, pid) if k in ("materials", "properties", "paper_level_properties", "relations")
                 or isinstance(v, (dict, list)) and k.isupper() or k in _TABLE_OF else v for k, v in node.items()}
@@ -497,7 +529,7 @@ def _json(source: Path, target: Path, second: Set[str], result: _Result, dois: D
 
 def _report(folder: Path, out: Path, papers: int, twice: Set[str], second: Set[str], result: _Result, dois: int) -> str:
     changes = Counter((c["table"], c["change"]) for c in result.changes)
-    kinds = (CORRECTED, REMOVED, MOVED, RENAMED, UNASSIGNED, REPEATED, SECOND_FILE)
+    kinds = (CORRECTED, REMOVED, MOVED, RENAMED, ANOTHER, UNASSIGNED, REPEATED, SECOND_FILE)
     lines = [f"# {folder.name}, its sentences read again", "",
              f"{datetime.now():%Y-%m-%d %H:%M} · {extracted_with()}", "",
              f"The database itself was not changed. This copy holds {papers:,} papers. {len(twice):,} of them were in the "
@@ -512,7 +544,9 @@ def _report(folder: Path, out: Path, papers: int, twice: Set[str], second: Set[s
     why = Counter((c["change"], c["why"]) for c in result.changes if c["change"] in (REMOVED,))
     lines += ["", "Why values were taken out:", ""] + [f"- {reason}: {n:,}" for (_, reason), n in why.most_common()]
     lines += ["", f"\"{RENAMED}\": the value was stored under the parent compound, and its sentence gives it for the doped sample. "
-              f"\"{UNASSIGNED}\": the sentence does not say doped with what; the value is in `unassigned_values.csv`.",
+              f"\"{ANOTHER}\": the sentence names the stored material too, but gives the value for the other one. "
+              f"\"{UNASSIGNED}\": the sentence says that the value is of none of the materials it names (a composite with a polymer, "
+              "a doped sample it does not name, an impurity …); the value is in `unassigned_values.csv`.",
               "", f"Every change, with its sentence: `{CHANGES}`.", "",
               "To put this copy in the database's place (the present files go to `previous_<date>/`):", "",
               f"    python -m mme.extraction.reread \"{folder}\" --accept"

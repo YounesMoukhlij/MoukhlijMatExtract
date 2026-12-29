@@ -257,3 +257,41 @@ def test_a_value_of_the_parent_compound_stays_with_it(database):
     reread.reread(database)
     assert changes(database / "reread") == set()
     assert {r["material_formula"] for r in table(database / "reread", "ionic_conductivity") if r["paper_id"] == "a.pdf"} == {"Li7La3Zr2O12"}
+
+
+def test_a_value_of_a_composite_with_a_polymer_has_no_material(database):
+    value = table(database, "ionic_conductivity")[0]["raw_value"]
+    under_its_parent(database, f"The PEO membrane with 10 wt% LLZO filler reached an ionic conductivity of {value}.")
+    reread.reread(database)
+    copy = database / "reread"
+    assert "a.pdf" not in {r["paper_id"] for r in table(copy, "ionic_conductivity")}
+    row, = table(copy, "unassigned_values")
+    assert (row["paper_id"], row["raw_value"]) == ("a.pdf", value)
+    assert changes(copy) == {("a.pdf", "ionic_conductivity", reread.UNASSIGNED)}
+    under, level, relations = in_json(copy)
+    assert under["Li7La3Zr2O12"] == [] and level == ["NONE"] and relations == []
+
+
+def test_a_value_goes_to_the_compound_its_sentence_gives_it_for(database):
+    value = table(database, "ionic_conductivity")[0]["raw_value"]
+    under_its_parent(database, f"Without residual LiBr, Li3YBr6 has an ionic conductivity of {value}.",
+                     formula="LiBr", composition='{"Br": 1.0, "Li": 1.0}')
+    reread.reread(database)
+    copy = database / "reread"
+    row = next(r for r in table(copy, "ionic_conductivity") if r["paper_id"] == "a.pdf")
+    assert row["material_formula"] == "Li3YBr6" and json.loads(row["composition"]) == {"Br": 6.0, "Li": 3.0, "Y": 1.0}
+    material = next(r for r in table(copy, "materials") if r["normalized_formula"] == "Li3YBr6")
+    assert (material["paper_id"], material["material_id"]) == ("a.pdf", row["material_id"])
+    change, = table(copy, "reread_changes")
+    assert (change["change"], change["material_formula"], change["new_material"]) == (reread.ANOTHER, "LiBr", "Li3YBr6")
+    under, level, relations = in_json(copy)
+    assert under["Li3YBr6"] == level == relations == ["Li3YBr6"] and under["LiBr"] == []
+
+
+def test_a_value_whose_sentence_cites_its_source_is_cited(database):
+    value = table(database, "ionic_conductivity")[0]["raw_value"]
+    under_its_parent(database, f"The published conductivities of Li7La3Zr2O12 reach {value}.")
+    edit(database, "ionic_conductivity", lambda rows: [{**r, "attribution": "this work"} for r in rows])
+    reread.reread(database)
+    row = next(r for r in table(database / "reread", "ionic_conductivity") if r["paper_id"] == "a.pdf")
+    assert (row["material_formula"], row["attribution"]) == ("Li7La3Zr2O12", "cited")

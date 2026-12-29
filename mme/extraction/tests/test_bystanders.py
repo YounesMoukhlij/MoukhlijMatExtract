@@ -118,6 +118,79 @@ class NotTheirs(unittest.TestCase):
                    "K-7,8-C2B9H12, respectively.", (0.38, "KB11H14"), (0.42, "NONE"), (0.28, "NONE"),
                    prop="Activation_Energy")
 
+    def test_what_a_sample_does_not_hold(self):
+        self.check("The lowest activation energy (28.8 kJ mol−1) is detected for the x = 0.5 sample because of the optimum formation of "
+                   "the argyrodite phase without residual LiBr.", (0.2985, "NONE"), prop="Activation_Energy")
+        self.check("The activation energy of conduction (Ea) of the SCGZ with and without CuO was 74.93 kJ mol−1 and 72.34 kJ mol−1, "
+                   "respectively.", (0.7766, "NONE"), (0.7498, "NONE"), prop="Activation_Energy")
+        self.check("The new solid electrolytes showed a high ionic conductivity (0.3 mS cm-1 at 30 °C) and no H2S evolution in contact "
+                   "with water.", (3e-4, "NONE"))
+
+    def test_an_impurity(self):
+        self.check("The LPSB solid electrolyte with minor LiBr impurity and a high ionic conductivity of 5.21 × 10−3 S cm−1 at room "
+                   "temperature was obtained.", (5.21e-3, "NONE"))
+        self.check("The conductivity is 0.84 mS/cm at room temperature, though it leads to impurity phases such as LiI.", (8.4e-4, "NONE"))
+        # ... unless the value is said of it.
+        self.check("The decrease can be attributed to LiNbO3 precipitates at the grain boundaries, which have a low Li-ion conductivity "
+                   "of 10−11 S/cm.", (1e-11, "LiNbO3"))
+
+    def test_what_a_compound_resembles(self):
+        self.check("Drawing inspiration from the lithium-based ionic conductor Li10GeP2S12, a new sodium-based analogue, Na11Sn2PS12, has "
+                   "been synthesized with a theoretical activation energy of 0.25 eV.", (0.25, "Na11Sn2PS12"), prop="Activation_Energy")
+        self.check("Although it is isostructural with Li3InCl6 (1.49 × 10−3 S cm−1), the thermal treatment lowers it.",
+                   (1.49e-3, "Li3InCl6"))
+
+    def test_the_compound_in_whose_structure_an_ion_moves(self):
+        self.check("In the Na2ZrCl6 structure, the most efficient channel has a migration barrier of 0.497 eV.", (0.497, "Na2ZrCl6"),
+                   prop="Activation_Energy")
+
+    def test_the_second_number_of_a_pair_is_of_what_it_is_compared_with(self):
+        self.check("The Li2.65S0.35P0.65 phase also shows much higher ionic conductivity than the Li2.67S0.33P0.67 phase (0.78 vs "
+                   "0.11 mS cm−1).", (7.8e-4, "Li2.65P0.65S0.35"), (1.1e-4, "Li2.67P0.67S0.33"))
+        self.check("The conductivity of LAZTP is much higher than LATP (1.69 × 10−3 S cm−1 vs. 4.02 × 10−4 S cm−1).",
+                   (1.69e-3, "NONE"), (4.02e-4, "Li1.3Ti1.7Al0.3(PO4)3"))
+        self.check("The disordered model closely matches the measured ionic conductivity of the ball-milled NaTaCl6 sample "
+                   "(2.5 mS cm−1 vs. 3.3 mS cm−1).", (2.5e-3, "NaTaCl6"), (3.3e-3, "NaTaCl6"))
+
+    def test_the_label_of_the_other_value(self):
+        self.check("The activation energy of NZLSP SSEs is 0.30 eV, lower than that of NZSP SSEs (0.36 eV).", (0.30, "NONE"),
+                   (0.36, "Na3Zr2Si2PO12"), prop="Activation_Energy")
+        self.check("The proton migration energy is notably lower than the pristine BSCF (Hopping: 0.52 eV), similar to that of CeO2 "
+                   "(Hopping: 0.22 eV).", (0.52, "NONE"), (0.22, "CeO2"), prop="Activation_Energy")
+
+    def test_polymers_named_as_a_class(self):
+        self.check("Compared with sulfide, halide and polymer SSEs, the cubic garnet Li7La3Zr2O12 has a high ionic conductivity of "
+                   "0.5 mS cm−1.", (5e-4, "Li7La3Zr2O12"))
+        self.check("Sulfides, particularly Li10GeP2S12, have an ionic conductivity of 12 mS/cm, which surpasses that of oxide, halide, "
+                   "and polymer-based electrolytes.", (0.012, "Li10GeP2S12"))
+        self.check("The LLZTO ceramic has an ionic conductivity of 1.6 mS cm−1 at 25 °C. To replace it, the PPC and LLZTO were mixed.",
+                   (1.6e-3, "Li6.4La3Zr1.4Ta0.6O12"))
+
+    def test_a_halide_solid_electrolyte_is_no_hybrid_one(self):
+        self.check("A Li2In1/3Sc1/3Cl4 HSE has a very high conductivity of 2 mS cm−1.", (2e-3, "Li2Sc0.3333In0.3333Cl4"))
+        self.check("The HSE with Li6PS5Cl particles has a conductivity of 2 mS cm−1.", (2e-3, "NONE"))
+
+    def test_the_solution_of_a_salt(self):
+        self.check("V2O5 is faster in NaClO4/PC than in LiClO4/PC, due to the higher ionic conductivity of NaClO4/PC (8 mS cm−1).",
+                   (8e-3, "NONE"))
+        self.check("The conductivity of 1 M NaClO4 EC:PC (8 mS cm−1) is lower compared to the conductivity of 1 M Na2SO4 (92 mS cm−1).",
+                   (8e-3, "NONE"), (9.2e-2, "Na2SO4"))
+
+    def test_the_crucible_is_not_the_sample(self):
+        self.check("The samples reached 0.65 mS cm−1, whereas those sintered in Al2O3 and ZrO2 crucibles formed other phases.",
+                   (6.5e-4, "NONE"))
+
+    def test_each_number_with_its_own_material(self):
+        self.check("The local activation energies range between 0.21 (for tetragonal Na3PS4) to 0.15 eV (for cubic Na3PSe4).",
+                   (0.15, "Na3PSe4"), prop="Activation_Energy")
+        self.check("The conductivity goes from 0.46 mS cm−1 (for Li2ZrCl6) to 3.01 mS cm−1 (for Li1.3ZrN0.4Cl4.1).",
+                   (4.6e-4, "Li2ZrCl6"), (3.01e-3, "Li1.3ZrN0.4Cl4.1"))
+
+    def test_a_dopant_hung_on_the_formula(self):
+        self.check("The optimized Na3Zr2Si2PO12-0.15Ga electrolyte exhibits a Na+ conductivity of 1.65 mS cm−1.",
+                   (1.65e-3, "Ga-doped Na3Zr2Si2PO12"))
+        self.check("The Na3Zr2Si2PO12-10 pellet has a conductivity of 1.65 mS cm−1.", (1.65e-3, "Na3Zr2Si2PO12"))
+
 
 class TableText(unittest.TestCase):
     def test_cells_run_into_the_text(self):
