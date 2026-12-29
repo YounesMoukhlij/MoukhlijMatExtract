@@ -12,7 +12,7 @@ from .normalizer import mend_cell_decimal_comma, normalize_scientific_text, repa
 from .ocr import run_ocr
 from .pdflib import pymupdf as fitz
 from .tables import caption_tables
-from . import runcontrol
+from . import pagereader, runcontrol
 
 # "Fig. 3", "Figure S5", "TABLE II" — arabic, supplementary (S-prefixed) or roman numbering. A
 # label that runs straight into a lowercase word ("Fig. 3 shows ...", "Figure 3d,e highlight ...",
@@ -431,6 +431,7 @@ class DocumentParser:
                     runcontrol.check()
                     if page_idx in without:
                         continue
+                    pagereader.prepare(page)
                     ruled = page.find_tables()
                     for t_idx, found in enumerate(ruled, 1):
                         block = self._build_table_block(found.extract(), page_idx, t_idx, captions_by_page.get(page_idx, []))
