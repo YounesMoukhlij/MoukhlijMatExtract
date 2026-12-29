@@ -110,8 +110,9 @@ def not_read(output_dir: str, since: float = 0.0) -> List[Dict[str, str]]:
 def is_damage(error: BaseException) -> bool:
     """True when the error is the file's, not the program's: a PDF that does not open, or that PyMuPDF cannot read."""
     from .parser import DamagedPDF
+    from .readers import UnreadableFile
     module = type(error).__module__ or ""
-    return isinstance(error, DamagedPDF) or module.split(".")[0] in ("fitz", "pymupdf", "mupdf")
+    return isinstance(error, (DamagedPDF, UnreadableFile)) or module.split(".")[0] in ("fitz", "pymupdf", "mupdf")
 
 
 def looks_like_pdf(path: str) -> bool:
