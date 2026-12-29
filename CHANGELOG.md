@@ -31,7 +31,8 @@ Physics.
   in other papers. What the check finds, and what it misses, is measured in `docs/LIMITATIONS.md`.
 
 Speed.
-- **Tables of a PDF:** the drawings of a page, which took most of the time of an extraction, are read more than twice as fast.
+- **Tables of a PDF:** the drawings of a page are read twice as fast, which makes a whole extraction about 15 % shorter (12 PDFs
+  in one program: 75 s instead of 88 s), same values. Scanned pages take as long as before.
 - **Several PDFs at once** are read by programs of their own: 12 PDFs in 29 s instead of 42 s, same values. A PDF that
   makes its reader end costs that PDF only, no longer the run.
 - **Saving:** papers read are on the disk every 50, and merged into the database a tenth of it at a time (500 papers at

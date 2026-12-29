@@ -2,8 +2,8 @@
 """The objects of a PDF page (letters, lines, rectangles, curves) for pdfplumber's table finder, read faster.
 
 pdfplumber reads a page with pdfminer, which takes the page's drawing instructions apart word by word, in about ten steps a
-word. A drawn figure is hundreds of thousands of words like “102.4 311.7 l”, and reading them took most of the time of an
-extraction. Here an instruction made of plain numbers and an operator is taken in one step; everything else (text, names,
+word. A drawn figure can be hundreds of thousands of words like “102.4 311.7 l”, and reading them took a third of the time of
+an extraction. Here an instruction made of plain numbers and an operator is taken in one step; everything else (text, names,
 lists, inline images) goes through pdfminer's own reading, from the place reached. What an instruction does is pdfminer's in
 both cases, so the objects are the same.
 
