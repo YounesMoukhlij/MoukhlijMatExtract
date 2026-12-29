@@ -561,7 +561,7 @@ class VerifyTabTests(unittest.TestCase):
     """The Verify tab: the values most worth checking first, each beside its page, its check kept."""
 
     def setUp(self):
-        import pymupdf
+        from mme.extraction.pdflib import pymupdf
         from mme.ranking.tests.test_selection import row, write_database
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, True)

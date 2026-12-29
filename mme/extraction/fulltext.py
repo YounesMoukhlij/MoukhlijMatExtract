@@ -95,7 +95,7 @@ def _shingles(words: List[str]) -> set:
 def place(blocks: List[Dict[str, Any]], pdf: str) -> None:
     """The page of the PDF each block of the XML is printed on: the one that shares the most of its runs of four words.
     A block no page has enough of stays with the one before it."""
-    import pymupdf as fitz
+    from mme.extraction.pdflib import pymupdf as fitz
     pages: List[set] = []
     try:
         with fitz.open(pdf) as document:

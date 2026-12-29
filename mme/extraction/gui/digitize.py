@@ -303,7 +303,7 @@ class DigitizeWindow(tk.Toplevel):
                                         text="The PDF of this paper is not in its folder: its plots cannot be shown.")
             return
         try:
-            import pymupdf as fitz
+            from mme.extraction.pdflib import pymupdf as fitz
             with fitz.open(str(self._path)) as document:
                 self.pages = len(document)
                 self.page = min(self.page, self.pages)

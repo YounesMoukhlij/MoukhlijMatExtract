@@ -141,7 +141,7 @@ def dois_in(data: bytes, filename: str = "") -> List[str]:
     if name:
         add(f"{name.group(1)}/{name.group(2)}")
     try:
-        import pymupdf
+        from mme.extraction.pdflib import pymupdf
         document = pymupdf.open(stream=data, filetype="pdf")
     except Exception:
         return found

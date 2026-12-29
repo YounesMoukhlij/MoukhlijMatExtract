@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirna
 os.environ["MME_OFFLINE"] = "1"  # the tests never go on the network
 
 import pandas as pd
-import pymupdf
+from mme.extraction.pdflib import pymupdf
 import requests
 
 from mme.web.averageScrap import by_hand, ratelimit, screening

@@ -163,7 +163,7 @@ class Kept(Folder):
 class Window(Folder):
     def setUp(self):
         super().setUp()
-        import pymupdf
+        from mme.extraction.pdflib import pymupdf
         pdfs = self.tmp / "pdfs"
         pdfs.mkdir()
         for name in ("A.pdf", "B.pdf"):

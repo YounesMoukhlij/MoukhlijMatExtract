@@ -11,7 +11,7 @@ import unittest
 from contextlib import redirect_stdout
 
 import pandas as pd
-import pymupdf
+from mme.extraction.pdflib import pymupdf
 
 from mme.extraction import filestatus
 from mme.extraction.exporter import ADDED_BY_HAND, TABLE_NAMES, StrictExporter, UnreadableTable, read_table

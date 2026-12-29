@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import fitz
+from mme.extraction.pdflib import pymupdf as fitz
 
 from mme.extraction import parser as parsing
 from mme.extraction.parser import DocumentParser as Parser

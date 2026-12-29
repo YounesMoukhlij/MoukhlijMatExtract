@@ -128,7 +128,7 @@ class CacheTests(unittest.TestCase):
         self.assertIsNone(metadata.Cache(path).get("another"))
 
     def test_a_rebuild_takes_the_papers_description_from_the_cache(self):
-        import pymupdf
+        from mme.extraction.pdflib import pymupdf
         from mme.extraction.pipeline import NaLiXPipeline
         pdfs, out = os.path.join(self.folder, "pdfs"), os.path.join(self.folder, "out")
         os.makedirs(pdfs)

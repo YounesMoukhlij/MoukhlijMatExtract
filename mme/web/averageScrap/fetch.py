@@ -152,7 +152,7 @@ def check_pdf(data: bytes, title: str = "") -> PdfCheck:
     if b"%PDF-" not in data[:1024]:
         return PdfCheck(False, "not a PDF (a web page, most likely)")
     try:
-        import pymupdf  # loaded with the first PDF to check, not when the web window opens
+        from mme.extraction.pdflib import pymupdf  # loaded with the first PDF to check, not when the web window opens
         document = pymupdf.open(stream=data, filetype="pdf")
     except Exception as error:
         return PdfCheck(False, f"the PDF cannot be opened ({type(error).__name__})")

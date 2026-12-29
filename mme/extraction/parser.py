@@ -5,12 +5,12 @@ import logging
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-import pymupdf as fitz
 import pdfplumber
 
 from .config import SchemaConfig
 from .normalizer import mend_cell_decimal_comma, normalize_scientific_text, repair_hyphenation
 from .ocr import run_ocr
+from .pdflib import pymupdf as fitz
 from .tables import caption_tables
 from . import runcontrol
 

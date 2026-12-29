@@ -7,10 +7,10 @@ import sys
 import cv2
 import numpy as np
 import pytesseract
-import pymupdf as fitz
 from PIL import Image
 
 from .normalizer import normalize_scientific_text
+from .pdflib import pymupdf as fitz
 
 # 400 DPI (up from 300) gives small sub/superscript glyphs (e.g. "10−3", "Li+") enough pixel
 # height for Tesseract's LSTM engine to resolve, at the cost of slower rendering.

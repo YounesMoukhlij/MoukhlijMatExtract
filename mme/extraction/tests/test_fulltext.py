@@ -23,7 +23,7 @@ def article(body="", doi="10.1000/abc", title="Garnet electrolytes for solid bat
 
 
 def make_pdf(path, pages):
-    import pymupdf
+    from mme.extraction.pdflib import pymupdf
     with pymupdf.open() as document:
         for text in pages:
             document.new_page().insert_textbox((50, 50, 550, 800), text, fontsize=9)
