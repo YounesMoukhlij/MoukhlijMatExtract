@@ -1,4 +1,4 @@
-# mme/extraction/tests/test_candidates.py
+# mme/ranking/tests/test_candidates.py
 """The top candidates of the Verify tab: the values the best-ranked materials rest on, in the order of the ranking."""
 
 import json
@@ -9,7 +9,7 @@ import tkinter as tk
 import unittest
 from pathlib import Path
 
-from mme.extraction import candidates
+from mme.ranking import candidates
 from mme.extraction.tests.test_gui import has_screen
 from mme.extraction.verification import WRONG, Verifications, row_id
 from mme.ranking.tests.test_selection import row, write_database

@@ -23,6 +23,7 @@ from tkinter import filedialog, messagebox, ttk
 from mme.extraction.gui.delete_outputs import delete_outputs_button
 from mme.extraction.gui.result_card import FAILED, NOTHING, Outcome, ResultCard, Stat, number
 from mme.extraction.gui.widgets import open_path
+from mme.extraction.identity import ELEMENTS
 
 from . import loader
 from mme.extraction.about import command_name, enter_project_home
@@ -57,7 +58,7 @@ def elements(text: str) -> tuple[str, ...]:
     """The element symbols of a field — "Li, na" → ("Li", "Na"). Raises ValueError on one that is not."""
     symbols = [part.strip().capitalize() for part in re.split(r"[\s,;+]+", text) if part.strip()]
     for symbol in symbols:
-        if symbol not in loader._ELEMENTS:
+        if symbol not in ELEMENTS:
             raise ValueError(f"Elements: {symbol!r} is not the symbol of an element (Li, Na, ...)")
     return tuple(dict.fromkeys(symbols))
 

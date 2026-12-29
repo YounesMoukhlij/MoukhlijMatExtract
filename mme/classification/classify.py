@@ -43,7 +43,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from functools import lru_cache
 
-from mme.extraction.chemistry import _VARIABLES, ChemistryEngine, _evaluate, _nominal, dopant_suffix
+from mme.extraction.chemistry import _VARIABLES, ChemistryEngine, _evaluate, _nominal
+from mme.extraction.identity import composition, material_key
 from mme.extraction.species import ion_position
 
 from .about import UNCLASSIFIED
@@ -307,30 +308,6 @@ def structure_labels(cell: str) -> Labels:
 # ---------------------------------------------------------------------------
 # Compositions
 # ---------------------------------------------------------------------------
-def composition(cell: str) -> dict[str, float | str]:
-    """The composition of the `elements` / `composition` column: {"Li": 7.0, "La": 3.0, ...};
-    an open subscript of a series stays text ("1-x")."""
-    try:
-        amounts = json.loads(cell) if cell and str(cell).strip().startswith("{") else {}
-    except ValueError:
-        return {}
-    if not isinstance(amounts, dict):
-        return {}
-    return {symbol: (float(amount) if isinstance(amount, (int, float)) and not isinstance(amount, bool) else str(amount))
-            for symbol, amount in amounts.items()}
-
-
-def material_key(amounts: dict[str, float | str], formula: str) -> str:
-    """What makes two rows one material: the composition when there is one (Li1.3Al0.3Ti1.7(PO4)3
-    and Li1.3Ti1.7Al0.3(PO4)3 are one), otherwise the formula as it is spelled. A sample named after its parent
-    ("Ga-doped Li7La3Zr2O12", whose composition is written as the parent's) is a material of its own, as in the
-    ranking: its values are not the undoped compound's."""
-    if amounts:
-        return " ".join(f"{symbol}{round(amount, 4):g}" if isinstance(amount, float) else f"{symbol}[{''.join(amount.split())}]"
-                        for symbol, amount in sorted(amounts.items())) + dopant_suffix(str(formula))
-    return "formula:" + "".join(str(formula).split())
-
-
 def type_from_composition(amounts: dict[str, float | str]) -> tuple[str | None, str]:
     """The structure type the composition alone settles, and how it was settled — nothing for a
     mixture whose shares are open."""
