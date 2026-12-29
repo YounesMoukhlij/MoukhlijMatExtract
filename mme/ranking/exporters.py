@@ -125,7 +125,7 @@ def value_row(material: RankedMaterial, value: Measurement, selection: Selection
         "value_id": value.value_id,
         "verification": value.verification or "not checked",
         "arrhenius_check": value.arrhenius_text or "not checkable",
-        "physics_check": value.physics or "nothing against it",
+        "physics_check": value.physics or "nothing to compare",
         "temperature_assumed": "yes" if value.temperature_assumed else "no",
     }
 
