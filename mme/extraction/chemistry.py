@@ -133,6 +133,10 @@ _PLACEHOLDER_FORMULA = re.compile(r'(?<![A-Za-z0-9])(?=[A-Za-z0-9.]*\d)(?=[A-Za-
 _SAMPLE_SUFFIX = re.compile(r'[-–](?=[0-9A-Z])|@(?=\w)')
 # A formula that a name is hung on ("1LiF–LZZTO"): the name is the sample, the formula what was added to it.
 _LABEL_AFTER_FORMULA = re.compile(r'[-–][A-Z]{2,}[A-Za-z0-9]*(?![a-z]*[-–]?(?:type|like|based))')
+_ERROR_INSIDE = re.compile(r'[A-Za-z)\d.]\s?±\s?(?:\d+(?:\.\d+)?)?$')
+_ADDUCT_AFTER = re.compile(r'\s?[⋅·•∙]\s?\d\s?/\s?\d\s?\(?[A-Z]')
+_ADDUCT_BEFORE = re.compile(r'[A-Za-z\d)]\s?[⋅·•∙]\s?\d\s?/\s?\d?\s?\(?$')
+_ELEMENTS_AFTER = re.compile(r'(?:\s?[-–]\s?(?:[A-Z][a-z]?)(?![A-Za-z0-9])){2,}')
 # Tags that say how a sample was made or which polymorph it is — the compound stays the same:
 # "BM-LYC" (ball-milled), "SS-LYC" (solid-state), "c-LLZO" (cubic), "β-Li3PS4".
 _SAME_COMPOUND_TAG = r'(?:BM|SS|HT|LT|HP|SPS|WM|DM|MQ|MM|am|gc|[cthmorg]|[αβγδ])'
@@ -227,6 +231,7 @@ ACRONYM_BLACKLIST = {
     "GGA", "LDA", "SCAN", "HSE", "NVT", "NPT", "NVE", "SOC", "PAW", "NEB", "VASP", "MSD", "RMSE",
     "MAE", "ROC", "AUC", "SHAP", "LIME", "CIF", "ICSD", "DOS", "PDOS", "COHP", "ESI", "ESW",
     "BET", "TGA", "DSC", "SAXS", "NMR", "SVM", "GNN", "PLD", "CVD", "SI", "IR", "UV", "AI", "ML",
+    "NVPFO1", "NVPFO2",  # Na3V2(PO4)2F3-yOy, by its initials
     "NO", "IN", "AS", "IS", "AT", "OF", "OR", "ON", "BY", "TO", "PO", "SE", "BE", "PC", "CO",
 }
 # Letter-only, all-caps tokens ("FV", "KNN", "TDOS") are acronyms far more often than formulas;
@@ -234,9 +239,9 @@ ACRONYM_BLACKLIST = {
 _ALLCAPS_FORMULAS = {"BN", "CO", "HF", "HI", "KI", "KF", "NO"}
 # A group in square brackets glued inside a formula (see find_materials).
 _SQUARE_GROUP = re.compile(r'(?<=[A-Za-z0-9.])\[([A-Z][A-Za-z0-9.()]*)\](?=[A-Z0-9(]|$|[^\w])')
-# A vacancy on the site of a mobile cation, its subscript run into the "V": "VLi", "VNa" (the vacancy of
-# V_Li, V_Na). No vanadium compound is written that way.
-_VACANCY = re.compile(r'V(?:Li|Na|K|Ag|Cu|Mg|Zn|Ca)')
+# A vacancy on the site of a metal or a halogen, its subscript run into the "V": "VLi", "VCr", "VBr" (the vacancy
+# of V_Li, V_Cr, V_Br). No vanadium compound is written that way.
+_VACANCY = re.compile(r'V(?:Li|Na|K|Ag|Cu|Mg|Zn|Ca|Al|Sc|Ti|Cr|Mn|Fe|Co|Ni|Ga|Ge|Y|Zr|Nb|Mo|In|Sn|Sb|La|Ta|Hf|Cl|Br)')
 # A letter-only token of this many different elements ("UIOSLi", "LiPON") is a name, not a formula.
 _NAME_NOT_FORMULA = 4
 
@@ -887,6 +892,14 @@ class ChemistryEngine:
                 continue  # the rest of a sample label: "LPS-0.05SnO2"
             if _LABEL_AFTER_FORMULA.match(text, m.end()):
                 continue  # the head of one: "1LiF–LZZTO"
+            if text[m.start() - 1:m.start()] in ("σ", "ρ"):
+                continue  # the subscript of a symbol: "σGa0.1Al0.1"
+            if _ERROR_INSIDE.search(text[:m.start()]):
+                continue  # the tail of a formula with its errors: "Li1.58±0.4Ge0.45P0.55O3.27±0.5"
+            if _ADDUCT_AFTER.match(text, m.end()) or _ADDUCT_BEFORE.search(text[:m.start()]):
+                continue  # one part of an adduct with half a molecule: "LiBH4⋅1/2NH3"
+            if m.group().isalpha() and _ELEMENTS_AFTER.match(text, m.end()):
+                continue  # a list of the elements a sample holds: "CZr–Hf–Sc–Nb" is no zirconium carbide
             if m.start() >= 2 and text[m.start() - 1] in "([" and text[m.start() - 2].isalnum():
                 continue  # the inside of a formula that could not be read whole: "SeO3" of "LiM(SeO3)2"
             material = ChemistryEngine._resolve_token(m.group(), values)
