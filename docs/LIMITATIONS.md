@@ -81,6 +81,19 @@ depend on the annotation and are not in this document**: report them from `Evalu
   own sentence (`material_link` = `paragraph_topic`, `previous_sentence`) are the least reliable.
 - **No simple filter of the columns reached 90 %** on both rounds.
 
+**The material alone, in the text of a paper (2026-12-29).** Read by hand, by one person, against the sentence of each
+value; 408 papers on garnets and NASICONs whose PDF was at hand:
+
+| What was read | Result |
+|---|---|
+| 68 values drawn at random from papers not used to write the rules, two of a paper at the most | 25 of 34 conductivities and 22 to 26 of 34 activation energies had the right material: about three in four |
+| The values that the rules of `bystanders.py` leave without a material (63 of 589 conductivities, 29 of 442 energies) | 88 of 92 had a wrong one, 2 had the right one, 2 can be read both ways |
+
+The rules help where one paper names many materials — reviews, composites with a polymer, tables run into the text —
+and little elsewhere. What stays wrong is mostly a doped sample stored under its parent. `material_link` =
+`proximity` does not mean "the nearest name in the text": it is the only material the value's own sentence names, or
+the one named since the value before it.
+
 **What to do about it.** The values of a publication should be checked by a person; `mme-eval sheet` makes the
 workbook for that. The judgements behind this table are not kept in this repository: treat the figures as an
 indication until an annotation replaces them.
@@ -114,10 +127,11 @@ indication until an annotation replaces them.
 - **The material of a value.** A value is tied to the material its sentence names, or to the one the
   sentences before name. When the sentence names other materials too, the nearest formula wins: in
   "the sample with x = 50 exhibits 1.8 mS cm⁻¹ … than the 75Li2S·25P2S5 glass and the LiBH4 crystal" the
-  value goes to LiBH4. A material named in a role that is never the sample takes no value — an electrode of
+  value goes to LiBH4. A material named in a role that is never the sample takes no value — an example of a
+  class ("halides such as Li3YCl6"), an electrode of
   a battery ("NCA//Li", "a LiFePO4 full cell"), a reagent ("NaH2PO4 as a phosphate source"), a filler, the
   salt of a polymer electrolyte, a group of a longer name ("TpPa-SO3Li"); such a value is kept without a
-  material (`unassigned_values.csv`). A doped sample a paper names after its parent ("Ta-LLZO", "the
+  material (`unassigned_values.csv`), and so is that of a composite of a ceramic with a polymer. A doped sample a paper names after its parent ("Ta-LLZO", "the
   Ta-doped LLZO", "Al-substituted Li7La3Zr2O12") is a material of its own, `Ta-doped Li7La3Zr2O12`, ranked
   apart from the parent; it carries the parent's composition, since the dopant's amount is not in its name. A
   value whose sentence speaks of a doped sample without naming it is flagged (`needs_check`: doped sample). The

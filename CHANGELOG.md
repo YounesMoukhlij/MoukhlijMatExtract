@@ -9,6 +9,47 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 The first public release. The sections below it, by date, are the development versions that led to it; they were never
 published.
 
+### A full review: what was wrong, slow or not checked (December 2026)
+These change what an extraction reads.
+- **The material of a value.** A value named beside a salt, a class of materials, a composite with a polymer, the
+  examples of a class or the other side of a comparison is no longer given to it: it is kept without a material
+  (`unassigned_values.csv`). Of the 92 values this changes in 408 papers, 88 had a wrong material and 2 the right one.
+- **Numbers.** A power of ten whose × a table lost (“5.6 10-8” under S/cm) is read as 5.6 × 10⁻⁸; a pre-exponential
+  factor in S/cm is no conductivity; the errors of a model (“MAEs of 15 meV”) and each number of “by 0.24 and 0.17 eV”
+  are no activation energies. “VCr” and “VBr” are vacancies, not compounds.
+- **Sections.** A line of text that begins like the title of a section is no longer taken for one.
+
+Physics.
+- **A verdict on every value that can be judged:** `agrees`, `unusual` or `disagrees` with the conductivity, the energy
+  or the diffusion coefficient its paper gives for the same material (`physics_check` of the ranking, and the Verify
+  tab). `python -m mme.extraction.physics` says how many values could be judged, and which lie far from the same material
+  in other papers. What the check finds, and what it misses, is measured in `docs/LIMITATIONS.md`.
+
+Speed.
+- **Several PDFs at once** are read by programs of their own: 12 PDFs in 29 s instead of 42 s, same values. A PDF that
+  makes its reader end costs that PDF only, no longer the run.
+- **Saving:** papers read are on the disk every 50, and merged into the database a tenth of it at a time (500 papers at
+  the most). A merge into 29,723 papers takes half a minute; it was done every 50 papers.
+- **Classification:** five times faster on 7,400 papers (7 s instead of 37 s), same files.
+- PyMuPDF no longer loads onnxruntime, which reported its use to Microsoft and could keep the program from ending.
+
+Repaired.
+- Two extractions into the same folder, from two programs, no longer lose papers: the second waits for the first, and
+  says which program it waits for.
+- A crash report never holds an API key.
+- A redirect obeys the robots.txt and the pace of the site it leads to, and takes no key there. A robots.txt that failed
+  once is asked for again.
+- A decision of the review list beside a title with a line separator (U+2028, U+0085) is read.
+- `mme-eval reference` downloads the curated databases again.
+- Ubuntu: the window of a result no longer changes its width without end, which froze the program.
+- The result of a step no longer pushes the timeline out of the progress window on a small screen.
+
+The package.
+- Every copy carries `CITATION.cff`. It installs on Python 3.11, 3.12 and 3.13, the versions it is tested on.
+- It is installed from its repository.
+- `mme/extraction/identity.py` alone says when two rows are of one material. The extraction no longer imports the parts
+  built on it, and a test keeps it so.
+
 ### One package, `mme` (December 2026)
 - The code is one Python package, in the folder `mme/`: `mme.extraction` (it was LocalExtraction), `mme.web`
   (WebScraping), `mme.classification` (Classification), `mme.ranking` (SelectingTopMaterial), `mme.evaluation`

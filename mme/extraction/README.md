@@ -50,9 +50,12 @@ python -m mme.extraction gui                               # the window
 
 Re-running the command on the same `--output` directory is safe and incremental: papers already
 recorded in its `papers.csv` are skipped, and only new PDFs are processed and **appended** to the
-tables — see [Adding papers to a database](#adding-papers-to-a-database). Papers are saved to the
-database every 50 papers rather than only at the end, so a crash or a Ctrl-C in a long run loses at
-most one batch; the Excel workbook is built once, at the end, from the CSVs.
+tables — see [Adding papers to a database](#adding-papers-to-a-database). Every 50 papers
+are put on the disk at once, in `papers_waiting.jsonl`, and merged into the tables when a tenth of the database (500
+papers at the most) waits there, when the run ends and when it is stopped: a crash or a Ctrl-C in a long run loses at
+most 50 papers, and the next run merges what was waiting. The Excel workbook is built once, at the end, from the CSVs.
+With 8 PDFs or more, each worker is a program of its own (about 550 MB), and no more of them run than the computer has
+cores, nor more than one for 2 GB of its memory. While a run writes into a folder, a second one waits for it.
 (Only the top level of `LocalExtraction/papers/` is read: PDFs fetched by the web project live in `WebScraping/papers/`.)
 When the folder already holds data and there are new PDFs to read, the window asks what becomes of
 it — **Add the new articles to it**, or **Start a new database** (the present files are moved to
@@ -393,6 +396,13 @@ set, are sent along.
   (0.68 eV) than α-LZC (0.97 eV)"); and the material named before another value when a variant is
   named in between ("Li6PS5Cl shows 3 mS/cm, whereas the Br-substituted sample shows 5 mS/cm":
   the second value is left without a material).
+- *Named beside the value, and not its material* ([`bystanders.py`](bystanders.py)). The value is left without a
+  material when it is of a composite with a polymer ("LLZO nanowires in PAN/LiClO4"), of a class ("Oxides show up to
+  1 mS/cm, but react with cathodes such as …"), of the other side of a "vs.", of the sample once doped ("doping
+  Li2Ta2SiO8 lowers the barrier from 0.56 to 0.35 eV"), or when the sentence is the cells of a table run into the text.
+  Never the material: the examples of a class ("… such as Li3YCl6, Li3InCl6"), the salt of a liquid electrolyte, the two
+  sides of an interface, the parts of a solid solution, what gives its name to a structure ("with β-Fe2(SO4)3
+  structure"), and what stands in the next sentence. A pre-exponential factor in S/cm is no conductivity.
 - *Lists.* Every value of a list is its own row — "0.6, 1.2 and 1.5 eV", "0.30 eV for A and
   0.45 eV for B", both ends of "0.23–0.39 eV". With several materials in the sentence a value is
   tied to one only if it stands next to it or the lists are paired off ("…, respectively");
