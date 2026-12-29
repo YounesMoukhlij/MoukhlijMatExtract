@@ -144,6 +144,11 @@ def test_the_copy_takes_the_place_of_the_database_when_accepted(database):
     assert {r["plausibility"] for r in table(database, "ionic_conductivity")} == {"in range"}
     assert not (database / "reread").exists() and (database / "database.xlsx").exists() and (database / reread.REPORT).exists()
     assert (database / "data_dictionary.csv").exists()  # what every column holds stays next to the tables
+    # Read again later, the report of the first time is kept with the files it is about.
+    kept.rename(database / "previous_first")  # both within one second here: the folder is named after the time
+    first = (database / reread.REPORT).read_bytes()
+    reread.reread(database)
+    assert (reread.accept(database) / reread.REPORT).read_bytes() == first
 
 
 def test_a_database_that_grew_since_is_not_replaced(database):

@@ -625,7 +625,7 @@ def _accept(folder: Path, out: Optional[Path] = None) -> Path:
     if source["database"] != str(folder.resolve()) or source["tables"] != _state_of(folder):
         raise RuntimeError(f"{folder} changed since the copy was made (papers were added): make the copy again first")
     kept = folder / f"previous_{datetime.now():%Y%m%d_%H%M%S}"
-    names = [n for n in os.listdir(folder) if (n.endswith(".csv") and n not in RECORD_FILES) or n in ("database.json", "database.xlsx")]
+    names = [n for n in os.listdir(folder) if (n.endswith(".csv") and n not in RECORD_FILES) or n in ("database.json", "database.xlsx", REPORT)]
     until_free([folder / name for name in names], MOMENT)  # all moved, or none
     kept.mkdir()
     for name in sorted(names, key=lambda n: n == "papers.csv"):  # papers.csv last, as a save does
