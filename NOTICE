@@ -19,8 +19,8 @@ later version (see LICENSE), with the following additional terms, which section 
    author's name, as the name of a modified version or to promote one, except to state truthfully that it is
    derived from MoukhlijMatExtract.
 
-The official version is the one published by the author at https://github.com/YounesMoukhlij/MoukhlijMatExtract
-and on PyPI as "moukhlijmatextract". The author does not accept outside changes to it (see CONTRIBUTING.md).
+The official version is the one published by the author at https://github.com/YounesMoukhlij/MoukhlijMatExtract.
+The author does not accept outside changes to it (see CONTRIBUTING.md).
 
 Academic use. If you use MoukhlijMatExtract, or results obtained with it, in research, please cite it as given
 in CITATION.cff.

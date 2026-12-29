@@ -9,9 +9,8 @@
 > to the sentence, table or caption it came from.
 
 [![tests](https://github.com/YounesMoukhlij/MoukhlijMatExtract/actions/workflows/tests.yml/badge.svg)](https://github.com/YounesMoukhlij/MoukhlijMatExtract/actions/workflows/tests.yml)
-[![PyPI](https://img.shields.io/pypi/v/moukhlijmatextract)](https://pypi.org/project/moukhlijmatextract/)
-[![Python](https://img.shields.io/badge/python-3.11%20|%203.12%20|%203.13-blue)](https://pypi.org/project/moukhlijmatextract/)
-[![Platforms](https://img.shields.io/badge/platforms-macOS%20|%20Linux%20|%20Windows-lightgrey)](https://pypi.org/project/moukhlijmatextract/)
+[![Python](https://img.shields.io/badge/python-3.11%20|%203.12%20|%203.13-blue)](https://github.com/YounesMoukhlij/MoukhlijMatExtract#install)
+[![Platforms](https://img.shields.io/badge/platforms-macOS%20|%20Linux%20|%20Windows-lightgrey)](https://github.com/YounesMoukhlij/MoukhlijMatExtract#install)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://github.com/YounesMoukhlij/MoukhlijMatExtract/blob/main/LICENSE)
 
 **Step-by-step guide:** [younesmoukhlij.github.io/MoukhlijMatExtractWebSite](https://younesmoukhlij.github.io/MoukhlijMatExtractWebSite)
@@ -57,7 +56,7 @@ Then, in a terminal:
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate                # Windows: .venv\Scripts\activate
-pip install moukhlijmatextract
+pip install https://github.com/YounesMoukhlij/MoukhlijMatExtract/archive/refs/heads/main.zip
 python -m spacy download en_core_web_sm  # the English language model, once
 ```
 
@@ -201,7 +200,7 @@ this repository** button on GitHub.
 terms of [`NOTICE`](https://github.com/YounesMoukhlij/MoukhlijMatExtract/blob/main/NOTICE) that its section 7
 permits. It comes WITHOUT ANY WARRANTY.
 
-- Only the author changes the official version (this repository and the package on PyPI); no outside change is
+- Only the author changes the official version (this repository); no outside change is
   accepted ([`CONTRIBUTING.md`](https://github.com/YounesMoukhlij/MoukhlijMatExtract/blob/main/CONTRIBUTING.md)).
 - Every copy keeps `NOTICE`, the copyright notice, the author's name and `CITATION.cff`.
 - A modified copy must say so, with who changed it and when. It is never presented as the original or as endorsed

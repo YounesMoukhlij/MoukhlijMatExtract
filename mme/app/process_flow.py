@@ -61,15 +61,18 @@ class Step:
         return self.installed[0][0] if self.installed else f"make {self.make[0]}"
 
 
+# The program as pip installs it: the author's repository, in one file.
+PACKAGE = "https://github.com/YounesMoukhlij/MoukhlijMatExtract/archive/refs/heads/main.zip"
+
 STEPS: Tuple[Step, ...] = (
     Step("install", "start", "Install the program", "Terminal, once",
          "Installs the program with everything it needs, then the English language model.",
-         "Done once per computer, from PyPI. With the source code instead, make install does both; make install-locked "
+         "Done once per computer. With the source code instead, make install does both; make install-locked "
          "installs the exact versions used for published results.",
          make=("install", "install-locked"),
-         pip=(("pip install moukhlijmatextract", "Installs the program and its mme commands (Python 3.11 to 3.13)."),
+         pip=((f"pip install {PACKAGE}", "Installs the program and its mme commands (Python 3.11 to 3.13)."),
               ("python -m spacy download en_core_web_sm", "The language model, once: it ties each value to its material."),
-              ("pip install --upgrade moukhlijmatextract", "Later: brings the program up to date."))),
+              (f"pip install --upgrade --force-reinstall --no-deps {PACKAGE}", "Later: brings the program up to date."))),
     Step("check", "start", "Check it works", "Terminal, if you like",
          "Says the version installed. With the source code: runs the worked example, two open-access papers through "
          "every step, with the values expected.",

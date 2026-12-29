@@ -185,7 +185,7 @@ opening a part makes it too. Every table names its articles (a title column).
 # The commands, in the same marks.
 START = """
 § Start here
-• Installed with pip (pip install moukhlijmatextract), the commands work from any folder:
+• Installed with pip (the README gives the command), the commands work from any folder:
 $ mme gui                                the main window
 $ mme help                               every command at a glance
 • mme-gui is the same as mme gui, mme-local as mme local, and so on. Every part runs from the terminal, with the

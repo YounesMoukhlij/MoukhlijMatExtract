@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 # Each kind: (where it is in the repository, which files). The job files keep their folder
 # (electrolyte/, cathode/, anode/).
 SHIPPED = {"configs": ("resources/configs", "*/*.yaml"), "docs": ("docs", "*.md")}
-MAINTAINER_ONLY = {"PUBLISHING.md"}
+MAINTAINER_ONLY = {"RELEASING.md"}
 
 
 class BuildWithHomeFiles(build_py):

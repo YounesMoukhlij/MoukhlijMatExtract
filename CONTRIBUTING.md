@@ -2,7 +2,7 @@
 
 MoukhlijMatExtract (MME) is a professional and academic project, written and maintained by its author, Younes
 Moukhlij. **The official version accepts no outside changes:** pull requests are not merged, and only the
-author changes the code of this repository and of the package published on PyPI.
+author changes the code of this repository.
 
 ## What is welcome
 

@@ -267,7 +267,7 @@ These change what an extraction reads and what a ranking gives.
   from the main window.
 - **The flow shows the commands.** Each step of the Process flow (the “⇄ Flow” button of every window, and the Manual)
   names its command; clicked, it gives every command of the step, with a link that copies it: those of the program
-  installed with pip (`pip install moukhlijmatextract`, `mme gui`, `mme local`, `mme web --stage fetch`, …), from any
+  installed with pip (`pip install …`, `mme gui`, `mme local`, `mme web --stage fetch`, …), from any
   folder, then the `make` ones of the source code.
 - **Work already done is not repeated.** Fetch DOIs no longer looks up, at every run, the details of the DOIs that
   OpenAlex and Crossref had already answered for (a look-up that got no answer is still tried again); the search no
@@ -814,7 +814,7 @@ These change what an extraction reads and what a ranking gives.
   ends: tick it before pressing 2 · Search.
 - **A short README, for someone who installs MME with pip.** What it does, how to install it, the five steps (window
   and terminal), setting up the web search, one example value, where the files go, where to get help, and the
-  citation and licence. Every link is a full address, so it also works on the PyPI page; the links to `docs/`, which
+  citation and licence. Every link is a full address; the links to `docs/`, which
   is no longer in the repository, are gone.
 
 - **The repository in six folders** (from seventeen at its root):
@@ -833,7 +833,7 @@ These change what an extraction reads and what a ranking gives.
   copy sources, the ranking, classification and ML datasets, the measured accuracy with its limits, reproducibility,
   the program's windows, install, quick start, the folders, the repository layout, platforms and tests, and an index
   of the documents. The step-by-step guide and every option stay in `docs/MANUAL.md` and `docs/COMMANDS.md`. Links
-  to the documents are absolute, so they work on PyPI too.
+  to the documents are absolute.
 
 - **The author's terms, under the AGPL (`NOTICE`).** The code stays under the GNU AGPL-3.0-or-later, with the
   additional terms its section 7 permits: every copy keeps the author's name, the copyright notice and
@@ -1135,10 +1135,6 @@ These change what an extraction reads and what a ranking gives.
     the message says where.
   - **What it holds:** the version, the command, Python, Tk, the system and the traceback.
   - **Coverage:** every command and every window.
-- **A publishing workflow** (`.github/workflows/publish.yml`).
-  - **Trigger:** a tag `vX.Y.Z` builds and checks the package (it stops if the tag is not the version), uploads it
-    to TestPyPI, then to PyPI once approved.
-  - **Before it can upload:** it needs the trusted publisher set on PyPI (docs/PUBLISHING.md § 6).
 - **Every shipped job file checked by the tests.**
   - **Loading:** it loads, with queries and words to screen with.
   - **Folders:** its own folders and DOI list.
@@ -1472,7 +1468,7 @@ These change what an extraction reads and what a ranking gives.
         files and the `families/` folder are gone.
       - On start, every command and window copies them into `~/MoukhlijMatExtract/configs` and
         `~/MoukhlijMatExtract/docs`. A job file is made only when missing, never written over; a document is brought
-        up to date. `docs/PUBLISHING.md`, for the maintainer, is not copied.
+        up to date. `docs/RELEASING.md`, for the maintainer, is not copied.
     - **The main window looks after that folder:**
       - A line under “Create / Open the main results folder” says what is missing, if anything: the folder, job
         files, documents.
@@ -1731,7 +1727,7 @@ one row of 123 changed, for the better.
     databases, options and code have not changed since the last run (a `.mme_done.json` in the
     output folder records it); `--force` runs them anyway.
 - `mme-gui --help` and `mme-gui --version`, like the other commands (before, they opened the window).
-- The README describes the project and holds a full user manual: installation (PyPI or source, in a
+- The README describes the project and holds a full user manual: installation (pip or source, in a
   virtual environment), each of the four steps from the window and from the terminal with their
   options, the output files, the ranking classes, and troubleshooting.
 
@@ -1839,7 +1835,7 @@ one row of 123 changed, for the better.
   no component (it was assumed); they give bulk, grain boundary and total now ("σT", σ × T, does not).
 - **A PDF already in the folder was taken as fetched**, whatever its source: a copy with no record of a legal
   source (put there by hand, or by an earlier tool) is no longer; a legal copy is looked for and replaces it.
-- **Installed from PyPI, checked as a new user would** (the wheel installed into a clean environment, run
+- **Installed with pip, checked as a new user would** (the wheel installed into a clean environment, run
   from another folder with an empty home): every command and option works. Fixed on the way:
   `mme-eval sheet` crashed when the papers drawn had no extracted value; the manual showed each command as
   `python -m LocalExtraction …` instead of `mme-local …`; `--version` was missing from four commands and

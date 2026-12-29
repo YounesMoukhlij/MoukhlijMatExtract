@@ -47,7 +47,7 @@ class ContentTests(unittest.TestCase):
                 self.assertTrue(command.startswith(("mme ", "pip install ", "python -m spacy ")), command)
                 self.assertTrue(what)
         self.assertEqual([flow.BY_KEY[k].main_command for k in ("install", "hub", "local", "download", "paper")],
-                         ["pip install moukhlijmatextract", "mme gui", "mme local", "mme web --stage fetch", "make paper"])
+                         [f"pip install {flow.PACKAGE}", "mme gui", "mme local", "mme web --stage fetch", "make paper"])
 
     def test_the_windows_it_marks_are_steps(self):
         for title, keys in flow.HERE.items():

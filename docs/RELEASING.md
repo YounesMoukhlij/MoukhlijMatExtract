@@ -1,6 +1,6 @@
-# Publishing a release — PyPI and Zenodo
+# Making a release — the package, its tag and its DOI
 
-The steps to publish MoukhlijMatExtract, first on TestPyPI, then on PyPI, with a citable DOI. Run them from the
+The steps to release MoukhlijMatExtract, with a citable DOI. Run them from the
 root of the repository, inside its virtual environment. Nothing here runs by itself: each step is yours.
 
 ## 0 · Before a release
@@ -12,7 +12,6 @@ root of the repository, inside its virtual environment. Nothing here runs by its
 | A clean tree | `git status --short` | nothing: a release is built from a commit, never from uncommitted files |
 | The version | `pyproject.toml` `version`, `CITATION.cff` `version` and `date-released` | the same new version; today's date |
 | The changelog | `CHANGELOG.md` | "Unreleased" renamed to `[x.y.z] — YYYY-MM-DD` |
-| The name | `curl -s -o /dev/null -w "%{http_code}" https://pypi.org/pypi/moukhlijmatextract/json` | `404` before the first upload (the name is free; checked 2026-11-14) |
 
 Choose the version with [semantic versioning](https://semver.org): a release that changes extracted values is at
 least a minor version (1.2.0), so that a database can always be traced to the code that made it.
@@ -32,12 +31,11 @@ Run `make paper` from a clean commit: `environment.json` records `uncommitted_ch
 
 ```bash
 rm -rf dist build
-python -m pip install --upgrade build twine
+python -m pip install --upgrade build
 python -m build                       # dist/moukhlijmatextract-x.y.z.tar.gz and -py3-none-any.whl
-python -m twine check --strict dist/*
 ```
 
-Look inside before uploading. Nothing of yours may be shipped:
+Look inside before giving it to anyone. Nothing of yours may be shipped:
 
 ```bash
 unzip -l dist/*.whl | grep -Ei '\.env|ledger|sqlite|\.pdf|/tests/' && echo "STOP: a private file is in the wheel"
@@ -55,35 +53,7 @@ HOME=/tmp/mme-home /tmp/mme-check/bin/mme-local extract -i "$PWD/resources/examp
 `HOME=/tmp/mme-home` keeps the check away from your own `~/MoukhlijMatExtract`. The extraction must give the 11
 values of `resources/examples/expected_values.csv`.
 
-## 3 · TestPyPI
-
-1. Make an account on <https://test.pypi.org> and an API token, limited to this project after the first upload.
-2. Upload:
-
-   ```bash
-   python -m twine upload --repository testpypi dist/*
-   ```
-
-3. Install from it in a new environment. The dependencies come from the real PyPI:
-
-   ```bash
-   python3.13 -m venv /tmp/mme-test
-   /tmp/mme-test/bin/pip install --index-url https://test.pypi.org/simple/ \
-       --extra-index-url https://pypi.org/simple/ moukhlijmatextract
-   /tmp/mme-test/bin/mme --version
-   ```
-
-4. Read the project page on TestPyPI: the README must render, and its links must work.
-
-## 4 · PyPI
-
-```bash
-python -m twine upload dist/*
-```
-
-A version can be uploaded only once: a mistake needs a new version (1.2.1), never a re-upload.
-
-## 5 · Tag, GitHub release and Zenodo DOI
+## 3 · Tag, GitHub release and Zenodo DOI
 
 ```bash
 git tag -a vX.Y.Z -m "MoukhlijMatExtract X.Y.Z"
@@ -95,26 +65,4 @@ git push origin vX.Y.Z
    record.
 3. Put the DOI in `CITATION.cff` (`doi:`) and in the README's *Cite* section, in the next commit.
 
-## 6 · Publishing from GitHub Actions
-
-The workflow is in the repository: `.github/workflows/publish.yml`. Trusted publishing uploads without any token
-stored anywhere. It uploads nothing until both of these are done:
-1. On PyPI and on TestPyPI, add a "trusted publisher": this repository, workflow `publish.yml`, environment `pypi`
-   (or `testpypi`).
-2. In GitHub (Settings → Environments), make the environments `testpypi` and `pypi`, and give `pypi` "required
-   reviewers": you approve each upload to PyPI.
-
-From then on, pushing a tag `vX.Y.Z`:
-- stops at once if the tag is not the version in `pyproject.toml`;
-- builds and checks with `twine check --strict`;
-- uploads to TestPyPI, then to PyPI once you approve.
-
 `mme/app/tests/test_release.py` checks that the version is the same in `pyproject.toml` and `CITATION.cff`.
-
-## 7 · Open choices before the first upload
-
-| Choice | Now | Suggested | Why |
-|---|---|---|---|
-| Development status | `4 - Beta` | keep until the precision is measured | "stable" would promise more than the measurements of LIMITATIONS § 2 show |
-| Upper bounds on dependencies | none | keep none, but test `requirements.lock` and the newest versions in CI | upper bounds break installs next to other packages; a lock file records what the results were made with |
-| Optional parts | everything installed | keep as is | the OCR (`pytesseract`, `opencv`) and the windows are part of normal use; splitting them out would need the code to run without them first |
