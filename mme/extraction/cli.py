@@ -25,6 +25,7 @@ from .about import (CREDIT_TEXT, command_name, DEFAULT_INPUT, DEFAULT_OUTPUT, DE
 					enter_project_home, print_banner, version_text)
 from . import runcontrol
 from .exporter import StrictExporter, UnreadableTable
+from .folderlock import FolderBusy
 from .models import NoLanguageModel, PaperData
 
 _COMMANDS = ("extract", "gui")
@@ -137,7 +138,11 @@ def main(argv: Optional[List[str]] = None) -> int:
 				 domain=args.domain)
 		return 0
 
-	if not rebuild_if_asked(args.output, args.rebuild):
+	try:
+		if not rebuild_if_asked(args.output, args.rebuild):
+			return 1
+	except FolderBusy as error:  # another extraction writes this folder: its database is not moved from under it
+		print(f"--> {error}")
 		return 1
 	print(f"--> Processing papers from {os.path.abspath(args.input)} to {os.path.abspath(args.output)}")
 	print(f"Using {args.workers} parallel workers")

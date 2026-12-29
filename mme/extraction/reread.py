@@ -47,6 +47,7 @@ from .extractor import _ROTATION, ExtractorEngine
 from .normalizer import DataNormalizer
 from .provenance import Run, extracted_with
 from .review import needs_check
+from .folderlock import hold
 from .safefile import MOMENT, replace, until_free
 from .schema import write_csv
 from .scope import ELECTROLYTE, material_scope
@@ -488,6 +489,12 @@ def reread(folder: Path, out: Optional[Path] = None, domain: str = ELECTROLYTE) 
 
 
 def accept(folder: Path, out: Optional[Path] = None) -> Path:
+    """See _accept. FolderBusy while an extraction writes the folder."""
+    with hold(str(folder), wait=False):
+        return _accept(folder, out)
+
+
+def _accept(folder: Path, out: Optional[Path] = None) -> Path:
     """Puts the copy in the database's place; the present files are kept in previous_<date>/. Returns that folder."""
     folder = Path(folder)
     out = Path(out) if out else folder / COPY

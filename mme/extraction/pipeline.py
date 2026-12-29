@@ -14,7 +14,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Set
 
 import pandas as pd
 
-from . import filestatus, fulltext, livesettings, metadata, runcontrol
+from . import filestatus, folderlock, fulltext, livesettings, metadata, runcontrol
 from .duplicates import is_a_copy
 from .exporter import CATEGORY_FIELDS, StrictExporter, read_table
 from .extractor import ExtractorEngine, require_language_model
@@ -442,9 +442,19 @@ class NaLiXPipeline:
     def execute(self, max_workers: "int | Callable[[], int]" = 4, stop_event: Optional[threading.Event] = None,
                 progress_callback: Optional[Callable[[str, Optional[PaperData]], None]] = None,
                 batch_size: int = BATCH_SIZE) -> int:
-        """See _execute. The computer is kept from going to sleep while it runs (runcontrol.stay_awake)."""
+        """See _execute. The computer is kept from going to sleep while it runs (runcontrol.stay_awake), and the results
+        folder is held: another extraction into it, from any window or command, waits for this one (folderlock.py)."""
+        began = False
         with runcontrol.stay_awake("MoukhlijMatExtract is extracting papers"):
-            return self._execute(max_workers, stop_event, progress_callback, batch_size)
+            try:
+                with folderlock.hold(self.output_dir, check=lambda: runcontrol.check(stop_event)):
+                    began = True
+                    return self._execute(max_workers, stop_event, progress_callback, batch_size)
+            except runcontrol.StepStopped:
+                if began:
+                    raise
+                logging.info("Stopped while it waited for the other extraction: nothing was read.")
+                return 0
 
     def _execute(self, max_workers: "int | Callable[[], int]" = 4, stop_event: Optional[threading.Event] = None,
                  progress_callback: Optional[Callable[[str, Optional[PaperData]], None]] = None,

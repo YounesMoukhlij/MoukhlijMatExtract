@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from tkinter import messagebox, ttk
 from typing import Any, Callable, Dict, Iterator, Optional
 
-from .. import runcontrol
+from .. import folderlock, runcontrol
 from ..exporter import StrictExporter, UnreadableTable
 from . import design, dialogs, logline, theme
 from .widgets import LogPane, Stopped
@@ -223,7 +223,7 @@ class Window:
         outdated = StrictExporter.is_outdated(folder)
         if not outdated and not new_pdfs:
             return True
-        if self._lock(folder).locked():
+        if self._lock(folder).locked() or folderlock.busy(folder):
             messagebox.showinfo("MoukhlijMatExtract", "An extraction is writing this folder: try again when it has finished.",
                                 parent=self.root)
             return False
@@ -279,7 +279,7 @@ class Window:
         if not folder or not os.path.exists(os.path.join(folder, "papers.csv")):
             messagebox.showinfo("MoukhlijMatExtract", "There is no database to rebuild in this folder.", parent=self.root)
             return
-        if self._lock(folder).locked():
+        if self._lock(folder).locked() or folderlock.busy(folder):
             messagebox.showinfo("MoukhlijMatExtract", "An extraction is writing this folder: wait for it to finish.",
                                 parent=self.root)
             return
