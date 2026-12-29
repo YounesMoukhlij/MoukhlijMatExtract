@@ -81,8 +81,9 @@ depend on the annotation and are not in this document**: report them from `Evalu
   own sentence (`material_link` = `paragraph_topic`, `previous_sentence`) are the least reliable.
 - **No simple filter of the columns reached 90 %** on both rounds.
 
-**The material alone, in the text of a paper (2026-12-29).** Read by hand, by one person, against the sentence of each
-value; 408 papers on garnets and NASICONs whose PDF was at hand:
+**The material alone, in the text of a paper (2026-12-29).** Each value compared once with its sentence while the rules
+were being written, without the whole paper and without a second judge: an indication, not an annotation. 408 papers on
+garnets and NASICONs whose PDF was at hand:
 
 | What was read | Result |
 |---|---|

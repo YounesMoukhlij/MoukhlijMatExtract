@@ -1,8 +1,8 @@
 # mme/extraction/bystanders.py
 """A material named beside a value is not always the one the value was measured on.
 
-Most sentences that give a conductivity name one material, and it is that one's. Read by hand in 70 papers of a real
-database (2026-12-29), one such conductivity in three was of something else, nearly always in one of these ways:
+Most sentences that give a conductivity name one material, and it is that one's. In 70 papers of a real database,
+compared with their sentences (2026-12-29), one such conductivity in three was of something else, nearly always in one of these ways:
 
     a composite with a polymer      "LLZO nanowires in PAN/LiClO4 reached 1.31 × 10−4 S/cm": of the composite
     a class of materials            "Oxides show up to 1 mS/cm, but react with cathodes (e.g., Na3V2(PO4)3)"
