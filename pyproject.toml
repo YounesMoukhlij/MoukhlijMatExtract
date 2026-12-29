@@ -7,9 +7,9 @@ name = "moukhlijmatextract"
 version = "1.0.0"
 description = "Extract, rank and classify battery-materials data — solid electrolytes, cathodes and anodes — from scientific papers (activation energies, conductivities, diffusion coefficients)."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.14"  # those the tests run on; a newer one lacks some of the packages below
 license = "AGPL-3.0-or-later"
-license-files = ["LICENSE", "NOTICE"]
+license-files = ["LICENSE", "NOTICE", "CITATION.cff"]
 authors = [{ name = "Younes Moukhlij", email = "younes.moukhlij@usms.ac.ma" }]
 keywords = ["solid-state electrolytes", "cathode materials", "anode materials", "batteries", "materials science", "data extraction",
             "scientific literature", "activation energy", "ionic conductivity"]

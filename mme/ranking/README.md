@@ -48,7 +48,7 @@ python -m mme.ranking          # in the terminal
 python -m mme.ranking gui      # in a window
 ```
 
-It needs Python 3.11 or later and nothing beyond
+It needs Python 3.11 to 3.13 and nothing beyond
 what the project already installs; only the Excel workbook needs `openpyxl`, and the other files
 are written without it.
 
