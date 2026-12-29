@@ -215,7 +215,7 @@ def normalize_scientific_text(text: str) -> str:
     (_SPACED_FORMULA), and a decimal comma before a power of ten or a unit (_DECIMAL_COMMA)."""
     if not text:
         return text
-    text = _LOST_MINUS.sub(_UNICODE_MINUS, unicodedata.normalize("NFKC", text))
+    text = _LOST_MINUS.sub(_UNICODE_MINUS, unicodedata.normalize("NFKC", text).replace("\u2010", "-"))
     text = _CONTROL_TIMES.sub(" × ", text)
     text = _OVERLINE.sub("-", _SOFT_HYPHEN_AT_BREAK.sub("-", text)).replace(_SOFT_HYPHEN, "")
     text = _VANISHED_TIMES.sub(r"\1 × ", _LOST_TIMES.sub(" × ", mend_decimal_commas(text)))

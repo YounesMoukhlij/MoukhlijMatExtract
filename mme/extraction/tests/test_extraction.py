@@ -385,6 +385,29 @@ class FormulaTests(unittest.TestCase):
     def test_fractions_with_two_digit_denominators(self):
         self.assertEqual(materials("a perovskite Li3/8Sr7/16Ta3/4Hf1/4O3 was made"), ["Sr0.4375Li0.375Hf0.25Ta0.75O3"])
 
+    def test_a_share_of_the_variable_is_counted(self):
+        """The vacancies of a series often go with x/2 or x/3: read as x, its oxygen is wrong; left out, the formula is cut."""
+        for text, formula in (("Sm2−xCaxZr2O7−x/2 was made", "CaxSm2-xZr2O7-x/2"),
+                              ("Sm2−xCaxZr2O7−x/2 (x = 0.1) was made", "Ca0.1Sm1.9Zr2O6.95"),
+                              ("Na3Zr3–xSi2PxO11.5+x/2 (x = 1) was made", "Na3Zr2Si2PO12"),
+                              ("Li2−zMg1−3z/2ZrzCl4 (z = 0.2) was made", "Li1.8Mg0.7Zr0.2Cl4"),
+                              ("Li0.33+xLa0.56−2x/3SrxTiO3 (x = 0.03) was made", "Sr0.03Li0.36La0.54TiO3")):
+            with self.subTest(text=text):
+                self.assertEqual(materials(text), [formula])
+        # A plain fraction, alone or before the variable, is what it was.
+        self.assertEqual(materials("Li2Sc2/3Cl4 and Li3/8Sr7/16Ta3/4Hf1/4O3"), ["Li2Sc0.6667Cl4", "Sr0.4375Li0.375Hf0.25Ta0.75O3"])
+
+    def test_the_hyphen_of_a_publishers_xml(self):
+        """Wiley and others write every hyphen as U+2010, in the formulas too: it is read as the usual one."""
+        def read(text):
+            return materials(normalize_scientific_text(text))
+        self.assertEqual(read("Li2+xZr1\u2010xInxCl6 (x = 0.5) was prepared"), ["Li2.5Zr0.5In0.5Cl6"])
+        for text in ("Li2+xZr1-xInxCl6 was prepared", "Li2S-P2S5 glass", "the sample NZSP-0.3NaF", "a Li7La3Zr2O12-coated cathode"):
+            self.assertEqual(read(text.replace("-", "\u2010")), read(text), text)
+        self.assertEqual(read("Li2+xZr1\u2010xInxCl6 was prepared"), ["Li2+xZr1-xInxCl6"])
+        self.assertEqual([v for _, v, _ in found(normalize_scientific_text("a conductivity of 3.1 × 10\u20104 S cm\u20101"))],
+                         ["0.00031 S/cm"])
+
     def test_a_series_is_kept_whole(self):
         self.assertEqual(materials("Li3−xY1−xZrxCl6 was prepared"), ["Li3-xY1-xZrxCl6"])
         self.assertEqual(materials("Li3−xY1−xZrxCl6 (x = 0.5) was prepared"), ["Li2.5Y0.5Zr0.5Cl6"])
