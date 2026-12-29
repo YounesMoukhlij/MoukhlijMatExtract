@@ -44,7 +44,7 @@ from .context import not_a_result
 from .diffusion import PREFACTOR, diffusion_kind
 from .dopants import speaks_of_doping
 from .energy import energy_kind
-from .exporter import (_CONDITION_BASIS, _ILLEGAL_XML_CHARS, _SCOPED, COLUMNS, NOT_RECORDED, QUANTITY_TABLES, RECORD_FILES, TABLE_NAMES,
+from .exporter import (_CONDITION_BASIS, _SCOPED, COLUMNS, NOT_RECORDED, QUANTITY_TABLES, RECORD_FILES, TABLE_NAMES,
                        StrictExporter, _papers_of, _position, _table_chunks, read_table)
 from .extractor import _ROTATION, ExtractorEngine
 from .normalizer import DataNormalizer
@@ -57,6 +57,7 @@ from .schema import write_csv
 from .scope import ELECTROLYTE, material_scope
 from .species import mobile_species, paper_ion, plausibility
 from .study import technique
+from .workbook import ILLEGAL_XML_CHARS
 
 # The copy stands in the database's folder, as previous_<date> does: beside it, it would be taken for another database.
 COPY = "reread"
@@ -85,7 +86,7 @@ def _float(text: object) -> Optional[float]:
 def _key(paper: object, value: object, sentence: object) -> Key:
     """database.json keeps the control characters a PDF leaves in a sentence ("25 \\x03C"); the tables hold none."""
     number = _float(value)
-    return str(paper), "" if number is None else f"{number:.4g}", _ILLEGAL_XML_CHARS.sub("", str(sentence))
+    return str(paper), "" if number is None else f"{number:.4g}", ILLEGAL_XML_CHARS.sub("", str(sentence))
 
 
 def _close(a: Optional[float], b: Optional[float]) -> bool:

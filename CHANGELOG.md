@@ -36,7 +36,9 @@ Speed.
 - **Several PDFs at once** are read by programs of their own: 12 PDFs in 29 s instead of 42 s, same values. A PDF that
   makes its reader end costs that PDF only, no longer the run.
 - **Saving:** papers read are on the disk every 50, and merged into the database a tenth of it at a time (500 papers at
-  the most). A merge into 29,723 papers takes half a minute; it was done every 50 papers.
+  the most). A merge into 29,723 papers takes twenty seconds; it took half a minute, and was done
+  every 50 papers.
+- **The workbook** of 29,723 papers is written four times faster, and is a tenth larger.
 - **Classification:** five times faster on 7,400 papers (7 s instead of 37 s), same files.
 - **Web scraping with a long list** (measured on 221,000 papers): the window takes 0.3 GB instead of 2.2 GB, 3 GB after
   a step, and shows the list in 4 s instead of 20 s. The search, the download and the review list go through the papers a
@@ -56,6 +58,8 @@ Repaired.
   PDF left in it: its corrections reached the tables only.
 - A decision of the review list beside a title with a line separator (U+2028, U+0085) is read.
 - `mme-eval reference` downloads the curated databases again.
+- `database.xlsx`: a cell that begins with “=” is text. An equation or a sentence of a paper was stored as a formula
+  (972 cells in 29,723 papers).
 - Ubuntu: the window of a result no longer changes its width without end, which froze the program.
 - The result of a step no longer pushes the timeline out of the progress window on a small screen.
 
