@@ -129,11 +129,11 @@ class SchemaConfig:
         "Methods": [
             "methods", "method", "experimental", "materials and methods",
             "simulation details", "computational details", "computational methods",
-            "theory", "theoretical methods", "experimental section", "experimental details",
+            "theory", "theoretical methods", "experimental section", "experimental details", "methodology",
         ],
-        "Results": ["results", "results and discussion"],
-        "Discussion": ["discussion"],
-        "Conclusion": ["conclusion", "conclusions", "summary", "concluding remarks"],
+        "Results": ["results", "results and discussion", "results and discussions"],
+        "Discussion": ["discussion", "discussions"],
+        "Conclusion": ["conclusion", "conclusions", "summary", "summary and conclusions", "concluding remarks"],
         "Supplementary": [
             "supplementary information", "supplementary materials", "supporting information",
             "supplementary", "appendix", "electronic supplementary material", "esi",

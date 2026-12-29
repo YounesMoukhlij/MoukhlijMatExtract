@@ -56,6 +56,15 @@ class DamagedPDF(ValueError):
     """The file cannot be read as a PDF: damaged, cut short, or not a PDF at all (a web page saved as .pdf)."""
 
 
+# The number before a section's title ("2.", "3.1", "IV.", "A.", "■"), and the same alone on its line.
+_SECTION_NUMBER = re.compile(r"^(?:\d{1,2}(?:\.\d{1,2})*[.):|]?\s*|[IVX]{1,5}[.):]?\s+|[A-H][.)]\s+|[■▪●◼▌]\s*)(?=[A-Z])")
+_NUMBER_ALONE = re.compile(r"^(?:\d{1,2}(?:\.\d{1,2})*\.?|[IVX]{1,5}\.|[A-H]\.)$")
+# Words of a sentence, which the title of a section does not have.
+_SENTENCE = re.compile(r"(?i)\b(?:is|are|was|were|be|been|has|have|had|can|could|may|might|will|would|should|shows?|showed|shown"
+                       r"|indicat\w*|suggest\w*|reveal\w*|demonstrat\w*|confirm\w*|obtain\w*|provid\w*|that|which|we|our|this|these"
+                       r"|those|it|its|from|by|with|as|than|also|using|used|based|such|between|under|at|but|not|if)\b")
+
+
 class DocumentParser:
     """
     Intelligently parses scientific PDFs.
@@ -169,6 +178,7 @@ class DocumentParser:
         # always a block of its own, so it runs from its "Fig. N"/"Table N" line to the block's end.
         at_block_start = True
         open_caption: Optional[Dict[str, Any]] = None
+        numbered = False  # the line before is the number of a section, alone: "2.5", then "Discussion"
 
         for line in lines:
             clean_line = line.strip()
@@ -183,14 +193,17 @@ class DocumentParser:
 
             # A. Section Header Detection (checked first so a "References" header itself
             # doesn't get swallowed as a reference entry or body text).
+            number_before, numbered = numbered, bool(_NUMBER_ALONE.match(clean_line))
             if len(clean_line) < 60:
-                matched_section = self._detect_section(clean_line)
+                matched_section, rest = self._section_of_line(clean_line, starts_block, number_before)
                 if matched_section:
                     if current_paragraph:
                         page_blocks.append(self._create_block(current_paragraph, page_num, "Text"))
                         current_paragraph = ""
                     self.current_section = matched_section
                     self._in_references = (matched_section == "References")
+                    if rest and not self._in_references:  # "Abstract: We show that …": the text begins on the title's line
+                        current_paragraph = rest
                     continue
 
             # B. Inside the References section: accumulate raw lines for later splitting.
@@ -252,8 +265,39 @@ class DocumentParser:
             "type": block_type,
         }
 
+    def _section_of_line(self, line: str, starts_block: bool, numbered: bool = False) -> Tuple[str, str]:
+        """(the section a line of a page is the title of, the text that follows the title on that line); ("", "") for a
+        line of text. A line that only begins with the word of a title is text: "results show that …", "Methods 2 and 3
+        (with …", "Theory Comput. 13, 1989 (2017)" in a list of references. Taken for a title, the line was dropped, with
+        the value it could hold, what followed was put in the wrong section, and a false "References" hid a page."""
+        number = _SECTION_NUMBER.match(line)
+        title = line[number.end():] if number else line
+        numbered = numbered or bool(number)
+        for synonym, canonical in self._SECTION_LOOKUP:
+            if not title.lower().startswith(synonym):
+                continue
+            after = title[len(synonym):]
+            if after[:1].isalnum() or after[:1] in ("-", "‐", "–"):  # "abstraction", "theory-based"
+                return "", ""
+            rest = after.strip()
+            words = rest.strip(" .:;—–-|")
+            if not (title[0].isupper() or (starts_block and not words and not rest)):
+                return "", ""  # "… in the / results": the end of a sentence
+            if not words:  # the title alone; mid-block, "Methods." ends a sentence
+                return (canonical, "") if starts_block or numbered or not rest.startswith(".") else ("", "")
+            if not (starts_block or numbered):
+                return "", ""
+            if rest[0] in ":—–|" or (rest[0] == "." and canonical != "Methods"):  # "Method. Phys. Rev. B": a reference
+                return canonical, words
+            if len(words.split()) > 7 or rest[-1] in ".,;(" or _SENTENCE.search(words) or \
+                    re.search(r"[\d=\[]", words) or words.count("(") != words.count(")") or "/" in words:
+                return "", ""
+            return canonical, ""  # "Conclusion and outlook", "Data Availability Statement", "Appendix A"
+        return "", ""
+
     def _detect_section(self, line: str) -> str:
-        """Determines if a line is an academic section header, resolving synonyms (§12)."""
+        """The section a title names, resolving synonyms (§12). For a text known to be a title (an XML's, jats.py); a line
+        of a page is read by _section_of_line."""
         lower_line = line.lower()
         clean_line = re.sub(r'^([ivx\d]+\.?)+\s*', '', lower_line).strip()
         for synonym, canonical in self._SECTION_LOOKUP:
