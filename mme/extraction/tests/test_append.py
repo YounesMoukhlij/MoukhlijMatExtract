@@ -245,7 +245,7 @@ class FailedSaveTests(unittest.TestCase):
             read.append(name)
             return paper(name)
         pipeline.process_document = reading
-        with mock.patch.object(StrictExporter, "export", side_effect=OSError("No space left on device")), \
+        with mock.patch.object(StrictExporter, "add_waiting", side_effect=OSError("No space left on device")), \
                 redirect_stdout(io.StringIO()), self.assertRaises(OSError):
             pipeline.execute(max_workers=1, batch_size=2)
         self.assertLess(len(read), 10)  # stopped near the failed save, not after all 40

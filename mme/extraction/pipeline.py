@@ -14,7 +14,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Set
 
 import pandas as pd
 
-from . import filestatus, folderlock, fulltext, livesettings, metadata, runcontrol
+from . import filestatus, folderlock, fulltext, livesettings, metadata, runcontrol, waiting
 from .duplicates import is_a_copy
 from .exporter import CATEGORY_FIELDS, StrictExporter, read_table
 from .extractor import ExtractorEngine, require_language_model
@@ -23,8 +23,8 @@ from .parser import DocumentParser
 from .provenance import Run
 from .ranking import Ranker
 
-# Papers are saved to the database in batches of this many, so a crash or a Ctrl-C part-way through
-# a long run loses at most one batch instead of everything.
+# Papers are saved in batches of this many, so a crash or a Ctrl-C part-way through a long run loses at most one
+# batch instead of everything: beside the database first, merged into it when enough of them wait (waiting.py).
 BATCH_SIZE = 50
 MAX_WORKERS = 32  # the most PDFs read at once the window allows (its “PDFs read at once”)
 _META_KEYS = ("title", "authors", "journal", "doi", "publication_year")
@@ -481,6 +481,9 @@ class NaLiXPipeline:
             "workers": workers_now(), "origin": self.origin, "metadata_lookup": self.lookup,
             "properties": sorted(self.properties) if self.properties else "all",
             "require_material": self.require_material, "domain": self.domain})
+        found = StrictExporter.merge_waiting(self.output_dir)
+        if found:
+            logging.info(f"{found} paper(s) read by a run that was cut short were merged into the database.")
         known = self.known_papers()
         rebuilt_from = StrictExporter.pending_rebuilds(self.output_dir)
         status = self.status = filestatus.ExtractionStatus(self.output_dir, self.input_dir, self.properties)
@@ -490,6 +493,8 @@ class NaLiXPipeline:
 
         if not work:
             self._save_status(status)
+            if found and not rebuilt_from:
+                self._workbook()
             if rebuilt_from:
                 self._bring_back(rebuilt_from)
             elif not any(f.lower().endswith((".pdf", ".xml")) for f in os.listdir(self.input_dir)):
@@ -506,19 +511,25 @@ class NaLiXPipeline:
 
         exporter = StrictExporter(self.output_dir, domain=self.domain)
         pending: List[PaperData] = []
+        stored = len(known)
         added = 0
+        kept = 0  # the papers of this run on the disk beside the database, not merged into it yet
         stopped = False
 
-        def save() -> None:
-            nonlocal pending, added
+        def save(merge: bool = False) -> None:
+            nonlocal pending, added, kept
             if pending:
-                exporter.export(pending, excel=False)  # the workbook is built once, at the end
-                added += len(pending)
+                exporter.add_waiting(pending)
+                kept += len(pending)
                 pending = []
+            merge = kept > 0 and (merge or waiting.due(kept, stored + added, batch_size))
+            if merge:
+                exporter.merge_waiting(self.output_dir)  # the workbook is built once, at the end
+                added, kept = added + kept, 0
                 logging.info(f"Saved {added} paper(s) to the database so far.")
             if self.cache is not None:
                 self.cache.save()
-            self._save_status(status, quiet=True)
+            self._save_status(status, quiet=True, known=merge)
 
         # 3. Process only the new files (spaCy/pint/pymatgen are safe to share read-only
         # across these worker threads — see the module-level notes in extractor.py/normalizer.py).
@@ -545,7 +556,7 @@ class NaLiXPipeline:
                         for pending_future in futures:
                             pending_future.cancel()
                         logging.info(f"Stop requested — the PDFs being read were left off (read again next run); "
-                                     f"{added + len(pending)}/{len(new_pdfs)} finished.")
+                                     f"{added + kept + len(pending)}/{len(new_pdfs)} finished.")
                         stopped = True
                         break
                     if r:
@@ -580,7 +591,7 @@ class NaLiXPipeline:
                         for pending_future in futures:
                             pending_future.cancel()
                         logging.info(f"Stop requested — cancelled remaining queued PDFs "
-                                     f"({added + len(pending)}/{len(new_pdfs)} finished).")
+                                     f"({added + kept + len(pending)}/{len(new_pdfs)} finished).")
                         stopped = True
                         break
             except BaseException:
@@ -593,15 +604,12 @@ class NaLiXPipeline:
 
         # 4. Export what is left (appended to the database), the papers of a rebuild whose PDF is gone,
         # then the workbook
-        save()
+        save(merge=True)
         if rebuilt_from and not stopped:
             added += self._bring_back(rebuilt_from, excel=False)
+        if added or found:
+            self._workbook()
         if added:
-            try:  # the workbook is a copy of the CSV files: failing to build it must not undo the rest of the run
-                exporter.export_excel()
-            except Exception as error:
-                logging.warning(f"database.xlsx could not be built ({type(error).__name__}: {error}); the CSV files "
-                                "and database.json hold every paper.")
             logging.info(f"Successfully added {added} new papers to the database.")
         self._save_status(status)
         try:  # what this run did, with what — appended to <output>/run_manifest.json
@@ -611,10 +619,18 @@ class NaLiXPipeline:
             logging.warning(f"The run could not be recorded in {self.output_dir}: {error}")
         return added
 
-    def _save_status(self, status: "filestatus.ExtractionStatus", quiet: bool = False) -> None:
-        """Writes extraction_status.csv (what came of every PDF); a file that cannot be written is said, not fatal."""
+    def _workbook(self) -> None:
+        try:  # the workbook is a copy of the CSV files: failing to build it must not undo the rest of the run
+            StrictExporter(self.output_dir, domain=self.domain).export_excel()
+        except Exception as error:
+            logging.warning(f"database.xlsx could not be built ({type(error).__name__}: {error}); the CSV files "
+                            "and database.json hold every paper.")
+
+    def _save_status(self, status: "filestatus.ExtractionStatus", quiet: bool = False, known: bool = True) -> None:
+        """Writes extraction_status.csv (what came of every PDF); a file that cannot be written is said, not fatal.
+        `known`: False when the database has not changed since the last time (papers.csv is not read again)."""
         try:
-            status.save(self.known_papers())
+            status.save(self.known_papers() if known else None)
         except Exception as error:
             logging.warning(f"The extraction status could not be written to {filestatus.path_of(self.output_dir)}: {error}")
             return
