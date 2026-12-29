@@ -5,15 +5,15 @@ second run picks up where the last one stopped and never downloads a paper twice
 "where did this file come from?". The review list (candidates.csv) is a view of it that can be
 edited in a spreadsheet; `apply_decisions` reads the edits back."""
 
+import codecs
 import csv
-import io
 import json
 import os
 import sqlite3
 import threading
 from dataclasses import dataclass, field, fields
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, Iterator, List, Optional, Tuple
+from typing import Any, Dict, Iterable, Iterator, List, NamedTuple, Optional, Tuple, Union
 
 from mme.extraction import safefile
 
@@ -97,6 +97,42 @@ _STATE_FIELDS = {"abstract_asked", "score", "why", "flags", "access", "decision"
                  "file", "sha256",
                  "source_used", "source_url", "retrieved_at", "error", "attempts"}
 _COLUMNS = [f.name for f in fields(Candidate)]
+
+
+class Listed(NamedTuple):
+    """A paper as a list of them needs it: what a table shows, what a step chooses by, without the abstract, the authors
+    and the links. A list of 220,000 papers takes 0.15 GB so, and 1.6 GB as candidates: a window that keeps one, or a
+    download that goes through one, keeps these, and reads the whole paper (Ledger.get) when its turn comes."""
+    key: str
+    doi: str = ""
+    openalex_id: str = ""
+    title: str = ""
+    year: int = 0
+    journal: str = ""
+    publisher: str = ""
+    is_preprint: bool = False
+    is_retracted: bool = False
+    score: float = 0.0
+    flags: Tuple[str, ...] = ()
+    access: str = ""
+    decision: str = ""
+    decided_by: str = ""
+    model_yes: float = -1.0
+    status: str = NEW
+    file: str = ""
+    source_used: str = ""
+    error: str = ""
+    attempts: int = 0
+
+
+Paper = Union[Candidate, Listed]  # for what reads only what both have
+_TITLE, _FLAGS, _PREPRINT, _RETRACTED = map(Listed._fields.index, ("title", "flags", "is_preprint", "is_retracted"))
+
+
+def listed(candidate: Candidate) -> Listed:
+    """A candidate as a list of papers keeps it."""
+    return Listed(*(tuple(value) if isinstance(value, list) else value
+                    for value in (getattr(candidate, name) for name in Listed._fields)))
 
 
 def _sql_type(value: Any) -> str:
@@ -222,6 +258,9 @@ class Ledger:
                     kind = 'TEXT' if name in _LIST_FIELDS else _sql_type(getattr(defaults, name))
                     self._db.execute(f"ALTER TABLE candidates ADD COLUMN {name} {kind}")
             # The searches already run in full: (source, query, years, preprints) -> how deep, and when.
+            # The counts of the whole pipeline, made every few seconds while a step runs, read this alone: without it each of
+            # them went through every paper, abstracts and all (half a gigabyte for 220,000 papers).
+            self._db.execute("CREATE INDEX IF NOT EXISTS candidates_state ON candidates (status, decision, decided_by)")
             self._db.execute("CREATE TABLE IF NOT EXISTS searches (search TEXT PRIMARY KEY, depth INTEGER, at TEXT)")
             # What the ledger remembers between runs: the settings its papers were decided with (Harvest.decide), ...
             self._db.execute("CREATE TABLE IF NOT EXISTS notes (name TEXT PRIMARY KEY, value TEXT)")
@@ -371,16 +410,23 @@ class Ledger:
         """`update` for many papers, in one transaction."""
         self._set_many([(key, self._stored(values)) for key, values in changes])
 
-    def batches(self, *statuses: str, size: int = 500) -> Iterator[List[Candidate]]:
-        """The candidates in the given statuses, `size` at a time: a ledger of any length is gone through without being
-        held in memory. Those there when it begins; each batch is read as it comes."""
-        keys = self.keys(*statuses)
+    def batches(self, *statuses: str, size: int = 500, keys: Optional[List[str]] = None) -> Iterator[List[Candidate]]:
+        """The candidates in the given statuses (every one without any), or those of `keys`, `size` at a time and in the
+        order of `keys` (best score first): a ledger of any length is gone through without being held in memory. Those
+        there when it begins; each batch is read as it comes."""
+        keys = self.keys(*statuses) if keys is None else keys
         for start in range(0, len(keys), size):
             some = keys[start:start + size]
             with self._lock:
                 rows = self._db.execute(f"SELECT * FROM candidates WHERE key IN ({', '.join('?' * len(some))})",
                                         some).fetchall()
-            yield [_from_row(row) for row in rows]
+            found = {row["key"]: row for row in rows}
+            yield [_from_row(found[key]) for key in some if key in found]
+
+    def each(self, *statuses: str, keys: Optional[List[str]] = None) -> Iterator[Candidate]:
+        """The candidates of `batches`, one after another: what `all` gives, for a loop that keeps none of them."""
+        for batch in self.batches(*statuses, keys=keys):
+            yield from batch
 
     def note(self, name: str) -> Optional[str]:
         """What was noted under that name (set_note), or None."""
@@ -393,22 +439,50 @@ class Ledger:
             self._db.execute("INSERT OR REPLACE INTO notes (name, value) VALUES (?, ?)", (name, value))
 
     def all(self, *statuses: str) -> List[Candidate]:
-        """Every candidate (or those in the given statuses), best score first."""
+        """Every candidate (or those in the given statuses), best score first, held in memory with all it has: for a
+        few of them. A loop over a whole ledger uses `each`, a list that is kept uses `listed`."""
+        return list(self.each(*statuses))
+
+    def listed(self, *statuses: str) -> List[Listed]:
+        """`all`, each paper with only what a list needs of it (Listed)."""
+        where, order = self._in(statuses)
+        same: Dict[str, str] = {}  # one text for the thousands of papers of a journal, a status, an error
+        flags: Dict[Optional[str], Tuple[str, ...]] = {None: (), "": ()}
+        defaults = Listed(key="")
+        papers = []
         with self._lock:
-            if statuses:
-                marks = ", ".join("?" * len(statuses))
-                rows = self._db.execute(f"SELECT * FROM candidates WHERE status IN ({marks}) "
-                                        "ORDER BY score DESC, year DESC, key", statuses).fetchall()
-            else:
-                rows = self._db.execute("SELECT * FROM candidates ORDER BY score DESC, year DESC, key").fetchall()
-        return [_from_row(row) for row in rows]
+            for row in self._db.execute(f"SELECT {', '.join(Listed._fields)} FROM candidates{where}{order}", statuses):
+                values = [default if value is None else value for value, default in zip(row, defaults)]
+                for index, value in enumerate(values):
+                    if type(value) is str and index != _TITLE:
+                        values[index] = same.setdefault(value, value)
+                text = row[_FLAGS]
+                if text not in flags:
+                    flags[text] = tuple(json.loads(text))
+                values[_FLAGS] = flags[text]
+                values[_PREPRINT], values[_RETRACTED] = bool(values[_PREPRINT]), bool(values[_RETRACTED])
+                papers.append(Listed._make(values))
+        return papers
+
+    @staticmethod
+    def _in(statuses: Tuple[str, ...]) -> Tuple[str, str]:
+        """The condition and the order of a query for the candidates in these statuses (every one without any)."""
+        return (f" WHERE status IN ({', '.join('?' * len(statuses))})" if statuses else "",
+                " ORDER BY score DESC, year DESC, key")
 
     def keys(self, *statuses: str) -> List[str]:
-        """The keys of the candidates in the given statuses, best score first (the papers themselves are not read)."""
+        """The keys of the candidates in the given statuses (of every one without any), best score first (the papers
+        themselves are not read)."""
+        where, order = self._in(statuses)
+        with self._lock:
+            return [row["key"] for row in self._db.execute(f"SELECT key FROM candidates{where}{order}", statuses)]
+
+    def without_abstract(self) -> List[str]:
+        """The keys of the papers with a DOI and no abstract that are not downloaded yet, best score first."""
         with self._lock:
             return [row["key"] for row in self._db.execute(
-                f"SELECT key FROM candidates WHERE status IN ({', '.join('?' * len(statuses))}) "
-                "ORDER BY score DESC, year DESC, key", statuses)]
+                "SELECT key FROM candidates WHERE COALESCE(abstract, '') = '' AND COALESCE(doi, '') != '' "
+                f"AND status NOT IN (?, ?){self._in(())[1]}", (DOWNLOADED, EXTRACTED))]
 
     def updated_since(self, since: str, *statuses: str) -> set:
         """The keys of the candidates in the given statuses changed at `since` (an ISO time) or later."""
@@ -554,37 +628,46 @@ class Ledger:
         waiting for a decision first. Edit the `decision` column (yes/no), save, and run the fetch
         stage — `apply_decisions` reads it back. Returns the number of rows waiting. On Windows, a list
         open in Excel is waited for (`wait` seconds): one left as it was would be read back as a person's decisions."""
-        rows = self.all()
         # Waiting first; among them, when a model of the decisions by hand guessed (learn.py), the most uncertain first.
-        rows.sort(key=lambda c: (c.status != SCREENED, abs(c.model_yes - 0.5) if c.model_yes >= 0 else 1.0,
-                                 -c.score, -c.year))
+        with self._lock:
+            order = [((row["status"] or "") != SCREENED, abs(row["guess"] - 0.5) if row["guess"] >= 0 else 1.0, row["key"])
+                     for row in self._db.execute("SELECT key, status, COALESCE(model_yes, -1.0) AS guess FROM candidates"
+                                                 + self._in(())[1])]
+        order.sort(key=lambda paper: paper[:2])  # (those of the same rank stay in the order of the score)
+        waiting = 0
         with open(f"{path}.part", "w", newline="", encoding="utf-8-sig") as f:
             writer = csv.writer(f)
             writer.writerow(self._REVIEW_COLUMNS)
-            for c in rows:
+            for c in self.each(keys=[key for _, _, key in order]):
+                waiting += c.status == SCREENED
                 guess = f"{c.model_yes:.2f}" if c.model_yes >= 0 and c.status == SCREENED else ""
                 writer.writerow([c.decision, f"{c.score:g}", c.access, c.oa_status, c.year or "", c.title,
                                  c.journal, " ".join(c.flags), c.why, c.doi, c.key, c.status, _shown(c.abstract),
                                  abstract_basis(c), guess])
         safefile.replace(f"{path}.part", path, wait)
-        return sum(1 for c in rows if c.status == SCREENED)
+        return waiting
 
     @staticmethod
-    def _read_review(path: str) -> List[Dict[str, str]]:
+    def _read_review(path: str) -> Iterator[Dict[str, str]]:
+        """The rows of a review list, one after another: a list of 220,000 papers is 200 MB, and several times that
+        once it is held as text and as rows."""
         _no_cell_limit()  # a list written by an earlier version may hold a whole text in one cell
         # A spreadsheet in a French or Moroccan locale saves "CSV" with ';' between the columns, and
         # older Excel versions in Windows-1252 rather than UTF-8: accept what they produce.
+        encoding, decoder = "utf-8-sig", codecs.getincrementaldecoder("utf-8")()
         with open(path, "rb") as f:
-            raw = f.read()
-        try:
-            text = raw.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            text = raw.decode("cp1252")
+            try:
+                while piece := f.read(1 << 20):
+                    decoder.decode(piece)
+                decoder.decode(b"", final=True)
+            except UnicodeDecodeError:
+                encoding = "cp1252"
         # Read as a file, not cut with splitlines(): that also cuts at the signs U+2028, U+0085 and others, which some titles
         # hold. The row was then two halves, and the decision written in it was ignored without a word.
-        header = io.StringIO(text, newline="").readline()
-        delimiter = max((",", ";", "\t"), key=header.count)
-        return list(csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter))
+        with open(path, encoding=encoding, newline="") as f:
+            header = f.readline()
+            f.seek(0)
+            yield from csv.DictReader(f, delimiter=max((",", ";", "\t"), key=header.count))
 
     def _states(self) -> Dict[str, Tuple[str, str]]:
         """key -> (status, decision) of every candidate, in one query (a review list holds tens of

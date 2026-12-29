@@ -11,7 +11,7 @@ import logging
 import os
 import threading
 import xml.etree.ElementTree as ET
-from concurrent.futures import CancelledError, ThreadPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, CancelledError, Future, ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 from typing import Callable, Dict, Iterable, Iterator, List, Optional, Tuple
 
@@ -28,8 +28,9 @@ from mme.web.averageScrap.ids import arxiv_id, candidate_key, normalize_doi
 from mme.web.averageScrap.job import KEY_SIGNUP, LABELS, LIMITS, NEEDS, Job, KeysWatch
 from mme.web.averageScrap.ledger import (DOI_LIST, APPROVED, APPROVED_BY_SETTING, CLOSED, DOWNLOADED, EXTRACTED, FAILED, NEW, NO, REJECTED,
                                              SCREENED, SEARCH_KEPT_DAYS, YES,
-                                             Candidate, Ledger, copy_of)
-from mme.web.averageScrap.resolve import NOT_FOUND_ADVICE, OPENALEX_WORKS, SPRINGER_PREFIXES, Resolver, email_advice
+                                             Candidate, Ledger, Listed, Paper, copy_of)
+from mme.web.averageScrap.resolve import (NOT_FOUND_ADVICE, OPENALEX_WORKS, S2_BATCH_SIZE, SPRINGER_PREFIXES, Resolver,
+                                              email_advice)
 from mme.web.averageScrap.sidecar import read_provenance
 from mme.web.averageScrap.sources.arxiv import ArXiv
 from mme.web.averageScrap.sources.openalex import OpenAlex
@@ -102,6 +103,8 @@ REOPEN_BATCH = 50
 # The longest the papers tried again at the end may take, per round: at most this many seconds of spacing. The rest stay
 # on the watch list for the next download, which tries them first. (900 papers 30 s apart is 7.5 hours a round.)
 LATER_ROUND_SECONDS = 30 * 60
+IN_LINE = 32         # papers handed to the download threads at a time: the others wait in the list
+FETCHED_NAMED = 20   # papers fetched already that the log names, before it only counts them
 # The sites a download asks with a key: asked again when the key they refused is replaced.
 _KEY_HOSTS = {"ELSEVIER_API_KEY": ("api.elsevier.com",), "ELSEVIER_INSTTOKEN": ("api.elsevier.com",),
               "WILEY_TDM_TOKEN": ("api.wiley.com",), "OPENALEX_API_KEY": (_host(openalex_files.FILES),)}
@@ -458,7 +461,8 @@ class Harvest:
         if found is not None:
             logging.info(f"Abstracts: {found} found for papers whose record had none.")
         self.screen(approve=False)
-        return sum(1 for c in self.ledger.all(SCREENED, APPROVED) if c.decision == YES)
+        return sum(n for (status, decision), n in self.ledger.counts_by_decision().items()
+                   if status in (SCREENED, APPROVED) and decision == YES)
 
     def collect_dois(self, job_path: str = "") -> int:
         """Fetch DOIs, the first step of the search (search.collect_dois): the job's keywords asked of
@@ -572,7 +576,7 @@ class Harvest:
         def search(seed: str) -> str:
             return f"snowball|{seed}|{s.years}|{s.include_preprints}"
 
-        seeds = sorted({c.openalex_id for c in self.ledger.all() if c.decision == "yes" and c.openalex_id})
+        seeds = sorted({c.openalex_id for c in self.ledger.listed() if c.decision == "yes" and c.openalex_id})
         todo = [seed for seed in seeds if refresh or not self.ledger.searched(search(seed), s.snowball_citing)]
         if not todo:
             logging.info(f"Snowballing: nothing new to ask ({len(seeds)} paper(s) kept, all snowballed in the last "
@@ -964,7 +968,7 @@ class Harvest:
                          "(“Download the papers the screening rejected” is off).")
         return withdrawn
 
-    def _left_out(self, candidate: Candidate) -> bool:
+    def _left_out(self, candidate: Paper) -> bool:
         """Whether a paper in line for the download under way is no longer wanted: a setting changed since."""
         return candidate.key in self._withdrawn or (candidate.decided_by == APPROVED_BY_SETTING
                                                     and not self.job.screen.approve_rejected)
@@ -1187,7 +1191,7 @@ class Harvest:
         return back
 
     @staticmethod
-    def _is_copy(candidate: Candidate) -> bool:
+    def _is_copy(candidate: Paper) -> bool:
         """A second copy, tried only when its paper cannot be had (one a person said yes to is a paper like another)."""
         return bool(copy_of(candidate.flags)) and candidate.decided_by != "hand"
 
@@ -1323,12 +1327,16 @@ class Harvest:
         self._mark_extracted()  # a PDF extracted already is never downloaded again, even once deleted
         self.deleted_pdfs()
         self.reopen_held()
-        for candidate in self.ledger.all(DOWNLOADED, EXTRACTED):
+        had = self.ledger.listed(DOWNLOADED, EXTRACTED)
+        for candidate in had[:FETCHED_NAMED]:
             logging.info(f"Already fetched: {candidate.key} ({candidate.file or 'in the folder'}) — skipped.")
+        if len(had) > FETCHED_NAMED:  # tens of thousands of lines said no more, in the log and in the window
+            logging.info(f"{len(had) - FETCHED_NAMED:,} more paper(s) fetched already are skipped.")
+        del had
         watched = {row["item"] for row in self.watcher.pending(DOWNLOAD)}
-        retry = [c for c in self.ledger.all(FAILED) if c.attempts < MAX_ATTEMPTS]
+        retry = [c for c in self.ledger.listed(FAILED) if c.attempts < MAX_ATTEMPTS]
         retry.sort(key=lambda c: c.key not in watched)  # what the watcher waits for goes first
-        todo = self._without_copies_had(self.ledger.all(APPROVED) + retry)
+        todo = self._without_copies_had(self.ledger.listed(APPROVED) + retry)
         cap = limit if callable(limit) else None
         if limit is not None and cap is None:
             todo = todo[:limit]
@@ -1355,17 +1363,16 @@ class Harvest:
                 if isinstance(stop_event, runcontrol.RunControl):
                     stop_event.look(force=True)  # settings saved as the last papers ended hold too
                 self.follow_decisions()
-                more = [key for key in self.ledger.keys(APPROVED) if key not in tried]
+                more = [c for c in self.ledger.listed(APPROVED) if c.key not in tried]
                 if limit is not None and cap is None:
                     more = more[:max(0, limit - len(tried))]
                 self._joining = 0
                 if not more:
                     return
                 before = len(tried)  # (a paper passed over, then let in again, is in `more`)
-                tried.update(more)
-                joined = [c for c in map(self.ledger.get, more) if c is not None]
-                self.elsewhere = self._elsewhere(joined)
-                self._fetch_batch(joined, stop_event, progress_callback, cap=cap, before=before)
+                tried.update(c.key for c in more)
+                self.elsewhere = self._elsewhere(more)
+                self._fetch_batch(more, stop_event, progress_callback, cap=cap, before=before)
         try:
             self._fetch_batch(todo, stop_event, progress_callback, cap=cap)
             fetch_joined()
@@ -1434,7 +1441,7 @@ class Harvest:
         self.log_pipeline()
         return results
 
-    def _without_copies_had(self, todo: List[Candidate]) -> List[Candidate]:
+    def _without_copies_had(self, todo: List[Listed]) -> List[Listed]:
         """The papers to fetch, without the second copies whose paper came in meanwhile (by hand, say)."""
         had = set(self.ledger.keys(DOWNLOADED, EXTRACTED)) if any(map(self._is_copy, todo)) else set()
         out = {c.key for c in todo if self._is_copy(c) and copy_of(c.flags) in had}
@@ -1443,7 +1450,7 @@ class Harvest:
             self.ledger.write_review(self.review_path)
         return [c for c in todo if c.key not in out]
 
-    def _elsewhere(self, todo: List[Candidate]):
+    def _elsewhere(self, todo: List[Listed]):
         """What the other jobs and databases of the main folder know of the papers to fetch (elsewhere.py), said in
         the log: those another job has a PDF of are copied, not downloaded; those another job extracted whose PDF is
         gone are downloaded for this job. None when it cannot be read (every paper is then downloaded)."""
@@ -1456,7 +1463,8 @@ class Harvest:
             logging.info(f"What the other jobs of the main folder hold could not be read: {error}")
             return None
         copies = [c for c in todo if elsewhere.copy_of(c.key)]
-        gone = [c for c in todo if c not in copies and elsewhere.extracted_by(c.key)]
+        copied = {c.key for c in copies}
+        gone = [c for c in todo if c.key not in copied and elsewhere.extracted_by(c.key)]
         if copies:
             folders = sorted({elsewhere.copy_of(c.key).where for c in copies})
             self.notice(f"{len(copies)} of the papers to fetch are in the folder of another job "
@@ -1477,7 +1485,7 @@ class Harvest:
             return 0
         from mme.extraction.fulltext import checked_by_hand
         try:
-            papers = {download_log.file_of(c): c.doi for c in self.ledger.all(DOWNLOADED, EXTRACTED) if c.doi}
+            papers = {download_log.file_of(c): c.doi for c in self.ledger.listed(DOWNLOADED, EXTRACTED) if c.doi}
             path, checked = os.path.join(self.output_dir, "papers.csv"), set()
             if self.output_dir and os.path.exists(path):
                 known, by_hand_checked = read_table(path), checked_by_hand(self.output_dir)
@@ -1515,7 +1523,7 @@ class Harvest:
         days (as a keyword search), when today's free budget covers it. Returns how many go back."""
         if "openalexpdf" not in self.job.fetch.sources or not openalex_files.key() or self.ledger.searched(REOPENED, 1):
             return 0
-        closed = {c.doi: c.key for c in self.ledger.all(CLOSED) if c.doi and not set(c.doi) & set(",|")}
+        closed = {c.doi: c.key for c in self.ledger.listed(CLOSED) if c.doi and not set(c.doi) & set(",|")}
         if not closed:
             return 0
         dois = list(closed)
@@ -1547,7 +1555,7 @@ class Harvest:
         say, that extraction_status.csv pointed out) are downloaded again: back to approved, their tries counted
         afresh. The papers already extracted are not: their values are in the database. Returns how many go back."""
         again = 0
-        for c in self.ledger.all(DOWNLOADED):
+        for c in self.ledger.listed(DOWNLOADED):
             if os.path.isfile(os.path.join(self.folder, download_log.file_of(c))):
                 continue
             self.ledger.update(c.key, status=APPROVED, file="", sha256="", source_used="", source_url="",
@@ -1557,7 +1565,7 @@ class Harvest:
             logging.info(f"{again} downloaded paper(s) whose PDF was deleted from {self.folder} before it was "
                          "extracted (damaged, say): they are downloaded again.")
         gone = sum(not os.path.isfile(os.path.join(self.folder, download_log.file_of(c)))
-                   for c in self.ledger.all(EXTRACTED))
+                   for c in self.ledger.listed(EXTRACTED))
         if gone:
             logging.info(f"{gone} extracted paper(s) whose PDF was deleted: their values are in the database — not "
                          "downloaded again.")
@@ -1615,14 +1623,15 @@ class Harvest:
         except Exception as error:  # a count must not stop a step
             logging.debug(f"The pipeline could not be counted: {error}")
 
-    def _fetch_batch(self, todo: List[Candidate], stop_event: Optional[threading.Event],
+    def _fetch_batch(self, todo: List[Paper], stop_event: Optional[threading.Event],
                      progress_callback: Optional[Callable[[Candidate, Outcome, int, int], None]],
                      later: bool = False, spacing: float = 0.0,
                      cap: Optional[Callable[[], Optional[int]]] = None, before: int = 0) -> int:
         """Downloads these papers with a new resolver (a service left alone in an earlier round is asked again):
         in parallel, or — `spacing` given, for the papers tried again at the end — one after another, `spacing`
         seconds apart (a Pause holds the wait, a Stop ends it). `before`: the papers this download took before these.
-        Returns how many ended without a copy."""
+        The line holds the papers as a list needs them; each is read whole from the ledger as its turn comes, and
+        IN_LINE at most are handed to the threads. Returns how many ended without a copy."""
         # The sources, the largest PDF and the downloads at once are read for each paper: changed during the download,
         # they hold for the next papers (the job's list itself is handed on, so a source ticked or not is followed).
         resolver = Resolver(self.client, self.job.fetch.sources, self.job.email(), self.elsevier, self.wiley)
@@ -1634,12 +1643,15 @@ class Harvest:
         missed = 0
         for c in filter(self._is_copy, todo):
             self._copies.setdefault(copy_of(c.flags), set()).add(c.key)
-        try:  # Semantic Scholar asked about every paper at once (500 a request), not paper by paper
-            resolver.prefetch([c for c in todo if not (stop_event is not None and stop_event.is_set())])
-        except runcontrol.StepStopped:
-            raise
-        except Exception as error:  # a prefetch that fails leaves the lookups to be made one by one
-            logging.info(f"Semantic Scholar could not be asked ahead: {error}")
+
+        def ask_ahead(papers: List[Paper]) -> None:
+            """Semantic Scholar asked about these papers at once (500 a request), not paper by paper."""
+            try:
+                resolver.prefetch(papers)
+            except runcontrol.StepStopped:
+                raise
+            except Exception as error:  # a prefetch that fails leaves the lookups to be made one by one
+                logging.info(f"Semantic Scholar could not be asked ahead: {error}")
 
         count_lock = threading.Lock()
         line = {c.key: c for c in todo}  # the papers whose turn has not come
@@ -1659,15 +1671,15 @@ class Harvest:
                     leaving, leaving_with = {key for key, c in line.items() if self._left_out(c)}, now
                 return len(todo) - passed - len(leaving)
 
-        def finish(candidate: Candidate, outcome: Optional[Outcome], done: int) -> None:
+        def finish(paper: Paper, outcome: Optional[Outcome], done: int) -> None:
             nonlocal missed
             if outcome is None:
                 return
             if outcome.status != DOWNLOADED and NOT_ENTITLED_MARK in outcome.error:
                 self.not_entitled = getattr(self, "not_entitled", 0) + 1
             with self._deciding:
-                now = self.ledger.get(candidate.key) if outcome.status != DOWNLOADED else None
-                if now is not None and now.status == REJECTED:
+                candidate = self.ledger.get(paper.key) or paper
+                if outcome.status != DOWNLOADED and candidate.status == REJECTED:
                     return  # rejected while it was under way (a setting changed): not a failed download
                 status = self._record(candidate, outcome, later)
                 if status == DOWNLOADED:
@@ -1702,7 +1714,7 @@ class Harvest:
 
         throttle = livesettings.Throttle(lambda: self.job.fetch.workers, wait=lambda: runcontrol.check(stop_event))
 
-        def take(candidate: Candidate, *resume: Outcome) -> Optional[Outcome]:
+        def take(candidate: Paper, *resume: Outcome) -> Optional[Outcome]:
             nonlocal passed
             runcontrol.check(stop_event)  # its turn came: the settings as they are now
             self.follow_decisions()
@@ -1717,9 +1729,9 @@ class Harvest:
                     self._tried.discard(candidate.key)  # let in again during this download, it is taken then
                 return None
             self._starts(candidate)
-            return downloader.fetch(candidate, *resume)
+            return downloader.fetch(self.ledger.get(candidate.key) or candidate, *resume)
 
-        def run(candidate: Candidate, resume: Optional[Outcome] = None) -> Optional[Outcome]:
+        def run(candidate: Paper, resume: Optional[Outcome] = None) -> Optional[Outcome]:
             if cap is not None and resume is None:  # “Download at most”, read as each paper starts
                 with count_lock:
                     most = cap()
@@ -1736,6 +1748,7 @@ class Harvest:
 
         stopped = lambda: stop_event is not None and stop_event.is_set()  # noqa: E731
         if spacing:
+            ask_ahead([] if stopped() else todo)
             for done, candidate in enumerate(todo, 1):
                 if done > 1:
                     self.client.pause(spacing)
@@ -1751,15 +1764,27 @@ class Harvest:
                 finish(candidate, outcome, done)
         else:
             done = 0
-            aside: List[Tuple[Candidate, Outcome]] = []  # papers whose sites wanted time: taken up at the end
+            aside: List[Tuple[Paper, Outcome]] = []  # papers whose sites wanted time: taken up at the end
 
-            def drain(futures: Dict) -> bool:
-                """Files the papers as they end; False when a stop was asked. On a stop, the papers not started are
+            def in_turn(papers: List[Paper]) -> Iterator[Tuple[Paper, None]]:
+                """The papers of the line, Semantic Scholar asked about the next ones as their turn comes: not about a
+                hundred thousand before the first is downloaded, nor about those over “Download at most”."""
+                for start in range(0, len(papers), S2_BATCH_SIZE):
+                    some = papers[start:start + S2_BATCH_SIZE]
+                    most = cap() if cap is not None else None
+                    if most is not None and self._started_papers >= most:
+                        return  # the others are left for the next download
+                    ask_ahead(some if most is None else some[:most - self._started_papers])
+                    yield from ((c, None) for c in some)
+
+            def drain(papers: Iterable[Tuple[Paper, Optional[Outcome]]]) -> bool:
+                """Downloads these papers and files them as they end; False when a stop was asked. On a stop, the papers not started are
                 cancelled, and those under way are still waited for (moments: they stop at their next check), so
                 that a PDF that came in meanwhile is filed as downloaded. A paper set aside for a site that asked for
                 time is filed as waiting — on the watcher's list, asked first by the next download — not lost."""
+                futures: Dict[Future, Tuple[Paper, Optional[Outcome]]] = {}
                 try:
-                    return filed(futures)
+                    return filed(iter(papers), futures)
                 except BaseException:
                     # Filing a paper failed (the ledger could not be written) or another error: the papers not started
                     # are dropped at once. Left queued, every one of them was downloaded before the error was said.
@@ -1767,11 +1792,26 @@ class Harvest:
                         queued.cancel()
                     raise
 
-            def filed(futures: Dict) -> bool:
+            def ended(papers: Iterator, futures: Dict[Future, Tuple[Paper, Optional[Outcome]]]) -> Iterator[Future]:
+                """The papers as they end, IN_LINE of them at most handed to the threads at a time."""
+                while True:
+                    while len(futures) < IN_LINE and not stopped():
+                        try:
+                            paper = next(papers, None)
+                        except runcontrol.StepStopped:  # stopped while asking ahead: those under way are still filed
+                            paper = None
+                        if paper is None:
+                            break
+                        futures[pool.submit(run, *paper)] = paper
+                    if not futures:
+                        return
+                    yield from wait(futures, return_when=FIRST_COMPLETED).done
+
+            def filed(papers: Iterator, futures: Dict[Future, Tuple[Paper, Optional[Outcome]]]) -> bool:
                 nonlocal done
                 stop_said = False
-                for future in as_completed(futures):
-                    candidate, earlier = futures[future]  # earlier: the outcome a resumed paper was set aside with
+                for future in ended(papers, futures):
+                    candidate, earlier = futures.pop(future)  # earlier: the outcome a resumed paper was set aside with
                     try:
                         outcome = future.result()
                     except (runcontrol.StepStopped, CancelledError):  # stopped under way or before it started
@@ -1789,7 +1829,7 @@ class Harvest:
                             pending.cancel()
                         logging.info("Stop requested — the papers not yet started were cancelled (the next download "
                                      "goes on with them); the papers under way are filed as they end.")
-                return not stop_said
+                return not (stop_said or stopped())
 
             # As many threads as the most downloads at once allowed; the throttle lets `workers` of them work.
             with ThreadPoolExecutor(max_workers=LIMITS["workers"][1]) as pool:
@@ -1797,7 +1837,7 @@ class Harvest:
                 for papers in ([c for c in todo if not self._is_copy(c)], [c for c in todo if self._is_copy(c)]):
                     if not papers or stopped():
                         continue
-                    if drain({pool.submit(run, c): (c, None) for c in papers}) and aside:
+                    if drain(in_turn(papers)) and aside:
                         sites = Counter(_host(option.url) for _, outcome in aside for option in outcome.later)
                         logging.info(f"{len(aside)} paper(s) were left for the end of this batch: "
                                      + ", ".join(f"{host} ({n})" for host, n in sites.most_common(5))
@@ -1806,7 +1846,9 @@ class Harvest:
                         # The site ready soonest first, so that no worker waits while another site could be asked.
                         resumed, aside[:] = sorted(aside, key=lambda item: min(
                             self.client.wait_for(_host(option.url)) for option in item[1].later)), []
-                        drain({pool.submit(run, c, outcome): (c, outcome) for c, outcome in resumed})
+                        line_again = iter(resumed)
+                        drain(line_again)
+                        aside.extend(line_again)  # stopped before their turn
                     for candidate, outcome in aside:  # set aside, and the step stopped before their sites' turn
                         done += 1
                         finish(candidate, outcome, done)
@@ -1858,18 +1900,15 @@ class Harvest:
             except Exception as error:
                 logging.debug(f"The extraction status could not be brought up to date: {error}")
         damaged = {row["file"] for row in filestatus.read(self.output_dir) if row.get("result") == filestatus.DAMAGED}
-        for candidate in self.ledger.all(DOWNLOADED):
-            if candidate.file in done and candidate.file not in damaged:
-                self.ledger.update(candidate.key, status=EXTRACTED)
-        back = [c for c in self.ledger.all(EXTRACTED) if c.file in damaged]
-        for candidate in back:
-            self.ledger.update(candidate.key, status=DOWNLOADED)
+        self.ledger.update_many([(c.key, {"status": EXTRACTED}) for c in self.ledger.listed(DOWNLOADED)
+                                 if c.file in done and c.file not in damaged])
+        extracted = self.ledger.listed(EXTRACTED)
+        back = [c.key for c in extracted if c.file in damaged]
         # A paper marked extracted that the database no longer holds (the database deleted, or emptied of it) is not
         # extracted any more: back to downloaded — extracted again while its PDF is there, downloaded again (by
         # deleted_pdfs) once it is gone. Else its values would be lost for good.
-        lost = [c for c in self.ledger.all(EXTRACTED) if c.file not in done] if self.output_dir else []
-        for candidate in lost:
-            self.ledger.update(candidate.key, status=DOWNLOADED)
+        lost = [c.key for c in extracted if c.file not in done and c.file not in damaged] if self.output_dir else []
+        self.ledger.update_many([(key, {"status": DOWNLOADED}) for key in back + lost])
         if lost:
             logging.info(f"{len(lost)} paper(s) marked extracted are not in the database {path} (it was deleted, or "
                          "they were taken out of it): they count as not extracted now — extracted again while their PDF "

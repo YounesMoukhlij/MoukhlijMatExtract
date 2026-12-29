@@ -14,7 +14,7 @@ from mme.web.averageScrap.ids import normalize_title
 from mme.web.averageScrap.sources.openalex import FULLTEXT
 from mme.web.averageScrap.wiley import Wiley
 from mme.web.averageScrap.job import ScreenConfig
-from mme.web.averageScrap.ledger import DOI_LIST, APPROVED, APPROVED_BY_SETTING, DOWNLOADED, EXTRACTED, NEW, NO, REJECTED, SCREENED, YES, Candidate, Ledger
+from mme.web.averageScrap.ledger import DOI_LIST, APPROVED, APPROVED_BY_SETTING, DOWNLOADED, EXTRACTED, NEW, NO, REJECTED, SCREENED, YES, Candidate, Ledger, Listed
 
 _TITLE_POINTS, _ABSTRACT_POINTS, _EXCLUDE_POINTS = 2, 1, -3
 # A paper OpenAlex's full-text search found holds the searched phrases in its full text: the property words, found
@@ -139,8 +139,8 @@ def _flags(candidate: Candidate, access: str) -> List[str]:
 def _mark_duplicates(ledger: Ledger) -> int:
     """The same paper often arrives twice — a preprint and its journal version. The version that can
     be fetched and is published wins; the other waiting candidates are declined and say which one won."""
-    groups: Dict[str, List[Candidate]] = defaultdict(list)
-    for candidate in ledger.all():
+    groups: Dict[str, List[Listed]] = defaultdict(list)
+    for candidate in ledger.listed():
         title = normalize_title(candidate.title)
         if len(title) >= _MIN_TITLE_LENGTH:
             groups[title].append(candidate)
@@ -216,8 +216,8 @@ def screen(ledger: Ledger, cfg: ScreenConfig, elsevier_ok: bool = False, approve
     (papers looked at, papers to look at)."""
     words = _words(cfg)
     scored = 0
-    waiting = ledger.all(NEW)
-    for index, candidate in enumerate(waiting, 1):
+    waiting = ledger.keys(NEW)
+    for index, candidate in enumerate(ledger.each(keys=waiting), 1):
         if progress is not None and _every(index, len(waiting)):
             progress(index, len(waiting))
         if candidate.found_by == [DOI_LIST] and not candidate.openalex_id and "openalex" not in candidate.abstract_asked:
@@ -232,8 +232,8 @@ def screen(ledger: Ledger, cfg: ScreenConfig, elsevier_ok: bool = False, approve
         logging.info(f"Screening: {duplicates} duplicate(s) of another candidate declined.")
 
     if approve:
-        for candidate in ledger.all(SCREENED):
-            ledger.update(candidate.key, status=APPROVED if candidate.decision == YES else REJECTED)
+        ledger.update_many([(paper.key, {"status": APPROVED if paper.decision == YES else REJECTED})
+                            for paper in ledger.listed(SCREENED)])
     return ledger.counts()
 
 
