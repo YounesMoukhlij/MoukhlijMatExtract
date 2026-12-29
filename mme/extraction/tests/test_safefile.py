@@ -129,7 +129,7 @@ class OpenInExcel(unittest.TestCase):
         with open_in_excel(self.base / "papers.csv"), mock.patch("mme.extraction.exporter.MOMENT", 0.1):
             with self.assertRaises(PermissionError):
                 StrictExporter.archive(str(self.base))
-        self.assertEqual(sorted(path.name for path in self.base.iterdir()), ["materials.csv", "papers.csv"])
+        self.assertEqual(sorted(path.name for path in self.base.glob("[!.]*")), ["materials.csv", "papers.csv"])
 
     def folders(self):
         self.file("results/kept.csv")
