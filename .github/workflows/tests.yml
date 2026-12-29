@@ -10,6 +10,7 @@ jobs:
   test:
     name: tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45  # about 20 when all is well: a run that hangs is not left to the 6 hours of GitHub
     strategy:
       fail-fast: false
       matrix:
@@ -88,6 +89,7 @@ jobs:
     # What a user installing from PyPI gets: the wheel, in a clean environment, run from another folder.
     name: the wheel, installed as from PyPI
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
