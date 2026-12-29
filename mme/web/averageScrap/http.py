@@ -72,12 +72,29 @@ _ROBOTS_AGAIN = 5 * 60.0
 _RELIEF = 10 * 60.0
 
 
-class HttpError(RuntimeError):
-    """A request that ended in an error status."""
+# A site that says its limit is used up for longer than the retries of a request may last is not asked again at once.
+_RETRIES_LAST = _MAX_WAIT * (_MAX_ATTEMPTS - 1)
+# How a gateway says "over the limit" with the status of a refused key (HTTP 403 "Developer Over Rate").
+_OVER_LIMIT = re.compile(r"over[ _-]?(?:the |your |its )?(?:daily )?(?:rate|qps|quota|limit)|(?:rate|call|request|daily|usage) ?limit|quota|"
+                         r"too many requests", re.IGNORECASE)
 
-    def __init__(self, url: str, status: int, detail: str = ""):
+
+class HttpError(RuntimeError):
+    """A request that ended in an error status. `rest`: the seconds the site says its limit stays used up (0: it does not
+    say). `over_limit`: whether a refusal of the key (HTTP 403) says in fact that its limit is used up."""
+
+    def __init__(self, url: str, status: int, detail: str = "", rest: float = 0.0, over_limit: bool = False):
         super().__init__(hide_keys(f"HTTP {status} for {url}" + (f": {detail}" if detail else "")))
-        self.url, self.status = url, status
+        self.url, self.status, self.rest, self.over_limit = url, status, rest, over_limit
+
+    @classmethod
+    def of(cls, url: str, response: requests.Response) -> "HttpError":
+        """The error of an answer, with what the site says of its limit."""
+        said = " ".join([response.text[:2000], *(str(value) for name, value in response.headers.items()
+                                                 if "error" in name.lower())])
+        return cls(url, response.status_code, response.text[:200].replace("\n", " "),
+                   rest=ratelimit.limit_reset(response) if response.status_code in (403, 429, 503) else 0.0,
+                   over_limit=response.status_code == 403 and bool(_OVER_LIMIT.search(said)))
 
 
 class Disallowed(RuntimeError):
@@ -336,7 +353,7 @@ class PoliteClient:
             url, json=body if data is None else None, data=data.encode("utf-8") if data is not None else None,
             headers=headers, timeout=self.timeout))
         if response.status_code != 200:
-            raise HttpError(url, response.status_code, response.text[:200].replace("\n", " "))
+            raise HttpError.of(url, response)
         return response.json()
 
     def _send(self, host: str, no_retry: Container[int], send: Callable[[], requests.Response]) -> requests.Response:
@@ -352,6 +369,8 @@ class PoliteClient:
                 continue
             if response.status_code == 429:
                 self._slow_down(host)
+                if ratelimit.limit_reset(response) > _RETRIES_LAST:
+                    return response  # used up for longer than the retries last: whoever asked leaves the site alone
             if response.status_code in _RETRY_STATUS and response.status_code not in no_retry \
                     and attempt < _MAX_ATTEMPTS:
                 delay = _retry_after(response) or (_rate_backoff(attempt) if response.status_code == 429
@@ -398,5 +417,5 @@ class PoliteClient:
                  headers: Optional[Dict[str, str]] = None, timeout: Optional[float] = None) -> Any:
         response = self.get(url, params=params, headers=headers, timeout=timeout)
         if response.status_code != 200:
-            raise HttpError(url, response.status_code, response.text[:200].replace("\n", " "))
+            raise HttpError.of(url, response)
         return response.json()

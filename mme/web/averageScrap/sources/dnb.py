@@ -70,7 +70,7 @@ class DNB(Source):
                 "version": "1.1", "operation": "searchRetrieve", "query": asked, "recordSchema": "MARC21-xml",
                 "maximumRecords": _PAGE, "startRecord": page * _PAGE + 1})
             if response.status_code != 200:
-                raise HttpError(API, response.status_code, response.text[:200].replace("\n", " "))
+                raise HttpError.of(API, response)
             try:
                 answer = ET.fromstring(response.content)
             except ET.ParseError as error:

@@ -409,7 +409,7 @@ class RetryDialog(Dialog):
         ttk.Label(self.body, text="Which papers to test again?", font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
         copies, hand = counts.get("copies", 0), counts.get("hand", 0)
         kinds = (("failed", "Failed", "A site refused them or did not answer. Their tries start again from zero."),
-                 ("closed", "Closed", "No free copy was found, or three tries failed. They are not tried again otherwise."),
+                 ("closed", "Closed", "No free copy was found, or three tries failed. Left alone, they are tried again by themselves later: after 30 days at the most."),
                  ("rejected", "Rejected", "They are checked again with your settings of now. "
                   + (f"{copies:,} of them are a second copy of a paper that could not be downloaded: that copy is tried. "
                      if copies else "")

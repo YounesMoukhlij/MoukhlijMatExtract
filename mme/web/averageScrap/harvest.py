@@ -20,18 +20,19 @@ import requests
 from mme.extraction.exporter import read_table
 from mme.extraction import livesettings, runcontrol
 from mme.web.averageScrap import screening
-from mme.web.averageScrap import abstracts, by_hand, download_log, fulltext_xml, learn, openalex_files, sources
+from mme.web.averageScrap import abstracts, by_hand, download_log, fulltext_xml, learn, openalex_files, retry, sources
 from mme.web.averageScrap.elsevier import Elsevier
 from mme.web.averageScrap.fetch import HAND_LIST, NOT_ENTITLED_MARK, Downloader, Outcome, SiteBlocks, _host
 from mme.web.averageScrap.http import HttpError, PoliteClient
 from mme.web.averageScrap.ids import arxiv_id, candidate_key, normalize_doi
 from mme.web.averageScrap.job import KEY_SIGNUP, LABELS, LIMITS, NEEDS, Job, KeysWatch
-from mme.web.averageScrap.ledger import (DOI_LIST, APPROVED, APPROVED_BY_SETTING, CLOSED, DOWNLOADED, EXTRACTED, FAILED, NEW, NO, REJECTED,
+from mme.web.averageScrap.ledger import (BACK_IN_LINE, DOI_LIST, APPROVED, APPROVED_BY_SETTING, CLOSED, DOWNLOADED, EXTRACTED, FAILED, NEW, NO, REJECTED,
                                              SCREENED, SEARCH_KEPT_DAYS, YES,
                                              Candidate, Ledger, Listed, Paper, copy_of)
 from mme.web.averageScrap.resolve import (NOT_FOUND_ADVICE, OPENALEX_WORKS, S2_BATCH_SIZE, SPRINGER_PREFIXES, Resolver,
                                               email_advice)
 from mme.web.averageScrap.sidecar import read_provenance
+from mme.web.averageScrap.retry import MAX_ATTEMPTS
 from mme.web.averageScrap.sources.arxiv import ArXiv
 from mme.web.averageScrap.sources.openalex import OpenAlex
 from mme.web.averageScrap.watcher import DOWNLOAD, MAX_TRIES as MAX_WATCH_TRIES, ROUNDS_MINUTES, SEARCH, Watcher, \
@@ -40,10 +41,10 @@ from mme.web.averageScrap.wiley import Wiley
 
 STAGES = ("discover", "fetch", "extract")
 # A source that cuts this many searches in a row short with "too many requests" (after the client's own
-# pauses) is left alone for the rest of the run, so that a source blocking this network for an hour
+# pauses) rests while the others are asked (retry.Rests), so that a source blocking this network for an hour
 # does not cost minutes per query, query after query.
 _RATE_LIMITED_IN_A_ROW = 3
-MAX_ATTEMPTS = 3  # a paper that fails this many times is given up on (status "closed"); a later run can retry it by hand
+_NOT_ASKED = "not asked: the source kept refusing"  # why a search waits on the watch list though it was not refused
 
 
 # The steps of the search, in order: (key, what it does).
@@ -129,6 +130,14 @@ ASKED_WITH = "downloads asked with"
 
 
 _WITH_TOKEN = "elsevier (institutional token)"
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _key_refused(error: Exception) -> bool:
+    return isinstance(error, HttpError) and error.status in (401, 403)
 
 
 def _may_have(source: str, candidate: Candidate) -> bool:
@@ -219,6 +228,7 @@ class Harvest:
         self.on_settings: Optional[Callable[[List[str]], None]] = None
         # The searches handled by the keyword search of this run: (source, _search_key) -> how deep.
         self._searched: Dict[Tuple[str, str], int] = {}
+        self._new_search()
         # The download under way: the papers it took, those approved during it and not taken yet, and how many started.
         self._tried: set = set()
         self._joining = 0
@@ -347,9 +357,12 @@ class Harvest:
         for name in names:
             self._made.pop(name, None)
         self._keys_refused -= names
+        self._answering -= names
+        self._next_run = {(name, query) for name, query in self._next_run if name not in names}
+        for name in names:
+            self._rests.answered(name)  # another key has its own limit
         self._searched = {(name, search): depth for (name, search), depth in self._searched.items()
                           if name not in names or self.ledger.searched(search, depth)}
-        self.watcher.forget(SEARCH, lambda row: row["service"] not in names)
 
     def _follow_sources(self) -> None:
         """The Elsevier and Wiley sources turned on or off: made, or let go (the download under way asks them, or not,
@@ -603,16 +616,33 @@ class Harvest:
                      "among the papers citing them — screened like the others.")
         return cited + citing
 
-    def _search_all(self, refresh: bool) -> int:
-        """Every source asked every query (discover's first part), then — when a site refused some of
-        them — the watcher's rounds. Returns how many papers were new. The progress starts at the searches an earlier
-        run finished (they are skipped), so a search stopped at 78 % and started again shows 78 %, not 0 %."""
-        s = self.job.search
+    def _new_search(self) -> None:
+        """What a keyword search keeps while it runs, empty."""
         self._keys_refused = set()
-        # What waits from an earlier run and no longer belongs to the job is forgotten.
-        self.watcher.forget(SEARCH, lambda row: row["item"] in s.queries and row["service"] in s.sources)
         self._made = {}
         self._searched = {}
+        self._rests = retry.Rests()  # the sources that refuse for now
+        self._missed: Dict[str, set] = {}  # source -> its searches that an earlier run missed: asked first
+        self._refused: set = set()  # (source, query) refused in this run: answered now, it is "on a later try"
+        self._answering: set = set()  # the sources that answered in this run
+        self._done: set = set()       # (source, _search_key) answered in this run
+        self._next_run: set = set()   # (source, query) left for the next run: an answer that could not be read, ...
+
+    def _search_all(self, refresh: bool) -> int:
+        """Every source asked every query (discover's first part) — the searches an earlier run missed first, every
+        source's — then, when a site refused some of them, the watcher's rounds. Returns how many papers were new. The
+        progress starts at the searches an earlier run finished (they are skipped), so a search stopped at 78 % and
+        started again shows 78 %, not 0 %."""
+        s = self.job.search
+        self._new_search()
+        # What waits from an earlier run and no longer belongs to the job is forgotten.
+        self.watcher.forget(SEARCH, lambda row: row["item"] in s.queries and row["service"] in s.sources)
+        for row in self.watcher.pending(SEARCH):
+            self._missed.setdefault(row["service"], set()).add(row["item"])
+        if self._missed:
+            logging.info(f"{sum(map(len, self._missed.values())):,} searches missed by an earlier run are asked first: "
+                         + ", ".join(f"{name} {len(queries):,}" for name, queries in
+                                     sorted(self._missed.items(), key=lambda item: -len(item[1]))) + ".")
         added = self._ask_all(refresh)
         while True:
             added += self._recheck_searches(refresh)
@@ -626,8 +656,16 @@ class Harvest:
         depth = self.job.search.max_per_query
         return [q for q in self.job.search.queries if self._searched.get((name, self._search_key(name, q)), 0) < depth]
 
+    def _missed_of(self, name: str) -> List[str]:
+        """Those of them that an earlier run missed."""
+        missed_before = self._missed.get(name)
+        return [q for q in self._waiting(name) if q in missed_before] if missed_before else []
+
     def _handled(self, name: str, query: str) -> None:
         self._searched[name, self._search_key(name, query)] = self.job.search.max_per_query
+
+    def _to_ask_again(self, name: str, query: str) -> None:
+        self._searched.pop((name, self._search_key(name, query)), None)
 
     def _scope(self) -> Tuple:
         """What every search asks for besides its words."""
@@ -641,11 +679,18 @@ class Harvest:
         return self._made[name]
 
     def _unasked(self) -> Optional[str]:
-        """The next source with something to ask, or None."""
-        return next((n for n in self.job.search.sources if self._waiting(n) and self._source_of(n) is not None), None)
+        """The next source with something to ask, or None. A source back from its rest comes first (one search says
+        whether it answers again), then those with searches an earlier run missed, then the others in the job's order.
+        One that rests has its turn later."""
+        ready = [n for n in self.job.search.sources
+                 if not self._rests.resting(n) and self._waiting(n) and self._source_of(n) is not None]
+        self._rests.keep_back(ready)  # (one with nothing left to ask takes no turn from the others)
+        return next((n for n in ready if self._rests.back(n)), None) or next((n for n in ready if self._missed_of(n)), None) \
+            or (ready[0] if ready else None)
 
     def _ask_all(self, refresh: bool) -> int:
-        """Every source asked the queries it was not asked yet in this run. Returns how many papers were new."""
+        """Every source asked the queries it was not asked yet in this run, until the only ones left are those of sources
+        that rest. Returns how many papers were new."""
         s, made = self.job.search, self._made
         added = 0
 
@@ -653,12 +698,12 @@ class Harvest:
             return sum(1 for name in s.sources if made.get(name, True) is not None) * len(s.queries)
 
         counted = self._scope()
-        finished = 0 if refresh else sum(self._finished_in(name) for name in s.sources)
+        finished = len(self._done) if refresh else sum(self._finished_in(name) for name in s.sources)
         self._keyword_tally = [finished, total(), 0]
         if self._keyword_tally[0]:
-            logging.info(f"Search: {self._keyword_tally[0]:,} of the {total():,} searches were finished by an earlier "
-                         "run and are skipped; the others are asked now.")
-            self._progress("keywords", self._keyword_tally[0], total(), "the searches an earlier run finished: skipped", 0)
+            logging.info(f"Search: {self._keyword_tally[0]:,} of the {total():,} searches are finished and are skipped; the "
+                         "others are asked now.")
+            self._progress("keywords", self._keyword_tally[0], total(), "the searches finished already: skipped", 0)
         try:
             # The sources and keywords are read again after each search: a source or a keyword added during the search
             # is asked by it, one taken away is not asked any more.
@@ -670,12 +715,18 @@ class Harvest:
                 source, scope = self._source_of(name), self._scope()
                 if scope != counted:  # other years, ...: what was answered is counted again
                     counted, self._keyword_tally[0] = scope, sum(self._finished_in(name) for name in s.sources)
-                added += self._search_queries(source, name, lambda n=name: self._waiting(n), refresh,
+                if not refresh:
+                    self._pass_over(name)
+                # The searches this source missed, then the turn goes to the next source that missed some.
+                asks = self._missed_of if self._missed_of(name) else self._waiting
+                added += self._search_queries(source, name, lambda n=name, ask=asks: ask(n), refresh,
                                               still=lambda n=name, one=source, asked=scope: n in s.sources
                                               and made.get(n) is one and self._scope() == asked)
                 # (not when its key, or the years, ... changed meanwhile: it is asked again, with the new ones)
-                if made.get(name) is source and self._scope() == scope:
-                    for query in self._waiting(name):  # not asked (given up on, key refused): handled for this run
+                if name in self._keys_refused and made.get(name) is source and self._scope() == scope:
+                    left = self._waiting(name)
+                    self.watcher.keep(SEARCH, left, name, "not asked: the source refused its key")
+                    for query in left:  # handled for this run
                         self._handled(name, query)
                 self._progress("keywords", min(self._keyword_tally[0], total()), total(), name, added)
             # Handled is not answered: a search refused, cut short or whose source refused the key is asked again next
@@ -685,21 +736,33 @@ class Harvest:
             if unanswered > 0:
                 self._progress("keywords", total(), total(), f"{unanswered:,} not answered (refused, key refused or cut "
                                "short) — asked again next run", added)
-                logging.info(f"Search: {total() - unanswered:,} of the {total():,} searches answered (or given up); "
-                             f"{unanswered:,} were not answered and are asked again by the next search.")
+                logging.info(f"Search: {total() - unanswered:,} of the {total():,} searches answered; {unanswered:,} were "
+                             "not answered: the next search asks them first.")
             else:
                 self._progress("keywords", total(), total(), "every search answered", added)
         finally:
             self._keyword_tally = None
         return added
 
+    def _pass_over(self, name: str) -> None:
+        """The searches the source answered in the last SEARCH_KEPT_DAYS days, not asked again: all at once, for a search
+        started again has tens of thousands of them."""
+        depth, listed = self.job.search.max_per_query, self._missed.get(name, ())
+        finished = [q for q in self._waiting(name) if self.ledger.searched(self._search_key(name, q), depth)]
+        for query in finished:
+            self._handled(name, query)
+            if query in listed:
+                self.watcher.done(SEARCH, query, name)
+        self.watcher.tally.searches_skipped += len(finished)
+        if finished:
+            logging.info(f"{name}: {len(finished):,} searches answered in the last {SEARCH_KEPT_DAYS} days are skipped (asked "
+                         "again after that, or with --refresh).")
+
     def _finished_in(self, name: str) -> int:
-        """How many of the job's queries the source `name` answered in full in an earlier run, or refused so often
-        that they are given up (both are skipped)."""
+        """How many of the job's queries the source `name` answered in full in the last SEARCH_KEPT_DAYS days (they are
+        skipped)."""
         depth = self.job.search.max_per_query
-        return sum(1 for query in self.job.search.queries
-                   if self.ledger.searched(self._search_key(name, query), depth)
-                   or self.watcher.given_up(SEARCH, query, name))
+        return sum(1 for query in self.job.search.queries if self.ledger.searched(self._search_key(name, query), depth))
 
     def searches_planned(self) -> Tuple[int, int]:
         """(finished by an earlier run, in all) of the keyword searches the next search makes, over the sources that
@@ -784,59 +847,63 @@ class Harvest:
             return None
         return source
 
-    def _search_queries(self, source, name: str, queries, refresh: bool, later: bool = False,
-                        give_up_after: int = _RATE_LIMITED_IN_A_ROW, still: Callable[[], bool] = lambda: True) -> int:
-        """One source asked these queries. A source that refuses `give_up_after` in a row is not asked
-        the rest: they go on the watch list unasked — each such push counts as a refusal, so a source out of its
-        quota run after run is given up too (watcher.MAX_TRIES). `queries`: a list, or a function giving the ones still
-        to ask (read again after each search, so that the keywords changed during the step hold); `still()`: False once
-        the source is taken off the job — it is asked no more."""
-        added, refused, given_up = 0, 0, 0
-        done: set = set()
-        if not hasattr(self, "_searched"):  # a harvest made without __init__ (tests)
-            self._searched = {}
+    def _search_queries(self, source, name: str, queries: Callable[[], List[str]], refresh: bool,
+                        still: Callable[[], bool] = lambda: True) -> int:
+        """One source asked its queries, until they are done or the turn goes to another. `queries()`: the ones still to
+        ask (read again after each search, so that the keywords changed during the step hold); `still()`: False once the
+        source is taken off the job — it is asked no more. A source that refuses _RATE_LIMITED_IN_A_ROW in a row (one, when
+        it was back on trial, or when it says its limit is used up) goes to rest: its searches wait for its return, and are
+        on the watch list meanwhile. Between two searches, a source whose rest is over takes the turn."""
+        added, asked, refused = 0, 0, []  # `refused`: the last searches, refused in a row
+        limit = 1 if self._rests.back(name) else _RATE_LIMITED_IN_A_ROW
         while True:
-            pending = [q for q in (queries() if callable(queries) else queries) if q not in done]
-            if not pending or not still():
+            query = next(iter(queries()), None)
+            if query is None or not still() or (asked and self._rests.any_back(but=name)):
                 break
-            query = pending[0]
-            done.add(query)
             self._handled(name, query)
-            if refused >= give_up_after:
-                rest = [q for q in pending
-                        if (refresh or not self.ledger.searched(self._search_key(name, q), self.job.search.max_per_query))
-                        and (refresh or not self.watcher.given_up(SEARCH, q, name))]
-                dropped = sum(self.watcher.defer(SEARCH, q, name, "not asked: the source kept refusing") > MAX_WATCH_TRIES
-                              for q in rest)
-                logging.warning(f"{name}: it keeps refusing (too many requests, or no answer), so it is not asked the "
-                                f"{len(rest)} other search(es) now; the watcher keeps them and asks again later"
-                                + (f" — except {dropped} refused more than {MAX_WATCH_TRIES} times, given up for "
-                                   f"{SEARCH_KEPT_DAYS} days." if dropped else "."))
-                break
-            state, new = self._search_one(source, name, query, refresh, later)
-            given_up += state == "given up"
+            state, new = self._search_one(source, name, query, refresh)
+            added += new
+            asked += state != "skipped"
             tally = self._keyword_tally
-            if tally is not None and not later and state not in ("skipped", "given up"):  # counted at the start
-                tally[0] += 1
+            if tally is not None and state != "skipped":  # (those were counted at the start)
+                tally[0] += state == "done"
                 tally[2] += new
-                self._progress("keywords", tally[0], tally[1], f"{name}: “{query}”", tally[2])
+                self._progress("keywords", min(tally[0], tally[1]), tally[1], f"{name}: “{query}”", tally[2])
             if state == "key":
                 break
-            refused = refused + 1 if state == "refused" else 0
-            added += new
-        if given_up:
-            logging.info(f"{name}: {given_up} search(es) refused more than {MAX_WATCH_TRIES} times are not asked (given "
-                         f"up for {SEARCH_KEPT_DAYS} days after the last refusal, or searched again with --refresh).")
+            if state == "refused":
+                refused.append(query)
+                if len(refused) >= limit or self._rests.used_up(name):
+                    self._rest(name, refused, refresh)
+                    break
+            elif state != "skipped":
+                refused = []
+                limit = _RATE_LIMITED_IN_A_ROW
+                self._rests.answered(name)
         return added
+
+    def _rest(self, name: str, refused: List[str], refresh: bool) -> None:
+        """A source goes to rest: the searches it refused, and those it was not asked yet, are asked on its return — by the
+        next run when it does not answer again in this one: they are on the watch list, so that nothing is lost."""
+        depth = self.job.search.max_per_query
+        others = [q for q in self._waiting(name) if refresh or not self.ledger.searched(self._search_key(name, q), depth)]
+        for query in refused:
+            self._to_ask_again(name, query)
+        self.watcher.keep(SEARCH, others, name, _NOT_ASKED)
+        used_up = self._rests.used_up(name)
+        minutes = self._rests.refused(name) / 60
+        how_long = f"{minutes / 60:.1f} hours" if minutes >= 120 else f"{minutes:.0f} minutes"
+        why = "says its limit is used up" if used_up else "keeps refusing (too many requests, or no answer)"
+        logging.warning(f"{name}: it {why}, so it is left alone for {how_long} while the other sources are asked. Its "
+                        f"{len(refused) + len(others):,} searches are kept: asked again after that, or first by the next search.")
 
     def _search_key(self, name: str, query: str) -> str:
         s = self.job.search
         return f"{name}|{query.strip().lower()}|{s.years}|{s.include_preprints}"
 
-    def _search_one(self, source, name: str, query: str, refresh: bool, later: bool = False) -> Tuple[str, int]:
+    def _search_one(self, source, name: str, query: str, refresh: bool) -> Tuple[str, int]:
         """One query asked of one source: "done", "skipped" (answered by an earlier run), "refused" (on
-        the watch list), "given up" (refused too often: not asked), "broken" (an answer that could not be read)
-        or "key" (the key was refused).
+        the watch list), "broken" (an answer that could not be read) or "key" (the key was refused).
         Also how many papers were new."""
         s = self.job.search
         search, depth = self._search_key(name, query), s.max_per_query  # as it is asked: it may change meanwhile
@@ -847,70 +914,84 @@ class Harvest:
             self.watcher.done(SEARCH, query, name)
             self.watcher.tally.searches_skipped += 1
             return "skipped", 0
-        if not refresh and self.watcher.given_up(SEARCH, query, name):
-            return "given up", 0  # refused more than MAX_WATCH_TRIES times: left alone for now (said once per source)
         runcontrol.check()  # between two searches: Pause holds here, Stop ends the search
         found = new = 0
-        state = "done"
+        state, unread = "done", None  # `unread`: why the answer could not be read
         try:
             for candidate in source.search(query, s.years, depth, s.include_preprints):
                 found += 1
                 new += self.ledger.add(candidate)
             self.ledger.mark_searched(search, depth)  # answered in full: not asked again
             self.watcher.done(SEARCH, query, name)
+            self._answering.add(name)
+            self._done.add((name, search))
         except (HttpError, requests.RequestException) as error:
-            if isinstance(error, HttpError) and error.status in (401, 403):
+            if is_refusal(error) or (_key_refused(error) and name in self._answering):
+                # (a key that worked a moment ago is a right one: its limit is used up, though the site does not say so)
+                said = refusal_text(error) if is_refusal(error) else f"its limit is used up, it seems (HTTP {error.status})"
+                self.watcher.defer(SEARCH, query, name, said)
+                self._refused.add((name, query))
+                self._rests.said(name, getattr(error, "rest", 0.0))
+                logging.warning(f"{name}: {said} — the search for {query!r} was cut short. What it found is kept; it is "
+                                "asked again later.")
+                state = "refused"
+            elif _key_refused(error):
                 key = getattr(source, "key_name", "")  # OpenAlex and arXiv have none
-                said = (f"the key was refused (HTTP {error.status}) — is {key} right?" if key
+                before = " It answered before: its limit of the day may be used up." if self.ledger.answered_before(name) else ""
+                said = (f"the key was refused (HTTP {error.status}) — is {key} right?{before}" if key
                         else f"it refused the search (HTTP {error.status}).")
-                logging.warning(f"{name}: {said} This source is skipped for the rest of the run.")
+                logging.warning(f"{name}: {said} This source is skipped for the rest of the run; the next search asks it first.")
+                self.watcher.defer(SEARCH, query, name, f"key refused (HTTP {error.status})")
                 self._keys_refused.add(name)
                 return "key", new
-            if is_refusal(error):
-                tries = self.watcher.defer(SEARCH, query, name, refusal_text(error))
-                if tries > MAX_WATCH_TRIES:  # refused run after run: out of its quota, or gone — not just busy
-                    logging.warning(f"{name}: the search for {query!r} was refused {tries} times — given up for "
-                                    f"{SEARCH_KEPT_DAYS} days.")
-                else:
-                    logging.warning(f"{name}: {refusal_text(error)} — the search for {query!r} was cut short. What it "
-                                    "found is kept; the watcher asks again later.")
-                state = "refused"
             else:
-                logging.warning(f"{name}: the search for {query!r} stopped early: {error}")
-                state = "broken"
+                unread = error
         except (ET.ParseError, ValueError) as error:
-            logging.warning(f"{name}: the search for {query!r} stopped early: {error}")
+            unread = error
+        if unread is not None:
             state = "broken"
-        self.watcher.searched(query, answered=state == "done", later=later)
+            logging.warning(f"{name}: the search for {query!r} stopped early: {unread}")
+            self.watcher.defer(SEARCH, query, name, f"stopped early ({refusal_text(unread)})")
+            self._next_run.add((name, query))
+        self.watcher.searched(query, answered=state == "done", later=(name, query) in self._refused)
         logging.info(f"{name}: {query!r} -> {found} found, {new} new")
         return state, new
 
     def _recheck_searches(self, refresh: bool) -> int:
-        """The watcher's rounds for the searches a site refused: a pause, then each one asked again
-        (a source that refuses twice in a round is left for the next round)."""
+        """The watcher's rounds for the searches a site refused, once every source was asked: a pause, then the sources
+        that rest are asked again. One that says its limit is used up for longer than the rounds is not waited for. What
+        is still refused after the last round is left for the next run."""
         added = 0
         for number, minutes in enumerate(ROUNDS_MINUTES, 1):
             # Only what can be asked in this run is waited for: a source whose key is missing, or whose key it refused
             # this run, would refuse again however long the wait — its searches stay listed for the next run.
-            by_source: Dict[str, List[str]] = {}
-            for row in self.watcher.pending(SEARCH):
-                name = row["service"]
-                if name not in self.job.search.sources or row["item"] not in self.job.search.queries:
-                    continue  # taken off the job (during the step too): not asked again
-                if self._source_of(name) is not None and name not in self._keys_refused:
-                    by_source.setdefault(name, []).append(row["item"])
-            waiting = sum(len(queries) for queries in by_source.values())
+            rounds_last = 60 * sum(ROUNDS_MINUTES[number - 1:])
+            waiting = [(row["service"], row["item"]) for row in self._worth_a_round(rounds_last)]
             if not waiting:
                 break
-            self.watcher.wait(minutes, f"{waiting} search(es)", number)
-            if self._unasked():  # a keyword, a source or a key added during the wait: asked now
-                added += self._ask_all(refresh)
-            for name, queries in by_source.items():
-                if name not in self._keys_refused and self._source_of(name) is not None:
-                    added += self._search_queries(
-                        self._source_of(name), name, lambda q=queries: [x for x in q if x in self.job.search.queries], refresh,
-                        later=True, give_up_after=2, still=lambda n=name: n in self.job.search.sources)
+            self.watcher.wait(minutes, f"{len(waiting)} search(es)", number)
+            for name, query in waiting:
+                self._rests.end(name)
+                if query in self.job.search.queries:  # (taken off the job during the wait: not asked)
+                    self._to_ask_again(name, query)
+            added += self._ask_all(refresh)
+        left = self.watcher.pending(SEARCH)
+        for row in left:
+            self._handled(row["service"], row["item"])
+            self._next_run.add((row["service"], row["item"]))
+        used_up = sorted({row["service"] for row in left if self._rests.used_up(row["service"])})
+        for name in used_up:
+            logging.info(f"{name} says its limit is used up for {self._rests.used_up(name) / 3600:.1f} hours more: the next "
+                         "search asks what is left of it first.")
         return added
+
+    def _worth_a_round(self, seconds: float) -> List[Dict[str, str]]:
+        """The searches of the watch list that may be answered within so many seconds."""
+        s = self.job.search
+        asked = {name for name in s.sources if name not in self._keys_refused and self._source_of(name) is not None
+                 and self._rests.used_up(name) <= seconds}
+        return [row for row in self.watcher.pending(SEARCH) if row["service"] in asked and row["item"] in s.queries
+                and (row["service"], row["item"]) not in self._next_run]
 
     # ------------------------------------------------------------------
     # 2. Screen
@@ -1031,7 +1112,7 @@ class Harvest:
                             _may_have(source, c) and (source not in since or c.key in since[source]) for source in gained) \
                             or (c.key in self._tried and any(_may_have(source, c) for source in replaced)):
                         again.append(c.key)
-            self.ledger.update_many([(key, {"status": APPROVED, "error": "", "attempts": 0}) for key in again])
+            self.ledger.update_many([(key, BACK_IN_LINE) for key in again])
             self._tried.difference_update(again)
         note = json.dumps({**now, "lost": lost})
         if note != self.ledger.note(ASKED_WITH):
@@ -1170,8 +1251,7 @@ class Harvest:
                     back[status] = self.ledger.put_back(status)
             if REJECTED in kinds:
                 rejected = set(self.ledger.keys(REJECTED))
-                self.ledger.update_many([(key, {"status": APPROVED, "decision": YES, "decided_by": "", "error": "",
-                                                "attempts": 0}) for key in copies])
+                self.ledger.update_many([(key, {**BACK_IN_LINE, "decision": YES, "decided_by": ""}) for key in copies])
                 back["copies"] = len(copies)
                 screening.rescreen(self.ledger, self.job.screen, elsevier_ok=self.elsevier is not None,
                                    wiley_ok=self.wiley is not None, keep_hand=True, final=True, statuses=(REJECTED,),
@@ -1234,7 +1314,11 @@ class Harvest:
     # 3. Fetch
     # ------------------------------------------------------------------
     def _record(self, candidate: Candidate, outcome: Outcome, later: bool = False) -> str:
-        """Files how a paper's download ended; returns its status ("waiting" when a site refused)."""
+        """Files how a paper's download ended; returns its status ("waiting" when a site refused). When it was tried, and
+        how many tries in a row brought nothing, order the missed papers of the next download (retry.py)."""
+        cut = bool(outcome.later) and outcome.status != DOWNLOADED  # stopped before a site's turn: not a whole try
+        self.ledger.update(candidate.key, tried_at=_utc_now(),
+                           misses=0 if outcome.status == DOWNLOADED else candidate.misses + (not cut and not later))
         if outcome.later and outcome.status != DOWNLOADED:
             # Set aside for a site that asked for time, and the download stopped before that site's turn: kept on the
             # watcher's list, so the next download asks that site first. The try does not count against the paper.
@@ -1302,8 +1386,8 @@ class Harvest:
 
     def fetch(self, limit: "Optional[int] | Callable[[], Optional[int]]" = None, stop_event: Optional[threading.Event] = None,
               progress_callback: Optional[Callable[[Candidate, Outcome, int, int], None]] = None) -> Dict[str, int]:
-        """Takes the review list's decisions, then fetches every approved paper (and retries the ones
-        that failed before, those the watcher was waiting for first). The papers a site refused are
+        """Takes the review list's decisions, then fetches the papers earlier downloads missed — those the watcher was
+        waiting for first — and every approved paper never tried (retry.line). The papers a site refused are
         checked again in the watcher's rounds. Returns how the fetched papers ended — downloaded,
         closed (no legal copy), failed, waiting (still refused). `progress_callback` (optional) is
         called after each paper as `callback(candidate, outcome, done, total)`. `limit`: the most papers downloaded, or
@@ -1333,11 +1417,8 @@ class Harvest:
         if len(had) > FETCHED_NAMED:  # tens of thousands of lines said no more, in the log and in the window
             logging.info(f"{len(had) - FETCHED_NAMED:,} more paper(s) fetched already are skipped.")
         del had
-        watched = {row["item"] for row in self.watcher.pending(DOWNLOAD)}
-        retry = [c for c in self.ledger.listed(FAILED) if c.attempts < MAX_ATTEMPTS]
-        retry.sort(key=lambda c: c.key not in watched)  # what the watcher waits for goes first
-        todo = self._without_copies_had(self.ledger.listed(APPROVED) + retry)
         cap = limit if callable(limit) else None
+        todo = self._line(cap() if cap is not None else limit)
         if limit is not None and cap is None:
             todo = todo[:limit]
         self.elsewhere = self._elsewhere(todo)
@@ -1441,6 +1522,21 @@ class Harvest:
         self.log_pipeline()
         return results
 
+    def _line(self, most: Optional[int]) -> List[Listed]:
+        """The papers of the download that starts, in the order it takes them (retry.line): those earlier downloads
+        missed first. `most`: how many papers it may take."""
+        papers = self._without_copies_had([c for c in self.ledger.listed(APPROVED, FAILED, CLOSED) if retry.wanted(c)])
+        waiting = {row["item"] for row in self.watcher.pending(DOWNLOAD)}
+        line = retry.line(papers, waiting, most)
+        if line["first"]:
+            busy = sum(c.key in waiting for c in line["first"])
+            self.notice(f"{len(line['first']):,} paper(s) missed by earlier downloads are tried again first"
+                        + (f" ({busy:,} of them were waiting for a busy site)" if busy else "")
+                        + (f", then {len(line['new']):,} never tried" if line["new"] else "")
+                        + (f", then {len(line['after']):,} missed again and again lately, or without a legal copy so far"
+                           if line["after"] else "") + ".")
+        return line["first"] + line["new"] + line["after"]
+
     def _without_copies_had(self, todo: List[Listed]) -> List[Listed]:
         """The papers to fetch, without the second copies whose paper came in meanwhile (by hand, say)."""
         had = set(self.ledger.keys(DOWNLOADED, EXTRACTED)) if any(map(self._is_copy, todo)) else set()
@@ -1542,7 +1638,7 @@ class Harvest:
                 logging.info(f"OpenAlex could not be asked which of the papers given up on it holds: {type(error).__name__}.")
                 return again
             for doi in held & set(batch):
-                self.ledger.update(closed[doi], status=APPROVED, error="", attempts=0)
+                self.ledger.update(closed[doi], **BACK_IN_LINE)
                 again += 1
         self.ledger.mark_searched(REOPENED, 1)
         if again:
@@ -1558,8 +1654,8 @@ class Harvest:
         for c in self.ledger.listed(DOWNLOADED):
             if os.path.isfile(os.path.join(self.folder, download_log.file_of(c))):
                 continue
-            self.ledger.update(c.key, status=APPROVED, file="", sha256="", source_used="", source_url="",
-                               retrieved_at="", error="", attempts=0)
+            self.ledger.update(c.key, **BACK_IN_LINE, file="", sha256="", source_used="", source_url="", retrieved_at="",
+                               tried_at=_utc_now())
             again += 1
         if again:
             logging.info(f"{again} downloaded paper(s) whose PDF was deleted from {self.folder} before it was "
@@ -1654,14 +1750,16 @@ class Harvest:
                 logging.info(f"Semantic Scholar could not be asked ahead: {error}")
 
         count_lock = threading.Lock()
-        line = {c.key: c for c in todo}  # the papers whose turn has not come
-        passed = 0  # those left out when it came
-        leaving: set = set()  # those of the line that will be, with the settings `leaving_with`
+        line = {c.key: c for c in todo}  # the papers not filed yet
+        passed = 0  # those left out, as their turn came or while they were under way
+        done = 0    # those filed
+        leaving: set = set()  # those of the line that will be left out, with the settings `leaving_with`
         leaving_with: object = None
 
         def total_now() -> int:
             """The papers this batch takes, with the settings of now: those of the line that they leave out are not
-            counted, though their turn has not come (it may come after the last paper downloaded)."""
+            counted, though their turn has not come, or their download has not ended (either may come after the last
+            paper downloaded)."""
             nonlocal leaving, leaving_with
             if not (stop_event is not None and stop_event.is_set()):
                 self.follow_decisions()
@@ -1671,8 +1769,15 @@ class Harvest:
                     leaving, leaving_with = {key for key, c in line.items() if self._left_out(c)}, now
                 return len(todo) - passed - len(leaving)
 
-        def finish(paper: Paper, outcome: Optional[Outcome], done: int) -> None:
-            nonlocal missed
+        def leaves_line(key: str, out: bool) -> None:
+            nonlocal passed
+            with count_lock:
+                line.pop(key, None)
+                leaving.discard(key)
+                passed += out
+
+        def finish(paper: Paper, outcome: Optional[Outcome]) -> None:
+            nonlocal missed, done
             if outcome is None:
                 return
             if outcome.status != DOWNLOADED and NOT_ENTITLED_MARK in outcome.error:
@@ -1680,12 +1785,17 @@ class Harvest:
             with self._deciding:
                 candidate = self.ledger.get(paper.key) or paper
                 if outcome.status != DOWNLOADED and candidate.status == REJECTED:
-                    return  # rejected while it was under way (a setting changed): not a failed download
+                    # Rejected while it was under way (a setting changed): not a failed download, and not counted.
+                    leaves_line(paper.key, True)
+                    self._tried.discard(paper.key)  # let in again during this download, it is taken then
+                    return
+                leaves_line(paper.key, False)
+                done += 1
                 status = self._record(candidate, outcome, later)
                 if status == DOWNLOADED:
                     self._settle_copies(candidate)
                 if status in (CLOSED, FAILED) and self._missed_a_way(candidate, outcome.error):
-                    self.ledger.update(candidate.key, status=APPROVED, error="", attempts=0)
+                    self.ledger.update(candidate.key, **BACK_IN_LINE)
                     self._tried.discard(candidate.key)  # joins the download under way again (fetch_joined)
                     self._joining += 1
                 self._started_with.pop(candidate.key, None)
@@ -1703,27 +1813,21 @@ class Harvest:
                       f"refused by {', '.join(outcome.refused)} — tried again at the end of this download"
                       if status == "waiting" else outcome.error[:120])
             total = before + total_now() + (0 if later else self._joining)
-            done += before
-            logging.info(f"[{done}/{total}] {status}: {candidate.key} {detail}")
+            logging.info(f"[{before + done}/{total}] {status}: {candidate.key} {detail}")
             if progress_callback is not None:
                 try:
                     most = cap() if cap is not None else None  # “Download at most” as it is now
-                    progress_callback(candidate, outcome, done, total if most is None else min(most, total))
+                    progress_callback(candidate, outcome, before + done, total if most is None else min(most, total))
                 except Exception as error:  # what shows the progress must not stop the run
                     logging.warning(f"progress_callback raised for {candidate.key}: {error}")
 
         throttle = livesettings.Throttle(lambda: self.job.fetch.workers, wait=lambda: runcontrol.check(stop_event))
 
         def take(candidate: Paper, *resume: Outcome) -> Optional[Outcome]:
-            nonlocal passed
             runcontrol.check(stop_event)  # its turn came: the settings as they are now
             self.follow_decisions()
-            out = self._left_out(candidate)
-            with count_lock:
-                line.pop(candidate.key, None)
-                leaving.discard(candidate.key)
-                passed += out
-            if out:
+            if self._left_out(candidate):
+                leaves_line(candidate.key, True)
                 with count_lock:
                     self._started_papers -= cap is not None and not resume
                     self._tried.discard(candidate.key)  # let in again during this download, it is taken then
@@ -1749,8 +1853,8 @@ class Harvest:
         stopped = lambda: stop_event is not None and stop_event.is_set()  # noqa: E731
         if spacing:
             ask_ahead([] if stopped() else todo)
-            for done, candidate in enumerate(todo, 1):
-                if done > 1:
+            for number, candidate in enumerate(todo):
+                if number:
                     self.client.pause(spacing)
                 if stopped():
                     break
@@ -1759,11 +1863,10 @@ class Harvest:
                     try:
                         outcome = run(candidate, outcome)
                     except runcontrol.StepStopped:  # stopped before the site's turn: kept for the next download
-                        finish(candidate, outcome, done)
+                        finish(candidate, outcome)
                         raise
-                finish(candidate, outcome, done)
+                finish(candidate, outcome)
         else:
-            done = 0
             aside: List[Tuple[Paper, Outcome]] = []  # papers whose sites wanted time: taken up at the end
 
             def in_turn(papers: List[Paper]) -> Iterator[Tuple[Paper, None]]:
@@ -1808,7 +1911,6 @@ class Harvest:
                     yield from wait(futures, return_when=FIRST_COMPLETED).done
 
             def filed(papers: Iterator, futures: Dict[Future, Tuple[Paper, Optional[Outcome]]]) -> bool:
-                nonlocal done
                 stop_said = False
                 for future in ended(papers, futures):
                     candidate, earlier = futures.pop(future)  # earlier: the outcome a resumed paper was set aside with
@@ -1821,8 +1923,7 @@ class Harvest:
                     elif outcome.later and earlier is None and not stopped():
                         aside.append((candidate, outcome))
                     else:
-                        done += 1
-                        finish(candidate, outcome, done)
+                        finish(candidate, outcome)
                     if stopped() and not stop_said:
                         stop_said = True
                         for pending in futures:
@@ -1850,8 +1951,7 @@ class Harvest:
                         drain(line_again)
                         aside.extend(line_again)  # stopped before their turn
                     for candidate, outcome in aside:  # set aside, and the step stopped before their sites' turn
-                        done += 1
-                        finish(candidate, outcome, done)
+                        finish(candidate, outcome)
                     aside.clear()
         self._resolver = None
         self.email_problem = self.email_problem or resolver.email_problem

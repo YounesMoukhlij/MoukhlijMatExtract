@@ -64,7 +64,7 @@ class KCI(AskedByMaterial):
                 return None  # on something else: its page is not worth a request
             response = self.client.get(address, api=False)
             if response.status_code != 200:
-                raise HttpError(address, response.status_code)
+                raise HttpError.of(address, response)
             self._read[address] = candidate_from_page(response.content.decode("utf-8", "replace"), address)
         return self._read[address]
 
@@ -74,7 +74,7 @@ class KCI(AskedByMaterial):
             response = self.client.get(API, params={"query": " AND ".join(words), "rpp": _PAGE,
                                                     "start": page * _PAGE + 1})
             if response.status_code != 200:
-                raise HttpError(API, response.status_code)
+                raise HttpError.of(API, response)
             try:
                 entries = list(ET.fromstring(response.content).iter(f"{_ATOM}entry"))
             except ET.ParseError as error:

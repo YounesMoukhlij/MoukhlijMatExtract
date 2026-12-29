@@ -6,6 +6,7 @@ import shutil
 import tempfile
 import time
 import unittest
+from concurrent.futures import wait
 from unittest import mock
 
 from mme.extraction import runcontrol
@@ -431,7 +432,27 @@ class LiveSettingsTests(unittest.TestCase):
                 self.set_during(number, approve_rejected=False)(name, number)
         with mock.patch.object(Harvest, "_left_out", late):
             asked, progress = self.download(on_paper, approve_rejected=True)
-        self.assertEqual(progress[-1], (len(asked), len(asked)))  # (the threads start in any order)
+        self.assertEqual(progress[-1], (len(progress), len(progress)))  # (a paper rejected before it is filed: not counted)
+        self.assertLessEqual(len(progress), len(asked))
+
+    def rejected_under_way(self, last):
+        """The counts said when the rejected papers leave as the third paper starts, those under way then being filed
+        after the others (`last`) or before them."""
+        def ended(futures, return_when=None):
+            return mock.Mock(done=sorted(wait(futures).done, key=lambda one: one.result() is not None
+                                         and one.result().key.startswith("10.1/r") == last))
+        for name in ("a", "b"):
+            self.paper(name)
+        for name in ("r1", "r2", "r3"):
+            self.paper(name, REJECTED)
+        with mock.patch("mme.web.averageScrap.harvest.wait", ended):
+            return self.download(self.set_during(3, approve_rejected=False), approve_rejected=True)[1]
+
+    def test_a_paper_rejected_while_under_way_and_filed_last_is_not_counted(self):
+        self.assertEqual(self.rejected_under_way(last=True), [(1, 2), (2, 2)])
+
+    def test_a_paper_rejected_while_under_way_and_filed_first_is_not_counted(self):
+        self.assertEqual(self.rejected_under_way(last=False), [(1, 2), (2, 2)])
 
     def test_the_count_ends_full_when_papers_leave_and_others_join(self):
         for name in ("a", "b"):
@@ -445,7 +466,7 @@ class LiveSettingsTests(unittest.TestCase):
                 self.set_during(1, approve_rejected=False, propose_closed=True)(name, number)
         asked, progress = self.download(on_paper, approve_rejected=True, propose_closed=False)
         self.assertIn("weak", asked)
-        self.assertEqual(progress[-1], (len(asked), len(asked)))
+        self.assertEqual(progress[-1], (len(progress), len(progress)))
         self.assertTrue(all(done <= total for done, total in progress), progress)
 
     def test_turned_off_then_on_during_a_download_they_are_downloaded_after_all(self):
@@ -554,6 +575,39 @@ class LiveSettingsTests(unittest.TestCase):
         self.assertEqual(sorted(asked[:2]), ["a", "b"])
         self.assertEqual(sorted(asked[2:]), ["a", "b", "given-up"])
         self.assertEqual(self.download(lambda *asked: None)[0], [])  # once: the next download has nothing new
+
+    def test_a_download_tries_the_missed_papers_first_and_keeps_when_they_were_tried(self):
+        old = "2026-01-01T00:00:00+00:00"
+        for name in ("n1", "n2", "n3"):
+            self.paper(name)
+        self.paper("failed", FAILED, tried_at=old, misses=1)
+        self.paper("three-times", CLOSED, tried_at=old, misses=3, attempts=3, error="crossref: HTTP 500")
+        self.paper("no-copy", CLOSED, tried_at=old, misses=1, attempts=1, error="no legal copy found")
+        self.harvest.watcher.defer("download", "10.1/failed", "", "OSTI")
+
+        def line(most=None):
+            return [c.key.split("/")[1] for c in self.harvest._line(most)]
+        self.assertEqual(line(), ["failed", "three-times", "n1", "n2", "n3", "no-copy"])
+        self.assertEqual(line(3)[:3], ["failed", "three-times", "n1"])
+        self.assertEqual(line(2)[:2], ["failed", "n1"])  # half of the places for the new ones
+        # (the first papers of the line start together: the order they are asked in is not the test's)
+        asked, _ = self.download(lambda *asked: None, outcome=lambda one, which: Outcome(one.key, FAILED, error="HTTP 500"))
+        self.assertEqual(sorted(asked), ["failed", "n1", "n2", "n3", "no-copy", "three-times"])
+        tries = {name: self.harvest.ledger.get(f"10.1/{name}") for name in ("n1", "failed", "three-times")}
+        self.assertEqual({name: c.misses for name, c in tries.items()}, {"n1": 1, "failed": 2, "three-times": 4})
+        self.assertTrue(all(c.tried_at > old for c in tries.values()))
+        self.paper("n4")
+        now = line()  # those missed once first, those missed twice today after the new one; the closed one waits for its day
+        self.assertEqual((sorted(now[:3]), now[3], sorted(now[4:])), (["n1", "n2", "n3"], "n4", ["failed", "no-copy"]))
+
+    def test_a_stop_or_a_later_round_is_no_other_miss(self):
+        self.paper("a", FAILED, misses=1)
+        for outcome, later, misses in ((Outcome("10.1/a", FAILED, later=[mock.Mock(url="https://slow.org/a.pdf")]), False, 1),
+                                       (Outcome("10.1/a", FAILED, error="HTTP 500"), True, 1),
+                                       (Outcome("10.1/a", FAILED, error="HTTP 500"), False, 2),
+                                       (Outcome("10.1/a", DOWNLOADED, file="a.pdf"), False, 0)):
+            self.harvest._record(self.harvest.ledger.get("10.1/a"), outcome, later)
+            self.assertEqual(self.harvest.ledger.get("10.1/a").misses, misses)
 
     def test_a_paper_under_way_as_a_source_a_key_or_a_size_changes_is_asked_again_with_it(self):
         """Another paper starts and follows the change while this one, asked without it, has not ended."""

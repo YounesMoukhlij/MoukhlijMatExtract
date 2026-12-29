@@ -88,14 +88,18 @@ class Candidate:
     source_url: str = ""
     retrieved_at: str = ""
     error: str = ""
-    attempts: int = 0
+    attempts: int = 0        # the failed tries that count (retry.MAX_ATTEMPTS of them close the paper)
+    # What orders the missed papers of the next download (retry.py): when a download was last tried, and how many in a
+    # row ended without a PDF — those that do not count as failed tries too.
+    tried_at: str = ""
+    misses: int = 0
 
 
 _LIST_FIELDS = {"authors", "oa_urls", "copy_pages", "found_by", "flags", "abstract_asked"}
 # Set by screening and fetching, never by a source: a source finding the same paper again must not undo them.
 _STATE_FIELDS = {"abstract_asked", "score", "why", "flags", "access", "decision", "decided_by", "model_yes", "status",
                  "file", "sha256",
-                 "source_used", "source_url", "retrieved_at", "error", "attempts"}
+                 "source_used", "source_url", "retrieved_at", "error", "attempts", "tried_at", "misses"}
 _COLUMNS = [f.name for f in fields(Candidate)]
 
 
@@ -123,8 +127,12 @@ class Listed(NamedTuple):
     source_used: str = ""
     error: str = ""
     attempts: int = 0
+    tried_at: str = ""
+    misses: int = 0
 
 
+# A missed paper back in line: its tries counted afresh, and (tried_at kept) taken before the papers never tried.
+BACK_IN_LINE = {"status": APPROVED, "error": "", "attempts": 0, "misses": 0}
 Paper = Union[Candidate, Listed]  # for what reads only what both have
 _TITLE, _FLAGS, _PREPRINT, _RETRACTED = map(Listed._fields.index, ("title", "flags", "is_preprint", "is_retracted"))
 
@@ -257,6 +265,9 @@ class Ledger:
                 if name not in existing:
                     kind = 'TEXT' if name in _LIST_FIELDS else _sql_type(getattr(defaults, name))
                     self._db.execute(f"ALTER TABLE candidates ADD COLUMN {name} {kind}")
+            if "tried_at" not in existing:  # the papers missed before it was kept: the last change of their row
+                self._db.execute("UPDATE candidates SET tried_at = updated, misses = CASE status WHEN ? THEN attempts ELSE 0 "
+                                 "END WHERE status IN (?, ?)", (CLOSED, CLOSED, FAILED))
             # The searches already run in full: (source, query, years, preprints) -> how deep, and when.
             # The counts of the whole pipeline, made every few seconds while a step runs, read this alone: without it each of
             # them went through every paper, abstracts and all (half a gigabyte for 220,000 papers).
@@ -345,6 +356,13 @@ class Ledger:
                              (kind, item, service, reason, tries, kind, item, service, _now(), _now()))
         return tries
 
+    def watch_keep(self, kind: str, items: Iterable[str], service: str, reason: str) -> None:
+        """Puts checks that were not made on the watch list, in one transaction. One listed already stays as it is."""
+        now = _now()
+        with self._lock, self._db:
+            self._db.executemany("INSERT OR IGNORE INTO watch (kind, item, service, reason, tries, first_at, last_at) "
+                                 "VALUES (?, ?, ?, ?, 0, ?, ?)", [(kind, item, service, reason, now, now) for item in items])
+
     def watch_remove(self, kind: str, item: str, service: Optional[str] = None) -> bool:
         """Takes a check off the watch list (it was made); True if it was on it."""
         with self._lock, self._db:
@@ -354,13 +372,6 @@ class Ledger:
                 gone = self._db.execute("DELETE FROM watch WHERE kind = ? AND item = ? AND service = ?",
                                         (kind, item, service)).rowcount
         return gone > 0
-
-    def watch_get(self, kind: str, item: str, service: str) -> Optional[Dict[str, Any]]:
-        """One check of the watch list, or None when it is not on it."""
-        with self._lock:
-            row = self._db.execute("SELECT * FROM watch WHERE kind = ? AND item = ? AND service = ?",
-                                   (kind, item, service)).fetchone()
-        return dict(row) if row else None
 
     def watch_list(self, kind: Optional[str] = None) -> List[Dict[str, Any]]:
         """What is on the watch list (of one kind), oldest first."""
@@ -374,6 +385,12 @@ class Ledger:
         with self._lock:
             keys = [row["search"] for row in self._db.execute("SELECT search FROM searches")]
         return len({key.split("|")[1] for key in keys if key.count("|") >= 1})
+
+    def answered_before(self, source: str) -> bool:
+        """Whether a search source ever answered a keyword in full."""
+        with self._lock:
+            return self._db.execute("SELECT 1 FROM searches WHERE search >= ? AND search < ? LIMIT 1",
+                                    (f"{source}|", f"{source}}}")).fetchone() is not None
 
     def last_search(self) -> Optional[str]:
         """The day of the latest keyword search answered in full ("2026-10-29"), snowballing aside; None when the
@@ -534,7 +551,7 @@ class Ledger:
         with self._lock, self._db:
             self._db.execute("DELETE FROM watch WHERE kind = 'download' AND item IN "
                              "(SELECT key FROM candidates WHERE status = ?)", [status])
-            return int(self._db.execute("UPDATE candidates SET status = ?, error = '', attempts = 0, updated = ? "
+            return int(self._db.execute("UPDATE candidates SET status = ?, error = '', attempts = 0, misses = 0, updated = ? "
                                         "WHERE status = ?", [APPROVED, _now(), status]).rowcount or 0)
 
     _NO_BY_HAND = "status IN (?, ?, ?) AND decision = ? AND decided_by = 'hand'"

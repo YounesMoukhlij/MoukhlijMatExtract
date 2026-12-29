@@ -51,7 +51,6 @@ import time
 from collections import deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
@@ -188,41 +187,17 @@ def _retry_wait(attempt, response=None):
 
 class SourceResting(requests.HTTPError):
     """A source said its limit is used up until a time further off than MAX_WAIT (OpenAlex's daily budget): it is not
-    asked again before then. An HTTP 429, so the watcher asks the search again later (refused_now)."""
+    asked again before then. An HTTP 429, so the watcher asks the search again later (refused_now). `rest`: the seconds
+    left until then."""
+
+    rest = 0.0
 
 
 _RESTING = {}  # host -> time.time() until which it is not asked (its limit is used up)
 _RESTING_LOCK = threading.Lock()
 
 
-def _seconds(text):
-    try:
-        return float(text)
-    except (TypeError, ValueError):
-        return None
-
-
-def _limit_reset(response):
-    """Seconds until a refusing host takes requests again, as its headers say; 0 when they do not say.
-    Retry-After (seconds, or a date) wins. Otherwise X-RateLimit-Reset counts only when a X-RateLimit-Remaining*
-    header says nothing is left: OpenAlex sends the reset of its daily budget with every answer, a refusal for
-    asking too fast included, and that one must not rest the source for hours."""
-    headers = response.headers
-    given = headers.get("Retry-After")
-    if given:
-        seconds = _seconds(given)
-        if seconds is None:
-            try:
-                seconds = parsedate_to_datetime(given).timestamp() - time.time()
-            except (TypeError, ValueError, IndexError):
-                seconds = 0.0
-        return max(0.0, seconds)
-    used_up = any((_seconds(value) is not None and _seconds(value) <= 0)
-                  for name, value in headers.items() if name.lower().startswith("x-ratelimit-remaining"))
-    reset = _seconds(headers.get("X-RateLimit-Reset"))
-    if not used_up or not reset:
-        return 0.0
-    return max(0.0, reset - time.time()) if reset > 1e9 else reset  # a moment (epoch seconds) or seconds from now
+_limit_reset = ratelimit.limit_reset
 
 
 def _until(seconds):
@@ -239,7 +214,9 @@ def _resting(host):
             return None
     response = requests.Response()
     response.status_code = 429
-    return SourceResting(f"429 {host}: its limit is used up, not asked again for {_until(left)}", response=response)
+    error = SourceResting(f"429 {host}: its limit is used up, not asked again for {_until(left)}", response=response)
+    error.rest = left
+    return error
 
 
 def get(url, params=None, headers=None):
@@ -709,6 +686,31 @@ def asked_of(sources, of_job):
     return [(name, search) for name, search in sources if of_job or not getattr(search, "own_keywords_only", False)]
 
 
+def load_missed(path):
+    """The searches earlier runs missed (report_missed): (source, keyword as `simple` writes it) -> the row of the list."""
+    try:
+        with path.open(encoding="utf-8-sig", newline="") as file:
+            return {(row["source"], simple(row["keyword"])): row for row in csv.DictReader(file)
+                    if row.get("source") and row.get("keyword")}
+    except (OSError, csv.Error, UnicodeDecodeError):
+        return {}
+
+
+def still_missed(before, missed, searched, sources, years, depths):
+    """Those of the searches missed `before` that this run did not come to either, as missed_searches gives them: stopped
+    early, it would otherwise leave a list without them, and the next run would not ask them first. One answered since,
+    or whose source or keyword is no longer asked, is left out. `depths`: keyword -> how many results are asked."""
+    names, listed = {name for name, _ in sources}, {(name, simple(keyword)) for name, keyword, _, _ in missed}
+    known = {simple(keyword): (keyword, depth) for keyword, depth in depths.items()}
+    kept = []
+    for (name, words), row in before.items():
+        if name in names and words in known and (name, words) not in listed:
+            keyword, depth = known[words]
+            if not already_searched(searched, search_key(name, keyword, years), depth):
+                kept.append((name, keyword, row.get("keyword_from") == "the job", row.get("why") or "not reached"))
+    return kept
+
+
 def missed_searches(used, searched, sources, years):
     """The searches the last run went through without an answer: (source, keyword, of the job?, why). A keyword the run
     did not come to (stopped, or its count reached) is not one of them."""
@@ -837,7 +839,7 @@ def extra_keywords(base, topics, properties, anchor=None):
 
 
 def collect(rows, keywords, sources, limit, years, count=None, extra=(), after_keyword=None, used=None,
-            searched=None, refresh=False, changed=None, already=0):
+            searched=None, refresh=False, changed=None, already=0, missed=()):
     """Ask every source every keyword and add what they find to `rows`; return how many new DOIs
     were added.
 
@@ -851,7 +853,8 @@ def collect(rows, keywords, sources, limit, years, count=None, extra=(), after_k
     is skipped (unless `refresh`), and each one answered in full now is added to it. So a search stopped and started
     again goes on from where it was: a keyword every source answered is passed over, and the searches done are counted
     from those of the earlier runs. The extra keywords the most sources have still to answer come first, so that those
-    left to the slow sources alone hold nothing up.
+    left to the slow sources alone hold nothing up. `missed`: the searches earlier runs missed, (source, keyword) as
+    load_missed gives them: the keywords most sources missed come first, those of the job before the extra ones.
 
     The sources of a keyword are asked at the same time (each is another server, with its own pace), and their
     answers are added in the order of `sources`. A keyword does not wait for its slowest source: once one source has
@@ -872,7 +875,7 @@ def collect(rows, keywords, sources, limit, years, count=None, extra=(), after_k
     pool = ThreadPoolExecutor(max_workers=max(1, len(sources)), thread_name_prefix="get_dois")
     try:
         return _Collection(pool, control, rows, sources, years, count, after_keyword, used, searched,
-                           refresh, changed, already).run(keywords, limit, extra)
+                           refresh, changed, already, missed).run(keywords, limit, extra)
     finally:
         control.set()  # threads still asking (the search was stopped, or has its count) stop waiting and asking
         pool.shutdown(wait=False, cancel_futures=True)
@@ -927,11 +930,13 @@ class _Collection:
     searches themselves runs in the thread that called `collect`."""
 
     def __init__(self, pool, control, rows, sources, years, count, after_keyword, used, searched, refresh,
-                 changed=None, already=0):
+                 changed=None, already=0, missed=()):
         self.pool, self.control, self.rows, self.sources, self.years = pool, control, rows, sources, years
         self.count, self.after_keyword, self.used, self.searched = count, after_keyword, used, searched
         self.refresh = refresh
         self.changed = changed
+        self.missed = missed  # the searches earlier runs missed
+        self.missed_by = {}   # keyword -> how many of its sources missed it, for the order
         self.lanes = {}  # source -> _Lane
         self.added = already
         self.base = set()  # the base keywords: the slower sources are waited for on these only
@@ -953,12 +958,15 @@ class _Collection:
         left = []
         for place, keyword in enumerate(words, 1):
             asked = asked_of(self.sources, keyword in self.base)
-            missing = sum(1 for name, _ in asked if self.refresh
-                          or not already_searched(self.searched, search_key(name, keyword, self.years), depth))
+            missing = [name for name, _ in asked if self.refresh
+                       or not already_searched(self.searched, search_key(name, keyword, self.years), depth)]
             self.total += len(asked)
-            self.done += len(asked) - missing
+            self.done += len(asked) - len(missing)
             if missing:
-                left.append((missing, place, keyword))
+                left.append((len(missing), place, keyword))
+                if self.missed:
+                    words_of_it = simple(keyword)
+                    self.missed_by[keyword] = sum((name, words_of_it) in self.missed for name in missing)
         self.to_go += len(left)
         return left
 
@@ -1000,6 +1008,8 @@ class _Collection:
             left = plans[phase] if phase in plans else self.left_of(words, depth)
             if phase == "extra":  # (all alike in a first run: the order stays)
                 left.sort(key=lambda one: -one[0])
+            # What earlier runs missed first: the keywords most sources missed, then the fewer, then those never asked.
+            left.sort(key=lambda one: -self.missed_by.get(one[2], 0))
             passed = len(words) - len(left)
             self.used[phase] = self.used.get(phase, 0) + passed
             self.used["skipped"] = self.used.get("skipped", 0) + passed * len(asked_of(self.sources, phase == "base"))
@@ -1118,8 +1128,11 @@ class _Collection:
                 else:
                     lane.refusals += 1
                     lane.rest_until = time.monotonic() + REFUSED_REST
-                    if lane.refusals >= REFUSALS_IN_A_ROW or isinstance(ask.error, SourceResting):
-                        lane.refusals, lane.away_until = 0, time.monotonic() + SOURCE_AWAY
+                    rest = getattr(ask.error, "rest", 0.0)  # its limit is used up for so long, it says
+                    if rest > MAX_WAIT:
+                        self.used.setdefault("used_up", {})[ask.name] = time.monotonic() + rest
+                    if lane.refusals >= REFUSALS_IN_A_ROW or rest > MAX_WAIT:
+                        lane.refusals, lane.away_until = 0, time.monotonic() + max(SOURCE_AWAY, rest)
                         self.leave_line(lane)
             if lane.running is None and lane.waiting and time.monotonic() >= lane.rest_until:
                 ask = lane.waiting.popleft()
@@ -1238,7 +1251,7 @@ def start_over(used):
     """The counts of a run whose settings changed, for the search that goes on: it plans again what was refused, failed or
     left, and passes over what this run answered already (not "already done" by an earlier run)."""
     used["asked"] = used.get("asked", 0) - len(used.get("refused") or [])
-    for name in ("refused", "went", "left", "failed", "closed", "base", "extra"):
+    for name in ("refused", "used_up", "went", "left", "failed", "closed", "base", "extra"):
         used.pop(name, None)
     used["skipped"] = -used.get("in_full", 0)
 
@@ -1249,7 +1262,10 @@ def _numbered(counts):
 
 
 def denied(exc):
-    """Whether a source refused who asks (HTTP 401 or 403): a wrong key, or one without the right to this service."""
+    """Whether a source refused who asks (HTTP 401 or 403): a wrong key, or one without the right to this service. Not
+    when it says that the limit of the key is used up."""
+    if getattr(exc, "over_limit", False):
+        return False
     response = getattr(exc, "response", None)
     return (response.status_code if response is not None else getattr(exc, "status", None)) in (401, 403)
 
@@ -1270,8 +1286,10 @@ def _failure_said(exc):
 
 
 def refused_now(exc):
-    """Whether a source's failure is a "not now" worth asking again later: too many requests, a busy
+    """Whether a source's failure is a "not now" worth asking again later: too many requests, a limit used up, a busy
     server, a connection that broke or timed out."""
+    if getattr(exc, "over_limit", False):
+        return True
     if isinstance(exc, requests.HTTPError) and exc.response is not None:
         code = exc.response.status_code
         return code in (408, 425, 429) or code >= 500
@@ -1284,12 +1302,15 @@ def refused_now(exc):
 def recheck(rows, used, searched, years, count=None, added=0, after_round=None, changed=None):
     """The watcher's rounds: the keyword searches a source refused are asked again after a pause of
     2, 5, 10 then 15 minutes (Ctrl-C or Stop ends the wait; what is still refused is asked by the next
-    run, since it is not remembered as done). `changed()` true (the settings changed) ends them too. Returns how many
+    run, since it is not remembered as done). A source that says its limit is used up for longer than the rounds is not
+    waited for: the next run asks it first. `changed()` true (the settings changed) ends them too. Returns how many
     new DOIs they added."""
     from mme.web.averageScrap.watcher import ROUNDS_MINUTES
     new_total = 0
     for number, minutes in enumerate(ROUNDS_MINUTES, 1):
-        waiting = used.get("refused") or []
+        rounds_end = time.monotonic() + 60 * sum(ROUNDS_MINUTES[number - 1:])
+        used_up = {name for name, until in (used.get("used_up") or {}).items() if until > rounds_end}
+        waiting = [one for one in used.get("refused") or [] if one[0] not in used_up]
         if not waiting or (count is not None and added + new_total >= count):
             break
         print(f"\nWatcher: {len(waiting)} keyword search(es) refused by a source that limits or did not answer "
@@ -1303,7 +1324,7 @@ def recheck(rows, used, searched, years, count=None, added=0, after_round=None, 
                 runcontrol.sleep(min(LOOK_EVERY, max(0.0, ends - time.monotonic())))
             if changed():
                 break
-        used["refused"] = []
+        used["refused"] = [one for one in used["refused"] if one[0] in used_up]
         refusals = {}  # source -> how many in a row: a source still down is not asked its whole line again
         for name, search, keyword, asked in waiting:
             if refusals.get(name, 0) >= REFUSALS_IN_A_ROW or (changed is not None and changed()):
@@ -1314,6 +1335,8 @@ def recheck(rows, used, searched, years, count=None, added=0, after_round=None, 
                 found = search(keyword, asked, years)
             except Exception as exc:
                 if refused_now(exc):
+                    if getattr(exc, "rest", 0.0) > MAX_WAIT:
+                        used.setdefault("used_up", {})[name] = time.monotonic() + exc.rest
                     used["refused"].append((name, search, keyword, asked))
                     refusals[name] = refusals.get(name, 0) + 1
                 elif denied(exc):  # its key refused: the rest of its line is not asked either
@@ -1410,6 +1433,10 @@ class RunSettings:
         else:  # the job's queries: its topic words with its property words, kept on the job's main topic
             topics = job.get("topic_words") or FALLBACK_TOPICS
             self.extra = extra_keywords(self.keywords, topics, properties, anchor=main_topic(self.keywords, topics))
+
+    def depths(self):
+        """keyword -> how many results are asked of each source: the extra ones, then the job's own (they win)."""
+        return {**dict.fromkeys(self.extra, min(self.limit, EXTRA_PER_SOURCE)), **dict.fromkeys(self.keywords, self.limit)}
 
     def _asks(self):
         return {"keywords": list(self.keywords), "extra keywords": list(self.extra),
@@ -1557,6 +1584,13 @@ def main(argv=None):
     next_save = [0.0]  # time.monotonic() from which a keyword saves the list again
     searched_file = searched_path(args.out)
     searched = load_searched(searched_file)
+    missed_before = load_missed(missed_path(args.out))
+    if missed_before:
+        by_source = {}
+        for name, *_ in still_missed(missed_before, [], searched, run.sources, run.years, run.depths()):
+            by_source[name] = by_source.get(name, 0) + 1
+        if by_source:
+            print(f"{sum(by_source.values()):,} searches missed by earlier runs are asked first: {_numbered(by_source)}")
     used, added, refresh = {}, 0, args.refresh
     began_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     stopped = False
@@ -1570,7 +1604,7 @@ def main(argv=None):
     try:
         while True:
             added = collect(rows, run.keywords, run.sources, run.limit, run.years, args.count, run.extra, checkpoint, used,
-                            searched, refresh, run.changed, added)
+                            searched, refresh, run.changed, added, missed_before)
             if not run.changed():
                 added += recheck(rows, used, searched, run.years, args.count, added, checkpoint, run.changed)
             if not run.changed() or (args.count is not None and added >= args.count):
@@ -1614,7 +1648,9 @@ def main(argv=None):
     if used.get("skipped", 0) > 0:
         print(f"{used['skipped']} keyword searches were already fetched and skipped (--refresh asks them again).")
     print(watch_report(used, before, total))
-    report_missed(missed_searches(used, searched, run.sources, run.years), missed_path(args.out))
+    missed = missed_searches(used, searched, run.sources, run.years)
+    missed += still_missed(missed_before, missed, searched, run.sources, run.years, run.depths())
+    report_missed(missed, missed_path(args.out))
     print(f"Saved: {args.out} (full records) and {args.out.with_suffix('.txt')} (bare DOIs, one per line). "
           "In the Web scraping window they become candidates; “3 · Download” fetches their legal open-access copies.")
     return 0

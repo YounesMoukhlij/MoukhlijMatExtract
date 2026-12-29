@@ -68,7 +68,7 @@ class RecordPages(Source):
         if known is None:
             response = self.client.get(address, api=False)
             if response.status_code != 200:
-                raise HttpError(address, response.status_code)
+                raise HttpError.of(address, response)
             known = "\n".join(match.group(0) for match in _META.finditer(response.text))
             with self._lock:
                 self._pages[address] = known
@@ -79,7 +79,7 @@ class RecordPages(Source):
         response = self.client.get(self.api, params={"query": " AND ".join(query_terms(query)) or query, "format": "atom",
                                                      "rpp": _PAGE})
         if response.status_code != 200:
-            raise HttpError(self.api, response.status_code)
+            raise HttpError.of(self.api, response)
         try:
             entries = list(ET.fromstring(response.content).iter(f"{_ATOM}entry"))
         except ET.ParseError as error:

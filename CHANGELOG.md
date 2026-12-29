@@ -48,6 +48,17 @@ Speed.
   11 %): the window is drawn again when what it shows has changed, and progress lines once a second.
 - PyMuPDF no longer loads onnxruntime, which reported its use to Microsoft and could keep the program from ending.
 
+What was missed goes first.
+- **Search, download and Fetch DOIs** begin with what the earlier runs missed, every source's. A search refused more than
+  six times is no longer given up for 30 days, so `--refresh` is not needed to have it asked again.
+- **A source that refuses** rests while the others are asked, and is tried again during the same search. One that says its
+  limit is used up until a given time is left alone until then: each of its keywords cost minutes of tries.
+- **A paper missed again and again** (a site that turns programs away) comes before the new ones after 1, 2, 4 … 30 days
+  only. With “Download at most”, the missed papers take half of the places. A paper closed after three failed tries is
+  tried again, and one without a legal copy after 30 days.
+- **A key refused** by a source that answered before in the same search is taken for a limit used up, no longer for a wrong key.
+- **Fetch DOIs** stopped early no longer loses the list of the searches missed before.
+
 Repaired.
 - Two extractions into the same folder, from two programs, no longer lose papers: the second waits for the first, and
   says which program it waits for.
@@ -58,6 +69,7 @@ Repaired.
   PDF left in it: its corrections reached the tables only.
 - A decision of the review list beside a title with a line separator (U+2028, U+0085) is read.
 - `mme-eval reference` downloads the curated databases again.
+- The count of a download ends full (“3 of 3”) when a setting changed meanwhile rejects a paper under way.
 - `database.xlsx`: a cell that begins with “=” is text. An equation or a sentence of a paper was stored as a formula
   (972 cells in 29,723 papers).
 - Ubuntu: the window of a result no longer changes its width without end, which froze the program.

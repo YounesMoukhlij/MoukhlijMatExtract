@@ -155,7 +155,8 @@ extraction.
   property words. Once the last keyword is asked, the slower sources end their searches of the keywords of the
   job; the added keywords they had not reached are left for the next run. The searches missed (a key refused, a
   slow or busy site, an error) are counted at the end and listed one by one, with the reason, in
-  `<the DOI list>.missed.csv`; the next run asks them again. The job file saved while it runs, or an API key, holds
+  `<the DOI list>.missed.csv`; the next run asks them first — the keywords most sources missed, then the others — and a
+  run stopped before it came to them keeps them in the list. The job file saved while it runs, or an API key, holds
   for the run: what is added is asked, what is taken away is not, what is put back is asked all it missed. It saves
   only the DOIs, in
   `search.doi_list` (`WebScraping/Fetch_DOIs/dois.csv`) — a wide net (tens of thousands of DOIs, many
@@ -424,8 +425,21 @@ not "no legal copy". The watcher ([`watcher.py`](watcher.py)) puts it on its **w
 of `ledger.sqlite`, so it survives the end of the run), checks it again after **2, 5, 10 then 15
 minutes** — the status line counts down; Pause holds the wait and Stop ends it — and leaves what is
 still refused for the next run, which checks it first. A refused try does not count against a
-paper's three tries; a search refused more than six times over every run — sent and refused, or pushed back unasked because its source kept refusing (a daily quota run out) — is given up for 30 days, then tried once more.
-A source that refuses three searches in a row is not asked the rest now: they go on the list unasked.
+paper's three tries. Nothing on the list is given up, however often it was refused.
+
+**What was missed goes first.** Each new run begins with what the earlier ones missed ([`retry.py`](retry.py)). Only that
+is asked again: a search answered in full waits its 30 days, so `--refresh` is not needed to get the missed ones.
+- **2 · Search:** the searches on the watch list, those of every source, before any other. They are the ones refused, those
+  not asked because their source kept refusing, those of a key refused, and those whose answer could not be read.
+- **A source that refuses** three searches in a row rests 10 minutes, then 20, 40 and 60, while the others are asked. One
+  search then says whether it is back. When the site says that its limit is used up until a given time (OpenAlex's
+  free daily budget), it is left alone until then, and the end of the search does not wait for it.
+- **3 · Download:** the papers a busy site refused, then those missed longest ago, then the papers never tried. A paper
+  missed twice in a row or more comes first again after 1, 2, 4, 8, 16, then 30 days; before that it is tried after the new
+  ones. One closed because three tries failed is tried again after the same days. One no source has a legal copy of is asked
+  again after 30 days, after the new ones: a copy may have been deposited since.
+- **“Download at most”:** the missed papers take half of the places, or more when fewer new ones wait.
+- **1 · Fetch DOIs:** the keywords of its list of missed searches.
 
 **How a word is found.** A word is found in the title or the abstract whatever its case, with a space or a hyphen
 between its parts, and in the plural. A formula (a word with a digit and a capital letter, such as `Li7La3Zr2O12`)
@@ -442,7 +456,8 @@ or no set by hand stays; papers downloaded, failed or closed, and duplicates, ar
 “Re-screen with the settings…” in the Candidates tab, or run `mme-web run --rescreen`: a yes or no set by hand is then
 decided again too.
 
-**Papers given up on, tested again.** “Test again…” in the Candidates tab puts back in line the papers that failed, were
+**Papers given up on, tested again.** Missed papers are tried again by themselves (above). To have them all at once, “Test
+again…” in the Candidates tab puts back in line the papers that failed, were
 closed (no free copy found, or three tries failed) or were rejected, as you tick; `mme-web run --retry failed closed
 rejected` does the same. The next “3 · Download” takes them, their tries counted afresh. A rejected paper is decided
 again with the settings of now. A second copy (a preprint of an article of the list, say) is tried in the place of the
@@ -498,6 +513,7 @@ Watcher report — this run:
   searches (keyword × source): 5,592 asked, 5,571 answered, 21 refused, 19 answered on a later try; 233 already done in the last 30 days
   DOIs checked: 620 — 431 downloaded (12 on a later try), 150 with no legal copy, 37 failed, 2 still refused (waiting)
 In total (every run): 233 keywords answered in full by at least one source; 4,433 DOIs checked (…); waiting on the watch list: 2 searches (2 keywords) and 2 DOIs.
+Asked first by the next search: openalex 2.
 ```
 
 Fetch DOIs (`mme-dois`) has the same rounds for the keyword searches a source refused, and ends with

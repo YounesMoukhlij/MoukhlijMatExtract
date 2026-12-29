@@ -58,7 +58,7 @@ class ChineseJournal(AskedByMaterial):
             response = self.client.get(address, api=False, params={
                 "searchSQL": f"({query} AND {page}[Pager])" if page > 1 else query})
             if response.status_code != 200:
-                raise HttpError(address, response.status_code)
+                raise HttpError.of(address, response)
             parts = _RESULT.split(response.content.decode("utf-8", "replace"))[1:]  # number, result, number, …
             found += filter(None, (candidate_from_result(number, result, self.host, self.name, self.journal)
                                    for number, result in zip(parts[::2], parts[1::2])))

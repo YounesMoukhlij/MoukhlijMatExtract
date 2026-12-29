@@ -56,7 +56,7 @@ class KoreaScience(AskedByMaterial):
             response = self.client.get(API, api=False, params={"keywords": " ".join(words).replace('"', ""),
                                                                "pageSize": _PAGE, "pageNo": page})
             if response.status_code != 200:
-                raise HttpError(API, response.status_code)
+                raise HttpError.of(API, response)
             results = _RESULT.findall(response.content.decode("utf-8", "replace"))
             found += filter(None, map(candidate_from_result, results))
             if len(results) < _PAGE:
