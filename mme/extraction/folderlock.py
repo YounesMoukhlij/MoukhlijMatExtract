@@ -62,9 +62,10 @@ def _let_go(f) -> None:
 def holder(folder: str) -> str:
     """Who holds the folder, as it said: "process 1234, since 14:32"; "" when it did not."""
     try:
-        with open(os.path.join(folder, NAME), "r", encoding="utf-8") as f:
-            return f.read(200).strip()
-    except (OSError, ValueError):
+        # Without a buffer, which would read on to the locked byte: Windows then gives nothing at all.
+        with open(os.path.join(folder, NAME), "rb", buffering=0) as f:
+            return f.read(200).decode("utf-8", "replace").strip()
+    except OSError:
         return ""
 
 
