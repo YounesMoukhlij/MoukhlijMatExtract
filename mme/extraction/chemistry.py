@@ -22,10 +22,12 @@ import itertools
 import math
 import re
 from functools import lru_cache
-from typing import Any, Dict, Iterable, List, Optional, Tuple, Union
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 from pymatgen.core import Element
 
+from .dopants import SYMBOLS as _ELEMENT_SYMBOLS
+from .dopants import elements_of, is_undoped, named_before
 from .normalizer import normalize_scientific_text
 
 Amount = Union[float, str]  # a number, or — for a composition series — an expression in x ("1-x")
@@ -141,38 +143,30 @@ _ELEMENTS_AFTER = re.compile(r'(?:\s?[-–]\s?(?:[A-Z][a-z]?)(?![A-Za-z0-9])){2,
 # "BM-LYC" (ball-milled), "SS-LYC" (solid-state), "c-LLZO" (cubic), "β-Li3PS4".
 _SAME_COMPOUND_TAG = r'(?:BM|SS|HT|LT|HP|SPS|WM|DM|MQ|MM|am|gc|[cthmorg]|[αβγδ])'
 _POLYMORPH_PREFIX = re.compile(rf'(?:^|[^A-Za-z0-9-]){_SAME_COMPOUND_TAG}[-–]$')
-# A doped sample named after its parent: "Ta-LLZO", "Ga–LLZO", "Al,Ga-LLZO", "Ta-doped LLZO", "Al-substituted
-# Li7La3Zr2O12". The element symbols before the name are the dopants; the sample is its own material
-# ("Ta-doped Li7La3Zr2O12"), not the parent compound. Each part of the prefix must be an element symbol.
-_DOPANT_PREFIX = re.compile(r'(?<![A-Za-z0-9])((?:[A-Z][a-z]?)(?:(?:\s?[,/─–-]\s?|,?\sand\s)[A-Z][a-z]?)*)'
-                            r'(?:\s?[-‐─–]\s?(?:(?:co-?)?(?:doped|substituted|stabili[sz]ed)[\s-]+)?'
-                            r'|\s(?:co-?)?(?:doped|substituted|stabili[sz]ed)[\s-]+)$')
+# A doped sample named after its parent, the dopants run on with the name: "Ta-LLZO", "Ga–LLZO", "Al,Ga-LLZO", "BiGa-LLZO". The sample is
+# its own material ("Ta-doped Li7La3Zr2O12"), not the parent compound. Each part of the prefix must be an element symbol.
+# With the word ("Ta-doped LLZO", "Sulfur-doped cubic LLZO"), dopants.named_before reads it.
+_DOPANT_PREFIX = re.compile(r'(?<![A-Za-z0-9])((?:[A-Z][a-z](?=[A-Z][a-z][-‐─–]))?(?:[A-Z][a-z]?)(?:(?:\s?[,/─–-]\s?|,?\sand\s)[A-Z][a-z]?)*)\s?[-‐─–]\s?$')
 # The amount a paper writes right before a dopant: "12.5% Zr-doped LiTaSiO5", "20 mol% Y-doped BaZrO3". Never a share
 # by weight or volume ("5 wt% Al-doped LLZO" is how much of the sample a composite holds), nor part of a range.
 _DOPANT_AMOUNT = re.compile(r'(?<![\w.–—−-])(\d+(?:\.\d+)?)\s?(?:(at|mol)\.?\s?)?%\s?[-–]?\s?$')
 # "PEO with 5% Al-doped LLZO": the share of a filler, unless the unit says otherwise.
 _HOLDS = re.compile(r'(?i)\b(?:with|containing|contains?|adding|added)\s+$')
-_DOPANT_WORD = re.compile(r'(?:co-?)?(?:doped|substituted|stabili[sz]ed)[\s-]+$')
-_ELEMENT_SYMBOLS = frozenset(
-    "H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr "
-    "Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt "
-    "Au Hg Tl Pb Bi".split())
+_BASED = re.compile(r'\s?[-‐‑–−]\s?(?:based|containing|rich|free)\b')
 
 
 def _dopants_before(before: str) -> List[str]:
-    """The dopants a sample's name is prefixed with ("Ta" of "Ta-LLZO", "Al", "Ga" of "Al,Ga-doped LLZO"); [] when
+    """The dopants a sample's name is prefixed with ("Ta" of "Ta-LLZO", "Al", "Ga" of "Al,Ga-LLZO"); [] when
     the text before it is no such prefix."""
     m = _DOPANT_PREFIX.search(before)
     if not m:
         return []
-    parts = re.split(r',?\sand\s|\s?[,/─–-]\s?', m.group(1))
+    parts = [e for part in re.split(r',?\sand\s|\s?[,/─–-]\s?', m.group(1)) for e in re.findall(r'[A-Z][a-z]?', part)]
     if not all(part in _ELEMENT_SYMBOLS for part in parts):
         return []
     # A single capital glued to a name is as often a tag ("S-LLZO" sintered, "P-" pristine, "C-" coated) as an element:
     # it is a dopant only when the word says so ("S-doped LLZO", "W-doped LLZO").
-    if all(len(part) == 1 for part in parts) and not _DOPANT_WORD.search(before):
-        return []
-    return parts
+    return [] if all(len(part) == 1 for part in parts) else parts
 
 
 def _amount_before(before: str) -> Tuple[str, int]:
@@ -183,30 +177,49 @@ def _amount_before(before: str) -> Tuple[str, int]:
     return f"{float(m.group(1)):g}{f' {m.group(2)}' if m.group(2) else ''}%", m.start()
 
 
-def _with_dopants(text: str, results: List[Dict[str, Any]]) -> None:
+def _with_dopants(text: str, results: List[Dict[str, Any]], glued: Sequence[Dict[str, Any]]) -> None:
     """Each material named with dopants before it becomes that doped sample: "Ta-LLZO" → "Ta-doped Li7La3Zr2O12",
     with the parent's composition and `dopants`. The amount of a single dopant is kept when it is written before it
     ("12.5% Zr-doped LiTaSiO5"): samples of 2 % and of 4 % are two materials. A prefix whose elements are all
-    in the compound already ("Ta-LLZTO") names the compound itself."""
+    in the compound already ("Ta-LLZTO") names the compound itself. `glued` are the names a bare prefix can stand
+    before ("Ta-LLZO"): a formula needs the word. "Al- and Ta-doped LLZO" are two samples (`apart`), told apart by the
+    values they are given (dopants.sample_of)."""
+    put_in: List[Tuple[int, int]] = []  # the compounds named as dopants: "NbCl5-doped LPSI"
     for r in results:
-        elements = r.get("elements")
+        elements, before = r.get("elements"), text[:r["start"]]
+        if r.get("dopants") and is_undoped(before):  # the paper's "LLZO" is its Al-doped one; "undoped LLZO" is not
+            r["formula"] = r.pop("parent")
+            del r["dopants"]
+            continue
         if r.get("dopants") or r.get("open_series") or not isinstance(elements, dict) or not elements:
             continue
-        before = text[:r["start"]]
-        named = _dopants_before(before)
-        missing = [e for e in named if e not in elements]
+        if len(elements) == 1 and _BASED.match(text, r["end"]):  # "chlorine-doped silicon-based superionic conductors"
+            continue
+        said = named_before(before)
+        if said:
+            named, start, apart = list(said.dopants), said.start, said.apart
+        elif any(r is g for g in glued):
+            named, apart = _dopants_before(before), False
+            start = _DOPANT_PREFIX.search(before).start(1) if named else 0
+        else:
+            continue
+        missing = [d for d in named if any(e not in elements for e in elements_of(d))]
         if not missing:
             continue
-        start = _DOPANT_PREFIX.search(before).start(1)
+        put_in.append((start, r["start"]))
         amount = ""
-        if len(named) == 1 and _DOPANT_WORD.search(before):
+        if len(named) == 1 and said:
             amount, start = _amount_before(text[:start])
-        r.update(formula=f"{amount + ' ' if amount else ''}{'-'.join(missing)}-doped {r['formula']}", dopants=missing, parent=r["formula"],
-                 raw=text[start:r["end"]], start=start)
+        one = missing[-1:] if apart else missing
+        r.update(formula=f"{amount + ' ' if amount else ''}{'-'.join(one)}-doped {r['formula']}", dopants=one, parent=r["formula"],
+                 raw=text[start:r["end"]], start=start, **({"apart": tuple(named)} if apart else {}))
+    results[:] = [r for r in results if r.get("dopants") or not any(a <= r["start"] and r["end"] <= b for a, b in put_in)]
 
-# Valid-looking element-symbol strings that are actually acronyms/units/methods, not materials.
-# How a doped sample whose composition the paper does not write is named (_with_dopants): "Ta-Al-doped Li7La3Zr2O12".
-_DOPED_NAME = re.compile(r"\s*(?:(\d+(?:\.\d+)?\s?(?:(?:at|mol)\s?)?%)\s+)?([A-Z][a-z]?(?:\s?[-,/]\s?[A-Z][a-z]?)*)[-\s]"
+
+# How a doped sample whose composition the paper does not write is named (_with_dopants): "Ta-Al-doped Li7La3Zr2O12",
+# "NbCl5-doped Li6PS5I".
+_DOPANT_NAME = r"[A-Z](?:[A-Za-z0-9.()]*[A-Za-z0-9)])?"
+_DOPED_NAME = re.compile(rf"\s*(?:(\d+(?:\.\d+)?\s?(?:(?:at|mol)\s?)?%)\s+)?({_DOPANT_NAME}(?:\s?[-,/]\s?{_DOPANT_NAME})*)[-\s]"
                          r"(?:co-?)?(?:doped|substituted|stabili[sz]ed)\s")
 
 
@@ -226,6 +239,7 @@ def dopant_suffix(formula: str) -> str:
     return f" + {f'{share} ' if share else ''}{'-'.join(dopants)}" if dopants else ""
 
 
+# Valid-looking element-symbol strings that are actually acronyms/units/methods, not materials.
 ACRONYM_BLACKLIST = {
     "DFT", "XRD", "SEM", "TEM", "EDS", "EDX", "XPS", "FTIR", "EIS", "GITT", "CV", "PBE", "PBE0",
     "GGA", "LDA", "SCAN", "HSE", "NVT", "NPT", "NVE", "SOC", "PAW", "NEB", "VASP", "MSD", "RMSE",
@@ -971,8 +985,8 @@ class ChemistryEngine:
         if named:
             results = [r for r in results
                        if not any(n["start"] < r["end"] and r["start"] < n["end"] for n in named)] + named
-        named_glued = [r for r in results if r.get("is_known_alias") or _DOPANT_WORD.search(text[:r["start"]])]
-        _with_dopants(text, named_glued)  # "Ta-LLZO", "Ta-doped Li7La3Zr2O12": the doped sample, not its parent
+        # "Ta-LLZO", "Ta-doped Li7La3Zr2O12": the doped sample, not its parent.
+        _with_dopants(text, results, [r for r in results if r.get("is_known_alias")])
 
         return sorted(results, key=lambda r: r["start"])
 

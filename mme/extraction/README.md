@@ -398,11 +398,17 @@ set, are sent along.
   the second value is left without a material).
 - *Named beside the value, and not its material* ([`bystanders.py`](bystanders.py)). The value is left without a
   material when it is of a composite with a polymer ("LLZO nanowires in PAN/LiClO4"), of a class ("Oxides show up to
-  1 mS/cm, but react with cathodes such as …"), of the other side of a "vs.", of the sample once doped ("doping
-  Li2Ta2SiO8 lowers the barrier from 0.56 to 0.35 eV"), or when the sentence is the cells of a table run into the text.
+  1 mS/cm, but react with cathodes such as …"), of the other side of a "vs.", or when the sentence is the cells of a table
+  run into the text.
   Never the material: the examples of a class ("… such as Li3YCl6, Li3InCl6"), the salt of a liquid electrolyte, the two
   sides of an interface, the parts of a solid solution, what gives its name to a structure ("with β-Fe2(SO4)3
   structure"), and what stands in the next sentence. A pre-exponential factor in S/cm is no conductivity.
+- *A doped sample is not its parent compound* ([`dopants.py`](dopants.py)). The sample is a material of its own however
+  the sentence says it: "Ta5+-doped LLZO", "tantalum-doped cubic LLZO", "LLZO doped with Al and Mg", "improved to 1.46 mS/cm
+  through Ga doping", "Mn/Ti/V-doped … 0.39, 0.28 and 0.17 eV, respectively". The value goes to `Ta-doped Li7La3Zr2O12`, or
+  to the sample's own formula when the sentence writes it ("doped with calcium and niobium (Li7La2.75Ca0.25Zr1.75Nb0.25O12)").
+  A sentence that does not say doped with what ("doped LLZO reaches 1 mS/cm") leaves the value without a material. The
+  parent keeps what is its own: "undoped LLZO", "from 0.56 eV to 0.35 eV after doping" (the first), "… for the pristine one".
 - *Lists.* Every value of a list is its own row — "0.6, 1.2 and 1.5 eV", "0.30 eV for A and
   0.45 eV for B", both ends of "0.23–0.39 eV". With several materials in the sentence a value is
   tied to one only if it stands next to it or the lists are paired off ("…, respectively");
