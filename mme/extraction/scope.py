@@ -67,6 +67,12 @@ _DISSOLVED_CATIONS = {"Li": 1, "Na": 1, "K": 1, "Rb": 1, "Cs": 1, "Ag": 1, "Mg":
 _DISSOLVED = frozenset({"ZnSO4", "MgSO4", "Na2SO4", "K2SO4", "ZnCl2", "MgCl2", "CaCl2", "AlCl3", "MgBr2", "ZnBr2", "ZnI2",
                         "NaBr", "NaI", "KBr", "KI", "NaNO3", "KNO3", "KOH", "Zn(NO3)2"})
 _MOLECULES = frozenset({"H2O", "CO2", "H2", "O2", "N2", "CH4", "CH4N2O", "NH3"})
+# What holds no metal is seldom a solid that conducts ions: "HF" is an acid or "high frequency", "CF3" a group of a polymer,
+# "NH4Br" the salt of a biopolymer, "SN2" a mechanism. These elements alone, or these compounds, can be one.
+_NO_METAL = frozenset("H B C N O F P S Se Cl Br I".split())
+_SOLIDS_WITHOUT_METAL = (frozenset("BCN"), frozenset("BP"), frozenset("BPO"), frozenset("BO"), frozenset("BS"), frozenset("PO"),
+                         frozenset("PS"), frozenset("PSO"), frozenset(("Se", "S")))
+_AMMONIUM_SOLID = ({"N", "H", "S", "O"}, {"N", "H", "P", "O"})  # NH4HSO4, (NH4)3H(SO4)2, NH4H2PO4: proton conductors
 
 # A composite in the value's own clause: "the LTPO composite samples", "0.27 eV for the 50–50 sample", "in PEO".
 _COMPOSITE = re.compile(
@@ -174,6 +180,9 @@ def material_scope(formula: str, composition: Union[str, Composition, None] = No
         if _dissolved(formula, amounts):
             return "a salt of a liquid, gel or polymer electrolyte (LiPF6, NaClO4 ...), not a solid electrolyte"
         elements = set(amounts)
+        if len(elements) > 1 and elements <= _NO_METAL and elements not in _AMMONIUM_SOLID \
+                and not any(elements <= solid for solid in _SOLIDS_WITHOUT_METAL):
+            return "it holds no metal: a molecule, a group or an abbreviation, not a solid ion conductor"
         if not elements & _ANION_FORMERS:
             return "a metal or an alloy (an electrode), not an electrolyte" if len(elements) > 1 else "a metal, not an electrolyte"
         cations = {e: a for e, a in numeric.items() if e not in _ANION_FORMERS}
