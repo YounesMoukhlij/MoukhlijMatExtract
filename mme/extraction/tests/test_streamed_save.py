@@ -139,7 +139,7 @@ class StreamedSaveTests(unittest.TestCase):
         sheets = pd.read_excel(book, sheet_name=None, dtype=str, keep_default_na=False)
         self.assertEqual(list(sheets)[-1], "data_dictionary")
         for name in TABLE_NAMES:
-            expected = StrictExporter._for_workbook(StrictExporter._strict_none(read_table(os.path.join(self.streamed, f"{name}.csv"))))
+            expected = StrictExporter._strict_none(read_table(os.path.join(self.streamed, f"{name}.csv")))
             got = sheets[name[:31]]
             self.assertEqual(list(got.columns), list(expected.columns), name)
             self.assertEqual(len(got), len(expected), name)
