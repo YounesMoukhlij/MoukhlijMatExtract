@@ -11,6 +11,7 @@ import unittest
 from contextlib import redirect_stdout
 
 import pandas as pd
+from mme.extraction import folderlock
 from mme.extraction.pdflib import pymupdf
 
 from mme.extraction import filestatus
@@ -122,10 +123,10 @@ class AppendTests(unittest.TestCase):
         StrictExporter(self.out).export([paper("a.pdf")], excel=False)
         with open(os.path.join(self.out, "materials.csv"), "ab") as f:
             f.write(b'\n"an unclosed quote,' + b"x," * 100 + b"\n")
-        before = {name: open(os.path.join(self.out, name), "rb").read() for name in os.listdir(self.out)}
+        before = {name: open(os.path.join(self.out, name), "rb").read() for name in os.listdir(self.out) if name != folderlock.NAME}
         with self.assertRaisesRegex(UnreadableTable, "materials.csv .* none of its rows are lost"):
             StrictExporter(self.out).export([paper("b.pdf")], excel=False)
-        self.assertEqual({name: open(os.path.join(self.out, name), "rb").read() for name in os.listdir(self.out)}, before)
+        self.assertEqual({name: open(os.path.join(self.out, name), "rb").read() for name in os.listdir(self.out) if name != folderlock.NAME}, before)
 
     def test_a_paper_written_again_replaces_its_rows_and_a_column_added_by_hand_is_kept(self):
         StrictExporter(self.out).export([paper("a.pdf", "Old title"), paper("b.pdf")], excel=False)

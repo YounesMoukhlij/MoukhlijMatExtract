@@ -15,6 +15,7 @@ from contextlib import redirect_stdout
 
 import pandas as pd
 
+from mme.extraction import folderlock
 from mme.extraction.exporter import COLUMNS, TABLE_NAMES, StrictExporter, read_table
 from mme.extraction.models import ExtractedField, PaperData
 
@@ -24,11 +25,12 @@ def paper(filename: str, title: str = "A paper") -> PaperData:
 
 
 def folder_bytes(folder: str) -> dict:
-    """Every file of a database folder, as bytes (the workbook is compared on its own)."""
+    """Every file of a database folder, as bytes: but the workbook, compared on its own, and the lock, which says since
+    when the folder is written (two saves a minute apart differ there)."""
     out = {}
     for name in sorted(os.listdir(folder)):
         path = os.path.join(folder, name)
-        if os.path.isfile(path) and name != "database.xlsx":
+        if os.path.isfile(path) and name not in ("database.xlsx", folderlock.NAME):
             with open(path, "rb") as f:
                 out[name] = f.read()
     return out
