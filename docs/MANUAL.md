@@ -225,7 +225,9 @@ python -m mme.extraction.reread <results folder> --accept   # the copy takes the
   When the sentence does not say doped with what, the value goes to `unassigned_values.csv`.
 - So does a value whose sentence names its material for something else (a composite with a polymer, an impurity, an example, the
   other side of a comparison): it goes to the compound the sentence gives it for, or to `unassigned_values.csv`.
-- The moving ion, the kind of energy, and whether a value is `cited`, are read again.
+- A formula that counts atoms no compound has goes: its values go to the compound it stands for when that is certain
+  (`LiLaNbO53212`: `Li5La3Nb2O12`), or to `unassigned_values.csv`.
+- The moving ion, the kind of energy (by the paper's title too), and whether a value is `cited`, are read again.
 - An article held twice (two files, the same DOI and title) counts once.
 - `--accept` keeps the files as they were in `previous_<date>/`. It refuses if papers were added since the copy was made.
 - It cannot choose another material in any other case, read a value the database does not have, or read a table's cell

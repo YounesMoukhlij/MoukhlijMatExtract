@@ -21,7 +21,7 @@ from typing import Any, Collection, Dict, List, NamedTuple, Optional, Sequence, 
 import pandas as pd
 
 from .bystanders import ONCE_CHANGED, TABLE_TEXT, WITH_POLYMER, bystanders, is_table_text, of_none
-from .chemistry import ChemistryEngine
+from .chemistry import ChemistryEngine, beyond_count
 from .context import comparison_clauses, pairs_off, without_type_labels
 from .dopants import DOPED, UNNAMED, doped, sample_of, speaks_of_doping, written_out
 from .exporter import StrictExporter
@@ -143,9 +143,28 @@ class PaperMaterials:
         for row in materials[materials["paper_id"].isin(papers)].to_dict("records"):
             self._rows[row["paper_id"]].append(row)
         self.added: Dict[str, List[Row]] = defaultdict(list)
+        # paper -> the materials it no longer has: a formula that counts atoms no compound does ("NaCrP2O742744")
+        self.unsound: Dict[str, Set[str]] = defaultdict(set)
+        for row in materials[materials["elements"].astype(str).str.contains(_LARGE_COUNT)].to_dict("records"):
+            if beyond_count(elements_of(row["elements"])):
+                self.unsound[row["paper_id"]].add(row["material_id"])
+                if row["paper_id"] not in self._rows:
+                    self._rows[row["paper_id"]] = materials[materials["paper_id"] == row["paper_id"]].to_dict("records")
 
     def names(self, paper: str) -> List[str]:
-        return list(dict.fromkeys(row["normalized_formula"] for row in self._rows[paper]))
+        return list(dict.fromkeys(row["normalized_formula"] for row in self._rows[paper]
+                                  if row["material_id"] not in self.unsound.get(paper, ())))
+
+    def sound(self, paper: str, material_id: str) -> Optional[Named]:
+        """The compound a formula of `unsound` stands for, read again as the paper prints it; "NONE" when that does not tell. None
+        for any other material."""
+        if material_id not in self.unsound.get(paper, ()):
+            return None
+        written = next((r["raw_formula"] for r in self._rows[paper] if r["material_id"] == material_id), "")
+        found = ChemistryEngine.find_materials(written)
+        if len(found) == 1 and _is_definite(found[0].get("elements")):
+            return Named(found[0]["formula"], found[0]["elements"], another=True)
+        return UNTOLD
 
     def cells(self, value: Row, named: Named) -> Dict[str, str]:
         """What the row of a value says of its material, once that is `named` — a material of its paper from now on."""
@@ -176,6 +195,17 @@ class PaperMaterials:
         return row
 
 
+_LARGE_COUNT = re.compile(r"\d{3}|e\+")
+
+
+def elements_of(elements: str) -> Dict[str, Any]:
+    """The composition a cell holds, {} when it holds none."""
+    try:
+        return dict(json.loads(elements))
+    except (TypeError, ValueError):
+        return {}
+
+
 KNOWN = "known for this composition"
 
 
@@ -200,8 +230,9 @@ def of_no_material(row: Row) -> Row:
             "basis": re.sub(r"^structure: .*? \| (?=\w+: )", "", str(row.get("basis", "")))}
 
 
-def rehome(paper: Row, added: Sequence[Row]) -> None:
-    """A paper of database.json: its new materials, and each value under the material its `material_id` says."""
+def rehome(paper: Row, added: Sequence[Row], unsound: Collection[str] = ()) -> None:
+    """A paper of database.json: its new materials, and each value under the material its `material_id` says. Those of `unsound`
+    go, once they hold no value."""
     homes = {m["material_id"]: m for m in paper.get("materials") or ()}
     keys = list(next(iter(homes.values()), {}))
     for row in added:
@@ -215,4 +246,4 @@ def rehome(paper: Row, added: Sequence[Row]) -> None:
         now = value.get("material_id", home)
         if now != "NONE":
             homes.get(now, homes[home])["properties"].append(value)
-    paper["materials"] = list(homes.values())
+    paper["materials"] = [m for key, m in homes.items() if key not in unsound or m["properties"]]

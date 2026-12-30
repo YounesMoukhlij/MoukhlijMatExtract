@@ -24,6 +24,11 @@ These change what an extraction reads.
   migrates. The ion of a fluoride without lithium or sodium is F−, that of a ceria or a zirconia with a trace of lithium O2−.
 - **Cited values, energies of a reaction.** “Published barriers” and a citation after the full stop (“0.45 eV. 23”) make a value
   `cited`; the energy of a hydration, an oxidation or a dissociation is marked “(of a reaction)”.
+- **Impossible formulas.** “LiLaNbO53212”, whose subscripts a table printed after its letters, is Li5La3Nb2O12, and “Li7La3Zr2012” is
+  Li7La3Zr2O12: a formula that counts atoms no compound has is restored when one reading alone balances in charge, else it is no
+  material (“NaLaCl493518”, the number of a grant). Large cells that balance (Mg150Cl300) stay.
+- **Energies by the paper's title.** When a sentence does not say what its activation energy is of, a title on hydrogen release, catalysis,
+  luminescence or the rotation of an anion does; not one that names the transport of ions.
 - **Reading a database again** (`python -m mme.extraction.reread`) applies all this without the PDFs, except the dopant hung on a formula.
 - **Doped samples.** A value of a doped sample is no longer stored under its parent compound when its sentence says it is doped:
   “tantalum-doped cubic LLZO”, “LLZO doped with Al and Mg”, “1.46 mS/cm through Ga doping”, lists with “respectively”. It
