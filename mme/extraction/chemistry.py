@@ -310,6 +310,9 @@ _POLYANIONS = {
 }
 # Fillers, precursors, gases and electrodes: what a paper names next to a conductivity without it being theirs.
 INERT = {"SiO2", "Al2O3", "TiO2", "B2O3", "P2S5", "P2O5", "MgO", "ZnO", "H2O", "CO2", "C", "Li", "Na", "Si"}
+_LARGEST_COUNT = 200  # atoms of one element in a formula, beyond which it is a large cell or a formula read wrong
+_ZERO_FOR_O = re.compile(r"(?<=[A-Za-z])([1-9])0([1-9]\d?)$")
+_SUBSCRIPTS_AFTER = re.compile(r"([A-Za-z()]+)(\d{3,})")
 _BALANCED = 0.05  # net charge per formula below which a composition counts as charge-balanced
 
 
@@ -392,6 +395,47 @@ def _net_charge(amounts: Dict[str, float], usual_states_only: bool = False) -> f
     Ca+ and Si+, a real one does not need them)."""
     states = _oxidation_states(tuple(amounts.items()), usual_states_only)
     return abs(sum(amount * states.get(symbol, 0) for symbol, amount in amounts.items())) if states else 0.0
+
+
+def beyond_count(amounts: Dict[str, Any]) -> bool:
+    """Whether a composition counts more atoms of an element than a formula does, and is no large cell either ("Mg150Cl300",
+    which balances): "NaCrP2O742744", whose subscripts the page printed after it, "2014CB921004", a grant's number."""
+    counts = [amount for amount in amounts.values() if isinstance(amount, (int, float))]
+    if max(counts, default=0) < _LARGEST_COUNT:
+        return False
+    if len(counts) < len(amounts) or len(counts) < 2:
+        return True  # of a series, or of an element alone
+    if all(float(amount).is_integer() for amount in counts) and \
+            max(counts) / math.gcd(*(int(amount) for amount in counts)) < _LARGEST_COUNT:
+        return False  # so many times a small formula
+    return _net_charge({symbol: float(amount) for symbol, amount in amounts.items()}) > _BALANCED
+
+
+def _restored(body: str) -> Optional[Tuple[str, Dict[str, float]]]:
+    """A formula that counts too many atoms (see beyond_count), as the paper wrote it, when only one reading balances in
+    charge: a zero for an O ("Li7La3Zr2012"), the subscripts printed after the letters ("LiLaNbO53212"), a citation after a
+    bracket ("Na4Fe3(PO4)2(P2O7)37")."""
+    readings = [_ZERO_FOR_O.sub(r"\1O\2", body)] if _ZERO_FOR_O.search(body) else []
+    after = _SUBSCRIPTS_AFTER.fullmatch(body)
+    if after:
+        places, digits = re.findall(r"[A-Z][a-z]?|\(|\)", after.group(1)), after.group(2)
+        bare = {i for i, place in enumerate(places) if place == "("}  # what has no number after it
+        for without in {frozenset(bare), frozenset(bare | {i + 1 for i in bare})}:  # "(AsO4)3": nor the first of a group
+            for cuts in itertools.combinations(range(1, len(digits)), len(places) - len(without) - 1):
+                numbers = [digits[i:j] for i, j in zip((0, *cuts), (*cuts, len(digits)))]
+                if all(len(n) < 3 and n[0] != "0" for n in numbers):
+                    left = iter(numbers)
+                    readings.append("".join(place if i in without else place + next(left) for i, place in enumerate(places)))
+    if not readings:
+        cited = re.fullmatch(r"(.*\d.*\))(\d{1,3})", body)
+        readings = [cited.group(1) + cited.group(2)[:n] for n in range(len(cited.group(2)))] if cited else []
+    found = []
+    for reading in dict.fromkeys(readings):
+        amounts = _amounts(reading, {})
+        if amounts and len(amounts) > 2 and all(isinstance(a, float) for a in amounts.values()) and not beyond_count(amounts) \
+                and _net_charge(amounts, usual_states_only=True) <= _BALANCED:
+            found.append((reading, amounts))
+    return found[0] if len(found) == 1 else None
 
 
 def _is_building_block(amounts: Dict[str, float]) -> bool:
@@ -1075,6 +1119,12 @@ class ChemistryEngine:
             amounts = _amounts(body, values)
             if not amounts:
                 return None
+            if beyond_count(amounts):
+                sound = _restored(body) if len(parts) == 1 else None
+                if not sound and (len(parts) > 1 or any(isinstance(a, str) for a in amounts.values())
+                                  or not ChemistryEngine._without_citation(body, amounts)):
+                    return None
+                body, amounts = sound or (body, amounts)
             if any(isinstance(amount, str) for amount in amounts.values()):
                 # The general formula of a series whose x the sentence does not fix. It names the
                 # series, not one compound: kept as written, never cut down to a formula it is not.
@@ -1088,7 +1138,7 @@ class ChemistryEngine:
             if len(amounts) < 2 and len(parts) == 1 or any(amount < 0 for amount in amounts.values()):
                 return None
             if len(parts) == 1:
-                repaired = ChemistryEngine._without_citation(body, amounts)
+                repaired = ChemistryEngine._without_citation(body, amounts) if body == parts[0][2] else None
                 if repaired:
                     body, amounts = repaired
                     matched = raw[:raw.index(parts[0][2]) + len(body)]

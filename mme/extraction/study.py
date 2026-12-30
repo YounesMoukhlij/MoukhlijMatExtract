@@ -203,6 +203,7 @@ class Study:
         self.experimental_words = len(_EXPERIMENTAL_WORK.findall(whole))
         self.kind = self._kind(self.simulation_words, self.experimental_words)
         # A review quotes other people's values: nothing about the paper itself says how each was obtained.
+        self.title = title or ""
         self.review = (bool(_REVIEW_TITLE.search(title or "")) or len(_THIS_REVIEW.findall(whole)) >= 2
                        or references >= _MANY_REFERENCES)
         self.about_grain_boundaries = len(_GRAIN_BOUNDARY.findall(whole)) >= _MANY_GRAIN_BOUNDARIES

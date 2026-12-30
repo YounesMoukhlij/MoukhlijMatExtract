@@ -52,7 +52,7 @@ from .exporter import (_CONDITION_BASIS, _SCOPED, COLUMNS, NOT_RECORDED, QUANTIT
 from .extractor import _ROTATION, ExtractorEngine
 from .normalizer import DataNormalizer
 from .provenance import Run, extracted_with
-from .resample import KNOWN, UNTOLD, Named, PaperMaterials, Resampler, of_no_material, rehome, with_added
+from .resample import KNOWN, UNTOLD, Named, PaperMaterials, Resampler, elements_of, of_no_material, rehome, with_added
 from .review import needs_check
 from .folderlock import hold
 from .safefile import MOMENT, replace, until_free
@@ -173,8 +173,12 @@ def work_out(row: Row, prop: str, main_ion: Tuple[Optional[str], int], domain: s
     if prop == "Activation_Energy" and reading is not None:
         name = reading.q.term or _MARK.sub("", str(row.get("reported_as", "")))
         start, end = reading.q.anchor
-        what = "a rotation" if _ROTATION.search(sentence, start, end) else ExtractorEngine._not_migration(sentence, (start, end))
+        what = "a rotation" if _ROTATION.search(sentence, start, end) else \
+            ExtractorEngine._not_migration(sentence, (start, end), str(row.get("title", "")))
         row["reported_as"] = f"{name} (of {what})" if what else name
+    elif prop == "Activation_Energy" and row.get("extracted_from") == "Table" and not _MARK.search(str(row.get("reported_as", ""))):
+        what = ExtractorEngine.not_of_ions(str(row.get("title", "")), f"{sentence} {row.get('reported_as', '')}")
+        row["reported_as"] = f"{row.get('reported_as', '')} (of {what})" if what else row.get("reported_as", "")
     ion, why = mobile_species(prop, sentence, "" if formula in ("NONE", "nan") else formula, *main_ion)
     row["mobile_ion"], basis = ion, _with_basis(basis, "ion", why)
     if row.get("attribution") == "this work" and reading is not None and is_quoted(sentence, "", reading.q.span):
@@ -314,14 +318,22 @@ def _reread_values(folder: Path, twice: Set[str], second: Set[str], domain: str)
                 row["reported_as"] = (reading.q.term if target == "Activation_Energy" else "") or target.replace("_", " ").lower()
             if changed or target != prop:
                 row[new_column] = f"{reading.number!r}"
-            named = _of_a_doped_sample(resampler, row, reading, read[sentence]) if reading is not None else None
+            sound = result.materials.sound(pid, row.get("material_id", "NONE"))
+            if sound == UNTOLD:
+                note(UNASSIGNED, new_table, row, old, "its formula counts more atoms than a compound has: subscripts or a number read into it")
+                result.homes[key, row["material_id"]] = {"material_id": "NONE"}
+                result.fate[key] = _fate(target, reading, row, changed)
+                continue
+            named = _of_a_doped_sample(resampler, row, reading, read[sentence]) if reading is not None and not sound else None
             if named == UNTOLD:
                 note(UNASSIGNED, new_table, row, old, "it is of a doped sample, and the sentence does not say doped with what")
                 result.homes[key, row["material_id"]] = {"material_id": "NONE"}
                 result.fate[key] = _fate(target, reading, row, changed)
                 continue
             why = "the sentence gives it for the doped sample"
-            if named is None and reading is not None and row.get("material_id", "NONE") != "NONE" and "composition" in row:
+            if sound:
+                named, why = sound, "its formula read again: the subscripts printed after it, or a zero for an O"
+            elif named is None and reading is not None and row.get("material_id", "NONE") != "NONE" and "composition" in row:
                 named, why = resampler.elsewhere(sentence, row["material_formula"], reading.q, reading.normalized,
                                                  _siblings(read[sentence], reading)) or (None, "")
                 if named == UNTOLD:
@@ -359,7 +371,7 @@ def _of_a_doped_sample(resampler: Resampler, row: Row, reading: _Reading, found:
     """The sample a value stored under a parent compound is of, when its sentence tells (resample.py)."""
     if row.get("material_id", "NONE") == "NONE" or "composition" not in row:
         return None
-    return resampler.sample(row["sentence"], row["material_formula"], _elements(row["composition"]), reading.q, reading.normalized,
+    return resampler.sample(row["sentence"], row["material_formula"], elements_of(row["composition"]), reading.q, reading.normalized,
                             _siblings(found, reading))
 
 
@@ -370,13 +382,6 @@ def _siblings(found: Sequence[_Reading], reading: _Reading) -> List[Tuple[int, i
 def _may_move(sentence: str) -> bool:
     """Whether a value of the sentence can go to a material its paper does not have yet: a doped sample, or one of several."""
     return speaks_of_doping(sentence) or len(_FORMULA.findall(sentence)) > 1
-
-
-def _elements(composition: str) -> Dict[str, Any]:
-    try:
-        return dict(json.loads(composition))
-    except (TypeError, ValueError):
-        return {}
 
 
 def _state(plausible: object) -> str:
@@ -405,6 +410,8 @@ def _other_table(source: Path, target: Path, name: str, twice: Set[str], second:
             piece = _follow(piece, name, result)
         if name == "materials":
             piece = with_added(piece, added)
+            unsound = result.materials.unsound
+            piece = piece[[i not in unsound.get(pid, ()) for pid, i in zip(piece["paper_id"], piece["material_id"])]]
         if name == "summary":
             piece = _summary(piece, result)
         if len(piece) or first:
@@ -519,8 +526,8 @@ def _json(source: Path, target: Path, second: Set[str], result: _Result, dois: D
             if pid in dois and isinstance(doi, dict):
                 doi.update({k: dois[pid] for k in ("raw_value", "normalized_value", "sentence") if k in doi})
             paper = follow(paper, pid)
-            if pid in moved:
-                rehome(paper, result.materials.added.get(pid, ()))
+            if pid in moved or pid in result.materials.unsound:
+                rehome(paper, result.materials.added.get(pid, ()), result.materials.unsound.get(pid, ()))
             text = json.dumps(paper, indent=2, ensure_ascii=False).replace("\n", "\n    ")
             out.write((",\n    " if seen else "\n    ") + text)
             seen.add(pid)
@@ -544,7 +551,8 @@ def _report(folder: Path, out: Path, papers: int, twice: Set[str], second: Set[s
     why = Counter((c["change"], c["why"]) for c in result.changes if c["change"] in (REMOVED,))
     lines += ["", "Why values were taken out:", ""] + [f"- {reason}: {n:,}" for (_, reason), n in why.most_common()]
     lines += ["", f"\"{RENAMED}\": the value was stored under the parent compound, and its sentence gives it for the doped sample. "
-              f"\"{ANOTHER}\": the sentence names the stored material too, but gives the value for the other one. "
+              f"\"{ANOTHER}\": the sentence names the stored material too, but gives the value for the other one, "
+              "or its formula was read wrong (\"LiLaNbO53212\" is Li5La3Nb2O12). "
               f"\"{UNASSIGNED}\": the sentence says that the value is of none of the materials it names (a composite with a polymer, "
               "a doped sample it does not name, an impurity …); the value is in `unassigned_values.csv`.",
               "", f"Every change, with its sentence: `{CHANGES}`.", "",
@@ -587,7 +595,7 @@ def reread(folder: Path, out: Optional[Path] = None, domain: str = ELECTROLYTE) 
     papers["extracted_with"] = [f"{text} · sentences read again with {extracted_with()}" for text in papers["extracted_with"]] \
         if "extracted_with" in papers else extracted_with()
     if "n_materials" in papers:
-        papers["n_materials"] = [str(len(result.materials.names(pid))) if pid in result.materials.added else n
+        papers["n_materials"] = [str(len(result.materials.names(pid))) if pid in result.materials.added or pid in result.materials.unsound else n
                                  for pid, n in zip(papers["paper_id"], papers["n_materials"])]
     _write(papers, out / "papers.csv", COLUMNS["papers"])
     for name in TABLE_NAMES:

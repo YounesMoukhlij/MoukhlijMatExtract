@@ -228,11 +228,29 @@ _ELSEWHERE = (
         r'|(?i:\b(?:oxygen|hydrogen)[\s-](?:evolution|reduction|dissociation|oxidation|desorption|spillover)\b'
         r'|\bwater[\s-](?:splitting|dissociation|oxidation|electrolysis)\b|\b(?:H2O?|O2|N2|CO2?|CH4|NH3)\s+(?:dissociation|activation|'
         r'reduction|adsorption|desorption|oxidation)\b|\bformation\s+of\s+(?:CH4|CO|H2|NH3|methane|ammonia|hydrogen)\b'
+        r'|\b(?:chemi|physi)sor(?:b|pt)\w*'  # a molecule on a surface
         r'|\b(?:electro|photo)?cataly(?:st|sts|tic|sis|zed|sed)\b|\bpotential[\s-]determining\s+step\b|\badatoms?\b)')),
     ("an electron transfer", re.compile(r'(?i)\bsemiconducting\s+(?:behaviou?r|nature|character)'
-                                         r'|\benerg(?:y|ies)\s+(?:of|for)\s+(?:the\s+)?electronic\s+(?:conduct|transport)')),
+                                         r'|\benerg(?:y|ies)\s+(?:of|for)\s+(?:the\s+)?electronic\s+(?:conduct|transport)'
+                                         # the light of a phosphor, which heat quenches; a thermoelectric's carriers
+                                         r'|\b(?:photo|thermo|radio|cathodo)?luminescen\w+|\bphosphors?\b|\bthermal\s+quenching'
+                                         r'|\b(?:emission|PL)\s+intensit(?:y|ies)|\bthermoelectric\w*')),
     ("an interfacial charge transfer", re.compile(r'(?<![A-Za-z])R\s?ct\b|(?i:\bcharge[\s-]transfer\s+resistances?\b)')),
 )
+# What a paper is about, by its title, when the sentence of a value does not say what its energy is of ("the activation energy
+# of the MgH2 powder was 129 kJ/mol"). Only for a title that names no transport of ions, nor what it serves.
+_TITLES = (
+    ("a rotation", re.compile(r'(?i)\b(?:re)?orientation(?:al)?\s+(?:dynamics|disorder|motions?|of)\b'
+                              r'|\brotation(?:al)?\s+(?:dynamics|disorder|motions?|of)\b|\blibration')),
+    ("an electron transfer", re.compile(r'(?i)luminescen|\bphosphors?\b|\bscintillat|\bphoto-?detect|\bthermoelectric|\bpersistent\s+light')),
+    ("a reaction", re.compile(
+        r'(?i)\bdesorption\b|\bdehydrogenation\b|\bhydrogen(?:ation)?\s+(?:storage|release|sorption|absorption|generation|production)\b'
+        r'|cataly(?:st|tic|sis|z|s)|\b(?:de)?hydrogenation\b|\b(?:thermal|temperature)\s+(?:decomposition|degradation)\b|\bpyrolysis\b'
+        r'|\bcombustion\b|\bkinetics\s+of\s+(?:the\s+)?(?:\w+\s+)?(?:decomposition|crystalli[sz]ation|oxidation|reduction)\b'
+        r'|\b(?:decomposition|crystalli[sz]ation|oxidation|reduction)\s+kinetics\b|\bCO2\s+(?:reduction|capture)\b')),
+)
+_TITLE_OF_IONS = re.compile(r'(?i)conduct|electrolyte|batter|diffus|migrat|mobil|transport|permea|\bfuel\s+cell|electrode|\bcathode|\banode'
+                            r'|\bion(?:ic)?\s+(?:dynamics|motion|hop|jump|exchange)|\bion-exchange|\bionic\b|\b(?:Li|Na|K|Mg)(?:\+|-ion|\s+ion)|\blithium[\s-]ion')
 _ION_MOVES = re.compile(r'(?i)\b(?:migrat|diffus|hop(?:s|ping)?\b|conduct|transport|percolat|jump)')
 # The part of a sentence that says what an energy is of: its clause up to the value, and a few words after it.
 _CLAUSE_START = re.compile(r'[.;,:]\s')
@@ -652,16 +670,24 @@ class ExtractorEngine:
         return named[0] if len(named) == 1 else ""
 
     @staticmethod
-    def _not_migration(sent: str, anchor: Tuple[int, int]) -> str:
+    def not_of_ions(title: str, text: str) -> str:
+        """What the energies of a paper are of, by its title (see _TITLES), for a value whose `text` names no motion of an ion;
+        "" when the title does not tell."""
+        if not title or _TITLE_OF_IONS.search(title) or _ION_MOVES.search(text):
+            return ""
+        return next((what for what, pattern in _TITLES if pattern.search(title)), "")
+
+    @staticmethod
+    def _not_migration(sent: str, anchor: Tuple[int, int], title: str = "") -> str:
         """What an activation energy is of when it is not an ion's migration (see _NOT_MIGRATION), read from
-        its clause up to the value and the few words after it; "" otherwise."""
+        its clause up to the value and the few words after it, else from the paper's `title`; "" otherwise."""
         start = max((m.end() for m in _CLAUSE_START.finditer(sent, 0, anchor[0])), default=0)
         after = _CLAUSE_END.search(sent, anchor[1])
         end = min(after.start() if after else len(sent), anchor[1] + 80)
         found = next((what for what, pattern in _NOT_MIGRATION if pattern.search(sent, start, end)), "")
         if found or _ION_MOVES.search(sent, start, end):
             return found
-        return next((what for what, pattern in _ELSEWHERE if pattern.search(sent)), "")
+        return next((what for what, pattern in _ELSEWHERE if pattern.search(sent)), "") or ExtractorEngine.not_of_ions(title, sent)
 
     @classmethod
     def _in_sentence(cls, field: ExtractedField, sent: str, spans: Sequence[Tuple[int, int]], kind: str,
@@ -1093,7 +1119,7 @@ class ExtractorEngine:
                 note.rotation = True
                 item.field.reported_as = f"{item.field.reported_as} (of a rotation)"
             elif item.prop in EA_PROPERTIES:
-                what = cls._not_migration(sent, item.anchor)
+                what = cls._not_migration(sent, item.anchor, results["study"].title)
                 if what:
                     note.interface = True
                     item.field.reported_as = f"{item.field.reported_as} (of {what})"
@@ -1641,6 +1667,8 @@ class ExtractorEngine:
                 field.source_detail = f"row: {row_label[:60]} | column: {header}"
                 if prop in EA_PROPERTIES:
                     field.reported_as = re.sub(r'\s*\([^)]*\)\s*$', '', header).strip().lower() or "NONE"
+                    what = cls.not_of_ions(results["study"].title, f"{caption} {header}")
+                    field.reported_as += f" (of {what})" if what else ""
                 if prop in TRANSPORT_PROPERTIES:
                     # Column header ("Ea,bulk (eV)"), row label ("Grain boundary") or caption.
                     result = classify_transport_contexts((header, row_text, caption))
