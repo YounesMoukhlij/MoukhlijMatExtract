@@ -8,7 +8,7 @@ from contextlib import redirect_stdout
 
 import pytest
 
-from mme.extraction import reread
+from mme.extraction import folderlock, reread
 from mme.extraction.exporter import read_table
 from mme.extraction.pipeline import NaLiXPipeline
 from mme.extraction.tests.test_append import make_pdf
@@ -56,14 +56,14 @@ def changes(folder):
 
 
 def test_a_database_of_today_stays_as_it_is(database):
-    files = {p.name: p.read_bytes() for p in database.iterdir() if p.is_file()}
+    files = {p.name: p.read_bytes() for p in database.iterdir() if p.is_file() and p.name != folderlock.NAME}
     reread.reread(database)
     copy = database / "reread"
     assert changes(copy) == set()
     for name in ("activation_energy", "ionic_conductivity", "properties", "relations", "materials", "summary"):
         assert table(copy, name) == table(database, name), name
     assert json.loads((copy / "database.json").read_text(encoding="utf-8")) == json.loads((database / "database.json").read_text(encoding="utf-8"))
-    assert files == {p.name: p.read_bytes() for p in database.iterdir() if p.is_file()}
+    assert files == {p.name: p.read_bytes() for p in database.iterdir() if p.is_file() and p.name != folderlock.NAME}
 
 
 def test_the_doi_of_a_cited_paper_is_replaced_by_the_one_the_file_is_named_after(database):
