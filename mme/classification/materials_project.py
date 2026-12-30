@@ -50,7 +50,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 from mme.extraction import safefile
 from .about import UNCLASSIFIED
-from .classify import _ANIONS, _MOBILE, NO_FAMILY  # the mobile cations and the anions, counted as classify.py does
+from .classify import _ANIONS, _MOBILE, BY_FEW_PAPERS, NO_FAMILY, OF_NO_FAMILY  # the mobile cations and the anions, counted as classify.py does
 
 STATES = ("amorphous", "glass-ceramic")  # what the papers may state in place of a structure
 
@@ -818,7 +818,7 @@ def identified(out_dir: Optional[Path]) -> Dict[str, Tuple[str, str]]:
             continue
         where = row.get("source") or MP_SOURCE
         ids = ", ".join(x for x in (row.get("mp_id", ""), row.get("mp_space_group", "")) if x)
-        basis = f"{OBSERVED}: {family or 'of none of the families'} in {where}" + (f" ({ids})" if ids else "")
+        basis = f"{OBSERVED}: {family or OF_NO_FAMILY} in {where}" + (f" ({ids})" if ids else "")
         if row.get("structure_type"):
             basis += f", structure type {row['structure_type']}"
         if row.get("parent"):
@@ -834,20 +834,19 @@ def families_found(out_dir: Optional[Path]) -> Dict[str, Tuple[str, str]]:
 
 def pending(out_dir: Path) -> int:
     """How many materials of the classification in `out_dir` a new classification would change with the families
-    the last check found: a family found for a material classified without one, or a family taken from an earlier
+    the last check found: a family found for a material classified without one or by few of its papers, or a family taken from an earlier
     check that this one no longer gives the same. 0: the classes already hold what the check found."""
     every = Path(out_dir) / "all_materials.csv"
     found = families_found(out_dir)
     if not every.exists():
         return 0
-    from .classify import NO_FAMILY
     count = 0
     for row in _read(every):
         key, family = row.get("material_key", ""), row.get("crystal_structure", "")
         if _given_here(row):
             count += found.get(key, ("",))[0] != family
         elif key in found and (family in ("", NO_FAMILY, UNCLASSIFIED) or (
-                str(row.get("crystal_structure_basis", "")).startswith("inferred: the type of its analogues")
+                str(row.get("crystal_structure_basis", "")).startswith(("inferred: the type of its analogues", BY_FEW_PAPERS))
                 and found[key][0] != family)):
             count += 1
     return count

@@ -30,7 +30,7 @@ from mme.extraction.safefile import put_folder_in_place
 from mme.extraction.species import conducting_ion, ion_position, recorded_ion
 
 from .about import ALL_VALUES, CRYSTAL_STRUCTURE, RESULTS, STRUCTURE_FAMILIES, UNCLASSIFIED
-from .classify import (BY_COMPOSITION_TYPE, COMPONENT_WORDS, COMPONENTS, NO_FAMILY, Material, classify_the_rest,
+from .classify import (BY_COMPOSITION_TYPE, BY_FEW_PAPERS, COMPONENT_WORDS, COMPONENTS, NO_FAMILY, Material, classify_the_rest,
                        composition, material_key, number)
 
 MATERIALS, ENERGIES, PROPERTIES, PAPERS = "materials", "activation_energy", "properties", "papers"
@@ -125,10 +125,12 @@ def classify(sources: list[Source], identified: dict[str, tuple[str, str]] | Non
         if identified and material.key in identified:
             family, basis = identified[material.key]
             material.observed = basis  # a measured structure: a crystalline material (its nature)
-            # A measured structure is better evidence than the perovskite rule, which reads the formula alone.
-            by_formula = (material.structure_type == "perovskite"
-                          and material.structure_type_basis.startswith(BY_COMPOSITION_TYPE))
-            if family and (material.structure_type == UNCLASSIFIED or by_formula):
+            # A measured structure is better evidence than the perovskite rule, which reads the formula alone, and
+            # than what few of the papers state (a garnet named in one of the 13 papers on AlN, a wurtzite).
+            weak = (material.structure_type_basis.startswith(BY_FEW_PAPERS)
+                    or material.structure_type == "perovskite"
+                    and material.structure_type_basis.startswith(BY_COMPOSITION_TYPE))
+            if family and (material.structure_type == UNCLASSIFIED or weak):
                 material.structure_type, material.structure_type_basis = family, basis
     classify_the_rest(list(materials.values()))
     return Classified(materials, link, sources)

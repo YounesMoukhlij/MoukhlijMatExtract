@@ -263,18 +263,24 @@ says which:
    Na0.25La0.25NbO3, Ba0.98Li0.02TiO2.99; not CaNb2O6, a columbite, nor Li2La2Ti3O10, layered) — a halide may be made amorphous, so this comes
    after what the papers state. Basis: `inferred: the family of its composition type …`. ("Layered", said of a Li3MX6 halide, describes the stacking of its anions,
    not the family of the layered oxides, and is not taken for one.)
-6. **A family or a state stated by fewer of its papers** than in steps 3 and 4. Basis: `stated by only 1 of the 13 paper(s)`.
+6. **A family or a state stated by fewer of its papers** than in steps 3 and 4, but not by hardly any: a family by
+   more than a tenth of them, a state by more than a fifth and by more papers than describe a crystal (a family, a
+   crystal system, a space group, a phase). ZrO2 is no glass because 2 of its 72 papers have an amorphous film. A
+   structure measured in a database (Materials Project, COD) comes before this step. Basis: `stated by only 3 of the
+   13 paper(s)`.
 7. **Its analogues** — the doped or substituted variants of a material classified by steps 1–5:
    the same family and stoichiometry (A, M and X per formula unit within 15%), the same anions and
    mobile cations, the same polyanion centres (P, Si, Ge, …), a main framework cation in common and
    as many large (rare earths, alkaline earths) and small framework cations per anion, within 15% —
    when at least two thirds of them agree on a family. A state (amorphous, glass-ceramic) is never
-   handed on. Basis: `inferred: the type of its analogues …`. So a doped spinel is a spinel, but
+   handed on, and a material whose papers state too little (step 6) takes none when its measured structure is of none
+   of the families. Basis: `inferred: the type of its analogues …`. So a doped spinel is a spinel, but
    ZrO2 is not a NASICON like a zirconium phosphate, nor DyGaO3 (one large cation for one small) a
    garnet like Gd3Ga5O12 (three for five).
 8. **Otherwise: `no known crystal family`.** Its basis says why — none of the known families is
    stated by its papers, known for its composition or shared by its analogues — what it is (its
-   composition type, an element, an intermetallic, a mixture whose shares are open), and a type named
+   composition type, an element, an intermetallic, a mixture whose shares are open), what too few of its papers state
+   (`too few of its papers state a structure (layered by 2 of 83)`), and a type named
    after a compound that is none of the families (`UCl3-type`). It is in no
    folder of `crystal_structure/`, and in its folder of `structure_families/`. Its composition type
    (`A3MX6 halide`: the formula it shares with its kind, A the mobile cations, M the other cations,
@@ -387,7 +393,8 @@ left for the rest of the check. The window says which are asked and what the oth
 **What it changes.** A material its papers and its composition give **no family** is classified with the
 family found (its basis says *observed structure: … in …*), so it goes into its class folders, the ranking
 of a class and the ML export; a doped variant of it takes it as it takes any family of its analogues. A
-family the papers give is **never replaced** — a *differs* line says where the two disagree. After a check
+family the papers give is **not replaced** — a *differs* line says where the two disagree — unless only a few of them
+state it (step 6 above: `stated by only …`). After a check
 that found such families, the window and `--materials-project` classify again by themselves.
 
 Six columns go beside `crystal_structure` in `all_materials.csv`, and stay there when you classify again:

@@ -19,7 +19,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from mme.classification import cli
-from mme.classification.classify import Material, chemical_family, material_key, structure_labels, type_from_composition
+from mme.classification.about import UNCLASSIFIED
+from mme.classification.classify import NO_FAMILY, Material, chemical_family, material_key, structure_labels, type_from_composition
 from mme.classification.database import classify, read, write
 
 MATERIAL_COLUMNS = ["paper_id", "material_id", "raw_formula", "normalized_formula", "elements", "structure",
@@ -133,9 +134,50 @@ class ClassifyTests(unittest.TestCase):
     def test_a_glassy_sample_in_one_paper_does_not_make_a_glass(self):
         self.assertEqual(self.material("Li3YCl6", ["glass", "amorphous", "NONE"]).structure_type, "amorphous")
         # One glass-ceramic sample among three papers is taken only for want of anything else — and says so.
-        halide = self.material("LiAlCl4", ["glass-ceramic", "orthorhombic", "NONE"])
+        halide = self.material("LiAlCl4", ["glass-ceramic", "NONE", "NONE"])
         self.assertEqual((halide.structure_type, halide.structure_type_basis),
                          ("glass-ceramic", "stated by only 1 of the 3 paper(s) of this material"))
+        # A crystal as many papers describe is something else.
+        self.assertEqual(self.material("LiAlCl4", ["glass-ceramic", "orthorhombic", "NONE"]).structure_type, UNCLASSIFIED)
+
+    def few(self, name: str, amounts: dict, structures: list[str]) -> Material:
+        COMPOSITIONS[name] = amounts
+        self.addCleanup(COMPOSITIONS.pop, name, None)
+        return self.material(name, structures)
+
+    def test_what_hardly_any_paper_states_is_no_class(self):
+        from mme.classification.classify import classify_the_rest
+        zirconia = self.few("ZrO2", {"O": 2.0, "Zr": 1.0}, ["amorphous"] * 2 + ["monoclinic"] * 19 + ["NONE"] * 51)
+        hydride = self.few("LiBH4", {"B": 1.0, "H": 4.0, "Li": 1.0}, ["layered"] * 2 + ["NONE"] * 81)
+        sulfide = self.few("MoS2", {"Mo": 1.0, "S": 2.0}, ["layered"] * 10 + ["NONE"] * 55)
+        classify_the_rest([zirconia, hydride, sulfide])
+        self.assertEqual((zirconia.structure_type, hydride.structure_type), (NO_FAMILY, NO_FAMILY))
+        self.assertIn("stated by enough of its papers", hydride.structure_type_basis)
+        self.assertIn("too few of its papers state a structure (layered by 2 of 83)", hydride.structure_type_basis)
+        self.assertEqual(zirconia.nature()[0], "crystalline")
+        self.assertEqual((sulfide.structure_type, sulfide.structure_type_basis),
+                         ("layered", "stated by only 10 of the 65 paper(s) of this material"))
+
+    def test_the_share_that_is_enough(self):
+        name, amounts = "MoS2", {"Mo": 1.0, "S": 2.0}
+        self.assertEqual(self.few(name, amounts, ["layered"] + ["NONE"] * 9).structure_type, UNCLASSIFIED)  # a tenth
+        self.assertEqual(self.few(name, amounts, ["layered"] + ["NONE"] * 8).structure_type, "layered")
+        self.assertEqual(self.few(name, amounts, ["glass"] + ["NONE"] * 4).structure_type, UNCLASSIFIED)    # a fifth
+        self.assertEqual(self.few(name, amounts, ["glass"] + ["NONE"] * 3).structure_type, "amorphous")
+        # More glasses than crystals, and the other way round.
+        self.assertEqual(self.few(name, amounts, ["glass"] * 3 + ["cubic"] * 2 + ["NONE"] * 5).structure_type, "amorphous")
+        self.assertEqual(self.few(name, amounts, ["glass"] * 3 + ["cubic"] * 3 + ["NONE"] * 4).structure_type, UNCLASSIFIED)
+
+    def test_no_analogue_against_a_measured_structure(self):
+        from mme.classification.classify import classify_the_rest
+        known = self.few("Nb14W3O44", {"Nb": 14.0, "O": 44.0, "W": 3.0}, ["Wadsley-Roth"])
+        states = ["amorphous"] * 3 + ["monoclinic"] * 4 + ["NONE"] * 5
+        for observed, expected in (("observed structure: of none of the families in Materials Project", NO_FAMILY),
+                                   ("", "Wadsley-Roth")):
+            oxide = self.few("WO3", {"O": 3.0, "W": 1.0}, states)
+            oxide.observed = observed
+            classify_the_rest([known, oxide])
+            self.assertEqual(oxide.structure_type, expected)
 
     def test_only_known_crystal_families_are_classes(self):
         from mme.classification.classify import KNOWN_FAMILIES, classify_the_rest
