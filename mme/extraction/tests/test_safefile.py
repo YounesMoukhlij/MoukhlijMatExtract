@@ -108,14 +108,18 @@ class OpenInExcel(unittest.TestCase):
     def test_a_database_is_saved_whole_or_not_at_all(self):
         from .test_append import paper
         from mme.extraction.exporter import StrictExporter
+        from mme.extraction import folderlock
         out = self.base / "db"
         StrictExporter(str(out)).export([paper("a.pdf")], excel=False)
-        before = {path.name: path.read_bytes() for path in out.iterdir()}
+
+        def files():  # but the lock, which says since when the folder is written
+            return {path.name: path.read_bytes() for path in out.iterdir() if path.name != folderlock.NAME}
+        before = files()
         with open_in_excel(out / "materials.csv"), \
                 mock.patch("mme.extraction.exporter.until_free", lambda paths: safefile.until_free(paths, 0.3)):
             with self.assertRaises(PermissionError):
                 StrictExporter(str(out)).export([paper("b.pdf")], excel=False)
-        self.assertEqual({path.name: path.read_bytes() for path in out.iterdir()}, before)
+        self.assertEqual(files(), before)
 
     def test_the_wait_says_which_file_to_close(self):
         path = self.file("ionic_conductivity.csv")
