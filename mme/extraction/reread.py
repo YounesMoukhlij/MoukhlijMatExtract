@@ -209,6 +209,9 @@ class _Result:
     fate: Dict[Key, Optional[Dict[str, str]]] = field(default_factory=dict)
     # The values of a doped sample: what the files say of their material from now on, by the value and the material it had.
     homes: Dict[Tuple[Key, str], Dict[str, str]] = field(default_factory=dict)
+    # What became of a whole material whose formula was read wrong: database.json keeps no sentence for a value of a table
+    # without a caption, so that its values are found by the material.
+    remade: Dict[Tuple[str, str], Dict[str, str]] = field(default_factory=dict)
     materials: Optional[PaperMaterials] = None
     unassigned: List[Row] = field(default_factory=list)  # rows of properties.csv that go to unassigned_values.csv
     before: Dict[str, Counter] = field(default_factory=dict)
@@ -321,7 +324,7 @@ def _reread_values(folder: Path, twice: Set[str], second: Set[str], domain: str)
             sound = result.materials.sound(pid, row.get("material_id", "NONE"))
             if sound == UNTOLD:
                 note(UNASSIGNED, new_table, row, old, "its formula counts more atoms than a compound has: subscripts or a number read into it")
-                result.homes[key, row["material_id"]] = {"material_id": "NONE"}
+                result.homes[key, row["material_id"]] = result.remade[pid, row["material_id"]] = {"material_id": "NONE"}
                 result.fate[key] = _fate(target, reading, row, changed)
                 continue
             named = _of_a_doped_sample(resampler, row, reading, read[sentence]) if reading is not None and not sound else None
@@ -348,6 +351,8 @@ def _reread_values(folder: Path, twice: Set[str], second: Set[str], domain: str)
                 if named.another:
                     row["basis"] = _with_basis(str(row.get("basis", "")), "structure", KNOWN)
                 result.homes[key, had] = cells
+                if sound:
+                    result.remade[pid, had] = cells
             work_out(row, target, main_ions[pid], domain, reading)
             result.fate[key] = _fate(target, reading, row, changed)
             kept[target].append(row)
@@ -499,7 +504,7 @@ def _json(source: Path, target: Path, second: Set[str], result: _Result, dois: D
                 if fate["normalized_value"]:
                     node[value], node["unit"] = fate["normalized_value"], fate["normalized_value"].split(" ", 1)[1]
                 node.update({k: fate[k] for k in ("raw_value", "mobile_ion", "reported_as", "attribution") if k in node and fate[k]})
-            home = result.homes.get((key, node.get("material_id", "")))
+            home = result.homes.get((key, node.get("material_id", ""))) or result.remade.get((pid, node.get("material_id", "")))
             if home and home["material_id"] == "NONE":
                 if "extraction_method" in node:  # a relation ties a value to a material
                     return None

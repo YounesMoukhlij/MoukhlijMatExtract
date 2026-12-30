@@ -68,6 +68,13 @@ def under(database, raw):  # noqa: F811
     edit(database, "materials", set_cells(raw_formula=raw, normalized_formula="LiLaNbO5.321e+04", elements=counts))
     for name in ("activation_energy", "ionic_conductivity", "properties", "relations"):
         edit(database, name, set_cells(material_formula="LiLaNbO5.321e+04", composition=counts))
+    whole = json.loads((database / "database.json").read_text(encoding="utf-8"))
+    paper = next(p for p in whole["papers"] if p["paper_id"] == "a.pdf")
+    for m in paper["materials"]:
+        m.update(raw_formula=raw, normalized_formula="LiLaNbO5.321e+04", elements=json.loads(counts))
+        for value in m["properties"]:  # as it keeps a value of a table without a caption
+            value.update(material_formula="LiLaNbO5.321e+04", sentence="NONE")
+    (database / "database.json").write_text(json.dumps(whole, indent=2), encoding="utf-8")
 
 
 @pytest.mark.parametrize("raw, formula", [("LiLaNbO53212", "Li5La3Nb2O12"), ("NaLaCl493518", None)])
@@ -82,5 +89,6 @@ def test_a_stored_database_is_corrected(database, raw, formula):  # noqa: F811
     assert bool(unassigned) == (formula is None)
     assert not [r for r in table(copy, "materials") if "e+" in r["normalized_formula"]]
     paper = next(p for p in json.loads((copy / "database.json").read_text(encoding="utf-8"))["papers"] if p["paper_id"] == "a.pdf")
-    names = [m["normalized_formula"] for m in paper["materials"]]
-    assert (formula in names) if formula else not any("e+" in n for n in names)
+    assert [m["normalized_formula"] for m in paper["materials"]] == ([formula] if formula else [])
+    assert "e+" not in str([v.get("material_formula") for m in paper["materials"] for v in m["properties"]])
+    assert bool([v for m in paper["materials"] for v in m["properties"]]) == (formula is not None)
