@@ -1120,11 +1120,14 @@ class ChemistryEngine:
             if not amounts:
                 return None
             if beyond_count(amounts):
-                sound = _restored(body) if len(parts) == 1 else None
-                if not sound and (len(parts) > 1 or any(isinstance(a, str) for a in amounts.values())
-                                  or not ChemistryEngine._without_citation(body, amounts)):
+                if len(parts) > 1 or any(isinstance(amount, str) for amount in amounts.values()):
                     return None
-                body, amounts = sound or (body, amounts)
+                # "LiCoO223": a citation is likelier than subscripts out of place, and is cut off below
+                if not ChemistryEngine._without_citation(body, amounts):
+                    sound = _restored(body)
+                    if not sound:
+                        return None
+                    body, amounts = sound
             if any(isinstance(amount, str) for amount in amounts.values()):
                 # The general formula of a series whose x the sentence does not fix. It names the
                 # series, not one compound: kept as written, never cut down to a formula it is not.
@@ -1157,6 +1160,8 @@ class ChemistryEngine:
             for symbol, amount in amounts.items():
                 share = coefficient / 100 if percent else coefficient
                 elements[symbol] = round(elements.get(symbol, 0.0) + share * amount, 6)
+        if beyond_count(elements):
+            return None  # "45Li2O30P2O5–25LiCl": the dash between two parts was lost
         formula = "".join(("" if not joiner else "·" if _canonical(amounts) == "H2O" else "-")
                           + _written(coefficient) + _canonical(amounts) for joiner, coefficient, _, amounts in resolved)
         return {"raw": raw, "matched": raw, "formula": formula, "elements": elements, "is_known_alias": False}

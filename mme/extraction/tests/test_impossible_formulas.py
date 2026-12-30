@@ -19,13 +19,14 @@ def formulas(name):
     ("LiLaZrO73212", "Li7La3Zr2O12"),
     ("RbSc(AsO)3243", "Rb3Sc2(AsO4)3"),
     ("Na4Fe3(PO4)2(P2O7)37", "Na4Fe3P4O15"),     # a citation
+    ("LiCoO2223", "LiCoO2"), ("LiCoO223", "LiCoO2"),
 ])
 def test_a_formula_is_restored_when_one_reading_balances(printed, meant):
     assert formulas(printed) == [meant]
 
 
 @pytest.mark.parametrize("printed", ["Na(BH)(NH)42242", "NaLaCl493518", "2014CB921004", "C5CP00380F", "N1114FSI", "Li3ScCl621.00", "MgxTi2S474",
-                                     "NiMnInCo4536145", "Zn(CFSO)332", "NPC1000-NaClO4"])
+                                     "NiMnInCo4536145", "Zn(CFSO)332", "NPC1000-NaClO4", "45Li2O30P2O5–25LiCl"])
 def test_a_formula_no_compound_has_is_none(printed):
     assert formulas(printed) == []
 
@@ -54,6 +55,7 @@ def energy(title, sentence):
     # ... but the ions of a paper on both, or of a sentence that names them, are ions.
     ("Lithium-ion conductivity and hydrogen desorption of LiAlH4", "The activation energy of LiAlH4 was 0.71 eV.", "arrhenius"),
     ("Dehydrogenation of Li amide", "The activation energy for Li diffusion in Li2NH is 0.53 eV.", "arrhenius"),
+    ("Computational study of catalytic activity in energy materials", "The minimum activation energy of Li2HfO3 is 0.66 eV.", "arrhenius"),
     ("Targeting superionic conductivity by turning on anion rotation", "The activation energy of Li3PS4 is 0.35 eV.", "arrhenius"),
 ])
 def test_the_title_says_what_an_energy_is_of_when_its_sentence_does_not(title, sentence, kind):

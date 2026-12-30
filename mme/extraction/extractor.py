@@ -245,7 +245,7 @@ _TITLES = (
     ("an electron transfer", re.compile(r'(?i)luminescen|\bphosphors?\b|\bscintillat|\bphoto-?detect|\bthermoelectric|\bpersistent\s+light')),
     ("a reaction", re.compile(
         r'(?i)\bdesorption\b|\bdehydrogenation\b|\bhydrogen(?:ation)?\s+(?:storage|release|sorption|absorption|generation|production)\b'
-        r'|cataly(?:st|tic|sis|z|s)|\b(?:de)?hydrogenation\b|\b(?:thermal|temperature)\s+(?:decomposition|degradation)\b|\bpyrolysis\b'
+        r'|cataly(?:st|sis|z|sed)|\b(?:de)?hydrogenation\b|\b(?:thermal|temperature)\s+(?:decomposition|degradation)\b|\bpyrolysis\b'
         r'|\bcombustion\b|\bkinetics\s+of\s+(?:the\s+)?(?:\w+\s+)?(?:decomposition|crystalli[sz]ation|oxidation|reduction)\b'
         r'|\b(?:decomposition|crystalli[sz]ation|oxidation|reduction)\s+kinetics\b|\bCO2\s+(?:reduction|capture)\b')),
 )
