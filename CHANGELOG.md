@@ -30,6 +30,9 @@ These change what an extraction reads.
 - **Energies by the paper's title.** When a sentence does not say what its activation energy is of, a title on hydrogen release, catalysis,
   luminescence or the rotation of an anion does; not one that names the transport of ions.
 - **Reading a database again** (`python -m mme.extraction.reread`) applies all this without the PDFs, except the dopant hung on a formula.
+- **A structure few papers state (classification).** ZrO2 was “amorphous” because of 2 of its 72 papers, LiBH4 “layered” because of 2
+  of 83. A family now counts from more than a tenth of a material's papers, a glassy state from more than a fifth and only when
+  fewer papers describe a crystal; a structure measured in Materials Project or COD comes first (Al2O3 is corundum).
 - **Doped samples.** A value of a doped sample is no longer stored under its parent compound when its sentence says it is doped:
   “tantalum-doped cubic LLZO”, “LLZO doped with Al and Mg”, “1.46 mS/cm through Ga doping”, lists with “respectively”. It
   goes to `Ga-doped Li7La3Zr2O12`, to the sample's own formula when the sentence writes it, or to no material when the

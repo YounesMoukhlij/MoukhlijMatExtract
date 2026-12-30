@@ -375,6 +375,27 @@ class ClassifiedAgainTests(unittest.TestCase):
         (measured,) = classify([source], found).materials.values()
         self.assertEqual((measured.structure_type, measured.structure_type_basis), found[alone.key])
 
+    def test_a_measured_structure_comes_before_what_few_papers_state(self):
+        from mme.classification.database import classify, read
+        from mme.classification.tests.test_classification import COMPOSITIONS, make_database
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        rows = [("P0.pdf", "AlN", "garnet"), *((f"P{i}.pdf", "AlN", "NONE") for i in range(1, 6))]
+        with mock.patch.dict(COMPOSITIONS, {"AlN": {"Al": 1, "N": 1}}):
+            source = read(make_database(tmp / "web_output", rows, [("P0.pdf", "AlN", 0.3)]))
+        (stated,) = classify([source]).materials.values()
+        self.assertEqual((stated.structure_type, stated.structure_type_basis),
+                         ("garnet", "stated by only 1 of the 6 paper(s) of this material"))
+        found = {stated.key: ("wurtzite", f"{mp.OBSERVED}: wurtzite in Materials Project (mp-1)")}
+        (measured,) = classify([source], found).materials.values()
+        self.assertEqual((measured.structure_type, measured.structure_type_basis), found[stated.key])
+        # So a check that finds it asks for a new classification.
+        mp._write(tmp / "all_materials.csv", ("material_key", "crystal_structure", "crystal_structure_basis"),
+                  [{"material_key": stated.key, "crystal_structure": "garnet",
+                    "crystal_structure_basis": stated.structure_type_basis}])
+        with mock.patch.object(mp, "identified", return_value=found):
+            self.assertEqual(mp.pending(tmp), 1)
+
     @mock.patch.object(mp, "REFERENCES", REFERENCES)
     def test_the_families_found_go_into_the_classes(self):
         """A material its papers give no family: the family of its observed structure classifies it, and goes into

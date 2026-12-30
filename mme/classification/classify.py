@@ -22,7 +22,9 @@ The structure type is taken, in this order, from what settles it best:
        papers state it: a glassy sample in one paper does not make the material a glass
     5. the family its composition type belongs to: a lithium-rich orthooxide A3-4MX4 is LISICON,
        its sulfide thio-LISICON, a charge-balanced ABO3 of large A cations a perovskite
-    6. a family or a state stated by fewer of its papers than above (the basis says how few)
+    6. a family or a state stated by fewer of its papers than above (the basis says how few), but not by
+       hardly any: a family by more than a tenth of them, a state by more than a fifth and by more papers
+       than describe a crystal. A measured structure (materials_project.identified) comes before it
     7. the family of the materials of the same composition type and family (an analogue)
     8. otherwise: no known crystal family — its composition type ("A3MX6 halide") is in a column
        of its own, and a type named after a compound its composition or its papers give
@@ -326,6 +328,9 @@ def type_from_composition(amounts: dict[str, float | str]) -> tuple[str | None, 
 # ---------------------------------------------------------------------------
 # What part of its papers must state a type (or a state) for it to classify a material.
 TYPE_SHARE, STATE_SHARE = 1 / 3, 1 / 2
+# For want of anything better, a smaller part is enough — more than this one. Below it, the statement is of another
+# phase, a coating or a slip of the extraction: ZrO2 is no glass because 2 of its 72 papers have an amorphous film.
+FEW_TYPE_SHARE, FEW_STATE_SHARE = 1 / 10, 1 / 5
 
 # The kind of compound the extraction names (after its anions) → the family it belongs to.
 FAMILIES = {
@@ -394,6 +399,9 @@ _MIXTURE = re.compile(r"[A-Za-z0-9)\]]\s*[-–·]\s*\(?\d*(?:\.\d+)?\s*[A-Z](?![
 # what most of its papers state, or a prototype — not a type few papers state, nor a state.
 # "observed structure": the family of its measured structure in Materials Project or COD (materials_project.py)
 BY_COMPOSITION_TYPE = "inferred: the family of its composition type"
+BY_FEW_PAPERS = "stated by only"
+TOO_FEW = "too few of its papers state a structure"
+OF_NO_FAMILY = "of none of the families"  # said of a measured structure (materials_project.identified)
 _ESTABLISHED = ("known for this composition", "stated by ", "inferred: the family of its composition type",
                 "observed structure")
 
@@ -486,7 +494,7 @@ def classify_the_rest(materials: list["Material"]) -> None:
     analogues — when those agree on one — else no known crystal family."""
     established = [m for m in materials if m.structure_type not in (UNCLASSIFIED, *_STATE_CLASSES)
                    and m.structure_type_basis.startswith(_ESTABLISHED)
-                   and not m.structure_type_basis.startswith("stated by only")
+                   and not m.structure_type_basis.startswith(BY_FEW_PAPERS)
                    # A perovskite known by its composition alone speaks for itself only: the rule has already judged
                    # its variants, and what it left out (the layered Li2La2Ti3O10) is none.
                    and not (m.structure_type == "perovskite" and m.structure_type_basis.startswith(BY_COMPOSITION_TYPE))]
@@ -502,7 +510,11 @@ def classify_the_rest(materials: list["Material"]) -> None:
         kind = m.kind()
         # nor from its analogues, for a material of a type named after a compound (see Material.classify)
         mine = _Signature.of(m)
-        alike = [] if m.prototypes else [other for signature, other in alike_by_key.get(mine.key, ()) if mine.analogous(signature)]
+        # nor when hardly any of its papers state a structure and the one measured is of none of the families: WO3,
+        # amorphous in 3 of its 12 papers, is no Wadsley-Roth phase like Nb14W3O44.
+        too_few = m.structure_type_basis if m.structure_type_basis.startswith(TOO_FEW) else ""
+        alike = [] if m.prototypes or (too_few and OF_NO_FAMILY in m.observed) else \
+            [other for signature, other in alike_by_key.get(mine.key, ()) if mine.analogous(signature)]
         votes = Counter(other.structure_type for other in alike)
         if votes:
             label, count = votes.most_common(1)[0]
@@ -517,8 +529,9 @@ def classify_the_rest(materials: list["Material"]) -> None:
                 "an element" if len(m.amounts) == 1 else "an intermetallic")
         named = m.prototypes.most_common()
         m.structure_type = NO_FAMILY
-        m.structure_type_basis = (f"none of the known crystal families is stated by its papers, known for its "
-                                  f"composition or shared by its analogues; {what}"
+        m.structure_type_basis = (f"none of the known crystal families is stated by {'enough of ' if too_few else ''}"
+                                  f"its papers, known for its composition or shared by its analogues; {what}"
+                                  + (f"; {too_few}" if too_few else "")
                                   + (f"; a type named after a compound is given for it: "
                                      f"{', '.join(label for label, _ in named)}" if named else ""))
 
@@ -534,6 +547,8 @@ class Material:
     polymorphs: Counter = field(default_factory=Counter)
     space_groups: Counter = field(default_factory=Counter)
     states: dict[str, set] = field(default_factory=dict)
+    # The papers that describe a crystal: a family, a crystal system, a space group, a phase or a type of it.
+    crystalline: set = field(default_factory=set)
     prototypes: Counter = field(default_factory=Counter)  # types named after a compound: stated or known
     structure_type: str = UNCLASSIFIED
     structure_type_basis: str = ""
@@ -566,6 +581,8 @@ class Material:
             self.stated_types.setdefault(label, set()).add((database, paper))
         for label in labels.states:
             self.states.setdefault(label, set()).add((database, paper))
+        if labels.types or labels.systems or labels.space_groups or labels.polymorphs or labels.prototypes:
+            self.crystalline.add((database, paper))
         self.prototypes.update(labels.prototypes)
         self.systems.update(labels.systems)
         self.polymorphs.update(labels.polymorphs)
@@ -604,10 +621,19 @@ class Material:
             self.structure_type = found
             self.structure_type_basis = f"{BY_COMPOSITION_TYPE} ({self.kind()})"
             return
-        if self.stated_types or self.states:
-            label, papers = max([*self.stated_types.items(), *self.states.items()], key=lambda item: (len(item[1]), item[0]))
+        few = self._stated_by_few()
+        if few:
+            label, papers = max(few, key=lambda item: (len(item[1]), item[0]))
             self.structure_type = label
-            self.structure_type_basis = f"stated by only {len(papers)} of the {len(self.papers)} paper(s) of this material"
+            self.structure_type_basis = f"{BY_FEW_PAPERS} {len(papers)} of the {len(self.papers)} paper(s) of this material"
+
+    def _stated_by_few(self) -> list[tuple[str, set]]:
+        """The families and the states fewer of its papers state than `_stated` asks, but not hardly any of them. A
+        state gives way to a crystal as many papers describe: monoclinic in 19 papers and amorphous in 2 is no glass."""
+        total = len(self.papers)
+        return [*((label, papers) for label, papers in self.stated_types.items() if len(papers) > FEW_TYPE_SHARE * total),
+                *((label, papers) for label, papers in self.states.items()
+                  if len(papers) > max(FEW_STATE_SHARE * total, len(self.crystalline)))]
 
     def nature(self) -> tuple[str, str]:
         """What kind of solid it is, and how that is known: crystalline, amorphous or glass, glass-ceramic (as its
@@ -666,7 +692,7 @@ class Material:
                 return label, f"stated by {len(papers)} of the {total} paper(s): no crystal structure"
             too_few.append(f"{label} by {len(papers)} of {total}")
         if too_few:
-            return UNCLASSIFIED, f"too few of its papers state a structure ({'; '.join(too_few)})"
+            return UNCLASSIFIED, f"{TOO_FEW} ({'; '.join(too_few)})"
         return UNCLASSIFIED, "not stated by its papers and not known for this composition"
 
     def row(self, energies: list[float], conductivities: list[float],
