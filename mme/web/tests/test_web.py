@@ -1050,6 +1050,19 @@ class PdfCheckTests(unittest.TestCase):
         notice.new_page().insert_text((72, 72), "Access denied", fontsize=12)
         self.assertEqual(check_pdf(notice.tobytes(), "").reason, "too short to be an article")
 
+    def test_a_pdf_cut_short_after_its_first_pages(self):
+        """The Wayback Machine keeps the first 5 MB of some PDFs: the first pages read well, and the file still counts
+        those that are not there."""
+        document = pymupdf.open()
+        for number in range(6):
+            document.new_page().insert_text((72, 72), f"Page {number} of the argyrodite article", fontsize=12)
+        self.assertTrue(check_pdf(document.tobytes(), "").ok)
+        pages = int(document.xref_get_key(document.pdf_catalog(), "Pages")[1].split()[0])
+        document.xref_set_key(pages, "Count", "9")
+        check = check_pdf(document.tobytes(), "")
+        self.assertFalse(check.ok)
+        self.assertIn("page 7 of 9 is missing", check.reason)
+
     def test_another_document(self):
         check = check_pdf(make_pdf(title="Lithium plating on graphite anodes in fast charging"),
                           "Ionic conductivity of the argyrodite Li6PS5Cl solid electrolyte")
