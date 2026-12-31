@@ -204,7 +204,7 @@ A job's DOIs go to its own list (`search.doi_list` in the job file): `mme-dois -
 ```
 
 **What the program never does:**
-- delete or change your PDFs;
+- delete or change your PDFs (a damaged file it downloaded itself is deleted, to be downloaded again);
 - extract a paper twice;
 - overwrite a database it cannot read.
 
@@ -662,11 +662,13 @@ else its page; right-click: open the PDF, show it in its folder, open the page, 
 PDFs.
 
 **Damaged PDFs, and deleting a PDF.** A PDF that cannot be read (cut short, or a web page saved under `.pdf`) is
-*damaged*: it is not extracted, it is listed first, and it is tried again by every extraction. Delete it, and the
-next **3 · Download** gets it again. A PDF already extracted is never downloaded again, even once deleted: its values
+*damaged*: it is not extracted, and it is listed first. One the web part downloaded is moved to the Trash by itself, at
+the end of the extraction or at the start of the next **3 · Download**, which looks for a good copy. A damaged PDF of
+your own stays, and is tried again by every extraction: put a good copy in its place, or delete it. A PDF already extracted is never downloaded again, even once deleted: its values
 are in the database. **Delete the extracted PDFs…**, after every extraction (the results card) and in the Tracking
-window, moves those PDFs to the Trash to free the disk; damaged, failed and not yet extracted PDFs are kept, and so is
-a file whose checksum is no longer the one read.
+window, moves those PDFs to the Trash to free the disk, with the copies of them (the same file under another name, read once)
+and the damaged PDFs left; failed and not yet extracted PDFs are kept, and so is a file whose content is not one the
+database has read.
 
 ---
 
@@ -800,7 +802,7 @@ Every option of each: [COMMANDS.md](COMMANDS.md).
 | Scanned PDFs give nothing | install Tesseract (§ 2) |
 | A window does not open | install Tk (§ 2); every part also runs in the terminal |
 | A small window with the program's name says “Please wait” | the program is busy with the step it names; it goes away by itself when that is done |
-| “Nothing new to extract”, and a PDF is damaged or incomplete | every other PDF is already in the database; delete the file it names, and the next download gets it again |
+| “Nothing new to extract”, and a PDF is damaged or incomplete | every other PDF is already in the database; one the web part downloaded is deleted by itself, and the next download looks for a good copy; delete or replace one of your own |
 | A small window says “Stopping — saving the work” | you pressed Stop (or Ctrl-C): what was finished is being saved; wait until it goes away, a large database can take a minute |
 | The web search finds few papers | `mme-web run --check`; add API keys where you have them (see `mme/web/averageScrap/README.md`) |
 | "The database … was written by an earlier version" | answer the question it asks: bring it up to date, or `--rebuild` |

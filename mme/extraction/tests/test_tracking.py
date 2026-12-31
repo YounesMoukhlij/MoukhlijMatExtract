@@ -1,7 +1,7 @@
 # mme/extraction/tests/test_tracking.py
 """The Tracking window and what it reads: every PDF read (extraction_log.csv), what came of each one, the runs; the
-cards, the search and the period; deleting the PDFs whose values are in the database — never a damaged one, never a
-file other than the one read. Offline: the PDFs are made here."""
+cards, the search and the period; deleting the PDFs whose values are in the database and the damaged ones — never a
+file that was not read. Offline: the PDFs are made here."""
 
 import csv
 import io
@@ -74,7 +74,8 @@ class TrackedTests(Folder):
         self.assertEqual((cards["All"], cards["Extracted"], cards["No data"], cards["Damaged"]), (3, 1, 1, 1))
         self.assertNotIn("Downloaded", [g.label for g in groups(TIMELINE, False)])  # nothing downloads here
         self.assertIn("Downloaded", [g.label for g in groups(TIMELINE, True)])
-        self.assertEqual({line.file for line in tabs[EXTRACTIONS] if line.deletable}, {"good.pdf", "empty.pdf"})
+        self.assertEqual({line.file for line in tabs[EXTRACTIONS] if line.deletable},
+                         {"good.pdf", "empty.pdf", "broken.pdf"})
         self.assertEqual(since(0, datetime(2026, 12, 4, 15, 30)), "2026-12-04 00:00:00")
         self.assertEqual(since(7, datetime(2026, 12, 4, 15, 30)), "2026-11-27 00:00:00")
         self.assertEqual(since(None), "")
@@ -86,6 +87,28 @@ class DeletingTests(Folder):
                          ["empty.pdf", "good.pdf"])
         make_pdf(os.path.join(self.pdfs, "good.pdf"), "Another paper under the same name", formula="Na3PS4")
         self.assertEqual([item["file"] for item in filestatus.deletable(self.out, self.pdfs)], ["empty.pdf"])
+
+    def test_a_copy_of_a_paper_of_the_database_can_be_deleted_too(self):
+        """A copy is read once, as the paper it is a copy of: it goes even when that paper's PDF went before it."""
+        shutil.copy(os.path.join(self.pdfs, "good.pdf"), os.path.join(self.pdfs, "same.pdf"))
+        self.sidecar("same")
+        self.extract()
+        self.assertEqual({row["file"]: row["result"] for row in filestatus.read(self.out)}["same.pdf"], filestatus.COPY)
+        filestatus.delete_extracted(self.out, self.pdfs, files=["good.pdf"])
+        self.assertEqual(sorted(item["file"] for item in filestatus.deletable(self.out, self.pdfs)),
+                         ["empty.pdf", "same.pdf"])
+        result = filestatus.delete_extracted(self.out, self.pdfs)
+        self.assertEqual((result["deleted"], result["records"]), (2, 1))
+        self.assertEqual(os.listdir(self.pdfs), ["broken.pdf"])
+        # Another file put under the copy's name since is not a copy: it stays.
+        make_pdf(os.path.join(self.pdfs, "same.pdf"), "Another paper", formula="Na3PS4")
+        self.assertEqual(filestatus.deletable(self.out, self.pdfs), [])
+
+    def test_a_pdf_under_the_name_of_a_paper_read_from_another_file(self):
+        """The database read this paper from another file; the one here is, byte for byte, another of its papers."""
+        shutil.copy(os.path.join(self.pdfs, "empty.pdf"), os.path.join(self.pdfs, "good.pdf"))
+        self.assertEqual(sorted(item["file"] for item in filestatus.deletable(self.out, self.pdfs)),
+                         ["empty.pdf", "good.pdf"])
 
     def test_deleting_keeps_the_data_and_the_damaged_pdf(self):
         result = filestatus.delete_extracted(self.out, self.pdfs)
@@ -132,8 +155,45 @@ class DeletingTests(Folder):
         chosen = filestatus.deletable(self.out, self.pdfs)
         text = question(chosen, to_trash=True, web=True)
         for words in ("Delete 2 extracted PDF(s)", "good.pdf", "values stay in the database", "Trash",
-                      "not get them again", "Damaged, failed and not yet extracted PDFs are kept"):
+                      "not get them again", "Failed and not yet extracted PDFs are kept"):
             self.assertIn(words, text)
+        self.assertNotIn("damaged", text)
+        broken = filestatus.damaged(self.out, self.pdfs)
+        self.assertIn("1 damaged PDF(s) go too (broken.pdf)", question(chosen, to_trash=True, web=True, damaged=broken))
+        alone = question([], to_trash=True, web=False, damaged=broken)
+        self.assertIn("Delete 1 damaged PDF(s)", alone)
+        self.assertIn("put a good copy in the folder", alone)
+
+    def web_extraction(self):
+        with redirect_stdout(io.StringIO()), self.assertLogs(level="INFO") as said:
+            NaLiXPipeline(self.pdfs, self.out, origin="web").execute(max_workers=1)
+        return "\n".join(said.output)
+
+    def test_a_damaged_pdf_the_web_part_downloaded_is_deleted_by_the_extraction(self):
+        import hashlib
+        with open(os.path.join(self.pdfs, "broken.pdf"), "rb") as f:
+            sha = hashlib.sha256(f.read()).hexdigest()
+        self.sidecar("broken", {"source_service": "wayback", "sha256": sha})
+        self.extract()  # a local extraction deletes nothing by itself
+        self.assertIn("broken.pdf", os.listdir(self.pdfs))
+        said = self.web_extraction()
+        self.assertEqual(sorted(os.listdir(self.pdfs)), ["empty.pdf", "good.pdf"])
+        self.assertIn("1 damaged PDF(s) of the web part deleted (broken.pdf)", said)
+        line = {row["file"]: row for row in filestatus.read(self.out)}["broken.pdf"]
+        self.assertEqual((line["result"], line["pdf_in_folder"]), (filestatus.DAMAGED, "no"))
+
+    def test_a_damaged_pdf_of_your_own_is_only_deleted_when_asked(self):
+        self.web_extraction()  # no record beside it: not downloaded by the program
+        self.assertIn("broken.pdf", os.listdir(self.pdfs))
+        self.sidecar("broken")  # the record of another file: yours took its place
+        self.web_extraction()
+        self.assertIn("broken.pdf", os.listdir(self.pdfs))
+        self.assertEqual([item["file"] for item in filestatus.damaged(self.out, self.pdfs)], ["broken.pdf"])
+
+    def test_a_good_copy_put_in_place_of_a_damaged_pdf_is_never_deleted_as_damaged(self):
+        make_pdf(os.path.join(self.pdfs, "broken.pdf"), "The good copy", formula="Na3PS4")
+        os.utime(os.path.join(self.pdfs, "broken.pdf"), (1_000_000_000, 1_000_000_000))  # an old date says nothing
+        self.assertEqual(filestatus.damaged(self.out, self.pdfs), [])
 
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")
@@ -193,10 +253,10 @@ class WindowTests(Folder):
         while len(told) < 1 and time.time() < until:
             self.tk_root.update()
             time.sleep(0.02)
-        self.assertIn("2 PDF(s) deleted", told[0])
+        self.assertIn("3 PDF(s) deleted", told[0])  # the damaged one too
         self.settle(window)
         window.choose(EXTRACTIONS, labels.index("PDF deleted"))
-        self.assertEqual(len(window.tables[EXTRACTIONS].tree.get_children()), 2)
+        self.assertEqual(len(window.tables[EXTRACTIONS].tree.get_children()), 3)
         with mock.patch("tkinter.messagebox.showinfo"):
             self.assertIs(tracking.open_tracking(self.tk_root, "1 · Local extraction",
                                                  lambda: local_source(self.pdfs, self.out)), window)

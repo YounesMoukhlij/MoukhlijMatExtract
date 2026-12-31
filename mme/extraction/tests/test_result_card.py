@@ -79,11 +79,18 @@ class OutcomeTests(Database):
     def test_a_damaged_pdf_and_nothing_new_is_no_failed_extraction(self):
         before = snapshot(self.folder)
         status = filestatus.ExtractionStatus(self.folder, self.folder)
+        cut = os.path.join(self.folder, "cut.pdf")
+        with open(cut, "w", encoding="utf-8") as f:
+            f.write("cut short")
         status.failed("cut.pdf", os.path.join(self.folder, "cut.pdf"), DamagedPDF("cannot find page 15"))
         status.save()
         outcome = extraction_outcome(self.folder, before, failed=1, started=time.time() - 5)
         self.assertEqual((outcome.status, outcome.title), (WARNING, "Nothing new to extract"))
         self.assertIn("1 PDF is damaged or incomplete: cut.pdf. Delete it", outcome.detail)
+        os.remove(cut)  # downloaded by the web part: the extraction deleted it itself
+        status.save()
+        outcome = extraction_outcome(self.folder, before, failed=1, started=time.time() - 5)
+        self.assertIn("cut.pdf. It was deleted: the next download looks for a good copy", outcome.detail)
         status.failed("odd.pdf", os.path.join(self.folder, "odd.pdf"), ValueError("no"))  # not the file's fault
         status.save()
         outcome = extraction_outcome(self.folder, before, failed=2, started=time.time() - 5)

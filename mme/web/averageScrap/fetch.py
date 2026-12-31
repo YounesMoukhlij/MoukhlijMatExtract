@@ -147,17 +147,21 @@ def gunzipped(data: bytes, max_bytes: int) -> Tuple[Optional[bytes], str]:
 
 
 def check_pdf(data: bytes, title: str = "") -> PdfCheck:
-    """Is this the paper? A PDF that opens, is long enough to be an article, and (when the title
-    is known and the text can be read) shows most of the title's words in its first pages."""
+    """Is this the paper? A PDF that opens, has all its pages, is long enough to be an article, and (when the title
+    is known and the text can be read) shows most of the title's words in its first pages. One cut short (the Wayback
+    Machine keeps the first 5 MB of some) is refused, so that the next source is asked."""
     if b"%PDF-" not in data[:1024]:
         return PdfCheck(False, "not a PDF (a web page, most likely)")
     try:
-        from mme.extraction.pdflib import pymupdf  # loaded with the first PDF to check, not when the web window opens
+        from mme.extraction.pdflib import missing_page, pymupdf  # loaded with the first PDF to check, not when the web window opens
         document = pymupdf.open(stream=data, filetype="pdf")
     except Exception as error:
         return PdfCheck(False, f"the PDF cannot be opened ({type(error).__name__})")
     try:
         pages = document.page_count
+        missing = missing_page(document)
+        if missing:
+            return PdfCheck(False, f"the PDF is damaged ({missing})", pages)
         text = " ".join(document[i].get_text("text") for i in range(min(3, pages)))
     except Exception as error:
         return PdfCheck(False, f"the PDF cannot be read ({type(error).__name__})")

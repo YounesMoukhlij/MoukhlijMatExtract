@@ -56,7 +56,7 @@ class ExtractionStatusTests(unittest.TestCase):
         broken = by_file["broken.pdf"]
         self.assertEqual(broken["result"], filestatus.DAMAGED)
         self.assertIn("it is not a PDF", broken["why"])
-        self.assertIn("Delete this PDF", broken["what_to_do"])
+        self.assertIn("put a good copy in its place", broken["what_to_do"])
         self.assertEqual(broken["path"], os.path.abspath(os.path.join(self.pdfs, "broken.pdf")))
         self.assertEqual((by_file["empty.pdf"]["result"], by_file["empty.pdf"]["values"]), (filestatus.NO_DATA, "0"))
         good = by_file["good.pdf"]

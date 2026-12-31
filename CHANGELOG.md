@@ -103,6 +103,15 @@ The package.
 - `mme/extraction/identity.py` alone says when two rows are of one material. The extraction no longer imports the parts
   built on it, and a test keeps it so.
 
+### Copies and damaged PDFs are deleted (December 2026)
+- **Copies.** “Delete the extracted PDFs…” kept a PDF that is the same file as another paper's (a preprint and its
+  article), though the paper is in the database. It now deletes every PDF whose content the database has read, under
+  whatever name, and the next download does not get the copies again.
+- **Damaged PDFs.** One the web part downloaded is moved to the Trash by itself, at the end of the extraction or at the
+  start of the next download, which looks for a good copy. A damaged PDF of your own is only deleted when you ask.
+- **PDFs cut short.** A download checks every page of a PDF, not only the first three: a file cut short (the Wayback
+  Machine keeps the first 5 MB of some) is refused, and the next source is asked.
+
 ### One package, `mme` (December 2026)
 - The code is one Python package, in the folder `mme/`: `mme.extraction` (it was LocalExtraction), `mme.web`
   (WebScraping), `mme.classification` (Classification), `mme.ranking` (SelectingTopMaterial), `mme.evaluation`

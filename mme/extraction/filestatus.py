@@ -2,9 +2,9 @@
 """What came of every PDF the extraction has seen, one line each, in extraction_status.csv of the output folder
 (next to papers.csv). The line of a PDF says whether it was extracted with values, read in full with none of the
 values looked for (no data), could not be read because the file is damaged, failed for another reason, or was
-skipped as a copy of another PDF — and what can be done about it. The damaged ones come first: delete them from
-the papers folder and the next download of the web part gets them again (a PDF of your own: put a good copy in
-its place).
+skipped as a copy of another PDF — and what can be done about it. The damaged ones come first: those the web
+part downloaded are deleted by themselves (`delete_damaged`) and the next download gets them again (a PDF of your own:
+put a good copy in its place).
 
 The file is rewritten at every save of a run, so it always says where each PDF stands now: a PDF read again
 (a damaged one, replaced by a good copy) gets its new line; a PDF already in the database keeps the line of the run
@@ -16,6 +16,7 @@ are only ever added. The Tracking window (gui/tracking.py) shows both."""
 
 import csv
 import io
+import logging
 import os
 from datetime import datetime
 from typing import Dict, List, Optional, Set
@@ -41,10 +42,12 @@ TODO = {
     EXTRACTED: "Nothing: its values are in the database.",
     NO_DATA: "Nothing: the paper was read in full but holds none of the values looked for in its text and tables "
              "(a value printed only inside a figure is not read). Downloading it again gives the same file.",
-    DAMAGED: "Delete this PDF: the next “3 · Download” of the web part gets it again. For a PDF of your own, put "
-             "a good copy in its place. Until then it is tried again by every extraction.",
+    DAMAGED: "A PDF the web part downloaded is deleted by itself at the end of the extraction, and the next "
+             "“3 · Download” looks for a good copy. For a PDF of your own, put a good copy in its place, or delete it "
+             "(“Delete the extracted PDFs…” offers it). Until then it is tried again by every extraction.",
     FAILED: "Nothing at first: it is tried again by the next extraction. If it fails again, the log has the error.",
-    COPY: "Nothing: the same file, or the same article, as another PDF, read once. The copy can be deleted.",
+    COPY: "Nothing: the same file, or the same article, as another PDF, read once. “Delete the extracted PDFs…” "
+          "deletes the copy too.",
 }
 GONE = "Deleted from the folder."
 SAME_FILE = "the same file as "  # why a copy is one, then the paper it is a copy of
@@ -78,12 +81,17 @@ def read(output_dir: str) -> List[Dict[str, str]]:
         return []
 
 
-def copies(output_dir: str, input_dir: str, papers: Set[str]) -> Set[str]:
+def copies(output_dir: str, input_dir: str, papers: Set[str], deleted: bool = False) -> Set[str]:
     """The PDFs of a folder the last extraction found to be the same file as a paper of the database (`papers`: its
-    file names and ids), under another name. One put there since is not known yet: it is not among them."""
+    file names and ids), under another name. One put there since is not known yet: it is not among them. `deleted`:
+    those deleted since are given too (their values are the paper's, in the database)."""
     found = set()
     for row in read(output_dir):
         if row.get("result") != COPY or row.get("why", "").removeprefix(SAME_FILE) not in papers:
+            continue
+        if not os.path.exists(os.path.join(input_dir, row["file"])):
+            if deleted:
+                found.add(row["file"])
             continue
         try:
             changed = os.path.getmtime(os.path.join(input_dir, row["file"]))
@@ -210,7 +218,9 @@ class ExtractionStatus:
                 row["what_to_do"] = GONE + " A web paper is downloaded again by the next “3 · Download”."
             elif not here:
                 row["what_to_do"] = GONE + (" Its values stay in the database; it is not downloaded again."
-                                            if row["result"] in (EXTRACTED, NO_DATA) else "")
+                                            if row["result"] in (EXTRACTED, NO_DATA) else
+                                            " The paper it was a copy of is in the database; it is not downloaded again."
+                                            if row["result"] == COPY else "")
             else:
                 row["what_to_do"] = TODO.get(row["result"], row.get("what_to_do", ""))
         order = {result: n for n, result in enumerate(ORDER)}
@@ -253,7 +263,8 @@ class ExtractionStatus:
 # ----------------------------------------------------------------------
 # Deleting the PDFs already extracted (their values stay in the database)
 # ----------------------------------------------------------------------
-DELETABLE = (EXTRACTED, NO_DATA)
+READ = (EXTRACTED, NO_DATA)
+DELETABLE = (*READ, COPY)
 
 
 def _checksums(output_dir: str) -> Dict[str, str]:
@@ -270,33 +281,83 @@ def _checksums(output_dir: str) -> Dict[str, str]:
     return {name: (sha or "") for name, sha in zip(papers["filename"], sums)}
 
 
-def deletable(output_dir: str, input_dir: str, files: Optional[List[str]] = None) -> List[Dict[str, object]]:
-    """The PDFs that can be deleted without losing anything: read in full (extracted, or no data), in the database,
-    still in the folder, and the very file that was read (its checksum is the one papers.csv recorded, when it
-    recorded one). `files`: only these file names. Each one as {file, path, bytes}. Damaged, failed and not yet
-    extracted PDFs are never among them."""
+def _sha256(path: str) -> str:
     import hashlib
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def deletable(output_dir: str, input_dir: str, files: Optional[List[str]] = None) -> List[Dict[str, object]]:
+    """The PDFs that can be deleted without losing anything: still in the folder, and the very content of a paper of
+    the database (its checksum is one papers.csv recorded, under this name or another: a copy was read once, as the
+    paper it is a copy of). A paper read in full before checksums were recorded is known by its name. `files`: only
+    these file names. Each one as {file, path, bytes}. Damaged, failed and not yet extracted PDFs are never among
+    them."""
     sums = _checksums(output_dir)
+    contents = {sha for sha in sums.values() if len(sha) == 64}
     found = []
     for row in read(output_dir):
         name = row["file"]
         if files is not None and name not in files:
             continue
-        if row.get("result") not in DELETABLE or name not in sums:
+        if row.get("result") not in DELETABLE:
             continue
         path = row.get("path") if os.path.isfile(row.get("path") or "") else os.path.join(input_dir, name)
         if not os.path.isfile(path):
             continue
-        recorded = sums[name]
-        if len(recorded) == 64:
-            digest = hashlib.sha256()
-            with open(path, "rb") as f:
-                for chunk in iter(lambda: f.read(1 << 20), b""):
-                    digest.update(chunk)
-            if digest.hexdigest() != recorded:
-                continue  # another file now under that name: it was not read
+        by_name = row["result"] in READ and name in sums and len(sums[name]) != 64
+        if not by_name and _sha256(path) not in contents:
+            continue  # another file now under that name: it was not read
         found.append({"file": name, "path": path, "bytes": os.path.getsize(path)})
     return found
+
+
+def damaged(output_dir: str, input_dir: str, files: Optional[List[str]] = None) -> List[Dict[str, object]]:
+    """The PDFs the extraction found damaged, still in the folder and still damaged: each is opened again, so that a
+    good copy put in its place since is never among them. `files`: only these. Each one as {file, path, bytes}."""
+    from .pdflib import damage_of
+    found = []
+    for row in read(output_dir):
+        name = row["file"]
+        if row.get("result") != DAMAGED or (files is not None and name not in files):
+            continue
+        path = row.get("path") if os.path.isfile(row.get("path") or "") else os.path.join(input_dir, name)
+        if os.path.isfile(path) and (not looks_like_pdf(path) or damage_of(path)):
+            found.append({"file": name, "path": path, "bytes": os.path.getsize(path)})
+    return found
+
+
+def downloaded_file(pdf_path: str) -> bool:
+    """Whether this is the very file the web part downloaded: the record beside it holds its checksum."""
+    import json
+    record = sidecar_of(pdf_path)
+    if record is None:
+        return False
+    try:
+        with open(record, encoding="utf-8") as f:
+            return json.load(f).get("sha256") == _sha256(pdf_path)
+    except (OSError, ValueError):
+        return False
+
+
+def delete_damaged(output_dir: str, input_dir: str) -> Dict[str, object]:
+    """The damaged PDFs the web part downloaded, moved to the Trash with their records, without a question: they hold
+    nothing for the database, and the next download looks for a good copy. A damaged PDF of your own stays: nothing
+    would bring it back. Returns what `delete_extracted` does."""
+    chosen = [item for item in damaged(output_dir, input_dir) if downloaded_file(str(item["path"]))]
+    if not chosen:
+        return {"deleted": 0, "bytes": 0, "records": 0, "failed": [], "to_trash": False}
+    result = delete_extracted(output_dir, input_dir, chosen=chosen, leftovers=[])
+    if result["deleted"]:
+        logging.info(f"{result['deleted']} damaged PDF(s) of the web part {'moved to the Trash' if result['to_trash'] else 'deleted'}"
+                     f" ({', '.join(str(item['file']) for item in chosen[:5])}{' …' if len(chosen) > 5 else ''}): the next "
+                     "“3 · Download” looks for a good copy.")
+    for name, why in result["failed"]:
+        logging.warning(f"The damaged {name} could not be deleted: {why}")
+    return result
 
 
 def sidecar_of(pdf_path: str) -> Optional[str]:
@@ -322,7 +383,7 @@ def leftover_sidecars(output_dir: str, input_dir: str) -> List[Dict[str, object]
     found = []
     for row in read(output_dir):
         name = row["file"]
-        if row.get("result") not in DELETABLE or name not in sums:
+        if row.get("result") not in READ or name not in sums:
             continue
         pdf = os.path.join(input_dir, name)
         if os.path.isfile(pdf) or os.path.isfile(row.get("path") or ""):

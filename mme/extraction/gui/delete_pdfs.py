@@ -1,7 +1,7 @@
 # mme/extraction/gui/delete_pdfs.py
 """“Delete the extracted PDFs…”: after an extraction (the card of the run, the Tracking window), the PDFs whose values
-are in the database can be deleted to free the disk — never the data, never a damaged, failed or not yet extracted
-PDF (mme/extraction/filestatus.py: `deletable`). They go to the Trash where there is one. A web paper whose PDF is
+are in the database can be deleted to free the disk, with the copies of them and the damaged PDFs — never the data,
+never a failed or not yet extracted PDF (mme/extraction/filestatus.py: `deletable`, `damaged`). They go to the Trash where there is one. A web paper whose PDF is
 deleted this way is not downloaded again: it is tracked as extracted.
 
     offer_deletion(parent, output_dir, input_dir, files=None, on_done=None)
@@ -57,15 +57,23 @@ def _in_background(widget: tk.Misc, work: Callable[[], object], then: Callable[[
     widget.after(_POLL_MS, poll)
 
 
-def question(chosen: List[dict], to_trash: bool, web: bool, leftovers: Optional[List[dict]] = None) -> str:
+def question(chosen: List[dict], to_trash: bool, web: bool, leftovers: Optional[List[dict]] = None,
+             damaged: Optional[List[dict]] = None) -> str:
     """What the confirmation says: how many, how much room, what is kept, what becomes of them. `leftovers`: the
-    download records (.json) that PDFs deleted earlier left in the folder; they go too."""
-    leftovers = leftovers or []
-    total = sum(int(item["bytes"]) for item in chosen) + sum(int(item["bytes"]) for item in leftovers)
+    download records (.json) that PDFs deleted earlier left in the folder; they go too. `damaged`: the PDFs that cannot
+    be read; they go too."""
+    leftovers, damaged = leftovers or [], damaged or []
+    total = sum(int(item["bytes"]) for item in [*chosen, *damaged]) + sum(int(item["bytes"]) for item in leftovers)
     where = "They are moved to the Trash, so they can be got back." if to_trash else \
         "There is no Trash here: they are deleted for good."
     records = (f"\n\nThe {len(leftovers):,} download record(s) (.json) left by PDFs deleted earlier go too."
                if leftovers else "")
+    after = ("the next “3 · Download” looks for a good copy." if web else
+             "nothing was read from them; put a good copy in the folder to extract them.")
+    broken = ", ".join(str(item["file"]) for item in damaged[:6]) + (" …" if len(damaged) > 6 else "")
+    if damaged and not chosen:
+        return (f"Delete {len(damaged):,} damaged PDF(s) ({size_text(total)})?\n\n{broken}\n\nThey cannot be read: {after} "
+                f"{where}{records}")
     if not chosen:
         return (f"Delete {len(leftovers):,} leftover download record(s) (.json, {size_text(total)})?\n\n"
                 "Their PDFs were deleted earlier; what they hold is in the database. " + where)
@@ -74,7 +82,8 @@ def question(chosen: List[dict], to_trash: bool, web: bool, leftovers: Optional[
     again = (" They are tracked as extracted: the next download does not get them again." if web else "")
     return (f"Delete {len(chosen):,} extracted PDF(s) ({size_text(total)})?\n\n{names}\n\n"
             f"Their values stay in the database. Each one's download record (.json) goes with it. {where}{again}"
-            f"{records}\n\nDamaged, failed and not yet extracted PDFs are kept.")
+            + (f"\n\n{len(damaged):,} damaged PDF(s) go too ({broken}): {after}" if damaged else "")
+            + f"{records}\n\nFailed and not yet extracted PDFs are kept.")
 
 
 def offer_deletion(parent: tk.Misc, output_dir: str, input_dir: str, files: Optional[List[str]] = None,
@@ -89,16 +98,17 @@ def offer_deletion(parent: tk.Misc, output_dir: str, input_dir: str, files: Opti
         if isinstance(result, Exception):
             tell(TITLE, f"The PDFs could not be checked: {result}", parent=parent)
             return
-        chosen, leftovers = result
-        if not chosen and not leftovers:
-            tell(TITLE, "No extracted PDF to delete: every PDF still in the folder is damaged, failed, not yet "
-                        "extracted, or was deleted already." if files is None else
-                        "None of the chosen PDFs can be deleted: only an extracted PDF still in the folder can.",
+        chosen, damaged, leftovers = result
+        if not chosen and not damaged and not leftovers:
+            tell(TITLE, "No extracted PDF to delete: every PDF still in the folder failed, is not yet extracted, or was "
+                        "deleted already." if files is None else
+                        "None of the chosen PDFs can be deleted: only an extracted or a damaged PDF still in the folder "
+                        "can.",
                  parent=parent)
             return
-        if not confirm(TITLE, question(chosen, outputs.TO_TRASH, web, leftovers), parent=parent, icon="warning"):
+        if not confirm(TITLE, question(chosen, outputs.TO_TRASH, web, leftovers, damaged), parent=parent, icon="warning"):
             return
-        _in_background(parent, lambda: filestatus.delete_extracted(output_dir, input_dir, chosen=chosen,
+        _in_background(parent, lambda: filestatus.delete_extracted(output_dir, input_dir, chosen=chosen + damaged,
                                                                    leftovers=leftovers), deleted)
 
     def deleted(result: object) -> None:
@@ -117,5 +127,6 @@ def offer_deletion(parent: tk.Misc, output_dir: str, input_dir: str, files: Opti
 
     def find() -> tuple:
         leftovers = filestatus.leftover_sidecars(output_dir, input_dir) if files is None else []
-        return filestatus.deletable(output_dir, input_dir, files), leftovers
+        return (filestatus.deletable(output_dir, input_dir, files), filestatus.damaged(output_dir, input_dir, files),
+                leftovers)
     _in_background(parent, find, found)

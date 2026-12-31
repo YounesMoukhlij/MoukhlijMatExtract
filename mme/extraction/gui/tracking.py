@@ -63,7 +63,7 @@ class Line:
     link: str = ""
     file: str = ""
     search: str = ""
-    deletable: bool = False  # an extracted PDF still in the folder (right-click: delete)
+    deletable: bool = False  # extracted, a copy or damaged, and still in the folder (right-click: delete)
 
 
 @dataclass
@@ -151,7 +151,7 @@ def lines(snapshot: Snapshot) -> Dict[str, List[Line]]:
                                       tone, row["result"], row.get("checked_at", ""), row.get("path", ""), "",
                                       row["file"], f"{row.get('title', '')} {row['file']} {row.get('why', '')} "
                                                    f"{row['result']}".lower(),
-                                      deletable=row["result"] in filestatus.DELETABLE and here == "yes"))
+                                      deletable=row["result"] in (*filestatus.DELETABLE, filestatus.DAMAGED) and here == "yes"))
     for row in snapshot.runs:
         tone = TONE_OF.get(row["status"], MUTED)
         tabs[RUNS].append(Line(unique(f"r|{row['part']}|{row['started']}"),
@@ -433,7 +433,7 @@ class TrackingWindow(tk.Toplevel):
         deletable = [line for line in chosen if line.deletable]
         if tab == EXTRACTIONS:
             menu.add_separator()
-            menu.add_command(label=f"Delete the selected extracted PDF(s) ({len(deletable)})…",
+            menu.add_command(label=f"Delete the selected PDF(s) ({len(deletable)})…",
                              state="normal" if deletable else "disabled",
                              command=lambda: self.delete_extracted([line.file for line in deletable]))
         try:
