@@ -63,8 +63,8 @@ def download_section(rows: Iterable[Dict[str, str]], folder: str) -> Section:
         Item(DOWNLOADED, got, GOOD, f"Their PDF was got: {extracted:,} extracted since, {got - extracted:,} not yet."
              if got else "Their PDF was got."),
         Item(DAMAGED, count.get(DAMAGED, 0), BAD,
-             "Got, but the file cannot be read: delete it from the papers folder, the next “3 · Download” gets it "
-             "again."),
+             "Got, but the file cannot be read: the next “3 · Download” deletes it and gets it again (a PDF of your "
+             "own: delete it from the papers folder)."),
         Item(BY_HAND, count.get(BY_HAND, 0), WARN, hand),
         Item(MISSED, count.get(MISSED, 0), BAD,
              "Not found at the sources, or the site did not answer: the next “3 · Download” tries again (or get "

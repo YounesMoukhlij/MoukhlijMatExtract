@@ -1409,6 +1409,7 @@ class Harvest:
         if taken:
             logging.info(f"By hand: {taken} PDF(s) of {self.by_hand_folder} taken in, with their source recorded.")
         self._mark_extracted()  # a PDF extracted already is never downloaded again, even once deleted
+        self._delete_damaged()
         self.deleted_pdfs()
         self.reopen_held()
         had = self.ledger.listed(DOWNLOADED, EXTRACTED)
@@ -1645,6 +1646,14 @@ class Harvest:
             logging.info(f"{again:,} of the {len(closed):,} paper(s) no copy was found of are among OpenAlex's own PDFs: "
                          "they are tried again.")
         return again
+
+    def _delete_damaged(self) -> None:
+        """The damaged PDFs this job downloaded go (mme/extraction/filestatus.py), so that they are downloaded again."""
+        from mme.extraction import filestatus
+        try:
+            filestatus.delete_damaged(self.output_dir, self.folder)
+        except Exception as error:  # a file that cannot go must never stop a download
+            logging.warning(f"The damaged PDFs could not be deleted: {error}")
 
     def deleted_pdfs(self) -> int:
         """The downloaded papers whose PDF was deleted from the papers folder before it was extracted (a damaged one,
@@ -2018,8 +2027,8 @@ class Harvest:
                          f"is in {self.folder}, downloaded again if it is gone.")
         if back:
             logging.info(f"{len(back)} paper(s) were taken for extracted though their PDF is damaged: they count as not "
-                         f"extracted now. Delete their PDF (listed first in {filestatus.STATUS_NAME}) and the next "
-                         "“3 · Download” gets it again.")
+                         f"extracted now (listed first in {filestatus.STATUS_NAME}). Once their PDF is deleted, the "
+                         "next “3 · Download” gets it again.")
 
     # ------------------------------------------------------------------
     # The whole run

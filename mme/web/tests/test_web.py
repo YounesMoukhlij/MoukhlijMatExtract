@@ -1949,7 +1949,7 @@ class HarvestTests(unittest.TestCase):
                          [("10.1000/bad", download_log.DAMAGED), ("10.1000/shut", download_log.MISSED),
                           ("10.1000/broken", download_log.PDF_DELETED), ("10.1000/kept", download_log.GOT),
                           ("10.1000/done", download_log.EXTRACTED_GONE)])
-        self.assertIn("Delete the PDF", rows[0]["what_to_do"])
+        self.assertIn("deletes the PDF and gets it again", rows[0]["what_to_do"])
         self.assertEqual(rows[1]["what_to_do"], by_hand.REASONS[by_hand.BLOCKED])
         self.assertIn("not downloaded again", rows[-1]["what_to_do"])
         self.assertIn("1 damaged, 1 not downloaded, 1 PDF deleted, 1 downloaded, 1 extracted, PDF deleted",
@@ -2015,6 +2015,35 @@ class HarvestTests(unittest.TestCase):
             self.harvest.fetch()
         self.assertEqual(tried, ["10.1000/junk"])  # downloaded again; the extracted one is not
         self.assertEqual(self.harvest.ledger.get("10.1000/fine").status, EXTRACTED)
+
+    def test_a_damaged_pdf_of_the_job_is_deleted_and_downloaded_again_by_one_download(self):
+        import hashlib
+        import json
+        from mme.extraction import filestatus, outputs
+        from mme.web.averageScrap import harvest as module
+        folder, output = self.job.fetch.folder, self.harvest.output_dir
+        os.makedirs(folder, exist_ok=True)
+        cut = Path(folder, "10.1000_cut.pdf")
+        cut.write_bytes(b"%PDF-1.4 cut short")
+        cut.with_suffix(".json").write_text(json.dumps({"source_service": "wayback", "sha256": hashlib.sha256(
+            cut.read_bytes()).hexdigest()}), encoding="utf-8")
+        status = filestatus.ExtractionStatus(output, folder)
+        status.failed(cut.name, str(cut), DamagedPDF("cut short"))
+        status.save()
+        self.harvest.ledger.add(Candidate(key="10.1000/cut", doi="10.1000/cut", title="Cut", status=DOWNLOADED,
+                                          decision="yes", file=cut.name))
+        seen = []
+
+        def fetch(downloader, candidate):
+            seen.append((candidate.key, cut.exists()))
+            cut.write_bytes(b"%PDF-1.4 the good copy")
+            return Outcome(candidate.key, DOWNLOADED, service="osti", file=cut.name)
+        with mock.patch.object(module.Downloader, "fetch", autospec=True, side_effect=fetch), \
+                mock.patch.multiple(outputs, send2trash=None, TO_TRASH=False), \
+                mock.patch.object(self.harvest.watcher, "wait"), mock.patch.object(self.harvest.client, "pause"):
+            self.harvest.fetch()
+        self.assertEqual(seen, [("10.1000/cut", False)])  # gone before it was asked for again
+        self.assertEqual(self.harvest.ledger.get("10.1000/cut").status, DOWNLOADED)
 
     def test_a_copy_of_an_extracted_paper_is_extracted_and_not_downloaded_again_once_deleted(self):
         """The preprint and the article are the same file: read once, under the name of the article."""

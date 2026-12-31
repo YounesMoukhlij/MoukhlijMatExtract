@@ -104,9 +104,12 @@ def extraction_outcome(output_dir: str, before: Set[str], *, failed: int = 0, st
         if bad and every and all(row["result"] == filestatus.DAMAGED for row in bad):
             status, title = WARNING, "Nothing new to extract"
             one = len(bad) == 1
+            it = "it" if one else "them"
+            gone = all(row.get("pdf_in_folder") == "no" for row in bad)  # downloaded: deleted by the extraction itself
             detail = (f"The other PDFs are already in the database ({number(len(every))} articles). {number(len(bad))} "
-                      f"PDF{' is' if one else 's are'} damaged or incomplete: {named}. Delete "
-                      f"{'it' if one else 'them'}: the next download gets {'it' if one else 'them'} again.")
+                      f"PDF{' is' if one else 's are'} damaged or incomplete: {named}. "
+                      + (f"{'It was' if one else 'They were'} deleted: the next download looks for a good copy."
+                         if gone else f"Delete {it}: the next download gets {it} again."))
         else:
             status, title = FAILED, "Extraction failed"
             detail = f"{number(failed)} PDF(s) could not be read{f' ({named})' if named else ''}: see the log."

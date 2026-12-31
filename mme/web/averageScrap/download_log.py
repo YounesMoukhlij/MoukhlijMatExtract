@@ -180,7 +180,7 @@ def status_rows(folder: str, ledger: Ledger, output_dir: str = "") -> List[Dict[
             todo = "Nothing: the next “3 · Download” gets it again."
         elif c.status == DOWNLOADED and read.get("result") == filestatus.DAMAGED:
             result, why = DAMAGED, read.get("why", "the file cannot be read")
-            todo = "Delete the PDF from the papers folder: the next “3 · Download” gets it again."
+            todo = "Nothing: the next “3 · Download” deletes the PDF and gets it again (a PDF of your own: delete it)."
         elif c.status == DOWNLOADED:
             result, todo = GOT, ("Nothing: tried again by the next extraction." if read.get("result") == filestatus.FAILED
                                  else "Nothing: the next extraction reads it.")

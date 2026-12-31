@@ -658,14 +658,20 @@ class NaLiXPipeline:
             return
         if quiet:
             return
+        if self.origin == "web":  # what was downloaded damaged is of no use: the next download gets it again
+            try:
+                if filestatus.delete_damaged(self.output_dir, self.input_dir)["deleted"]:
+                    status.save()  # they are no longer in the folder
+            except Exception as error:
+                logging.warning(f"The damaged PDFs could not be deleted: {error}")
         counts = status.counts()
         if counts:
             logging.info("Every PDF's result: " + ", ".join(f"{counts[r]} {r}" for r in filestatus.ORDER if counts.get(r))
                          + f" — in {filestatus.path_of(self.output_dir)}.")
         if counts.get(filestatus.DAMAGED):
             logging.warning(f"{counts[filestatus.DAMAGED]} PDF(s) are damaged (listed first in "
-                            f"{filestatus.STATUS_NAME}): delete them, and the next “3 · Download” of the web part gets "
-                            "them again.")
+                            f"{filestatus.STATUS_NAME}): put a good copy in their place, or delete them (“Delete the "
+                            "extracted PDFs…” offers them).")
 
     def _bring_back(self, archives: List[str], excel: bool = True) -> int:
         """The end of a rebuild: the papers of the archived databases that are still not in the new one
