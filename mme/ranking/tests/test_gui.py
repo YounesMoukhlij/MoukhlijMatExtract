@@ -64,10 +64,15 @@ class WindowTests(unittest.TestCase):
         self.assertFalse(hasattr(self.root, "_mme_result"))
         self.app.rank_button.invoke()
         self.app.live.pending = True  # a setting changed meanwhile: ranked again, still what the person asked for
+        # The second ranking is held back until the first was looked at: on a busy computer it could end before.
+        rank_again, held = self.app.live.rerun, []
+        self.app.live.rerun = lambda: held.append(True)
         self.assertTrue(self.app.wait_ranked())
-        self.assertFalse(hasattr(self.root, "_mme_result"))
-        self.root.after(300, lambda: None)
         end = time.monotonic() + 20
+        while not held and time.monotonic() < end:
+            self.root.update()
+        self.assertFalse(hasattr(self.root, "_mme_result"))
+        rank_again()
         while not hasattr(self.root, "_mme_result") and time.monotonic() < end:
             self.root.update()
         self.assertIn("Ranking by", self.root._mme_result.results["Ranking"].outcome.title)
