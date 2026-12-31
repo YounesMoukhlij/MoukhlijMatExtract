@@ -48,6 +48,8 @@ class CompareWindow(tk.Toplevel):
         self.search = tk.StringVar()
         ttk.Entry(bar, textvariable=self.search, width=14).pack(side="left", fill="x", expand=True)
         self.only_far = tk.BooleanVar(value=False)
+        from .remember import Remembered
+        Remembered("compare").follow("only_far", self.only_far)
         ttk.Checkbutton(bar, text="with far values", variable=self.only_far, command=self._list).pack(side="left", padx=(8, 0))
         self.search.trace_add("write", lambda *_: self._list())
         self.materials = Table(left, (("material", "material", 150), ("papers", "papers", 52), ("median", "median", 66),

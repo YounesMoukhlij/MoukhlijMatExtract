@@ -19,21 +19,31 @@ def _window(parent):
     return root
 
 
-def open_web(parent=None, job_path=None, output_dir=None, workers=4):
+def open_web(parent=None, job_path=None, output_dir=None, workers=None):
     """The Web scraping window, after the "Before you start" question (closing that closes the window).
-    `job_path`, `output_dir`, `workers`: the options of `python -m mme.web gui` (default: the job
-    file configs/electrolyte/sse.yaml, made from the shipped one if missing, and the job's own results folder —
-    WebScraping/web_output for it; about.output_for)."""
+    `job_path`, `output_dir`, `workers`: the options of `python -m mme.web gui` (default: those
+    set in the window the last time; the first time, the job file configs/electrolyte/sse.yaml, made from the shipped one
+    if missing, and the job's own results folder — WebScraping/web_output for it; about.output_for)."""
     from mme.web.averageScrap.about import ensure_default_job, starter_job
     from mme.web.averageScrap.gui.app import App
     from mme.web.averageScrap.job import load_env
     load_env()
     job = starter_job(job_path) if job_path else ensure_default_job()  # a fresh folder: the shipped job files
+    if not job_path:
+        job = _last_job() or job
     win = _window(parent)
     app = App(win, job if os.path.exists(job) else "", output_dir or "", workers)  # "": the job's own folder
     win.app = app  # a hook for the tests
     ask_before_start(win, app)
     return win
+
+
+def _last_job():
+    """The job file chosen in the window the last time, while it is still there; "" when there is none."""
+    from mme.extraction.gui.remember import Remembered
+    from mme.extraction.gui.widgets import short_path
+    path = Remembered("web").get("job")
+    return short_path(path) if isinstance(path, str) and os.path.isfile(path) else ""
 
 
 def ask_before_start(win, app):
@@ -72,7 +82,7 @@ def _hold(dialog) -> None:
     dialog.after_idle(hold)
 
 
-def main(argv=None, job_path=None, output_dir=None, workers=4) -> None:
+def main(argv=None, job_path=None, output_dir=None, workers=None) -> None:
     """`python -m mme.web gui [--job FILE] [--output DIR] [--workers N] [--verbose]` (and `mme-web gui`):
     the Web scraping window on its own."""
     import logging

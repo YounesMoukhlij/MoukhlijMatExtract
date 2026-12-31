@@ -18,7 +18,9 @@ from .panel import WebPanel
 
 
 class App(Window):
-    def __init__(self, root: tk.Tk, job_path: str = "", output_dir: str = "", workers: int = 4):
+    NAME = "web"
+
+    def __init__(self, root: tk.Tk, job_path: str = "", output_dir: str = "", workers: Optional[int] = None):
         """`output_dir` "": the results folder of the job chosen (about.output_for), following it when another is."""
         self._job_path, self._output_dir = job_path, output_dir
         super().__init__(root, "MoukhlijMatExtract (MME) · Web scraping",
@@ -82,7 +84,7 @@ class App(Window):
         self._settings()
 
 
-def main(job_path: Optional[str] = None, output_dir: str = "", workers: int = 4) -> None:
+def main(job_path: Optional[str] = None, output_dir: str = "", workers: Optional[int] = None) -> None:
     load_env()  # the keys and the contact address, from ~/MoukhlijMatExtract/.env
     if job_path is None:
         job_path = DEFAULT_JOB if os.path.exists(DEFAULT_JOB) else ""

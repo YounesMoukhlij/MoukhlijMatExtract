@@ -42,6 +42,7 @@ from ..conditions import condition, shown
 from ..verification import (CORRECT, CORRECTED, ELECTRONIC, ENERGY, IONIC, PROPERTIES, WRONG, Property, Verifications,
                             is_clean, pair, pairs, row_id)
 from . import busy, theme
+from .remember import Remembered
 from .widgets import Table, WrapLabel, open_path
 
 if TYPE_CHECKING:
@@ -80,8 +81,10 @@ class VerifyView(ttk.Frame):
     """The tab. `output_dir()` gives the database folder; `pdf_folders()` the folders its PDFs are in."""
 
     def __init__(self, parent: tk.Misc, output_dir: Callable[[], str], pdf_folders: Callable[[], Sequence[str]],
-                 verifications: Optional[Path] = None):
+                 verifications: Optional[Path] = None, window: str = "verify"):
+        """`window`: the name its choices are kept under, from one time to the next (remember.py)."""
         super().__init__(parent, padding=(0, 6, 0, 0))
+        self.remember = Remembered(window)
         self._output_dir, self._pdf_folders, self._home = output_dir, pdf_folders, verifications
         self.prop: Property = ENERGY
         self.rows: Dict[str, Dict[str, str]] = {}
@@ -127,6 +130,9 @@ class VerifyView(ttk.Frame):
             box.grid(row=0, column=2 * column + 1, sticky="ew")
             which.columnconfigure(2 * column + 1, weight=width, minsize=70)
             box.bind("<<ComboboxSelected>>", lambda event, a=action: a())
+            among = {"property": [p.label for p in PROPERTIES], "show": SHOW,
+                     "set": (EVERY, TOP, FAR, CLEAN, PAIRS, AI_DISAGREES)}.get(name)  # the families are those of the data
+            self.remember.follow(name, var, among=among, box=box)
 
         ttk.Label(which, text="Find").grid(row=0, column=8, padx=(8, 4))
         self.search_var = tk.StringVar()
@@ -158,6 +164,8 @@ class VerifyView(ttk.Frame):
         ttk.Label(self.top_line, text="materials").pack(side="left", padx=(4, 0))
         for box in (self.ranking_box, first):
             box.bind("<<ComboboxSelected>>", lambda event: self.fill())
+        self.remember.follow("ranking", self.ranking_var, box=self.ranking_box)
+        self.remember.follow("first", self.first_var, among=("10", "20", "50", "100"), box=first)
         self.rank_button = ttk.Button(self.top_line, text="Rank again", command=self.rank_again)
         self.rank_button.pack(side="left", padx=(8, 0))
         # The AI second opinion: only when it is turned on (_ai_line).
@@ -1077,9 +1085,10 @@ class CorrectionDialog(tk.Toplevel):
             self.destroy()
 
 
-def verify_tab(book: ttk.Notebook, output_dir: Callable[[], str], pdf_folders: Callable[[], Sequence[str]]) -> VerifyView:
+def verify_tab(book: ttk.Notebook, output_dir: Callable[[], str], pdf_folders: Callable[[], Sequence[str]],
+               window: str = "verify") -> VerifyView:
     """Adds the Verify tab to a window's notebook; it reads the database when it is first shown, and again each time."""
-    view = VerifyView(book, output_dir, pdf_folders)
+    view = VerifyView(book, output_dir, pdf_folders, window=window)
     book.add(view, text="Verify")
     book.bind("<<NotebookTabChanged>>", lambda event: view.show() if book.select() == str(view) else None, add="+")
     return view

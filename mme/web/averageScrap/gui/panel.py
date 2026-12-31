@@ -28,7 +28,8 @@ from mme.extraction.gui import busy, theme
 from mme.extraction.gui.progress import (Tracker, details_button, show_fraction, show_stop_note, still, stop_note, turn,
                                          style_running)
 from mme.extraction.gui.progress_text import Pace
-from mme.extraction.gui.widgets import FolderRow, LogPane, LongTable, Pausable, Row, Stopped, WrapLabel, open_path
+from mme.extraction.gui.remember import Remembered
+from mme.extraction.gui.widgets import FolderRow, LogPane, LongTable, Pausable, Row, Stopped, WrapLabel, open_path, short_path
 from mme.extraction.models import PaperData
 
 from ..about import DEFAULT_OUTPUT, output_for
@@ -167,6 +168,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.stack = Stack(self, keep=_TABS_KEEP)
         host = self.stack.host
         self.app = app
+        self.remember = Remembered("web")  # its settings, from one time to the next
+        self._opened_on = os.path.abspath(job_path) if job_path else ""  # until another job file is chosen (_keep_job)
         self.job: Optional[Job] = None
         self.harvest: Optional[Harvest] = None
         self.stop_event = runcontrol.RunControl()  # Stop, and Pause / Resume
@@ -202,6 +205,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.download_button.pack(side="left", padx=(6, 0))
         self.extract_button = ttk.Button(steps, text="4 · Extract", command=self.extract)
         self.extract_button.pack(side="left", padx=(6, 0))
+        from mme.evaluation.gui import evaluate_button  # how accurate the extraction in the results folder is
+        self.evaluate_button = evaluate_button(steps, lambda: self.output.get(), "web", "web articles")
+        self.evaluate_button.pack(side="left", padx=(6, 0))  # next to the extraction, as in the Local window
         self.stop_button = ttk.Button(steps, text="Stop", command=self.stop, state="disabled")
         self.stop_button.pack(side="left", padx=(18, 0))
         self.pause_button(steps).pack(side="left", padx=(6, 0))
@@ -278,6 +284,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         bar.pack(fill="x", pady=(0, 4))
         ttk.Label(bar, text="Show").pack(side="left")
         self.filter_var = tk.StringVar(value=_FILTERS[0])
+        self.remember.follow("candidates_shown", self.filter_var, among=_FILTERS)
         choice = ttk.Combobox(bar, values=_FILTERS, textvariable=self.filter_var, state="readonly", width=17)
         choice.pack(side="left", padx=4)
         choice.bind("<<ComboboxSelected>>", lambda event: self.show_candidates(reload=False))
@@ -313,7 +320,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.book.add(self.downloads, text="Downloads")
         from mme.extraction.gui.verify import verify_tab  # a person checks each value against its page
         self.verify = verify_tab(self.book, self.output.get,
-                                 lambda: [self.job.fetch.folder] if self.job is not None else [])
+                                 lambda: [self.job.fetch.folder] if self.job is not None else [],
+                                 window="verify-web")
         self.activity = LogPane(self.book, height=14, clearable=True, also_clear=lambda: self.app.log.clear())
         self.book.add(self.activity, text="Activity")
 
@@ -338,20 +346,23 @@ class WebPanel(Pausable, ttk.LabelFrame):
         # 4 · Extract. Each box is read when its step ends: ticked or unticked during the step, it holds.
         chain = line(0, "One after another")
         self.fetch_then_search = tk.BooleanVar(value=False)
+        self.remember.follow("fetch_then_search", self.fetch_then_search)
         self.fetch_then_search_box = ttk.Checkbutton(
             chain, text="After 1 · Fetch DOIs, search the articles (2 · Search)", variable=self.fetch_then_search)
         self.fetch_then_search_box.pack(anchor="w")
         self._search_next = False  # the fetch that just ended goes on into the search
         self.search_then_download = tk.BooleanVar(value=False)
+        self.remember.follow("search_then_download", self.search_then_download)
         self.search_then_download_box = ttk.Checkbutton(
             chain, text="After 2 · Search, download the papers proposed (3 · Download)",
             variable=self.search_then_download)
         self.search_then_download_box.pack(anchor="w", pady=(3, 0))
         self._chain_download = False  # the search under way goes on into the download (the box above)
         self.then_extract = tk.BooleanVar(value=True)
+        self.remember.follow("then_extract", self.then_extract)
         # Plain copies of the window's settings, for the step's thread (Tk is read on the window's thread only):
         # a step reads them as it goes, so that a box ticked or a number changed during it holds.
-        self._then_extract_on, self._articles_on, self._limit_now = True, True, None
+        self._then_extract_on, self._articles_on, self._limit_now = self.then_extract.get(), True, None
         self.then_extract.trace_add("write", lambda *_: setattr(self, "_then_extract_on", self.then_extract.get()))
         ttk.Checkbutton(chain, text="After 3 · Download, extract the papers (4 · Extract)",
                         variable=self.then_extract).pack(anchor="w", pady=(3, 0))
@@ -365,7 +376,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         ttk.Entry(most, textvariable=self.limit_var, width=6).pack(side="left", padx=4)
         ttk.Label(most, text="papers (empty: all)", foreground=_QUIET).pack(side="left")
         # The articles filter (screen.articles_filter): the box starts as the job file says, then the window's choice
-        # holds for the job until another job file is chosen.
+        # holds for the job, the next times too (_filter_of), until another job file is chosen.
         self.articles_filter = tk.BooleanVar(value=True)
         self._filter_job_path: Optional[str] = None
         ttk.Checkbutton(papers, text="Articles filter: look up the missing abstracts, then score every paper",
@@ -376,6 +387,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
 
         folders = line(2, "Folders")
         # No folder named (here or with --output): the job's own database, which changes with the job (output_for).
+        chosen = "" if output_dir else self.remember.get("output", "")  # the one chosen in the window the last time
+        self._output_by_hand = isinstance(chosen, str) and bool(chosen)
+        output_dir = output_dir or (short_path(chosen) if self._output_by_hand else "")
         self._output_follows_job = not output_dir
         self.output = FolderRow(folders, "Results folder:", output_dir or DEFAULT_OUTPUT, label_width=13,
                                 on_change=self._output_chosen)
@@ -393,9 +407,6 @@ class WebPanel(Pausable, ttk.LabelFrame):
         # The papers left on the hand list, fetched with the user's own browser (browser_helper.py).
         self.browser_button = ttk.Button(tools, text="Get the rest with my browser…", command=self.open_browser_helper)
         self.browser_button.pack(side="left", padx=(6, 0))
-        from mme.evaluation.gui import evaluate_button  # how accurate the extraction in the results folder is
-        self.evaluate_button = evaluate_button(tools, self.output.get, "web", "web articles")
-        self.evaluate_button.pack(side="left", padx=(6, 0))
         # The ledger is let go of while the dialog is open (it may be deleted), and opened again after.
         self.delete_button = delete_outputs_button(tools, "web", before=self.close, after=self._outputs_deleted,
                                                    groups=self.output_groups)
@@ -405,6 +416,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.show_tip.trace_add("write", lambda *_: want_tip(self.show_tip.get()))
         ttk.Checkbutton(line(4, "Message"), text="Show “Look at the Options first” each time this window opens",
                         variable=self.show_tip).pack(anchor="w")
+        self.remember.follow("limit", self.limit_var, valid=lambda text: not text.strip() or text.strip().isdigit())
         for setting in (self.fetch_then_search, self.search_then_download, self.then_extract, self.articles_filter):
             setting.trace_add("write", lambda *_: self._note_options())
 
@@ -439,7 +451,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
             ("download after the search", self.search_then_download.get()),
             ("extract after the download", self.then_extract.get()),
             (f"at most {self._limit_now:,} papers" if self._limit_now is not None else "", self._limit_now is not None),
-            ("articles filter (slow)", self.articles_filter.get())) if yes]
+            ("articles filter (slow)", self.articles_filter.get()),
+            (f"results in {os.path.basename(self.output.get())}", self._output_by_hand)) if yes]
         self.options_note.set("Options on: " + (" · ".join(on) if on else "none"))
 
     def _show_pipeline_line(self, progress: tk.Misc) -> None:
@@ -487,6 +500,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
         in the ledger (the log only holds the downloads made since it exists)."""
         if getattr(self, "job", None) is None:
             return []
+        if self.harvest is None and not os.path.exists(os.path.join(self.job.fetch.folder, "ledger.sqlite")):
+            return []  # nothing tried yet: no ledger is made only to say so
         from .. import download_log
         harvest = self._harvest()
         rows = []
@@ -536,8 +551,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
             return
         if os.path.abspath(path) != self._filter_job_path:  # another job file: its own articles filter
             self._filter_job_path = os.path.abspath(path)
-            self.articles_filter.set(self.job.screen.articles_filter)
+            self.articles_filter.set(self._filter_of(self._filter_job_path))
         self.job.screen.articles_filter = self._articles_on = self.articles_filter.get()
+        self._keep_job(os.path.abspath(path))
         self._follow_job()
         self._describe_job()
         search = self.job.search
@@ -585,9 +601,40 @@ class WebPanel(Pausable, ttk.LabelFrame):
             self.show_results()
 
     def _output_chosen(self) -> None:
-        """A results folder chosen by hand: kept whatever job is chosen next."""
-        self._output_follows_job = False
+        """A results folder chosen by hand: kept whatever job is chosen next, and the next times the window opens.
+        Emptied, or the job's own again: it follows the job as before."""
+        own = output_for(self.job) if self.job is not None else ""
+        folder = self.output.get()
+        self._output_follows_job = not folder or bool(own) and os.path.abspath(folder) == os.path.abspath(own)
+        self._output_by_hand = not self._output_follows_job
+        self.remember.set("output", os.path.abspath(folder) if self._output_by_hand else "")
+        if not folder:
+            self.output.set(own or DEFAULT_OUTPUT)
+        self._note_options()
         self.show_results()
+
+    def _keep_job(self, path: str) -> None:
+        """The job file chosen here is the one the window opens on the next time (not one it was only opened with)."""
+        if path != self._opened_on:
+            self._opened_on = ""
+            self.remember.set("job", path)
+
+    def _filter_of(self, path: str) -> bool:
+        """The articles filter of a job file: as it was left in the window for that job, unless its file was changed
+        since — then as the file says."""
+        said = self.job.screen.articles_filter
+        kept = self.remember.get("articles_filter")
+        last = kept.get(path) if isinstance(kept, dict) else None
+        return last.get("on") is True if isinstance(last, dict) and last.get("file") is said else said
+
+    def _keep_filter(self, on: bool) -> None:
+        try:
+            said = load_job(self._filter_job_path or "").screen.articles_filter
+        except (OSError, ValueError):  # no job file: nothing to keep it for
+            return
+        kept = self.remember.get("articles_filter")
+        self.remember.set("articles_filter", {**(kept if isinstance(kept, dict) else {}),
+                                              self._filter_job_path: {"on": on, "file": said}})
 
     def output_groups(self) -> Tuple[Group, ...]:
         """What “Delete outputs…” offers: the DOI list, the PDF folder and the results folder of this job (the
@@ -635,6 +682,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         scoring, so it holds for those phases if they have not begun (an abstract lookup under way goes on to its end)."""
         on = self.articles_filter.get()
         self._articles_on = on  # kept for the step's thread, when the job file is read again during it
+        self._keep_filter(on)
         if self.job is not None:
             self.job.screen.articles_filter = on  # the same job the search under way reads
         self.status.set(("Articles filter on: missing abstracts are looked up and every paper is scored."

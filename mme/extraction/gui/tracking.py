@@ -231,11 +231,15 @@ class TrackingWindow(tk.Toplevel):
         self.search.trace_add("write", lambda *args: self.show())
         ttk.Label(tools, text="Period").pack(side="left")
         self.period = tk.StringVar(value=PERIODS[0][0])
+        from .remember import Remembered
+        remember = Remembered("tracking")
+        remember.follow("period", self.period, among=[name for name, _ in PERIODS])
         period = ttk.Combobox(tools, values=[name for name, _ in PERIODS], textvariable=self.period,
                               state="readonly", width=13)
         period.pack(side="left", padx=(4, 12))
         period.bind("<<ComboboxSelected>>", lambda event: self.show())
         self.live = tk.BooleanVar(value=live)
+        remember.follow("live", self.live, given=not live)
         ttk.Checkbutton(tools, text="● Live", variable=self.live,
                         command=lambda: self.refresh(force=True) if self.live.get() else None).pack(side="left")
         ttk.Button(tools, text="Export this view (CSV)…", command=self.export).pack(side="right")

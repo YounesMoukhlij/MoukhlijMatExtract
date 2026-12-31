@@ -57,6 +57,50 @@ class WindowTests(unittest.TestCase):
         self.app = gui.App(self.root, sources=[self.database], out_dir=self.out, strict=False)
         self.assertTrue(self.app.wait_ranked())  # the ranking runs on its own thread
 
+    def open_again(self, **options) -> "gui.App":
+        top = tk.Toplevel(self.root)
+        top.attributes("-alpha", 0.0)
+        known = mock.patch.object(gui.loader, "KNOWN_DATABASES", (str(self.database), str(self.tmp / "none")))
+        with known, mock.patch.object(gui.loader, "job_databases", return_value=[]):
+            app = gui.App(top, **options)
+        self.assertTrue(app.wait_ranked())
+        return app
+
+    def test_the_options_are_those_of_the_last_time(self):
+        app = self.open_again()
+        app.strict_var.set(False)
+        app.origin_var.set("experimental")
+        app.elements_var.set("Li")
+        app.elements_var.set("Li, Xx")  # no such element: the last ones are kept
+        app.confidence_var.set("0.5")
+        app.top_var.set("3")
+        app.write_var.set(False)
+        app.out_var.set(str(self.tmp / "mine"))
+        app.policy_var.set("optimistic")
+        app._keep_policy()
+        added = write_database(self.tmp / "added", [row("Li6PS5Cl", 0.3)])
+        with mock.patch.object(gui.filedialog, "askdirectory", return_value=str(added)):
+            app._pick_source()
+            app._pick_source()  # there already: not listed twice
+        app.sources[0][1].set(False)
+        again = self.open_again()
+        self.assertEqual((again.strict_var.get(), again.origin_var.get(), again.elements_var.get(),
+                          again.confidence_var.get(), again.top_var.get(), again.write_var.get(), again.out_var.get(),
+                          again.policy_var.get()),
+                         (False, "experimental", "Li", "0.5", "3", False, str(self.tmp / "mine"), "optimistic"))
+        self.assertEqual([(folder.name, var.get()) for folder, var, _ in again.sources],
+                         [("local_output", False), ("none", False), ("added", True)])
+        self.assertEqual(self.asked, [])
+
+        again.rank_by_var.set("ionic_conductivity")
+        again._rank_by_changed()
+        self.assertTrue(again.wait_ranked())
+        third = self.open_again()
+        self.assertEqual((third.quantity.key, third.out_var.get()), ("ionic_conductivity", str(self.tmp / "mine")))
+        named = self.open_again(sources=[self.database], out_dir=self.out, quantity="activation_energy", strict=True)
+        self.assertEqual((named.quantity.key, named.out_var.get(), named.strict_var.get(), len(named.sources)),
+                         ("activation_energy", str(self.out), True, 1))  # the command line, for this opening
+
     def rows(self) -> list[tuple]:
         return [self.app.table.item(i, "values") for i in self.app.table.get_children()]
 
@@ -64,10 +108,15 @@ class WindowTests(unittest.TestCase):
         self.assertFalse(hasattr(self.root, "_mme_result"))
         self.app.rank_button.invoke()
         self.app.live.pending = True  # a setting changed meanwhile: ranked again, still what the person asked for
+        # The second ranking is held back until the first was looked at: on a busy computer it could end before.
+        rank_again, held = self.app.live.rerun, []
+        self.app.live.rerun = lambda: held.append(True)
         self.assertTrue(self.app.wait_ranked())
-        self.assertFalse(hasattr(self.root, "_mme_result"))
-        self.root.after(300, lambda: None)
         end = time.monotonic() + 20
+        while not held and time.monotonic() < end:
+            self.root.update()
+        self.assertFalse(hasattr(self.root, "_mme_result"))
+        rank_again()
         while not hasattr(self.root, "_mme_result") and time.monotonic() < end:
             self.root.update()
         self.assertIn("Ranking by", self.root._mme_result.results["Ranking"].outcome.title)

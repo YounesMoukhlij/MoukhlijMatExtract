@@ -74,13 +74,23 @@ def _stamp(path: Path) -> "tuple | None":
 
 class App:
     def __init__(self, root: tk.Tk, sources: Sequence[Path] | None = None, out_dir: Path | None = None,
-                 criteria_path: str | None = None, quantity: str = "activation_energy", strict: bool = True):
+                 criteria_path: str | None = None, quantity: str | None = None, strict: bool | None = None):
+        """What is None is as it was left in the window the last time (remember.py)."""
         self.root = root
-        self.strict_var = tk.BooleanVar(master=root, value=strict)
+        from mme.extraction.gui.remember import Remembered
+        keep = self.remember = Remembered("ranking")
+        self.strict_var = tk.BooleanVar(master=root, value=strict is not False)
+        keep.follow("strict", self.strict_var, given=strict is not None)
         # What the materials are ranked by: activation energy (the lowest first) or ionic conductivity at room
         # temperature (the highest first), as mme-rank --rank-by.
-        self.rank_by_var = tk.StringVar(master=root, value=quantity)
-        self.ion_var = tk.StringVar(master=root, value="")  # the mobile ion whose rankings the tabs show
+        self.rank_by_var = tk.StringVar(master=root, value=quantity or "activation_energy")
+        # A criteria file ranks by its own quantity: the one kept from another time is not put against it.
+        keep.follow("rank_by", self.rank_by_var, given=quantity is not None or criteria_path is not None, among=QUANTITIES)
+        quantity = self.rank_by_var.get()
+        ion = keep.get("ion", "")
+        self.ion_var = tk.StringVar(master=root, value=ion if isinstance(ion, str) else "")  # the mobile ion whose
+        # rankings the tabs show: the one chosen the last time, if it is still ranked (_ranked)
+        out_given = out_dir is not None
         out_dir = out_dir or results_folder(quantity)
         from mme.extraction.gui import theme
         theme.apply(root)  # buttons that light up under the mouse
@@ -108,12 +118,50 @@ class App:
         self._asked = False  # the ranking under way was asked for with the button: its result opens in a window
         self.live = RerunOnChange(root, lambda: self._ranking, lambda: self.rank(write=self._last_write, asked=self._asked),
                                   say=lambda text: self.summary.set(text))
-        self._build(list(sources) if sources else known + self._other_jobs, out_dir, ticked_missing=bool(sources))
+        self._keep_sources = not sources  # folders named on the command line hold for this opening only
+        added = [Path(f) for f in keep.get("folders", []) if Path(f).is_dir()] if self._keep_sources else []
+        offered = list(sources) if sources else known + self._other_jobs
+        self._build(offered + [f for f in added if f not in offered], out_dir, ticked_missing=bool(sources))
+        self._keep_options(out_given)
         self.live.watch(*(getattr(self, name) for name in (
             "rank_by_var", "policy_var", "origin_var", "attribution_var", "component_var", "elements_var",
             "confidence_var", "by_phase_var", "top_var", "rejected_var", "domain_var", "kind_var", "flagged_var",
             "verified_var", "strict_var", "stated_var", "definite_var", "family_var", "write_var", "out_var", "mp_var", "mp_key_var")))
         self.rank(write=False)  # what the folders hold, at once; the files are written on “Rank”
+
+    def _keep_options(self, out_given: bool) -> None:
+        """The options as they were left the last time; each change is kept from now on."""
+        from mme.classification.classify import KNOWN_FAMILIES, NO_FAMILY
+        keep, q = self.remember, self.quantity
+        for name, among in (("origin", (_ANY, "experimental", "simulation")), ("attribution", (_ANY, "this work", "cited")),
+                            ("domain", tuple(DOMAIN_CRITERIA)), ("kind", (_ANY, *ENERGY_KINDS)),
+                            ("family", (_ANY, *KNOWN_FAMILIES, NO_FAMILY))):
+            keep.follow(name, getattr(self, f"{name}_var"), among=among)
+        for name in ("by_phase", "rejected", "flagged", "verified", "stated", "definite", "write", "mp", "component"):
+            keep.follow(name, getattr(self, f"{name}_var"))
+        keep.follow("elements", self.elements_var, valid=lambda text: elements(text) is not None)  # a ValueError: not one
+        keep.follow("confidence", self.confidence_var,
+                    valid=lambda text: 0 <= float(text.replace(",", ".") or 0) <= 1)
+        keep.follow("top", self.top_var, valid=lambda text: not text.strip() or text.strip().isdigit() and int(text) > 0)
+        # Each quantity has its own folder and its own policy: those of the other one are not taken.
+        out = keep.get(f"out:{q.key}")
+        if isinstance(out, str) and out and not out_given:
+            self.out_var.set(out)
+        self._out_given = self.out_var.get() if out_given else None
+        self.out_var.trace_add("write", lambda *_: self._keep_out())
+        policy = keep.get(f"policy:{q.key}")
+        if policy in POLICIES and not self.criteria_path:
+            self.policy_var.set(policy)
+            self._policy_changed()
+
+    def _keep_out(self) -> None:
+        out = self.out_var.get().strip()
+        if out and out != self._out_given:  # the folder named on the command line holds for this opening only
+            self.remember.set(f"out:{self.quantity.key}", out)
+
+    def _keep_policy(self) -> None:
+        if not self.criteria_path:  # else it is one of the criteria file the window was given
+            self.remember.set(f"policy:{self.quantity.key}", self.policy_var.get())
 
     # ------------------------------------------------------------------
     # Layout
@@ -196,7 +244,7 @@ class App:
         self.policy_meaning = tk.StringVar()
         ttk.Label(options, textvariable=self.policy_meaning, foreground="#8c8c8c").grid(
             row=0, column=2, columnspan=3, sticky="w")
-        policy.bind("<<ComboboxSelected>>", lambda event: self._policy_changed())
+        policy.bind("<<ComboboxSelected>>", lambda event: (self._policy_changed(), self._keep_policy()))
 
         ttk.Label(options, text="Origin").grid(row=1, column=0, sticky="w", pady=(6, 0))
         ttk.Combobox(options, values=(_ANY, "experimental", "simulation"), textvariable=self.origin_var,
@@ -444,7 +492,9 @@ class App:
         other = next(k for k in QUANTITIES if k != q.key)
         if Path(self.out_var.get()).expanduser() == results_folder(other):
             self.out_var.set(str(results_folder(q.key)))
+        self._keep_out()
         self.policy_var.set("")  # the default policy of the new criteria
+        self._keep_policy()
         self._fields_for_quantity()
         self.selections, self.written, self.written_by = {}, [], {}
         self.rank(write=False)
@@ -485,6 +535,7 @@ class App:
 
     def _ion_changed(self) -> None:
         """Another mobile ion: its rankings in the tabs, the tab in front one that has materials."""
+        self.remember.set("ion", self.ion_var.get())
         self._fill_tables()
         self._fill_about()
         self._front()
@@ -515,13 +566,22 @@ class App:
         ttk.Label(self._sources_frame, textvariable=status, foreground="#8c8c8c").grid(row=row, column=1, sticky="w", padx=8)
         status.set(self._source_status(folder))
         self.sources.append((folder, ticked_var, status))
+        if self._keep_sources:  # one whose table is gone is unticked for now, not for good
+            name = f"source:{folder}"
+            if (folder / self.quantity.table).is_file():
+                self.remember.follow(name, ticked_var)
+            else:
+                ticked_var.trace_add("write", lambda *_: self.remember.set(name, ticked_var.get()))
         if hasattr(self, "live"):
             self.live.watch(ticked_var)
 
     def _pick_source(self) -> None:
         chosen = filedialog.askdirectory(parent=self.root, title=f"A results folder (it holds {self.quantity.table})",
                                          initialdir=str(PROJECT_ROOT), mustexist=True)
-        if chosen:
+        if chosen and Path(chosen) not in [folder for folder, _, _ in self.sources]:
+            if self._keep_sources:
+                self.remember.set("folders", [*self.remember.get("folders", []), chosen])
+                self.remember.set(f"source:{Path(chosen)}", True)
             self._add_source(Path(chosen), ticked=True)
 
     def _pick_out(self) -> None:
@@ -1011,9 +1071,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--source", "-s", nargs="+", action="extend", metavar="DIR",
                         help="Results folder(s) to offer, the most trusted first (default: "
                              + ", ".join(loader.KNOWN_DATABASES) + ")")
-    parser.add_argument("--rank-by", choices=tuple(RANK_BY), default="activation-energy",
-                        help="What the window ranks by first: activation-energy or ionic-conductivity (it can be "
-                             "changed in the window)")
+    parser.add_argument("--rank-by", choices=tuple(RANK_BY),
+                        help="What the window ranks by first: activation-energy or ionic-conductivity (default: as it "
+                             "was left in the window the last time; activation-energy the first time)")
     parser.add_argument("--out", "-o", metavar="DIR",
                         help="Folder to write the ranking into (default: SelectingTopMaterial/results, or "
                              "results_ionic_conductivity for a ranking by conductivity)")
@@ -1026,7 +1086,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     watch(root)  # a window's own errors: written to a crash file, and said
     App(root, sources=[source_folder(name) for name in args.source] if args.source else None,
         out_dir=Path(args.out).expanduser() if args.out else None, criteria_path=args.criteria,
-        quantity=RANK_BY[args.rank_by], strict=not args.all_values)
+        quantity=RANK_BY[args.rank_by] if args.rank_by else None, strict=False if args.all_values else None)
     from mme.extraction.crashlog import run
     run(root)  # the loop, then the window closed cleanly
     return 0

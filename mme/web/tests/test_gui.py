@@ -827,11 +827,10 @@ class WindowTests(WindowTest):
 
     def test_the_options_are_folded_away_and_a_line_says_which_are_on(self):
         web = self.app.panel
-        tools = (web.webscraping_settings_button, web.check_button, web.browser_button, web.evaluate_button,
-                 web.delete_button)
+        tools = (web.webscraping_settings_button, web.check_button, web.browser_button, web.delete_button)
         self.pump(0.2)
         for button in (web.edit_button, web.fetch_dois_button, web.search_button, web.download_button,
-                       web.extract_button, web.stop_button, web.options_button):
+                       web.extract_button, web.evaluate_button, web.stop_button, web.options_button):
             self.assertTrue(button.winfo_ismapped(), button.cget("text"))
         self.assertFalse(any(button.winfo_ismapped() for button in tools))
         self.assertEqual(web.options_note.get(), "Options on: extract after the download · articles filter (slow)")
@@ -1096,6 +1095,74 @@ class WindowTests(WindowTest):
         web.load_job()
         self.assertEqual(web.output.get(), self.web_output)
         self.assertEqual(self.app.panel.output.get(), self.web_output)  # named when the window was opened: kept
+
+    def open_again(self, **options):
+        from mme.web.averageScrap.gui.app import App
+        window = tk.Toplevel(self.root)
+        window.attributes("-alpha", 0.0)
+        app = App(window, **{"job_path": self.job_path, **options})
+        self.addCleanup(app.close)
+        self.pump(0.2)
+        return app.panel
+
+    def test_the_options_are_those_of_the_last_time(self):
+        web = self.open_again()
+        web.fetch_then_search.set(True)
+        web.then_extract.set(False)
+        web.limit_var.set("50")
+        web.limit_var.set("50x")  # not a number: the last one is kept
+        web.articles_filter.set(False)
+        web._articles_filter_changed()
+        web.filter_var.set("Downloaded")
+        web.output.var.set(self.web_output)
+        web.output._changed()
+        web.app.close()
+        self.pump(0.3)
+        again = self.open_again()
+        self.assertEqual((again.fetch_then_search.get(), again.search_then_download.get(), again.then_extract.get(),
+                          again.limit_var.get(), again.articles_filter.get(), again.filter_var.get()),
+                         (True, False, False, "50", False, "Downloaded"))
+        self.assertEqual((again._then_extract_on, again._limit_now, again._articles_on), (False, 50, False))  # followed
+        self.assertFalse(again.job.screen.articles_filter)
+        self.assertEqual(os.path.abspath(again.output.get()), os.path.abspath(self.web_output))
+        self.assertIn("results in web_output", again.options_note.get())  # said while the options are folded away
+        again.output.var.set("")  # emptied: the job's own folder again
+        again.output._changed()
+        from mme.web.averageScrap.about import output_for
+        self.assertEqual(again.output.get(), output_for(self.job))
+        self.assertNotIn("results in", again.options_note.get())
+        self.assertTrue(self.open_again()._output_follows_job)
+
+    def test_the_articles_filter_of_a_job_file_changed_since_is_the_file_s(self):
+        import dataclasses
+        web = self.open_again()
+        for on in (False, True):  # left on in the window, as its file said then
+            web.articles_filter.set(on)
+            web._articles_filter_changed()
+        with open(self.job_path, "w", encoding="utf-8") as f:
+            f.write(dump_job(dataclasses.replace(self.job, screen=dataclasses.replace(self.job.screen,
+                                                                                      articles_filter=False))))
+        self.assertFalse(self.open_again().articles_filter.get())
+
+    def test_the_window_opens_on_the_job_file_chosen_the_last_time(self):
+        from mme.extraction.gui.remember import Remembered
+        from mme.web import webgui
+        other = os.path.join(self.root_folder, "other.yaml")
+        with open(other, "w", encoding="utf-8") as f:
+            f.write(dump_job(self.job))
+        web = self.open_again()
+        self.assertIsNone(Remembered("web").get("job"))  # only opened with: not a choice
+        web.job_file.set(other)
+        web.load_job()
+        self.assertEqual(os.path.abspath(webgui._last_job()), other)
+        os.remove(other)
+        self.assertEqual(webgui._last_job(), "")  # deleted: the default one
+
+    def test_evaluate_stands_beside_extract(self):
+        web = self.app.panel
+        beside = web._steps_row.pack_slaves()
+        self.assertEqual(beside[beside.index(web.extract_button) + 1], web.evaluate_button)
+        self.assertLess(web.extract_button.winfo_rootx(), web.evaluate_button.winfo_rootx())
 
     def test_reset_to_defaults_keeps_what_the_form_says_is_fixed(self):
         """Reset puts back the shipped search settings, never the job's name, its PDF folder or its DOI list: those
@@ -1365,6 +1432,11 @@ class SmallestWindowTests(WindowTest):
         self.assertGreaterEqual(panel.options_button.winfo_width(), panel.options_button.winfo_reqwidth())
         self.assertGreater(panel.options_button.winfo_rootx(),
                            panel.stop_button.winfo_rootx() + panel.stop_button.winfo_width())
+        row = panel._steps_row.pack_slaves()
+        for button in row:  # the steps, Evaluate…, Stop, Pause and the Options: none cut, none over another
+            self.assertGreaterEqual(button.winfo_width(), button.winfo_reqwidth(), button.cget("text"))
+        ends = sorted((b.winfo_rootx(), b.winfo_rootx() + b.winfo_width()) for b in row)
+        self.assertTrue(all(end <= start for (_, end), (start, _) in zip(ends, ends[1:])), ends)
 
     def test_the_values_to_check_and_their_buttons_stay_in_view(self):
         width, height = self.root.minsize()

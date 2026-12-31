@@ -129,6 +129,13 @@ def _same_working_folder():
 
 
 @pytest.fixture(autouse=True)
+def _no_setting_of_another_test():
+    """Each test opens the windows as shipped: the settings a test before left in them (gui/remember.py) are gone."""
+    shutil.rmtree(os.path.join(os.path.expanduser("~"), ".moukhlijmatextract", "windows"), ignore_errors=True)
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _no_real_dialog(monkeypatch):
     """A test never waits on a real message box or file dialog, which no one is there to answer: one it opens without
     stubbing fails at once, saying which (a test that expects one patches it, as before)."""

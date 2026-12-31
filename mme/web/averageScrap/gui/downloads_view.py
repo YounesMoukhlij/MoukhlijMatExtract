@@ -47,12 +47,16 @@ class DownloadsView(ttk.Frame):
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=(0, 4))
         self.range_var = tk.StringVar(value=LAST)
+        from mme.extraction.gui.remember import Remembered
+        remember = Remembered("web")
+        remember.follow("downloads_range", self.range_var, among=(LAST, EVERY) if tried else (LAST,))
         span = ttk.Combobox(bar, values=(LAST, EVERY) if tried else (LAST,), textvariable=self.range_var,
                             state="readonly", width=22)
         span.pack(side="left", padx=(0, 8))
         span.bind("<<ComboboxSelected>>", lambda event: self.show(force=True))
         ttk.Label(bar, text="Show").pack(side="left")
         self.filter_var = tk.StringVar(value=_FILTERS[0])
+        remember.follow("downloads_shown", self.filter_var, among=_FILTERS)
         choice = ttk.Combobox(bar, values=_FILTERS, textvariable=self.filter_var, state="readonly", width=15)
         choice.pack(side="left", padx=4)
         choice.bind("<<ComboboxSelected>>", lambda event: self._fill())

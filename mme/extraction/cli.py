@@ -48,6 +48,13 @@ def _add_folders(parser: argparse.ArgumentParser) -> None:
 						help="Do not complete the papers' title, authors, journal, DOI, year and license from OpenAlex")
 
 
+def as_last_time(window: argparse.ArgumentParser) -> None:
+	"""--workers of a window: not given, it is the number set in the window the last time (gui/remember.py)."""
+	window.set_defaults(workers=None)
+	next(a for a in window._actions if a.dest == "workers").help = (
+		"Number of PDFs to process in parallel (default: as set in the window the last time; 4 the first time)")
+
+
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 	parser = argparse.ArgumentParser(
 		prog=command_name("mme-local", "mme.extraction"),
@@ -66,6 +73,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 
 	window = commands.add_parser("gui", help="The window: the same extraction, with its results shown as they land")
 	_add_folders(window)
+	as_last_time(window)
 	return parser.parse_args(argv)
 
 

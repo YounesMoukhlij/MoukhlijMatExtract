@@ -19,7 +19,10 @@ from typing import Any, Callable, Dict, Iterator, Optional
 from .. import folderlock, runcontrol
 from ..exporter import StrictExporter, UnreadableTable
 from . import design, dialogs, logline, theme
+from .remember import Remembered
 from .widgets import LogPane, Stopped
+
+WORKERS = 4  # PDFs read at once, unless another number is given or was set in the window
 
 _TICK_MS = 80          # how often the window looks at what the working threads sent it
 _EVENTS_PER_TICK = 300
@@ -59,11 +62,15 @@ def fit_to_screen(root: tk.Misc, size):
 
 class Window:
     """A window around one panel. A subclass gives the panel (`build_panel`) and, if it has any,
-    the buttons of its title bar (`header_buttons`)."""
+    the buttons of its title bar (`header_buttons`). `NAME`: the name its settings are kept under (remember.py);
+    `workers` None: the number set in the window the last time."""
 
-    def __init__(self, root: tk.Tk, title: str, subtitle: str, workers: int = 4,
+    NAME = "window"
+
+    def __init__(self, root: tk.Tk, title: str, subtitle: str, workers: Optional[int] = None,
                  size: str = "1100x820", minsize: tuple = (900, 620)):
         self.root = root
+        self.remember = Remembered(self.NAME)
         theme.apply(root)  # buttons that light up under the mouse and show the step that runs
         root.title(title)
         from . import layout
@@ -97,7 +104,7 @@ class Window:
     def header_buttons(self, bar: ttk.Frame) -> None:
         """Buttons at the right of the title bar; a window has none unless it says so."""
 
-    def _build(self, title: str, subtitle: str, workers: int) -> None:
+    def _build(self, title: str, subtitle: str, workers: Optional[int]) -> None:
         # The band: the program, the window's title, what it does, the version.
         kicker, _, part = title.rpartition(" · ")
         self.band = design.header(self.root, part or title, subtitle, kicker=kicker or design.KICKER, compact=True)
@@ -106,9 +113,10 @@ class Window:
         # First: in a narrow window, the words “PDFs read at once” are cut, not this button.
         ttk.Button(top, text="About & methods", command=self.about).pack(side="left", padx=(0, 8))
         self.header_buttons(top)
-        self.workers_var = tk.IntVar(value=workers)
+        self.workers_var = tk.IntVar(value=workers or WORKERS)
+        self.remember.follow("workers", self.workers_var, given=workers is not None, valid=lambda n: 1 <= n <= 32)
         # A plain copy for the steps' threads: a step reads it as each PDF starts, so a change holds during it.
-        self._workers_now = max(1, int(workers))
+        self._workers_now = max(1, int(self.workers_var.get()))
         self.workers_var.trace_add("write", lambda *_: self._workers_changed())
         ttk.Spinbox(top, from_=1, to=32, textvariable=self.workers_var, width=4).pack(side="right", padx=(4, 16))
         ttk.Label(top, text="PDFs read at once:").pack(side="right")

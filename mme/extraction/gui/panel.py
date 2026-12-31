@@ -95,7 +95,8 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         self._run_shown = False  # the card shows what a run did, not only what the folder holds
         self.stack.below(self.book, cards=[self.card])
         from .verify import verify_tab  # a person checks each value against its page
-        self.verify = verify_tab(self.book, lambda: self.output_dir, lambda: [self.input_dir])
+        self.verify = verify_tab(self.book, lambda: self.output_dir, lambda: [self.input_dir],
+                                 window="verify-local")
         self.activity = LogPane(self.book, height=14, clearable=True, also_clear=lambda: self.app.log.clear())
         self.book.add(self.activity, text="Activity")
 

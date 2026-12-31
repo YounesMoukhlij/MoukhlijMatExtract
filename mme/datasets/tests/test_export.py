@@ -198,6 +198,37 @@ class ExportTests(unittest.TestCase):
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")
 class WindowTests(ExportTests):
+    def test_the_steps_are_those_of_the_last_time(self):
+        from mme.datasets.gui import MLWindow
+        root = tk.Tk()
+        root.attributes("-alpha", 0.0)
+        self.addCleanup(root.destroy)
+
+        def opened():
+            top = tk.Toplevel(root)
+            top.attributes("-alpha", 0.0)
+            return MLWindow(top, home=self.home)
+        window = opened()
+        window.choose_family(0)
+        window.choose_target("Ea")
+        window.choose_component("bulk")
+        self.assertEqual(len(opened().steps), 4)  # as far as it went
+        window.choose_origin("experimental")
+        window.vars["value_max"].set("0.9")
+        window.vars["keep_duplicates"].set(True)
+        window.vars["min_values"].set("1")
+        window.vars["name"].set("mine")
+        again = opened()
+        self.assertEqual(len(again.steps), 6)
+        self.assertEqual(again.settings(), window.settings())
+        self.assertEqual((again.vars["name"].get(), again.vars["value_max"].get()), ("mine", "0.9"))
+        again.choose_target("sigma")
+        again.choose_component("total_assumed")
+        again.choose_origin("experimental")
+        self.assertEqual(again.vars["value_max"].get(), "")  # the range of an energy is not one of a conductivity
+        self.assertTrue(again.vars["keep_duplicates"].get())
+        self.assertNotEqual(again.vars["name"].get(), "mine")  # nor is its name that of the other dataset
+
     def test_the_window_asks_step_by_step_then_generates(self):
         from mme.datasets.gui import MLWindow
         root = tk.Tk()

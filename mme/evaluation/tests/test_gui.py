@@ -207,6 +207,42 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(dialog.workbook, base / "annotation_web_garnet.xlsx")
         dialog.destroy()
 
+    def test_the_settings_are_those_of_the_last_time(self):
+        def opened(folder=self.db):
+            return self.gui.EvaluationDialog(self.root, str(folder), "local", "local articles")
+        dialog = opened()
+        dialog.book_text.set("annotation_A")  # not made yet
+        dialog.seed.set(11)
+        dialog.count.set(4)
+        dialog.rescore.set(True)
+        dialog.draw_from.set(str(self.db))
+        dialog.destroy()
+        again = opened()
+        self.assertEqual((again.workbook.name, again.seed.get(), again.count.get(), again.rescore.get()),
+                         ("annotation_A.xlsx", 11, 4, True))
+        again.make()
+        self._until(lambda: again.workbook.exists() and not again._busy)
+        book = again.workbook
+        again.destroy()
+        third = opened()
+        self.assertEqual(third.seed.get(), 11)
+        third.seed.set(12)  # for the next draw
+        copy = book.with_name("annotation_B.xlsx")
+        shutil.copy(book, copy)
+        third.set_second(copy)
+        third.destroy()
+        fourth = opened()
+        self.assertEqual((fourth.seed.get(), fourth.second), (12, copy))
+        fourth.destroy()
+        from mme.evaluation.steps import make_sheet
+        make_sheet([self.db], book, papers=4, seed=99, legal_only=False, existing="delete")  # drawn again elsewhere
+        fifth = opened()
+        self.assertEqual(fifth.seed.get(), 99)  # the seed of the file is the one it is scored with
+        fifth.destroy()
+        other = opened(self.base / "local_output_other")  # another results folder has its own settings
+        self.assertEqual((other.workbook.name, other.count.get()), ("annotation_local_other.xlsx", 60))
+        other.destroy()
+
     def test_a_protocol_its_file_folder_and_seed_and_a_second_annotator(self):
         """An article's protocol: one file per annotator, a held-out folder, its own seed — and the two annotators
         compared, as mme-eval sheet --out --source --seed, score --seed and agree do."""
