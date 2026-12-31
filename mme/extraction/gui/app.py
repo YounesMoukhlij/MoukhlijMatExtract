@@ -6,6 +6,7 @@ energies shown as they land.
 
 import tkinter as tk
 from tkinter import ttk
+from typing import Optional
 
 from ..about import DEFAULT_INPUT, DEFAULT_OUTPUT
 from .panel import LocalPanel
@@ -13,8 +14,10 @@ from .window import Window
 
 
 class App(Window):
+    NAME = "local"
+
     def __init__(self, root: tk.Tk, input_dir: str = DEFAULT_INPUT, output_dir: str = DEFAULT_OUTPUT,
-                 workers: int = 4, lookup: bool = True, domain: str = "electrolyte"):
+                 workers: Optional[int] = None, lookup: bool = True, domain: str = "electrolyte"):
         self._folders = (input_dir, output_dir)
         self.lookup = lookup  # False (--offline): the papers' details are not completed from OpenAlex
         self.domain = domain  # electrolyte / cathode / anode (--domain): what the database is about
@@ -49,7 +52,7 @@ class App(Window):
         return LocalPanel(parent, self, *self._folders)
 
 
-def main(input_dir: str = DEFAULT_INPUT, output_dir: str = DEFAULT_OUTPUT, workers: int = 4,
+def main(input_dir: str = DEFAULT_INPUT, output_dir: str = DEFAULT_OUTPUT, workers: Optional[int] = None,
          lookup: bool = True, domain: str = "electrolyte") -> None:
     root = tk.Tk()
     from mme.extraction.crashlog import watch

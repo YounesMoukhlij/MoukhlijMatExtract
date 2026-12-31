@@ -91,6 +91,8 @@ class CheckDialog(Dialog):
         tools = ttk.Frame(self.body)
         tools.pack(fill="x", pady=(10, 4))
         self.only = tk.BooleanVar(value=False)
+        from mme.extraction.gui.remember import Remembered
+        Remembered("check-setup").follow("only_problems", self.only)
         ttk.Checkbutton(tools, text="Show only what does not work or has no key", variable=self.only,
                         command=self._filter).pack(side="left")
         self.progress = ttk.Progressbar(tools, mode="indeterminate", length=160)

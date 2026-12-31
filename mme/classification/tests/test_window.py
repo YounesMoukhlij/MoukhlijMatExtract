@@ -166,6 +166,30 @@ class WindowTests(unittest.TestCase):
             self.root.update()
             time.sleep(0.02)
 
+    def test_the_settings_are_those_of_the_last_time(self):
+        from mme.classification import gui
+
+        def opened(**options):
+            top = tk.Toplevel(self.root)
+            top.attributes("-alpha", 0.0)
+            with mock.patch.object(gui, "DEFAULT_SOURCES", (self.database,)), \
+                    mock.patch("mme.ranking.loader.job_databases", return_value=[]):
+                return gui.App(top, start=False, **options)
+        app = opened()
+        app.write_files.set(False)
+        app.out.var.set(str(self.tmp / "mine"))
+        app.origin.set(list(gui.ORIGINS)[1])
+        app.this_work.set(True)
+        app.stated.set(True)
+        app.view.set(list(gui.VIEWS)[1])
+        app.sources[self.database].set(False)
+        again = opened()
+        self.assertEqual((again.write_files.get(), again.out.get(), again.origin.get(), again.this_work.get(),
+                          again.stated.get(), again.view.get(), again.sources[self.database].get()),
+                         (False, str(self.tmp / "mine"), list(gui.ORIGINS)[1], True, True, list(gui.VIEWS)[1], False))
+        named = opened(sources=[self.database], out_dir=self.out, write_files=True)
+        self.assertEqual((named.write_files.get(), named.sources[self.database].get()), (True, True))
+
     def settle(self, seconds: float = 0.3) -> None:
         """Lets the window finish what it was doing (a refresh, a redraw) before the test acts."""
         deadline = time.time() + seconds

@@ -103,6 +103,17 @@ The package.
 - `mme/extraction/identity.py` alone says when two rows are of one material. The extraction no longer imports the parts
   built on it, and a test keeps it so.
 
+### The windows keep their settings (December 2026)
+- **Every window opens on the settings of the last time:** boxes, numbers, lists and folders of Local extraction, Web
+  scraping (its job file and its Options too), Classification, Ranking, ML datasets (its steps, chosen again), Evaluate…,
+  the Verify tab, Tracking and the smaller windows, and the “Keep the computer awake” switch. Each change is written at
+  once, in `~/.moukhlijmatextract/windows/`, outside the results. An option of the command line (`--workers`, `--out` …)
+  holds for that opening only. Not kept: the words typed to find something in a list, the boxes of “Delete outputs…”,
+  and API keys, which have their own file.
+- **A results folder chosen by hand in Web scraping** is said in the line of the options; its field emptied, each job
+  has its own folder again.
+- **“Evaluate…” stands next to “4 · Extract”** in the Web scraping window; it was in the Options.
+
 ### Copies and damaged PDFs are deleted (December 2026)
 - **Copies.** “Delete the extracted PDFs…” kept a PDF that is the same file as another paper's (a preprint and its
   article), though the paper is in the database. It now deletes every PDF whose content the database has read, under

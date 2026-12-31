@@ -19,7 +19,7 @@ from typing import List, Optional
 
 from mme.extraction import runcontrol
 from mme.extraction.about import CREDIT_TEXT, FULL_NAME, command_name, enter_project_home, found_here, print_banner, version_text
-from mme.extraction.cli import rebuild_if_asked
+from mme.extraction.cli import as_last_time, rebuild_if_asked
 from mme.extraction.exporter import UnreadableTable
 from mme.extraction.models import NoLanguageModel
 
@@ -93,6 +93,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 
     window = commands.add_parser("gui", help="The window: the same steps as buttons, the review in a table")
     _add_common(window, None)
+    as_last_time(window)
     window.set_defaults(dois=None, check=False)  # options of `run` that main() reads for both
 
     update = commands.add_parser("update", help="Every job searched before, brought up to date in turn: run "

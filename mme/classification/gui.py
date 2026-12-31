@@ -211,9 +211,13 @@ _PER_LINE = 4  # database boxes on one line of the window
 
 
 class App:
-    def __init__(self, root: tk.Tk, sources: Sequence[Path] | None = None, out_dir: Path = DEFAULT_OUT,
-                 write_files: bool = True, start: bool = True):
+    def __init__(self, root: tk.Tk, sources: Sequence[Path] | None = None, out_dir: Path | None = None,
+                 write_files: bool | None = None, start: bool = True):
+        """What is None is as it was left in the window the last time (remember.py)."""
         self.root = root
+        from mme.extraction.gui.remember import Remembered
+        self.remember = Remembered("classification")
+        self._keep_sources = not sources  # databases named on the command line hold for this opening only
         from mme.extraction.gui import theme
         theme.apply(root)  # buttons that light up under the mouse and show the step that runs
         root.title(TITLE)
@@ -235,7 +239,10 @@ class App:
         self._classifying = False
         self.live = RerunOnChange(root, lambda: self._classifying, self.classify,
                                   say=lambda text: self.status.configure(text=text))
-        self._build(list(sources) if sources else [*DEFAULT_SOURCES, *self._other_jobs], out_dir, write_files,
+        offered = list(sources) if sources else [*DEFAULT_SOURCES, *self._other_jobs]
+        if self._keep_sources:
+            offered += [Path(f) for f in self.remember.get("folders", []) if Path(f).is_dir() and Path(f) not in offered]
+        self._build(offered, out_dir, write_files,
                     chosen=bool(sources))
         self.live.watch(self.write_files, self.out.var)
         if start and any(var.get() for var in self.sources.values()):
@@ -247,7 +254,7 @@ class App:
     # ------------------------------------------------------------------
     # The window
     # ------------------------------------------------------------------
-    def _build(self, folders: list[Path], out_dir: Path, write_files: bool, chosen: bool) -> None:
+    def _build(self, folders: list[Path], out_dir: Path | None, write_files: bool | None, chosen: bool) -> None:
         from mme.extraction.gui import design
         from mme.extraction.gui.about_window import open_about
         design.header(self.root, "Classification", "the materials by crystal-structure type and structure family",
@@ -307,20 +314,25 @@ class App:
 
         line = ttk.Frame(top)
         line.pack(fill="x", pady=(6, 0))
-        self.out = FolderRow(line, "Classes written into:", _shown(out_dir), label_width=20)
+        self.out = FolderRow(line, "Classes written into:", _shown(out_dir or DEFAULT_OUT), label_width=20)
+        self.remember.follow("out", self.out.var, given=out_dir is not None, valid=lambda text: bool(text.strip()))
         self.out.pack(side="left", fill="x", expand=True)
-        self.write_files = tk.BooleanVar(value=write_files)
+        self.write_files = tk.BooleanVar(value=write_files is not False)
+        self.remember.follow("write_files", self.write_files, given=write_files is not None)
         ttk.Checkbutton(line, text="write the class folders when classifying (as the command does)",
                         variable=self.write_files).pack(side="left", padx=8)
 
         filters = ttk.LabelFrame(host, text="Which activation energies count", padding=(10, 4))
         filters.pack(fill="x", padx=10, pady=(8, 0))
         self.origin = tk.StringVar(value="measured and computed")
+        self.remember.follow("origin", self.origin, among=list(ORIGINS))
         ttk.Combobox(filters, textvariable=self.origin, values=list(ORIGINS), state="readonly", width=22).pack(side="left")
         self.this_work = tk.BooleanVar(value=False)
+        self.remember.follow("this_work", self.this_work)
         ttk.Checkbutton(filters, text="the papers' own results only (not the values they cite)",
                         variable=self.this_work, command=self.refresh).pack(side="left", padx=10)
         self.stated = tk.BooleanVar(value=False)
+        self.remember.follow("stated", self.stated)
         ttk.Checkbutton(filters, text="only where the paper states bulk / grain boundary / total",
                         variable=self.stated, command=self.refresh).pack(side="left", padx=10)
         ttk.Label(filters, text="Find a material:").pack(side="left", padx=(16, 4))
@@ -334,6 +346,7 @@ class App:
         line.pack(fill="x")
         ttk.Label(line, text="Classes:").pack(side="left")
         self.view = tk.StringVar(value=TREE)
+        self.remember.follow("view", self.view, among=list(VIEWS))
         ttk.Combobox(line, textvariable=self.view, values=list(VIEWS), state="readonly", width=64).pack(side="left", padx=6)
         self.view.trace_add("write", lambda *_: self._show_view())
         ttk.Button(line, text="Open every class", command=lambda: self._expand(True)).pack(side="left", padx=(12, 4))
@@ -429,6 +442,11 @@ class App:
     def _add_source(self, folder: Path, ticked: bool) -> None:
         var = tk.BooleanVar(value=ticked)
         self.sources[folder] = var
+        if self._keep_sources:  # one whose table is gone is unticked for now, not for good
+            if (folder / "materials.csv").is_file():
+                self.remember.follow(f"source:{folder}", var)
+            else:
+                var.trace_add("write", lambda *_: self.remember.set(f"source:{folder}", var.get()))
         self.live.watch(var)
         index = len(self.sources) - 1  # four to a line
         ttk.Checkbutton(self.sources_frame, text=_shown(folder), variable=var).grid(
@@ -437,6 +455,9 @@ class App:
     def _pick_source(self) -> None:
         path = filedialog.askdirectory(title="A database folder (with materials.csv)", initialdir=str(PROJECT_ROOT))
         if path and Path(path) not in self.sources:
+            if self._keep_sources:
+                self.remember.set("folders", [*self.remember.get("folders", []), path])
+                self.remember.set(f"source:{Path(path)}", True)
             self._add_source(Path(path), ticked=True)
 
     def _browse(self) -> None:
@@ -941,15 +962,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--source", "-s", nargs="+", action="extend", metavar="DIR",
                         help="Database folder(s) to classify (default: LocalExtraction/local_output and "
                              "WebScraping/web_output)")
-    parser.add_argument("--out", "-o", default=str(DEFAULT_OUT), metavar="DIR",
-                        help="Folder the class folders are written into (default: Classification/)")
+    parser.add_argument("--out", "-o", metavar="DIR",
+                        help="Folder the class folders are written into (default: as it was left in the window the "
+                             "last time; Classification/ the first time)")
     parser.add_argument("--no-write", action="store_true", help="Only show the classes; write no file")
     args = parser.parse_args(argv)
     enter_project_home("classify")  # after the options are read: --help makes no folder
     root = tk.Tk()
     from mme.extraction.crashlog import watch
     watch(root)  # a window's own errors: written to a crash file, and said
-    App(root, [_folder(s) for s in args.source] if args.source else None, _folder(args.out), not args.no_write)
+    App(root, [_folder(s) for s in args.source] if args.source else None, 
+        _folder(args.out) if args.out else None, False if args.no_write else None)
     from mme.extraction.crashlog import run
     run(root)  # the loop, then the window closed cleanly
     return 0

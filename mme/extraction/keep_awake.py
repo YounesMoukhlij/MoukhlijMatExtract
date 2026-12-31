@@ -37,6 +37,7 @@ class KeepAwake:
         self.platform = platform
         self._process: Optional[subprocess.Popen] = None
         self._on = False
+        self.asked = False  # whether a window put back the switch as it was left the last time (gui/design.py)
         self._lock = threading.Lock()
         self._listeners: List[Callable[[bool], None]] = []
 

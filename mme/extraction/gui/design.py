@@ -269,8 +269,18 @@ def keep_awake_switch(parent: tk.Misc):
     window ticks it in every other. Not packed. Disabled, with a hint, where this computer offers no way."""
     from tkinter import ttk
     from ..keep_awake import AWAKE
+    from .remember import Remembered
+    remember = Remembered("program")
+    if not AWAKE.asked:  # the first window of the program: the switch as it was left the last time
+        AWAKE.asked = True
+        if remember.get("keep_awake") is True and AWAKE.supported():
+            AWAKE.set(True)
     var = tk.BooleanVar(master=parent, value=AWAKE.on)
-    switch = ttk.Checkbutton(parent, text=KEEP_AWAKE_TEXT, variable=var, command=lambda: var.set(AWAKE.set(var.get())))
+
+    def switched() -> None:
+        var.set(AWAKE.set(var.get()))
+        remember.set("keep_awake", var.get())
+    switch = ttk.Checkbutton(parent, text=KEEP_AWAKE_TEXT, variable=var, command=switched)
     if not AWAKE.supported():
         switch.state(["disabled"])
 

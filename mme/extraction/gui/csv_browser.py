@@ -278,6 +278,8 @@ class CsvBrowser(tk.Toplevel):
         row_entry.bind("<Return>", lambda e: self._go_to_row())
         ttk.Label(pages, text="Rows per page").pack(side="left", padx=(16, 4))
         self.page_size = tk.StringVar(value=str(_DEFAULT_PAGE))
+        from .remember import Remembered
+        Remembered("tables").follow("rows_per_page", self.page_size, among=[str(n) for n in PAGE_SIZES])
         sizes = ttk.Combobox(pages, textvariable=self.page_size, values=[str(n) for n in PAGE_SIZES], width=6,
                              state="readonly")
         sizes.pack(side="left")

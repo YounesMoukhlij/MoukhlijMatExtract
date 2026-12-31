@@ -105,9 +105,13 @@ where each key is had (see [Where papers are searched for](#where-papers-are-sea
     shipped job.
   - **Options “Must see” ▾** opens what is set once or seldom: which steps follow one another, how many papers to download at
     most, the articles filter, the results folder, and the tools (Webscraping settings…, Check setup, Get the rest with
-    my browser…, Evaluate…, Delete outputs…). Folded away, a line says which options are on. Each time the window opens, after *Before you start*, a small window says
+    my browser…, Delete outputs…). Folded away, a line says which options are on. They are kept: the window opens on the
+    options and the job file of the last time. A results folder chosen by hand is used for every job; empty its field to
+    go back to each job's own. Each time the window opens, after *Before you start*, a small window says
     what the Options hold and opens them (**Open the Options**), or is closed. **Don't show this message again** turns
     it off; the **Message** box of the Options brings it back.
+  - **Evaluate…**, next to **4 · Extract**, measures how accurate the extraction in the results folder is
+    (`mme/evaluation/README.md`).
   - **Check setup** (in the Options) is `--check`, line by line as each service answers: what works, what to look at, which services wait for a key and where it is had.
   - **Pause** holds the running step (what is under way finishes first) and **Resume** goes on.
     When the internet goes, the step says *No internet connection — waiting for it to come back* and

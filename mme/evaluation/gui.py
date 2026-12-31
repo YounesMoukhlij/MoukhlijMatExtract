@@ -11,8 +11,8 @@ scores_web_<name>/ for another one (web_output_<name>, a job's own database) —
 shown, or scored again, as those of another. To follow a written protocol (an article), the window's settings give
 the workbook (one per annotator: annotation_A.xlsx, annotation_B.xlsx), the folder the papers are drawn from (a
 held-out copy) and the seed, as `mme-eval sheet --out --source --seed` do. A workbook's report is always written
-beside it, in scores_<its name> (scores_A for annotation_A.xlsx), and the workbook last used for a results folder is
-the one the window opens on."""
+beside it, in scores_<its name> (scores_A for annotation_A.xlsx), and the window opens on the settings last given for a
+results folder: its workbook, folder, seed, number of papers and second annotator's file (gui/remember.py)."""
 
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ from mme.extraction.about import PROJECT_HOME
 from mme.extraction.gui import theme
 from mme.extraction.runcontrol import RunControl, StepStopped, bound
 from mme.extraction.gui.dialogs import Dialog
+from mme.extraction.gui.remember import Remembered
 from mme.extraction.gui.result_card import GREY, WARNING, Outcome, Stat, number
 from mme.extraction.gui.result_window import show_result
 from mme.extraction.gui.single import open_once
@@ -137,6 +138,8 @@ class EvaluationDialog(Dialog):
         self.scores = scores_for(self.workbook)
         self.second: Optional[Path] = None  # the second annotator's copy (step 4)
         self._about_of: Optional[Path] = None  # the workbook whose seed and folder were last read back
+        self._drawn: list = []  # what its About sheet said then: [the workbook, its seed, its folder]
+        self._keeping = False  # the window is open on its last settings: each change is kept from now on
         self._busy = False
         self._step = ""  # the step under way: "make", "score" or "compare"
         self._said = ""  # how far it is, said by its thread
@@ -264,12 +267,35 @@ class EvaluationDialog(Dialog):
         self.result.tag_configure("bold", font=_BOLD)
         stack.below(self.result)
 
-        # The window opens on the workbook last used for this results folder, else on the folder's own one.
-        start = remembered_workbook(self._key)
-        if start is None or not start.exists():
+        # The window opens on the workbook last named for this results folder, else on the folder's own one (also when
+        # the one used the last time was deleted).
+        self.remember = Remembered("evaluate")
+        used, typed = remembered_workbook(self._key), self.remember.get(f"{self._key}:workbook")
+        start = Path(typed) if isinstance(typed, str) and typed else used
+        if start is None or start == used and not start.exists():
             start = self.workbook
         self.book_text.trace_add("write", lambda *_: self._workbook_changed())
         self._show_workbook(start)
+        self._last_settings()
+
+    def _last_settings(self) -> None:
+        """The settings as they were left the last time for this results folder; each change is kept from now on. The
+        seed and the folder of a workbook drawn again since (in the terminal, say) are those of its About sheet."""
+        keep, key = self.remember, self._key
+        same = keep.get(f"{key}:drawn", []) == self._drawn
+        shown = (self.seed.get(), self.draw_from.get())
+        keep.follow(f"{key}:seed", self.seed, given=not same, valid=lambda n: n >= 0)
+        keep.follow(f"{key}:draw_from", self.draw_from, given=not same, valid=lambda text: bool(text.strip()))
+        if (self.seed.get(), self.draw_from.get()) != shown:
+            self.status.set("The seed and the folder are those you set the last time.")
+        for variable in (self.seed, self.draw_from):
+            variable.trace_add("write", lambda *_: keep.set(f"{key}:drawn", self._drawn))
+        keep.follow(f"{key}:papers", self.count, valid=lambda n: n >= 1)
+        keep.follow(f"{key}:rescore", self.rescore)
+        self._keeping = True
+        second = keep.get(f"{key}:second")
+        if isinstance(second, str) and Path(second).is_file() and Path(second).resolve() != self.workbook.resolve():
+            self.set_second(Path(second))
 
     # ------------------------------------------------------------------
     def _show_workbook(self, path: Path) -> None:
@@ -288,9 +314,14 @@ class EvaluationDialog(Dialog):
     def _workbook_changed(self) -> None:
         self.workbook = self._workbook_from_text()
         self.scores = scores_for(self.workbook)
-        if self.workbook.exists() and self.workbook != self._about_of:
+        if not self.workbook.exists():
+            self._drawn = []
+        elif self.workbook != self._about_of:
             self._about_of = self.workbook
             self._read_back(self.workbook)
+        if self._keeping:
+            self.remember.set(f"{self._key}:workbook", str(self.workbook))
+            self.remember.set(f"{self._key}:drawn", self._drawn)
         self._refresh()
         self._show_last_scores()
 
@@ -298,6 +329,7 @@ class EvaluationDialog(Dialog):
         """The seed and the folder a workbook was drawn with (its About sheet), so that scoring it, or scoring it
         again, uses them."""
         about = workbook_about(workbook)
+        self._drawn = [str(workbook), about.get("seed", ""), about.get("databases", "")]
         said = []
         seed = about.get("seed", "")
         if re.fullmatch(r"-?\d+", seed):
@@ -452,6 +484,7 @@ class EvaluationDialog(Dialog):
                                  parent=self)
             return
         self.second = path
+        self.remember.set(f"{self._key}:second", str(path))
         self.second_note.set(path.name)
         self._refresh()
 

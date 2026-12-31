@@ -14,6 +14,7 @@ from tkinter import messagebox, ttk
 from typing import Dict, List, Optional
 
 from mme.extraction.gui import design, theme
+from mme.extraction.gui.remember import Remembered
 from mme.extraction.gui.widgets import Scrolled, WrapLabel, open_path
 
 from . import export
@@ -60,8 +61,28 @@ class MLWindow:
         self.result = tk.StringVar()
         self.preview = tk.StringVar()
         self.folder: Optional[Path] = None
+        self.remember = Remembered("ml-datasets")  # the choices, from one time to the next
         self._made_name = ""  # the dataset name made from the settings: follows them until another is typed
         self._family_step()
+        self._last_choices()
+
+    def _last_choices(self) -> None:
+        """The steps as they were left the last time, as far as the data still holds what they name."""
+        chosen, name = self.remember.get("choices"), self.remember.get("name")
+        keys = [f.key for f in self.families]
+        if not isinstance(chosen, list) or not chosen or chosen[0] not in keys:
+            return
+        self.choose_family(keys.index(chosen[0]))
+        for value, choose in zip(chosen[1:], (self.choose_target, self.choose_component, self.choose_origin)):
+            if value not in self._offered:
+                return
+            choose(value)
+        if len(chosen) == 4 and isinstance(name, str) and name:  # the name typed for this dataset
+            self.vars["name"].set(name)
+
+    def _chosen(self, *values: str) -> None:
+        """The choices made so far, from the family on: those of the later steps are to be made again."""
+        self.remember.set("choices", [self.family.key, *values])
 
     # ------------------------------------------------------------------ the steps
     def _new_step(self, number: int, title: str) -> ttk.LabelFrame:
@@ -110,10 +131,12 @@ class MLWindow:
     def choose_family(self, index: int) -> None:
         self.family = self.families[index]
         self.vars["family"].set(self.family.label)
+        self._chosen()
         self._show_classes(export.classification_status(self.family, self.home))
         step = self._new_step(1, "Property")
         self.vars["target"] = tk.StringVar()
         found = export.counts(self.family)
+        self._offered = {key for key in PROPERTIES if found[key]}  # what the step in front can be answered
         for key, prop in PROPERTIES.items():
             button = ttk.Radiobutton(step, text=f"{prop.label}  ({found[key]:,} values, {prop.unit})", value=key,
                                      variable=self.vars["target"], command=lambda k=key: self.choose_target(k))
@@ -123,6 +146,7 @@ class MLWindow:
 
     def choose_target(self, key: str) -> None:
         self.vars["target"].set(key)
+        self._chosen(key)
         self.rows = export.read_rows(self.family, key)
         step = self._new_step(2, "Transport component")
         self.vars["component"] = tk.StringVar()
@@ -132,6 +156,7 @@ class MLWindow:
 
     def choose_component(self, value: str) -> None:
         self.vars["component"].set(value)
+        self._chosen(self.vars["target"].get(), value)
         step = self._new_step(3, "Measured or computed")
         self.vars["origin"] = tk.StringVar()
         rows = [r for r in self.rows if export.component_matches(r, value)]
@@ -142,6 +167,7 @@ class MLWindow:
         when a column alone does not say (total stated / assumed); `indented`: the values shown under the one
         before."""
         count = collections.Counter(r.get(column, "") for r in rows)
+        self._offered = set()
         for value in (*values, ANY):
             if value == ANY:
                 n = len(rows)
@@ -152,12 +178,15 @@ class MLWindow:
             button = ttk.Radiobutton(step, text=f"{_WORDS[value]}  ({n:,} values)", value=value,
                                      variable=self.vars[name], command=lambda v=value: then(v))
             button.pack(anchor="w", pady=1, padx=(24, 0) if value in indented else 0)
-            if not n:
+            if n:
+                self._offered.add(value)
+            else:
                 button.state(["disabled"])
 
     def choose_origin(self, value: str) -> None:
         self.vars["origin"].set(value)
         target = self.vars["target"].get()
+        self._chosen(target, self.vars["component"].get(), value)
         step = self._new_step(4, "Filters")
         v = self.vars
         grid = ttk.Frame(step)
@@ -252,6 +281,7 @@ class MLWindow:
         label("Dataset name")
         ttk.Entry(grid, textvariable=v["name"], width=50).grid(row=line, column=1, columnspan=2, sticky="w")
         grid.columnconfigure(2, weight=1)
+        self._keep_filters(target)
         ttk.Label(step, textvariable=self.preview, font=("TkDefaultFont", 12, "bold")).pack(anchor="w", pady=(10, 0))
         for name in ("attribution", "energy_kind", "temperature", "t_low", "t_high", "mobile_ion", "value_min", "value_max",
                      "plausible_only", "no_needs_check", "verified_only", "keep_duplicates", "min_confidence", "min_values",
@@ -260,6 +290,34 @@ class MLWindow:
                 v[name].trace_add("write", lambda *a: self._later())
         self._generate_step()
         self.update_preview()
+
+    def _keep_filters(self, target: str) -> None:
+        """The filters as they were left the last time. The range of values is that of one property: 0.1 to 0.5 eV is
+        no range of conductivities."""
+        v, keep = self.vars, self.remember
+
+        def number(text: str) -> bool:
+            return not text.strip() or float(text) is not None  # a ValueError: not a number (yet)
+        ions = (_EACH, _ALL, *export.ions_of(self.rows))
+        kinds = {r.get("energy_kind", "") for r in self.rows if r.get("energy_kind")} | {ANY}
+        keep.follow("attribution", v["attribution"], among=("this work", "cited", ANY))
+        if "energy_kind" in v and target == "Ea":
+            keep.follow("energy_kind", v["energy_kind"], among=kinds)
+        if "temperature" in v and target != "Ea":
+            keep.follow("temperature", v["temperature"], among=("room", ANY, "range"))
+            for name in ("t_low", "t_high"):
+                keep.follow(name, v[name], valid=lambda text: float(text) >= 0)
+        if target != export.ELECTRONIC:
+            keep.follow("mobile_ion", v["mobile_ion"], among=ions)
+        for name in ("value_min", "value_max"):
+            keep.follow(f"{name}:{target}", v[name], valid=number)
+        for name in ("plausible_only", "no_needs_check", "verified_only", "keep_duplicates", "per_material"):
+            keep.follow(name, v[name])
+        for name in ("min_confidence", "min_values"):
+            keep.follow(name, v[name], valid=number)
+        # The name made from the settings follows them: only one typed is kept.
+        v["name"].trace_add("write", lambda *_: keep.set(
+            "name", "" if v["name"].get().strip() == self._made_name else v["name"].get().strip()))
 
     def _ion_choice(self, grid: ttk.Frame, line: int) -> int:
         """The choice of the mobile ion, from this line of the filters; returns the next line."""

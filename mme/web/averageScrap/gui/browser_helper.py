@@ -52,6 +52,11 @@ class BrowserHelperDialog(Dialog):
         self.downloads = tk.StringVar(value=downloads or default_downloads())
         self.batch = tk.IntVar(value=_BATCH)
         self.auto_next = tk.BooleanVar(value=True)
+        from mme.extraction.gui.remember import Remembered
+        remember = Remembered("browser-helper")
+        remember.follow("downloads", self.downloads, given=downloads is not None, valid=os.path.isdir)
+        remember.follow("batch", self.batch, valid=lambda n: 1 <= n <= 30)
+        remember.follow("auto_next", self.auto_next)
         self.status = tk.StringVar()
         self._taking = False
         self._job: Optional[str] = None

@@ -203,6 +203,10 @@ A job's DOIs go to its own list (`search.doi_list` in the job file): `mme-dois -
 └── Evaluation/                  annotation workbooks, scores, curated-database comparison
 ```
 
+The windows open on the settings of the last time (boxes, numbers, folders, the job file). They are kept in
+`~/.moukhlijmatextract/windows/`, one small file per window; delete a file to have that window as it was at first. An
+option of the command line (`mme-web gui --workers 2`) holds for that opening only.
+
 **What the program never does:**
 - delete or change your PDFs (a damaged file it downloaded itself is deleted, to be downloaded again);
 - extract a paper twice;

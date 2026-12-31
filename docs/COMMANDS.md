@@ -119,7 +119,8 @@ options:
                         ~/MoukhlijMatExtract (default:
                         LocalExtraction/local_output)
   --workers, -w WORKERS
-                        Number of PDFs to process in parallel (default: 4)
+                        Number of PDFs to process in parallel (default: as set in the window the
+                        last time; 4 the first time)
   --verbose, -v         Enable debug-level logging
   --domain {electrolyte,cathode,anode}
                         What the papers are about (default: electrolyte): values of a material of
@@ -234,7 +235,8 @@ options:
                         WebScraping/web_output_NAME for WebScraping/papers_NAME — so that two jobs
                         never share a database)
   --workers, -w WORKERS
-                        Number of PDFs to process in parallel (default: 4)
+                        Number of PDFs to process in parallel (default: as set in the window the
+                        last time; 4 the first time)
   --verbose, -v         Enable debug-level logging
 ```
 
@@ -334,7 +336,8 @@ options:
   --source, -s DIR [DIR ...]
                         Database folder(s) to classify (default: LocalExtraction/local_output and
                         WebScraping/web_output)
-  --out, -o DIR         Folder the class folders are written into (default: Classification/)
+  --out, -o DIR         Folder the class folders are written into (default: as it was left in the
+                        window the last time; Classification/ the first time)
   --no-write            Only show the classes; write no file
 
 MoukhlijMatExtract (MME) — Created by Younes Moukhlij.
@@ -481,7 +484,8 @@ options:
                         LocalExtraction/local_output, WebScraping/web_output)
   --rank-by {activation-energy,ionic-conductivity}
                         What the window ranks by first: activation-energy or ionic-conductivity
-                        (it can be changed in the window)
+                        (default: as it was left in the window the last time; activation-energy
+                        the first time)
   --out, -o DIR         Folder to write the ranking into (default: SelectingTopMaterial/results,
                         or results_ionic_conductivity for a ranking by conductivity)
   --criteria FILE       Criteria file to use instead of the one shipped
