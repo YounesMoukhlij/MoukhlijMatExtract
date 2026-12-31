@@ -827,11 +827,10 @@ class WindowTests(WindowTest):
 
     def test_the_options_are_folded_away_and_a_line_says_which_are_on(self):
         web = self.app.panel
-        tools = (web.webscraping_settings_button, web.check_button, web.browser_button, web.evaluate_button,
-                 web.delete_button)
+        tools = (web.webscraping_settings_button, web.check_button, web.browser_button, web.delete_button)
         self.pump(0.2)
         for button in (web.edit_button, web.fetch_dois_button, web.search_button, web.download_button,
-                       web.extract_button, web.stop_button, web.options_button):
+                       web.extract_button, web.evaluate_button, web.stop_button, web.options_button):
             self.assertTrue(button.winfo_ismapped(), button.cget("text"))
         self.assertFalse(any(button.winfo_ismapped() for button in tools))
         self.assertEqual(web.options_note.get(), "Options on: extract after the download · articles filter (slow)")
@@ -1096,6 +1095,12 @@ class WindowTests(WindowTest):
         web.load_job()
         self.assertEqual(web.output.get(), self.web_output)
         self.assertEqual(self.app.panel.output.get(), self.web_output)  # named when the window was opened: kept
+
+    def test_evaluate_stands_beside_extract(self):
+        web = self.app.panel
+        beside = web._steps_row.pack_slaves()
+        self.assertEqual(beside[beside.index(web.extract_button) + 1], web.evaluate_button)
+        self.assertLess(web.extract_button.winfo_rootx(), web.evaluate_button.winfo_rootx())
 
     def test_reset_to_defaults_keeps_what_the_form_says_is_fixed(self):
         """Reset puts back the shipped search settings, never the job's name, its PDF folder or its DOI list: those
@@ -1365,6 +1370,11 @@ class SmallestWindowTests(WindowTest):
         self.assertGreaterEqual(panel.options_button.winfo_width(), panel.options_button.winfo_reqwidth())
         self.assertGreater(panel.options_button.winfo_rootx(),
                            panel.stop_button.winfo_rootx() + panel.stop_button.winfo_width())
+        row = panel._steps_row.pack_slaves()
+        for button in row:  # the steps, Evaluate…, Stop, Pause and the Options: none cut, none over another
+            self.assertGreaterEqual(button.winfo_width(), button.winfo_reqwidth(), button.cget("text"))
+        ends = sorted((b.winfo_rootx(), b.winfo_rootx() + b.winfo_width()) for b in row)
+        self.assertTrue(all(end <= start for (_, end), (start, _) in zip(ends, ends[1:])), ends)
 
     def test_the_values_to_check_and_their_buttons_stay_in_view(self):
         width, height = self.root.minsize()

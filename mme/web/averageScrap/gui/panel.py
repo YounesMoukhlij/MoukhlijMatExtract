@@ -202,6 +202,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.download_button.pack(side="left", padx=(6, 0))
         self.extract_button = ttk.Button(steps, text="4 · Extract", command=self.extract)
         self.extract_button.pack(side="left", padx=(6, 0))
+        from mme.evaluation.gui import evaluate_button  # how accurate the extraction in the results folder is
+        self.evaluate_button = evaluate_button(steps, lambda: self.output.get(), "web", "web articles")
+        self.evaluate_button.pack(side="left", padx=(6, 0))  # next to the extraction, as in the Local window
         self.stop_button = ttk.Button(steps, text="Stop", command=self.stop, state="disabled")
         self.stop_button.pack(side="left", padx=(18, 0))
         self.pause_button(steps).pack(side="left", padx=(6, 0))
@@ -393,9 +396,6 @@ class WebPanel(Pausable, ttk.LabelFrame):
         # The papers left on the hand list, fetched with the user's own browser (browser_helper.py).
         self.browser_button = ttk.Button(tools, text="Get the rest with my browser…", command=self.open_browser_helper)
         self.browser_button.pack(side="left", padx=(6, 0))
-        from mme.evaluation.gui import evaluate_button  # how accurate the extraction in the results folder is
-        self.evaluate_button = evaluate_button(tools, self.output.get, "web", "web articles")
-        self.evaluate_button.pack(side="left", padx=(6, 0))
         # The ledger is let go of while the dialog is open (it may be deleted), and opened again after.
         self.delete_button = delete_outputs_button(tools, "web", before=self.close, after=self._outputs_deleted,
                                                    groups=self.output_groups)
