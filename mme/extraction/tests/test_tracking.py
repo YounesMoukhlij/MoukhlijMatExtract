@@ -87,6 +87,28 @@ class DeletingTests(Folder):
         make_pdf(os.path.join(self.pdfs, "good.pdf"), "Another paper under the same name", formula="Na3PS4")
         self.assertEqual([item["file"] for item in filestatus.deletable(self.out, self.pdfs)], ["empty.pdf"])
 
+    def test_a_copy_of_a_paper_of_the_database_can_be_deleted_too(self):
+        """A copy is read once, as the paper it is a copy of: it goes even when that paper's PDF went before it."""
+        shutil.copy(os.path.join(self.pdfs, "good.pdf"), os.path.join(self.pdfs, "same.pdf"))
+        self.sidecar("same")
+        self.extract()
+        self.assertEqual({row["file"]: row["result"] for row in filestatus.read(self.out)}["same.pdf"], filestatus.COPY)
+        filestatus.delete_extracted(self.out, self.pdfs, files=["good.pdf"])
+        self.assertEqual(sorted(item["file"] for item in filestatus.deletable(self.out, self.pdfs)),
+                         ["empty.pdf", "same.pdf"])
+        result = filestatus.delete_extracted(self.out, self.pdfs)
+        self.assertEqual((result["deleted"], result["records"]), (2, 1))
+        self.assertEqual(os.listdir(self.pdfs), ["broken.pdf"])
+        # Another file put under the copy's name since is not a copy: it stays.
+        make_pdf(os.path.join(self.pdfs, "same.pdf"), "Another paper", formula="Na3PS4")
+        self.assertEqual(filestatus.deletable(self.out, self.pdfs), [])
+
+    def test_a_pdf_under_the_name_of_a_paper_read_from_another_file(self):
+        """The database read this paper from another file; the one here is, byte for byte, another of its papers."""
+        shutil.copy(os.path.join(self.pdfs, "empty.pdf"), os.path.join(self.pdfs, "good.pdf"))
+        self.assertEqual(sorted(item["file"] for item in filestatus.deletable(self.out, self.pdfs)),
+                         ["empty.pdf", "good.pdf"])
+
     def test_deleting_keeps_the_data_and_the_damaged_pdf(self):
         result = filestatus.delete_extracted(self.out, self.pdfs)
         self.assertEqual((result["deleted"], result["failed"], result["to_trash"]), (2, [], False))

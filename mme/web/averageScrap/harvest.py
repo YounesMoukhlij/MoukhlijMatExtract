@@ -1983,9 +1983,10 @@ class Harvest:
         return added
 
     def _mark_extracted(self) -> None:
-        """The downloaded papers the database holds are extracted — unless the extraction found their PDF damaged
-        (mme/extraction/filestatus.py): a damaged paper is not extracted, so that once its PDF is deleted the next
-        download gets it again. A paper marked extracted before its PDF was found damaged goes back to downloaded."""
+        """The downloaded papers the database holds are extracted, and so are those whose PDF is a copy of one of its
+        papers (read once, under the other name: deleted, the copy is not downloaded again) — unless the extraction
+        found their PDF damaged (mme/extraction/filestatus.py): a damaged paper is not extracted, so that once its PDF
+        is deleted the next download gets it again. A paper marked extracted before its PDF was found damaged goes back to downloaded."""
         from mme.extraction import filestatus
         path = os.path.join(self.output_dir, "papers.csv")
         try:
@@ -1999,6 +2000,8 @@ class Harvest:
                 filestatus.ExtractionStatus(self.output_dir, self.folder).save(known)
             except Exception as error:
                 logging.debug(f"The extraction status could not be brought up to date: {error}")
+            ids = set(known["paper_id"]) if "paper_id" in known.columns else set()
+            done |= filestatus.copies(self.output_dir, self.folder, done | ids, deleted=True)
         damaged = {row["file"] for row in filestatus.read(self.output_dir) if row.get("result") == filestatus.DAMAGED}
         self.ledger.update_many([(c.key, {"status": EXTRACTED}) for c in self.ledger.listed(DOWNLOADED)
                                  if c.file in done and c.file not in damaged])

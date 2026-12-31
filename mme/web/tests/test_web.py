@@ -2016,6 +2016,36 @@ class HarvestTests(unittest.TestCase):
         self.assertEqual(tried, ["10.1000/junk"])  # downloaded again; the extracted one is not
         self.assertEqual(self.harvest.ledger.get("10.1000/fine").status, EXTRACTED)
 
+    def test_a_copy_of_an_extracted_paper_is_extracted_and_not_downloaded_again_once_deleted(self):
+        """The preprint and the article are the same file: read once, under the name of the article."""
+        from mme.extraction import filestatus
+        from mme.web.averageScrap import harvest as module
+        from mme.web.averageScrap.ledger import EXTRACTED
+        folder, output = self.job.fetch.folder, self.harvest.output_dir
+        os.makedirs(folder, exist_ok=True)
+        os.makedirs(output, exist_ok=True)
+        copy = Path(folder, "arxiv_2401.00001.pdf")
+        copy.write_bytes(b"%PDF-1.4 a real paper")
+        Path(output, "papers.csv").write_text("paper_id,filename,n_materials\n10.1000_fine.pdf,10.1000_fine.pdf,2\n",
+                                              encoding="utf-8")
+        status = filestatus.ExtractionStatus(output, folder)
+        status.copy(copy.name, str(copy), filestatus.SAME_FILE + "10.1000_fine.pdf")
+        status.save()
+        self.harvest.ledger.add(Candidate(key="arxiv:2401.00001", title="A paper", status=DOWNLOADED, decision="yes",
+                                          file=copy.name))
+        self.harvest._mark_extracted()
+        self.assertEqual(self.harvest.ledger.get("arxiv:2401.00001").status, EXTRACTED)
+        copy.unlink()
+        with mock.patch.object(module.Downloader, "fetch", autospec=True) as fetch, \
+                mock.patch.object(self.harvest.watcher, "wait"), mock.patch.object(self.harvest.client, "pause"):
+            self.harvest.fetch()
+        fetch.assert_not_called()
+        self.assertEqual(self.harvest.ledger.get("arxiv:2401.00001").status, EXTRACTED)
+        # Its paper taken out of the database: the copy holds nothing of it any more, and is downloaded again.
+        Path(output, "papers.csv").write_text("paper_id,filename,n_materials\nother.pdf,other.pdf,2\n", encoding="utf-8")
+        self.harvest._mark_extracted()
+        self.assertEqual(self.harvest.ledger.get("arxiv:2401.00001").status, DOWNLOADED)
+
     def test_a_paper_only_semantic_scholar_refused_is_filed_not_held_for_the_rounds(self):
         """Semantic Scholar only adds to what the others find: its “too many requests” alone does not make a paper
         wait for the rounds at the end (900 such papers took a day). The paper is filed with what the others

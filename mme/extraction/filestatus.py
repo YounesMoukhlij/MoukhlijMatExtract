@@ -44,7 +44,8 @@ TODO = {
     DAMAGED: "Delete this PDF: the next “3 · Download” of the web part gets it again. For a PDF of your own, put "
              "a good copy in its place. Until then it is tried again by every extraction.",
     FAILED: "Nothing at first: it is tried again by the next extraction. If it fails again, the log has the error.",
-    COPY: "Nothing: the same file, or the same article, as another PDF, read once. The copy can be deleted.",
+    COPY: "Nothing: the same file, or the same article, as another PDF, read once. “Delete the extracted PDFs…” "
+          "deletes the copy too.",
 }
 GONE = "Deleted from the folder."
 SAME_FILE = "the same file as "  # why a copy is one, then the paper it is a copy of
@@ -78,12 +79,17 @@ def read(output_dir: str) -> List[Dict[str, str]]:
         return []
 
 
-def copies(output_dir: str, input_dir: str, papers: Set[str]) -> Set[str]:
+def copies(output_dir: str, input_dir: str, papers: Set[str], deleted: bool = False) -> Set[str]:
     """The PDFs of a folder the last extraction found to be the same file as a paper of the database (`papers`: its
-    file names and ids), under another name. One put there since is not known yet: it is not among them."""
+    file names and ids), under another name. One put there since is not known yet: it is not among them. `deleted`:
+    those deleted since are given too (their values are the paper's, in the database)."""
     found = set()
     for row in read(output_dir):
         if row.get("result") != COPY or row.get("why", "").removeprefix(SAME_FILE) not in papers:
+            continue
+        if not os.path.exists(os.path.join(input_dir, row["file"])):
+            if deleted:
+                found.add(row["file"])
             continue
         try:
             changed = os.path.getmtime(os.path.join(input_dir, row["file"]))
@@ -210,7 +216,9 @@ class ExtractionStatus:
                 row["what_to_do"] = GONE + " A web paper is downloaded again by the next “3 · Download”."
             elif not here:
                 row["what_to_do"] = GONE + (" Its values stay in the database; it is not downloaded again."
-                                            if row["result"] in (EXTRACTED, NO_DATA) else "")
+                                            if row["result"] in (EXTRACTED, NO_DATA) else
+                                            " The paper it was a copy of is in the database; it is not downloaded again."
+                                            if row["result"] == COPY else "")
             else:
                 row["what_to_do"] = TODO.get(row["result"], row.get("what_to_do", ""))
         order = {result: n for n, result in enumerate(ORDER)}
@@ -253,7 +261,8 @@ class ExtractionStatus:
 # ----------------------------------------------------------------------
 # Deleting the PDFs already extracted (their values stay in the database)
 # ----------------------------------------------------------------------
-DELETABLE = (EXTRACTED, NO_DATA)
+READ = (EXTRACTED, NO_DATA)
+DELETABLE = (*READ, COPY)
 
 
 def _checksums(output_dir: str) -> Dict[str, str]:
@@ -270,31 +279,36 @@ def _checksums(output_dir: str) -> Dict[str, str]:
     return {name: (sha or "") for name, sha in zip(papers["filename"], sums)}
 
 
-def deletable(output_dir: str, input_dir: str, files: Optional[List[str]] = None) -> List[Dict[str, object]]:
-    """The PDFs that can be deleted without losing anything: read in full (extracted, or no data), in the database,
-    still in the folder, and the very file that was read (its checksum is the one papers.csv recorded, when it
-    recorded one). `files`: only these file names. Each one as {file, path, bytes}. Damaged, failed and not yet
-    extracted PDFs are never among them."""
+def _sha256(path: str) -> str:
     import hashlib
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def deletable(output_dir: str, input_dir: str, files: Optional[List[str]] = None) -> List[Dict[str, object]]:
+    """The PDFs that can be deleted without losing anything: still in the folder, and the very content of a paper of
+    the database (its checksum is one papers.csv recorded, under this name or another: a copy was read once, as the
+    paper it is a copy of). A paper read in full before checksums were recorded is known by its name. `files`: only
+    these file names. Each one as {file, path, bytes}. Damaged, failed and not yet extracted PDFs are never among
+    them."""
     sums = _checksums(output_dir)
+    contents = {sha for sha in sums.values() if len(sha) == 64}
     found = []
     for row in read(output_dir):
         name = row["file"]
         if files is not None and name not in files:
             continue
-        if row.get("result") not in DELETABLE or name not in sums:
+        if row.get("result") not in DELETABLE:
             continue
         path = row.get("path") if os.path.isfile(row.get("path") or "") else os.path.join(input_dir, name)
         if not os.path.isfile(path):
             continue
-        recorded = sums[name]
-        if len(recorded) == 64:
-            digest = hashlib.sha256()
-            with open(path, "rb") as f:
-                for chunk in iter(lambda: f.read(1 << 20), b""):
-                    digest.update(chunk)
-            if digest.hexdigest() != recorded:
-                continue  # another file now under that name: it was not read
+        by_name = row["result"] in READ and name in sums and len(sums[name]) != 64
+        if not by_name and _sha256(path) not in contents:
+            continue  # another file now under that name: it was not read
         found.append({"file": name, "path": path, "bytes": os.path.getsize(path)})
     return found
 
@@ -322,7 +336,7 @@ def leftover_sidecars(output_dir: str, input_dir: str) -> List[Dict[str, object]
     found = []
     for row in read(output_dir):
         name = row["file"]
-        if row.get("result") not in DELETABLE or name not in sums:
+        if row.get("result") not in READ or name not in sums:
             continue
         pdf = os.path.join(input_dir, name)
         if os.path.isfile(pdf) or os.path.isfile(row.get("path") or ""):
