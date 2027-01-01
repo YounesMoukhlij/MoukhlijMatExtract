@@ -1,6 +1,7 @@
 # mme/extraction/extractor.py
 
 import logging
+import math
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field as dataclass_field
@@ -88,6 +89,16 @@ _CELL_MAGNITUDE_UNIT = re.compile(rf'[~≈∼]?\s*{NUM_MAGNITUDE}{_CELL_UNIT}')
 _LOST_TIMES = re.compile(r'^([~≈∼]?\s*\d+(?:\.\d+)?)\s+(?=10\s?[-−–]\s?\d{1,2}(?!\d|\.\d))')
 # The unit of a column: in round or square brackets, "Ea (eV)", "σ [S cm−1]", or after a slash, "σ / S cm−1".
 _HEADER_UNIT = re.compile(r'\(([^)]+)\)|\[([^\]]+)\]|(?<![A-Za-z0-9])/\s*([A-Za-zµμΩ°Å][^/()\[\]]*?)\s*$')
+# A column that gives the logarithm of a conductivity: "−log σ (S·cm−1)", "log10(σ / S cm−1)", "ln σ". The product with the
+# temperature, "log(σT)", is no conductivity, and "(log scale)" does not say what the cells are.
+_LOGARITHM = re.compile(r'(?<![A-Za-z])(?:[Ll]og|[Ll]g|[Ll]n|LOG)(?![a-z])')
+_LOG_OF_CONDUCTIVITY = re.compile(
+    r'(?P<minus>[-−–]\s*)?(?<![A-Za-z])(?P<log>[Ll]og|[Ll]g|[Ll]n|LOG)\s*_?\s*(?:10)?\s*[\[(]?\s*'
+    r'(?:(?:[Ii]onic|[Ee]lectronic|[Tt]otal|[Bb]ulk)\s*)?(?:σ\s*(?:[A-Za-z]{1,6}\b)?(?<!T)|[Cc]onductivity)(?!\s*[·×*.]?\s*T\b)'
+    r'\s*(?:/\s*(?P<unit>[^()\[\]]+?)\s*[\])]?\s*$)?')
+_PLAIN_NUMBER = re.compile(r'^\s*([-−–]?)\s*(\d+(?:\.\d+)?)\s*(?:±\s*\d+(?:\.\d+)?)?\s*$')
+# Two numbers side by side: two columns, or two rows, the PDF gave as one cell ("84 0.34", a density then an energy).
+_TWO_NUMBERS = re.compile(r'^\s*[~≈∼<>]?\s*[-−–]?\d+(?:\.\d+)?\s+(?:[~≈∼]?\d+\.\d|\d+\s+\d)')
 _FILLER_CAPTION = re.compile(r'(?i)\b(?:fillers?|additives?|plasticizers?)\b')
 
 
@@ -1827,6 +1838,10 @@ class ExtractorEngine:
         cell = quantities.without_errors(cell_value.strip())
         if pattern is _CELL_MAGNITUDE_UNIT:
             cell = _LOST_TIMES.sub(r"\1 × ", cell)
+        if prop in QUANTITY_PROPERTIES and _TWO_NUMBERS.match(cell):
+            return None  # nothing says which of the two is the value
+        if norm_type == "conductivity" and _LOGARITHM.search(header):
+            header, cell = ExtractorEngine._without_logarithm(header, cell)
         m = pattern.match(cell)
         if not m:
             return None
@@ -1854,6 +1869,22 @@ class ExtractorEngine:
             source_page=page, source_section=section, source_sentence=block.get("caption", "NONE"),
             source_type="Table", unit=unit, category=cat, property_name=prop,
         )
+
+    @staticmethod
+    def _without_logarithm(header: str, cell: str) -> Tuple[str, str]:
+        """(header, cell) of a conductivity given by its logarithm, with the conductivity itself: "2.66" under "−log σ (S·cm−1)"
+        is 0.00219 S/cm. The cell is empty when the value cannot be told: "log(σT)", "(log scale)", or a logarithm that
+        makes more than 10 (a minus sign the PDF lost: no ion conductor is there). A cell with its power of ten stays."""
+        of = _LOG_OF_CONDUCTIVITY.search(header)
+        number = _PLAIN_NUMBER.match(cell)
+        if not number:
+            return header, cell if re.search(r"10\s*\^?\s*[-−–]\s*\d|[eE][-−–]\d", cell) else ""
+        if not of:
+            return header, ""
+        power = float(number.group(2)) * (-1 if number.group(1) else 1) * (-1 if of.group("minus") else 1)
+        power /= math.log(10) if of.group("log").lower() == "ln" else 1
+        unit = of.group("unit")
+        return (f"σ ({unit})" if unit else header), f"{10 ** power:.3g}" if power <= 1 else ""
 
     # ------------------------------------------------------------------
     # Figures (schema section 9)

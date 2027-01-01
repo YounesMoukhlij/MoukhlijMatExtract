@@ -4,7 +4,7 @@
 pdfplumber's own table finder (parser._extract_tables) sees a table by the lines drawn around its cells.
 Most journals print their tables without them: only the alignment of the text makes the columns. Such a
 table is looked for under each "Table N" caption of a page: the lines below it, down to the first line of
-running text (or the next caption), are its rows; the words of a row that stand close together make a cell,
+running text (or the next caption, or the title of the next section), are its rows; the words of a row that stand close together make a cell,
 and the cells are put in columns by where they stand across the rows. The first rows that hold no number
 are the header (a header written on two lines, "σbulk" over "(S cm−1)", is one cell per column)."""
 
@@ -15,9 +15,14 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 _CAPTION = re.compile(r"^(?:Table|TABLE)\s+([0-9]+|[IVX]+)\b")
 _FIGURE = re.compile(r"^(?:Fig\.?|Figure|FIGURE|Scheme)\s*[0-9]")
+# The title of a section: "3.4. Chemical Stability in the Melt of LiCl", "4. Conclusions".
+_SECTION_TITLE = re.compile(r"^\d{1,2}(?:\.\d{1,2})*\.?$")
 _NUMBER = re.compile(r"\d")
+_NUMBER_CELL = re.compile(r"^[<>~≈∼±]?\s*[-−–]?\s?\d")  # a cell that is a number: "0.31", "~1.2 × 10−3", no "σ (S cm−1)"
 _LONG_WORD = re.compile(r"[A-Za-z]{3,}")
 _WORD_SPACE = 3.5  # points: words closer than this are one cell ("1.38 × 10−3", "Li 4 SiO 4")
+_CELL_GAP = 8.0  # points: words further apart than this are two cells, even in a line of justified text
+_HEADER_LINES = 4  # a header is printed on a few lines at most
 
 Word = Dict[str, Any]
 
@@ -61,11 +66,28 @@ def _is_prose(line: Sequence[Word], width: float, cells: int) -> bool:
     return cells <= 2 and span > 0.55 * width and len(_LONG_WORD.findall(_text(line))) >= 6
 
 
+def _is_section_title(line: Sequence[Word]) -> bool:
+    """The title of a numbered section, below the table: its number, then words in one stretch. A row that
+    begins with a number ("1. Li6PS5Cl    0.31") has other cells further on."""
+    if len(line) < 2 or not _SECTION_TITLE.match(line[0]["text"]) or not re.match(r"[A-Z][A-Za-z-]{2}", line[1]["text"]):
+        return False
+    return "." in line[0]["text"] and len(_cells(line[1:], _CELL_GAP)) == 1
+
+
+def _data_rows(rows: List[List[Word]]) -> List[int]:
+    """Which lines are rows of data: two words with a number in them, and a cell that is a number. The lines of a
+    header are none, even with numbers in them ("−log σ (S·cm−1)", "Ea (eV) ± 0.01"), nor is a line of running text
+    ("at x = 0.20 (Fig. S4)"). Where no line has such a cell, every line with two numbers is one."""
+    numbered = [i for i, row in enumerate(rows) if sum(1 for w in row if _NUMBER.search(w["text"])) >= 2]
+    data = [i for i in numbered if any(_NUMBER_CELL.match(cell[2]) for cell in _cells(rows[i], _CELL_GAP)[1:])
+            or _NUMBER_CELL.match(rows[i][0]["text"]) and len(_cells(rows[i], _CELL_GAP)) > 1]
+    return data or numbered or list(range(len(rows)))
+
+
 def _columns(rows: List[List[Word]]) -> List[Tuple[float, float]]:
     """The columns, as x ranges: where the words of the data rows stand, the stretches no word of them
     crosses being the gaps between columns (a gap narrower than a word space is inside a cell)."""
-    data = [row for row in rows if sum(1 for w in row if _NUMBER.search(w["text"])) >= 2] or rows
-    spans = sorted((w["x0"], w["x1"]) for row in data for w in row)
+    spans = sorted((w["x0"], w["x1"]) for i in _data_rows(rows) for w in rows[i])
     columns: List[List[float]] = []
     for x0, x1 in spans:
         if columns and x0 <= columns[-1][1] + _WORD_SPACE:
@@ -77,25 +99,34 @@ def _columns(rows: List[List[Word]]) -> List[Tuple[float, float]]:
 
 def _grid(rows: List[List[Word]]) -> List[List[str]]:
     """The rows as lists of cell texts, one per column: each word goes to the column it overlaps most
-    (a word of a header spanning several columns, to the one it covers most)."""
-    columns = _columns(rows)
+    (a word of a header spanning several columns, to the one it covers most). A name of the header wider
+    than its column ("−log σ (S·cm−1)" over "2.72") stays whole: it goes to the one column it stands over."""
+    columns, header = _columns(rows), _data_rows(rows)[0]
     grid = []
-    for row in rows:
+    for number, row in enumerate(rows):
         cells = [""] * len(columns)
-        for word in row:
-            x0, x1 = word["x0"], word["x1"]
+        pieces = [(w["x0"], w["x1"], w["text"]) for w in row]
+        if number < header:
+            pieces = [piece for cell in _cells(row, _WORD_SPACE)
+                      for piece in ([cell] if sum(1 for c in columns if cell[0] < c[1] and cell[1] > c[0]) == 1 else
+                                    [q for q in pieces if cell[0] <= q[0] and q[1] <= cell[1]])]
+        for x0, x1, text in pieces:
             index = max(range(len(columns)),
                         key=lambda i: (min(x1, columns[i][1]) - max(x0, columns[i][0]), -abs(columns[i][0] - x0)))
-            cells[index] = f"{cells[index]} {word['text']}".strip()
+            cells[index] = f"{cells[index]} {text}".strip()
         grid.append(cells)
     return grid
 
 
 def _with_header(grid: List[List[str]]) -> Optional[List[List[str]]]:
     """The header row first (the leading rows without a number, merged column by column; a unit line
-    "(S cm−1)" under its name counts as header too), then the data rows. None when no row holds a number."""
-    first_data = next((i for i, row in enumerate(grid)
-                       if sum(1 for cell in row if _NUMBER.search(cell) and not re.fullmatch(r"\(.*\)", cell)) >= 2), None)
+    "(S cm−1)" under its name counts as header too), then the data rows. None when no row holds a number.
+    Names with a number in them ("−log σ (S·cm−1)", "Ea (eV) ± 0.01") are no row of data: one of its cells is a number,
+    at most _HEADER_LINES lines further down (a table of words has none, or a stray one)."""
+    numbered = [i for i, row in enumerate(grid)
+                if sum(1 for cell in row if _NUMBER.search(cell) and not re.fullmatch(r"\(.*\)", cell)) >= 2]
+    first_data = next((i for i in numbered if i <= numbered[0] + _HEADER_LINES
+                       and any(_NUMBER_CELL.match(cell) for cell in grid[i])), numbered[0] if numbered else None)
     if first_data is None:
         return None
     header = [""] * len(grid[0])
@@ -124,14 +155,14 @@ def caption_tables(page: Any, skip: Sequence[Tuple[float, float, float, float]] 
     lines = _lines(words)
     width, middle = float(page.width), float(page.width) / 2
     # One column of text, or two: in two, hardly a stretch of running text crosses the middle of the page.
-    stretches = [cell for line in lines for cell in _cells(line, 8.0) if len(cell[2]) > 30]
+    stretches = [cell for line in lines for cell in _cells(line, _CELL_GAP) if len(cell[2]) > 30]
     crossing = sum(1 for x0, x1, _ in stretches if x0 < middle - 20 and x1 > middle + 20)
     two_columns = bool(stretches) and crossing < 0.25 * len(stretches)
     found = []
     for index, line in enumerate(lines):
         # The caption is the stretch of the line that starts with "Table N" (the other column's text may
         # share its height).
-        stretch = next((cell for cell in _cells(line, 8.0) if _CAPTION.match(cell[2])), None)
+        stretch = next((cell for cell in _cells(line, _CELL_GAP) if _CAPTION.match(cell[2])), None)
         if not stretch:
             continue
         caption = _CAPTION.match(stretch[2])
@@ -157,7 +188,7 @@ def caption_tables(page: Any, skip: Sequence[Tuple[float, float, float, float]] 
             text = _text(in_column)
             if _CAPTION.match(text) or _FIGURE.match(text):
                 break
-            if _is_prose(in_column, right - left, len(_cells(in_column, 8.0))):
+            if _is_section_title(in_column) or _is_prose(in_column, right - left, len(_cells(in_column, _CELL_GAP))):
                 break
             rows.append(in_column)
         if len(rows) < 2:

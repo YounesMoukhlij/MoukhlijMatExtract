@@ -9,6 +9,14 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 The first public release. The sections below it, by date, are the development versions that led to it; they were never
 published.
 
+### Tables (January 2027)
+- **Columns of a table printed without lines.** A name wider than its column (“−log σ (S·cm−1)” over “2.66”) joined two columns, so
+  that “0.03 2.66” gave 0.03 S/cm, the composition. Each column is now read alone, with its whole name, and the title of the
+  next section (“3.4. Chemical Stability …”) is no longer a row. Of the 100 tables of 167 papers, 44 changed, most
+  of them because their header was empty.
+- **Logarithms.** “2.66” under “−log σ (S·cm−1)” is 0.00219 S/cm. “log(σT)” and “(log scale)” give no value.
+- **Two numbers in a cell.** “84 0.34”, a density then an energy, gives no value: nothing says which one it is.
+
 ### A full review: what was wrong, slow or not checked (December 2026)
 These change what an extraction reads.
 - **The material of a value.** A value named beside a salt, a class of materials, a composite with a polymer, the

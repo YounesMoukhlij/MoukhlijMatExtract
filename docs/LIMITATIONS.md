@@ -127,7 +127,8 @@ indication until an annotation replaces them.
   written and never cut down to a compound it is not.
 - **Tables.** Tables drawn with ruling lines, and those printed without (most journals'), found under their
   "Table N" caption by the alignment of their columns; a header on two lines ("σbulk" over "(S cm⁻¹)") and a
-  unit in brackets, square brackets or after a slash are read. A row gets its material from a column of
+  unit in brackets, square brackets or after a slash are read, and so is a logarithm ("−log σ (S cm⁻¹)"), given back
+  as a conductivity. A cell with two numbers in it gives no value, since nothing says which one it is. A row gets its material from a column of
   formulas or, in a table of a series, from its value of x. Rows of a series whose formula cannot be worked
   out ("LATP-xSn"), and the rows of a table of fillers or additives, are not given a material. A table that
   loses its layout in the PDF (rows merged into one cell) is not read, and a table printed as an image

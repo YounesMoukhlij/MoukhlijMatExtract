@@ -27,12 +27,12 @@ def _table(lines, width=600.0):
     return found[0] if found else None
 
 
-def _prose(text, x=50.0):
-    """A line of running text: its words one space (3 points) apart."""
+def _prose(text, x=50.0, space=3.0):
+    """A line of running text: its words one space (3 points, more in a justified line) apart."""
     cells = []
     for word in text.split():
         cells.append((x, word))
-        x += 5.5 * len(word) + 3
+        x += 5.5 * len(word) + space
     return cells
 
 
@@ -56,6 +56,28 @@ class UnruledTableTests(unittest.TestCase):
         self.assertEqual(rows[0], ["Sample", "σ (S cm−1)", "Ea (eV)"])  # the two header lines, one cell per column
         self.assertEqual(rows[1:], [["Li6PS5Cl", "1.2 × 10−3", "0.31"], ["Li6PS5Br", "8.0 × 10−4", "0.35"],
                                     ["Li6PS5I", "2.1 × 10−6", "0.45"]])  # the running text after it is left out
+
+    def test_a_name_wider_than_its_column_and_the_title_of_the_next_section(self):
+        """Table 3 of 10.3390/ma15124079: "−log σ (S·cm−1)" starts before its column and a section title follows the last
+        row. The first two columns were read as one, "0.03 2.66", and the title as a row, "3.4" S/cm."""
+        page = [(60, _prose("Table 3. Oxygen ion conductivity values of the ceramics.")),
+                (80, [(213, "x"), (260, "−log"), (284, "σ"), (292, "(S·cm−1)"), (383, "Ea"), (396, "(eV)"), (420, "±"), (428, "0.01")]),
+                (96, [(207, "0.00"), (305, "2.72"), (404, "1.11")]),
+                (107, [(207, "0.03"), (305, "2.66"), (404, "0.82")]),
+                (118, [(207, "0.10"), (305, "3.42"), (404, "1.08")]),
+                (140, _prose("3.4. Chemical Stability in the Melt", x=166.0)),
+                (156, _prose("The chemical stability of oxide materials is an important parameter to evaluate for devices."))]
+        self.assertEqual(_table(page)[1], [["x", "−log σ (S·cm−1)", "Ea (eV) ± 0.01"], ["0.00", "2.72", "1.11"],
+                                           ["0.03", "2.66", "0.82"], ["0.10", "3.42", "1.08"]])
+
+    def test_rows_that_begin_with_a_number_are_no_section_title(self):
+        page = [(60, _prose("Table 1. Samples.")), (80, [(50, "No."), (120, "Sample"), (330, "Ea"), (344, "(eV)")]),
+                (96, [(50, "1."), (120, "Li6PS5Cl"), (330, "0.31")]), (110, [(50, "2."), (120, "Li6PS5Br"), (330, "0.35")])]
+        self.assertEqual(_table(page)[1][1:], [["1.", "Li6PS5Cl", "0.31"], ["2.", "Li6PS5Br", "0.35"]])
+
+    def test_a_line_of_text_below_does_not_split_the_columns(self):
+        page = [*PAGE[1:-1], (152, _prose("at x = 0 to 95.6% at x = 0.20 (Fig. S4 in the ESM) [44].", space=6.0))]
+        self.assertEqual(_table(page)[1][:2], [["Sample", "σ (S cm−1)", "Ea (eV)"], ["Li6PS5Cl", "1.2 × 10−3", "0.31"]])
 
     def test_no_caption_no_table(self):
         self.assertIsNone(_table([line for line in PAGE if line[0] != 60]))
@@ -88,6 +110,28 @@ class HeaderTests(unittest.TestCase):
             field = ExtractorEngine._extract_cell_value(cell, header, "ELECTROCHEMICAL", prop, "1", "Results",
                                                         {"caption": "x"})
             self.assertEqual(field and field.normalized_value, value, cell)
+
+    @staticmethod
+    def _read(header, cell):
+        found = ExtractorEngine._match_header_property(header)
+        field = found and ExtractorEngine._extract_cell_value(cell, header, *found, "1", "Results", {"caption": "x"})
+        return field.normalized_value if field else None
+
+    def test_the_logarithm_of_a_conductivity(self):
+        for header, cell, value in (("−log σ (S·cm−1)", "2.66", "0.00219 S/cm"), ("log σ (S/cm)", "−3.5", "0.000316 S/cm"),
+                                    ("log10(σ / S cm−1)", "-4.2", "6.31e-05 S/cm"), ("ln σ (S/cm)", "−8.1", "0.000304 S/cm"),
+                                    ("log σ (mS cm−1)", "0.5", "0.00316 S/cm"), ("log σ (S/cm)", "1.2 × 10−4", "0.00012 S/cm"),
+                                    # No conductivity, or not said which: left out, never written as S/cm.
+                                    ("log(σT) (S K/cm)", "-1.2", None), ("Conductivity (log scale) (S/cm)", "1.9", None),
+                                    ("log σ (S/cm)", "3.5", None), ("log σ (S/cm)", "500", None)):
+            self.assertEqual(self._read(header, cell), value, f"{header}: {cell}")
+
+    def test_two_numbers_in_one_cell_give_no_value(self):
+        for header, cell, value in (("Relative density [%] Activation energy (eV)", "84 0.34", None), ("σ (S/cm)", "0.03 2.66", None),
+                                    ("σ (S/cm)", "3 1.13 17", None), ("Ea (eV)", "0.34 [12]", "0.34 eV"),
+                                    ("Ea (eV)", "0.34 ± 0.02", "0.34 eV"), ("σ (S cm−1)", "5.6 10-8", "5.6e-08 S/cm"),
+                                    ("σ (mS cm−1)", "1.2 (25 °C)", "0.0012 S/cm")):
+            self.assertEqual(self._read(header, cell), value, f"{header}: {cell}")
 
     def test_a_subscript_put_after_the_unit(self):
         self.assertEqual(ExtractorEngine._match_header_property("E (eV) a"), ("ELECTROCHEMICAL", "Activation_Energy"))
