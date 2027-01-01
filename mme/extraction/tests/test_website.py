@@ -101,6 +101,12 @@ class AnnouncementTests(unittest.TestCase):
             self.root.update()
             time.sleep(0.01)
 
+    @staticmethod
+    def without_the_real_mouse(card):
+        """The mouse of whoever runs the tests, over the unseen window, would hold the countdown."""
+        card.unbind("<Enter>")
+        return card
+
     def test_it_lasts_seven_seconds_by_default(self):
         self.assertEqual(self.hub.ANNOUNCEMENT_SECONDS, 7)
 
@@ -117,14 +123,14 @@ class AnnouncementTests(unittest.TestCase):
         self.assertEqual(card.cross.cget("text"), "✕")
 
     def test_it_closes_by_itself(self):
-        card = self.hub.announce_website(self.root, seconds=1)
+        card = self.without_the_real_mouse(self.hub.announce_website(self.root, seconds=1))
         self.root.update()
         self.assertTrue(card.winfo_exists())
         self.wait(1.6)
         self.assertFalse(card.winfo_exists())
 
     def test_its_bar_shrinks_and_its_countdown_says_the_seconds_left(self):
-        card = self.hub.announce_website(self.root, seconds=3)
+        card = self.without_the_real_mouse(self.hub.announce_website(self.root, seconds=3))
         self.addCleanup(card.close)
         self.wait(0.3)
         self.assertIn("Closes in 3 s", card.note.cget("text"))
@@ -147,6 +153,7 @@ class AnnouncementTests(unittest.TestCase):
             self.wait(1.2)
         self.assertTrue(card.winfo_exists())  # held: still there after its second
         self.assertIn("Held while the pointer is here", card.note.cget("text"))
+        self.without_the_real_mouse(card)
         with mock.patch.object(self.hub, "_pointer_inside", return_value=False):
             card.event_generate("<Leave>")
             self.wait(1.5)
