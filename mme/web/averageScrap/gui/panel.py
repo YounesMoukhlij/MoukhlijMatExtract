@@ -377,6 +377,13 @@ class WebPanel(Pausable, ttk.LabelFrame):
         ttk.Label(most, text="papers (empty: all)", foreground=_QUIET).pack(side="left")
         # The articles filter (screen.articles_filter): the box starts as the job file says, then the window's choice
         # holds for the job, the next times too (_filter_of), until another job file is chosen.
+        self.retry_failed = tk.BooleanVar(value=True)
+        self.remember.follow("retry_failed", self.retry_failed)
+        ttk.Checkbutton(papers, text="Retry failed downloads: try the papers that failed or were missed earlier",
+                        variable=self.retry_failed).pack(anchor="w", pady=(3, 0))
+        WrapLabel(papers, foreground=_QUIET,
+                  text="On: papers that failed, were refused, or had no copy are tried again (with a growing "
+                       "wait). Off: only papers never tried are downloaded.").pack(fill="x", padx=(24, 0))
         self.articles_filter = tk.BooleanVar(value=True)
         self._filter_job_path: Optional[str] = None
         ttk.Checkbutton(papers, text="Articles filter: look up the missing abstracts, then score every paper",
@@ -417,7 +424,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
         ttk.Checkbutton(line(4, "Message"), text="Show “Look at the Options first” each time this window opens",
                         variable=self.show_tip).pack(anchor="w")
         self.remember.follow("limit", self.limit_var, valid=lambda text: not text.strip() or text.strip().isdigit())
-        for setting in (self.fetch_then_search, self.search_then_download, self.then_extract, self.articles_filter):
+        for setting in (self.fetch_then_search, self.search_then_download, self.then_extract,
+                        self.retry_failed, self.articles_filter):
             setting.trace_add("write", lambda *_: self._note_options())
 
     def toggle_options(self) -> None:
@@ -451,6 +459,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
             ("download after the search", self.search_then_download.get()),
             ("extract after the download", self.then_extract.get()),
             (f"at most {self._limit_now:,} papers" if self._limit_now is not None else "", self._limit_now is not None),
+            ("retry failed downloads", self.retry_failed.get()),
             ("articles filter (slow)", self.articles_filter.get()),
             (f"results in {os.path.basename(self.output.get())}", self._output_by_hand)) if yes]
         self.options_note.set("Options on: " + (" · ".join(on) if on else "none"))
@@ -1622,7 +1631,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
             chained = False
         candidates = list(self._candidates.values()) if chained and self._candidates else harvest.ledger.listed()
         # What the fetch will take: every paper marked yes that is not fetched yet, and those earlier downloads missed.
-        wanted = [c for c in candidates if (c.status in _REVIEWABLE and c.decision == YES) or retry.wanted(c)]
+        do_retry = self.retry_failed.get()
+        wanted = [c for c in candidates if (c.status in _REVIEWABLE and c.decision == YES)
+                  or (do_retry and retry.wanted(c))]
         hand = by_hand.waiting(harvest.folder)  # PDFs saved by hand: the download is what takes them in
         again = harvest.decisions_outdated()  # a filter changed: the download first decides the papers again
         if again:
@@ -1673,11 +1684,13 @@ class WebPanel(Pausable, ttk.LabelFrame):
                     "every PDF downloaded so far is saved, and the next download goes on with the rest"
                     + (" (and what was already extracted stays in the database)" if then_extract else ""))
         self._limit_now = limit
+        self._retry_on = do_retry
         self._run(self._download_work, harvest, lambda: self._limit_now, then_extract, self.output.get(),
                   self.app.workers)
 
     def _download_work(self, harvest: Harvest, limit: Optional[int], then_extract: bool, output: str, workers: int) -> None:
         results = harvest.fetch(limit=limit, stop_event=self.stop_event,
+                                retry_failed=getattr(self, "_retry_on", True),
                                 progress_callback=lambda c, outcome, done, total: self.app.post(
                                     self._paper_fetched, c.key, outcome, done, total))
         self.app.post(self.activity.write,

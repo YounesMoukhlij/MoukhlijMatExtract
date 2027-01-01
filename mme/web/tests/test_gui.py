@@ -293,7 +293,7 @@ class WindowTests(WindowTest):
                                          abstract="solid electrolyte activation energy", oa_status="gold"))
             return 1
 
-        def fetch(limit=None, stop_event=None, progress_callback=None):
+        def fetch(limit=None, stop_event=None, retry_failed=True, progress_callback=None):
             done.append(("fetch", limit() if callable(limit) else limit))  # read live: the box as it is now
             wanted = harvest.ledger.get("10.1000/wanted")
             harvest.ledger.update("10.1000/wanted", status=DOWNLOADED, source_used="osti")
@@ -329,7 +329,7 @@ class WindowTests(WindowTest):
         web = self.app.panel
         harvest = web._harvest()
 
-        def fetch(limit=None, stop_event=None, progress_callback=None):
+        def fetch(limit=None, stop_event=None, retry_failed=True, progress_callback=None):
             wanted = harvest.ledger.get("10.1000/wanted")
             harvest.ledger.update("10.1000/wanted", status=CLOSED)
             progress_callback(wanted, Outcome("10.1000/wanted", CLOSED, error="no legal copy found"), 1, 1)
@@ -833,7 +833,7 @@ class WindowTests(WindowTest):
                        web.extract_button, web.evaluate_button, web.stop_button, web.options_button):
             self.assertTrue(button.winfo_ismapped(), button.cget("text"))
         self.assertFalse(any(button.winfo_ismapped() for button in tools))
-        self.assertEqual(web.options_note.get(), "Options on: extract after the download · articles filter (slow)")
+        self.assertEqual(web.options_note.get(), "Options on: extract after the download · retry failed downloads · articles filter (slow)")
         self.assertTrue(web._options_line.winfo_ismapped())
         self.assertEqual(web.options_button.cget("text"), "Options “Must see” ▾")
         from tkinter import ttk
@@ -844,8 +844,8 @@ class WindowTests(WindowTest):
         web.limit_var.set("50")
         web.fetch_then_search.set(True)
         self.assertEqual(web.options_note.get(), "Options on: search after the DOIs · extract after the download · "
-                                                 "at most 50 papers · articles filter (slow)")
-        for setting in (web.fetch_then_search, web.then_extract, web.articles_filter):
+                                                 "at most 50 papers · retry failed downloads · articles filter (slow)")
+        for setting in (web.fetch_then_search, web.then_extract, web.retry_failed, web.articles_filter):
             setting.set(False)
         web.limit_var.set("")
         self.assertEqual(web.options_note.get(), "Options on: none")
@@ -1033,7 +1033,7 @@ class WindowTests(WindowTest):
         Path(by_hand.inbox(self.web_folder), "saved from the browser.pdf").write_bytes(b"%PDF-1.4 a paper")
         fetched = []
 
-        def fetch(limit=None, stop_event=None, progress_callback=None):
+        def fetch(limit=None, stop_event=None, retry_failed=True, progress_callback=None):
             fetched.append(limit() if callable(limit) else limit)  # read live: the box as it is now
             harvest.taken_in = 1
             return {DOWNLOADED: 0, CLOSED: 0, "failed": 0, "waiting": 0}
@@ -1185,7 +1185,7 @@ class WindowTests(WindowTest):
         web = self.app.panel
         harvest = web._harvest()
 
-        def fetch(limit=None, stop_event=None, progress_callback=None):
+        def fetch(limit=None, stop_event=None, retry_failed=True, progress_callback=None):
             logging.getLogger("mme.web.averageScrap.harvest").info("Watcher: 2 DOI(s) refused by a busy site")
             return {DOWNLOADED: 0}
         logging.info("said while no step runs")
@@ -1204,7 +1204,7 @@ class WindowTests(WindowTest):
         said = ("2 paper(s) not downloaded yet: Semantic Scholar refused them (too many requests, or busy). They are "
                 "tried again at the end of this download, one after another, 30 s apart — round 1 of 4, in 2 min.")
 
-        def fetch(limit=None, stop_event=None, progress_callback=None):
+        def fetch(limit=None, stop_event=None, retry_failed=True, progress_callback=None):
             harvest.notice(said)
             return {DOWNLOADED: 0, "waiting": 2}
         web.then_extract.set(False)
@@ -1422,7 +1422,7 @@ class SmallestWindowTests(WindowTest):
         self.assertFalse(panel.stack.upper.scrolls())
         panel.options_button.invoke()
         self.pump(0.5)
-        if self.root.winfo_height() >= 850:  # a smaller screen: the options scroll
+        if self.root.winfo_height() >= 950:  # a smaller screen: the options scroll
             self.assertFalse(panel.stack.upper.scrolls())
         width, height = self.root.minsize()
         panel.options_button.invoke()
