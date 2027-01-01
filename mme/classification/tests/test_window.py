@@ -232,6 +232,12 @@ class WindowTests(unittest.TestCase):
     def cells(self, table, row):
         return dict(zip(table.columns, table.tree.item(row, "values")))
 
+    def test_the_buttons_of_the_result_open_the_tab_they_name(self):
+        self.app.show_outcome()
+        for (name, press), tab in zip(self.app.card.outcome.actions[:2], ("Crystal structures", "Structure families")):
+            press()
+            self.assertEqual(self.app.book.tab(self.app.book.select(), "text").strip(), tab, name)
+
     def test_a_classification_that_ends_opens_its_result(self):
         result = self.root._mme_result
         self.assertTrue(result.winfo_exists())

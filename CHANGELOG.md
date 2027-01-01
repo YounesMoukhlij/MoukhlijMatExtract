@@ -3,6 +3,13 @@
 All notable changes to MoukhlijMatExtract are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## After the tag `v1.0.0` (January 2027)
+
+The version stays 1.0.0. This is on GitHub's `main`, which the install command of the README takes.
+
+- **Fixed, Classification:** “Show the crystal structures” and “Show the structure families”, on the card of the result, opened the tab before the one
+  they name.
+
 ## [1.0.0] — 2027-01-01
 
 The one version of MoukhlijMatExtract, frozen on GitHub as the tag `v1.0.0`. Anyone installs it and works on their own papers. The

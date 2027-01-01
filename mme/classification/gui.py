@@ -379,9 +379,11 @@ class App:
         self.materials: dict[str, Table] = {}
         self.captions: dict[str, ttk.Label] = {}
         self.headlines: dict[str, ttk.Label] = {}
+        self.pages: dict[str, ttk.Panedwindow] = {}  # the tab of each axis
         for axis, _, column in AXES:
             word = _AXIS_WORD.get(axis, "Structure family")
             pane = ttk.Panedwindow(self.book, orient="vertical")
+            self.pages[axis] = pane
             self.book.add(pane, text=f"  {word}s  " if axis == CRYSTAL_STRUCTURE else "  Structure families  ")
             upper = ttk.Frame(pane, padding=(0, 6, 0, 0))
             headline = ttk.Label(upper, text="", foreground="#8c8c8c")
@@ -770,8 +772,10 @@ class App:
             highlights.append(line)
         if not crystal:
             highlights.append("No material could be placed in a known crystal family; see the structure families.")
-        actions = [("Show the crystal structures", lambda: self.book.select(0)),
-                   ("Show the structure families", lambda: self.book.select(1))]
+        crystal_page = self.pages[CRYSTAL_STRUCTURE]
+        family_page = next(page for axis, page in self.pages.items() if axis != CRYSTAL_STRUCTURE)
+        actions = [("Show the crystal structures", lambda: self.book.select(crystal_page)),
+                   ("Show the structure families", lambda: self.book.select(family_page))]
         if self.result.written:
             every = self.result.written / "all_materials.csv"
             actions += [("Browse the files", self._browse), ("Open the class folders", self._open_folder),
