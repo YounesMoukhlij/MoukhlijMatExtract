@@ -40,7 +40,7 @@ class SettingsDialog(Dialog):
         """`groups`: the cards shown (every organization by default; the Classification window shows those of the
         crystal-structure databases), with their `title`, `heading` and `intro`. `checker`: the check of the keys of
         the window it opens from (keys_button.KeyChecker): each card then says whether its key is accepted."""
-        super().__init__(parent, title, "880x760" if groups is None else "880x640")
+        super().__init__(parent, title, "880x760" if groups is None else "880x640" if len(groups) > 1 else "880x420")
         self._on_saved, self._path, self._checker = on_saved, path, checker
         self.verdicts: Dict[str, ttk.Label] = {}  # .env variable -> what the check of its key says
         stored = read_env(path)
@@ -218,6 +218,22 @@ def open_structure_keys(parent: tk.Misc, on_saved: Optional[Callable[[], None]] 
               "the login of your subscription, the check also asks them for the materials Materials Project leaves "
               "without a crystal family. Without them, CIF files you exported go into Classification/structures/. "
               "The keys are saved in ~/MoukhlijMatExtract/.env, readable by you alone, and never written to a log."))
+
+
+def open_materials_project_key(parent: tk.Misc, on_saved: Optional[Callable[[], None]] = None,
+                               checker=None) -> "SettingsDialog":
+    """The Materials Project key alone, as the Ranking window opens it: the same card and the same
+    ~/MoukhlijMatExtract/.env as the other API keys windows, whose other keys are kept."""
+    from ..job import STRUCTURE_KEY_GROUPS
+    from mme.extraction.gui.single import open_once
+    groups = [group for group in STRUCTURE_KEY_GROUPS if group.organization == "Materials Project"]
+    return open_once("materials-project-key", "The Materials Project key", parent, lambda: SettingsDialog(
+        parent, on_saved=on_saved, checker=checker, groups=groups, title="Materials Project key",
+        heading="What the ranking does with a Materials Project key",
+        intro="Optional: the ranking itself never uses it, and no rank changes with it. With a key and “write each "
+              "material's entry” ticked, a file beside the ranking gives what computation says of each ranked material "
+              "— is it stable, its band gap, its space group, a link to its page. The key is free, saved in "
+              "~/MoukhlijMatExtract/.env, readable by you alone, and never written to a log."))
 
 
 class StartDialog(Dialog):

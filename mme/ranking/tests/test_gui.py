@@ -143,29 +143,31 @@ class WindowTests(unittest.TestCase):
                 self.root.update()
             self.assertGreater(self.app.table.winfo_height(), 150, size)
             self.assertTrue(self.app.rank_button.winfo_ismapped(), size)  # the settings and their buttons stay whole
-            self.assertTrue(self.app.mp_key_entry.winfo_ismapped(), size)  # and the Materials Project key
+            self.assertTrue(self.app.mp_key_button.winfo_ismapped(), size)  # and the Materials Project key
             rows = (self.app._actions, self.app._files_row)
             for button in (w for row in rows for w in row.winfo_children() if w.winfo_class() == "TButton"):
                 self.assertLessEqual(button.winfo_reqwidth(), button.winfo_width() + 2, (size, button.cget("text")))
             if card_in_view:  # the card of the ranking done when it opened (smaller: drag the divider up to it)
                 self.assertTrue(self.app.card.winfo_ismapped())
 
-    def test_the_materials_project_key_is_typed_in_the_window_hidden_and_saved(self):
+    def test_the_materials_project_key_is_typed_in_a_window_of_its_own_hidden_and_saved(self):
         from mme.web.averageScrap import job as web_job
         env = Path(tempfile.mkdtemp()) / ".env"
         self.addCleanup(shutil.rmtree, env.parent, True)
-        self.assertEqual(self.app.mp_key_entry.cget("show"), "•")  # never shown as typed
+        env.write_text("CORE_API_KEY=another\n", encoding="utf-8")
         with mock.patch.object(web_job, "ENV_PATH", str(env)), mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("MP_API_KEY", None)
-            self.app.mp_key_var.set("  my-own-key  ")
-            self.app.save_mp_key()
-            self.assertIn("MP_API_KEY=my-own-key", env.read_text(encoding="utf-8"))
-            self.assertEqual(os.environ["MP_API_KEY"], "my-own-key")  # this run uses it at once
-            self.assertIn("saved", self.app.mp_status.get())
-            self.assertNotIn("my-own-key", self.app.mp_status.get())
-            self.app.mp_show_var.set(True)
-            self.app._show_mp_key()
-            self.assertEqual(self.app.mp_key_entry.cget("show"), "")
+            self.app._mp_read()
+            self.assertEqual(self.app.mp_status.get(), "no key yet")
+            self.app.mp_key_button.button.invoke()
+            window = self.app.open_mp_key()  # one window, brought to the front
+            self.assertEqual(list(window._vars), ["MP_API_KEY"])  # this key alone
+            self.assertEqual([entry.cget("show") for entry in window._secret_entries], ["•"])  # never shown as typed
+            window._vars["MP_API_KEY"].set("  my-own-key  ")
+            window._save()
+            self.assertEqual(env.read_text(encoding="utf-8").splitlines(), ["CORE_API_KEY=another", "MP_API_KEY=my-own-key"])
+            self.assertEqual(self.app.mp_key_var.get(), "my-own-key")  # the next ranking uses it
+            self.assertEqual(self.app.mp_status.get(), "✓ key set")
 
     def test_with_the_box_ticked_the_ranking_writes_the_materials_project_entries(self):
         from mme.ranking import materials_project
@@ -176,9 +178,14 @@ class WindowTests(unittest.TestCase):
             self.app.wait_ranked()
             self.assertEqual(calls, [])  # not asked for
             self.app.mp_var.set(True)
-            self.app.mp_key_var.set("a-key")  # typed, not saved: used for this ranking
-            self.app.rank(write=True)
-            self.app.wait_ranked()
+            with mock.patch.dict(os.environ, {"MP_API_KEY": ""}):
+                self.app.rank(write=True)  # no key: said, and ranked without the entries
+                self.app.wait_ranked()
+            self.assertEqual(calls, [])
+            self.assertIn("Materials Project key…", self.asked[-1][1])
+            with mock.patch.dict(os.environ, {"MP_API_KEY": "a-key"}):  # saved, in this window or in another
+                self.app.rank(write=True)
+                self.app.wait_ranked()
         self.assertEqual(calls, [self.out])
         self.assertIn("Open the Materials Project entries", [label for label, _ in self.app.card.outcome.actions])
 

@@ -15,7 +15,6 @@ import re
 import threading
 import time
 import tkinter as tk
-import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -381,52 +380,40 @@ class App:
         return classes if classes.available else None
 
     def _materials_project_row(self, parent: ttk.Frame) -> None:
-        """The person's own Materials Project key (typed hidden, saved with the other keys in
-        ~/MoukhlijMatExtract/.env) and whether a ranking also writes each material's entry
-        (materials_project.py)."""
+        """The button of the person's own Materials Project key (a window of its own; the key is with the others in
+        ~/MoukhlijMatExtract/.env) and whether a ranking also writes each material's entry (materials_project.py)."""
+        from mme.web.averageScrap.gui.keys_button import KeyChecker, add_keys_button
         from mme.web.averageScrap.job import load_env
-        load_env()  # a key saved before (here or in the Web scraping window's "API keys…")
+        load_env()  # a key saved before (here or in the “API keys…” of another window)
         row = ttk.Frame(parent, padding=(12, 0, 12, 4))
         row.pack(fill="x")
         self._mp_row = row
-        ttk.Label(row, text="Materials Project key").pack(side="left")
-        self.mp_key_var = tk.StringVar(value=os.environ.get("MP_API_KEY", ""))
-        self.mp_key_entry = ttk.Entry(row, textvariable=self.mp_key_var, show="•", width=26)
-        self.mp_key_entry.pack(side="left", padx=(6, 4))
-        self.mp_show_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(row, text="Show", variable=self.mp_show_var, command=self._show_mp_key).pack(side="left")
-        ttk.Button(row, text="Save the key", command=self.save_mp_key).pack(side="left", padx=(6, 0))
-        self.mp_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(row, text="and write each material's entry", variable=self.mp_var).pack(side="left",
-                                                                                                padx=(12, 0))
+        self.mp_key_var = tk.StringVar(value=os.environ.get("MP_API_KEY", ""))  # never shown in this window
+        # Checked as the window opens, and when it is changed in any window: a red badge says it was refused.
+        self.key_checker = KeyChecker(self.root, names=["MP_API_KEY"])
+        self.mp_key_button = add_keys_button(row, self.key_checker, self.open_mp_key, text="Materials Project key…")
+        self.mp_key_button.pack(side="left")
         self.mp_status = tk.StringVar()
-        status = ttk.Label(row, textvariable=self.mp_status, foreground="#8c8c8c", cursor="hand2")
-        status.pack(side="left", padx=(10, 0))
-        status.bind("<Button-1>", lambda event: None if self.mp_key_var.get().strip() else webbrowser.open(
-            "https://next-gen.materialsproject.org/api"))  # no key yet: where a free one is had
-        self._mp_said()
+        ttk.Label(row, textvariable=self.mp_status, foreground="#8c8c8c").pack(side="left", padx=(2, 0))
+        self.mp_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(row, text="write each material's entry", variable=self.mp_var).pack(side="left", padx=(14, 0))
+        ttk.Label(row, text="(optional: stability, band gap, space group; the ranks do not depend on it)",
+                  foreground="#8c8c8c").pack(side="left", padx=(6, 0))
+        self.key_checker.listen(self._mp_read)
+        self.key_checker.check_and_watch()
+        self._mp_read()
 
-    def _mp_said(self, saved: bool = False) -> None:
-        """Whether a key is there — never the key itself."""
-        if self.mp_key_var.get().strip():
-            self.mp_status.set("✓ key saved" if saved else "✓ key set")
-        else:
-            self.mp_status.set("no key yet — get one (free) ↗")
+    def _mp_read(self) -> None:
+        """The key as it is now, whichever window saved it, and whether there is one — never the key itself."""
+        key = os.environ.get("MP_API_KEY", "").strip()
+        if key != self.mp_key_var.get():
+            self.mp_key_var.set(key)  # a ranking under way is made again with it (live)
+        self.mp_status.set("✓ key set" if key else "no key yet")
 
-    def _show_mp_key(self) -> None:
-        self.mp_key_entry.configure(show="" if self.mp_show_var.get() else "•")
-
-    def save_mp_key(self) -> None:
-        """Saves the key typed (an empty field removes it) where the other keys are, and uses it at once."""
-        from mme.web.averageScrap import job as web_job
-        key = self.mp_key_var.get().strip()
-        try:
-            web_job.save_env({"MP_API_KEY": key})  # ~/MoukhlijMatExtract/.env, made if missing
-        except OSError as error:
-            messagebox.showerror(NAME, f"The key could not be saved:\n{error}", parent=self.root)
-            return
-        self.mp_key_var.set(key)
-        self._mp_said(saved=True)
+    def open_mp_key(self):
+        """“Materials Project key…”: the window where the key is typed and saved."""
+        from mme.web.averageScrap.gui.dialogs import open_materials_project_key
+        return open_materials_project_key(self.root, on_saved=self._mp_read, checker=self.key_checker)
 
     def _fit_split(self) -> None:
         """The divider below the settings and the card, but never so low that the tables keep less than half of the
@@ -680,6 +667,7 @@ class App:
         if self._ranking:
             return  # a ranking is under way: its result comes in a moment
         from mme.extraction.gui.home_guard import ensure_home
+        self._mp_read()
         if not ensure_home(self.root, "The ranking"):  # the main folder deleted meanwhile: made again, or nothing done
             return
         self._ranking = True
@@ -709,11 +697,11 @@ class App:
         if open_one is not None:
             open_one.follow(tracker)
         folders, policy, by_phase = [folder for folder, _ in ticked], self.policy_var.get(), self.by_phase_var.get()
-        # The Materials Project entries too, when ticked: with the key typed (saved or not).
+        # The Materials Project entries too, when ticked.
         mp_key = self.mp_key_var.get().strip() if self.mp_var.get() and write else ""
         if self.mp_var.get() and write and not mp_key:
-            messagebox.showinfo(NAME, "Type your Materials Project key first (free at "
-                                      "next-gen.materialsproject.org/api): the ranking is made without the entries.",
+            messagebox.showinfo(NAME, "No Materials Project key yet: save yours (free) with “Materials Project key…”. "
+                                      "This ranking is made without the entries.",
                                 parent=self.root)
         # The families of the last classification (3 · Classification), said above the ranking.
         classes = self._show_classes(folders)
