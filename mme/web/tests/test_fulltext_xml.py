@@ -23,16 +23,18 @@ class Fetching(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.dir = folder.name
+        self.pdfs = os.path.join(self.dir, "downloaded papers")
+        os.makedirs(self.pdfs)
 
     def fetch(self, routes, papers, **options):
         self.session = FakeSession(routes)
         return fulltext_xml.fetch(PoliteClient(session=self.session, sleep=lambda s: None), self.dir, papers, **options)
 
     def there(self, name):
-        return os.path.exists(os.path.join(self.dir, name))
+        return os.path.exists(os.path.join(self.pdfs, name))
 
     def test_saved_beside_the_pdf_and_asked_once(self):
-        open(os.path.join(self.dir, "a.pdf"), "wb").close()
+        open(os.path.join(self.pdfs, "a.pdf"), "wb").close()
         routes = [("PMC1/fullTextXML", FakeResponse(body=article())), ("/search", found(("10.1/A", "PMC1", "Y"), ("10.1/b", "PMC2", "N")))]
         papers = {"a.pdf": "10.1/a", "b.pdf": "10.1/b"}
         self.assertEqual(self.fetch(routes, papers), 1)
@@ -45,9 +47,9 @@ class Fetching(unittest.TestCase):
     def test_a_deleted_xml_is_fetched_again(self):
         routes = [("fullTextXML", FakeResponse(body=article())), ("/search", found(("10.1/a", "PMC1", "Y")))]
         self.fetch(routes, {"a.pdf": "10.1/a"})
-        with open(os.path.join(self.dir, "a.json"), encoding="utf-8") as f:
+        with open(os.path.join(self.pdfs, "a.json"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["doi"], "10.1/a")  # no PDF: where the XML came from is recorded
-        os.remove(os.path.join(self.dir, "a.xml"))
+        os.remove(os.path.join(self.pdfs, "a.xml"))
         self.assertEqual(self.fetch(routes, {"a.pdf": "10.1/a"}), 1)
 
     def test_a_file_without_the_article_is_not_saved(self):
@@ -80,8 +82,9 @@ class Fetching(unittest.TestCase):
         from mme.web.averageScrap.harvest import Harvest
         from mme.web.averageScrap.ledger import Ledger
         folder, out = Path(self.dir, "papers"), Path(self.dir, "out")
-        folder.mkdir(), out.mkdir()
-        (folder / "here.pdf").touch(), (folder / "checked.pdf").touch()
+        pdfs = folder / "downloaded papers"
+        pdfs.mkdir(parents=True), out.mkdir()
+        (pdfs / "here.pdf").touch(), (pdfs / "checked.pdf").touch()
         (out / "papers.csv").write_text("paper_id,filename,doi\nhere.pdf,here.pdf,10.1/here\ngone.pdf,gone.pdf,10.1/gone\n"
                                         "checked.pdf,checked.pdf,10.1/checked\n", encoding="utf-8")
         harvest = Harvest.__new__(Harvest)

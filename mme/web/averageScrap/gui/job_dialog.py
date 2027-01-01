@@ -232,7 +232,7 @@ class JobDialog(Dialog):
 
         WrapLabel(self.body, foreground=_GREY, justify="left",
                   text=f"Not set here — the contact e-mail and the API keys: “API keys…” in the web window. "
-                       f"Fixed — the folder of the PDFs ({job.fetch.folder}/), the job's name and its DOI list."
+                       f"Fixed — the folder of the papers ({job.fetch.folder}/), the job's name and its DOI list."
                   ).pack(fill="x", pady=(8, 0))
         buttons = ttk.Frame(self.body)
         buttons.pack(fill="x", pady=(8, 0))

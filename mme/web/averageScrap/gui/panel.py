@@ -37,6 +37,7 @@ from ..fetch import HAND_LIST, Outcome
 from ..harvest import MAX_ATTEMPTS, SEARCH_STEPS, Harvest
 from ..job import Job, load_job
 from ..resolve import REFUSED_EMAIL, email_advice
+from ..pdf_folder import pdf_folder
 from ..ledger import (APPROVED, APPROVED_BY_SETTING, CLOSED, DOWNLOADED, EXTRACTED, FAILED, NO, REJECTED, SCREENED, YES,
                       Listed, abstract_basis, listed)
 from .. import by_hand, retry
@@ -320,7 +321,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.book.add(self.downloads, text="Downloads")
         from mme.extraction.gui.verify import verify_tab  # a person checks each value against its page
         self.verify = verify_tab(self.book, self.output.get,
-                                 lambda: [self.job.fetch.folder] if self.job is not None else [],
+                                 lambda: [pdf_folder(self.job.fetch.folder)] if self.job is not None else [],
                                  window="verify-web")
         self.activity = LogPane(self.book, height=14, clearable=True, also_clear=lambda: self.app.log.clear())
         self.book.add(self.activity, text="Activity")
@@ -500,7 +501,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         search = self.job.search
         years = f" · {search.years[0]}–{search.years[1]}" if search.years else ""
         self.job_summary.set(f"{len(search.queries):,} keywords{years} · {len(search.sources)} sources searched")
-        self.folders_note.set(f"PDFs: {self.job.fetch.folder} ({len(self.job.fetch.sources)} sources of copies) · "
+        self.folders_note.set(f"PDFs: {pdf_folder(self.job.fetch.folder)} ({len(self.job.fetch.sources)} sources of copies) · "
                               f"DOI list: {self._doi_csv()}")
 
     def _tried_so_far(self) -> List[Dict[str, str]]:
@@ -1642,7 +1643,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
                                 "on that it may get are tried again.")
         if not wanted and not hand and not again:
             if chained:  # after a search: said in the log and the status line, no window to close
-                waiting = pending_pdfs(harvest.folder, self.output.get()) if self.then_extract.get() else 0
+                waiting = pending_pdfs(harvest.pdfs, self.output.get()) if self.then_extract.get() else 0
                 self.activity.write("Nothing to download after the search: no paper is proposed."
                                     + (f" {waiting} downloaded PDF(s) not extracted yet: extracting them." if waiting else ""))
                 self.status.set("Search finished — nothing to download.")
@@ -1672,7 +1673,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
                                              "Webscraping settings)" if kept else "") \
             + (f" and the {hand} PDF(s) of the by_hand folder" if hand else "")
         self.status.set(f"Downloading {what} …")
-        self.activity.write(f"--- Download of {what} into {self.job.fetch.folder}")
+        self.activity.write(f"--- Download of {what} into {pdf_folder(self.job.fetch.folder)}")
         self.book.select(self.activity)
         self._current(self.download_button)
         phases = [("download", "Downloading the legal copies", "papers")]
@@ -1700,7 +1701,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         # Then extract: what this download brought, and any PDF downloaded before and not extracted yet.
         then_extract = self._then_extract_on  # as it is now: ticked or unticked during the download
         if then_extract and not self.stop_event.is_set() and (results.get(DOWNLOADED, 0)
-                                                              or pending_pdfs(harvest.folder, output)):
+                                                              or pending_pdfs(harvest.pdfs, output)):
             self.app.post(self._show_download_card, dict(results), True)
             self.app.post(self._current, self.extract_button)  # the download goes on into the extraction
             self._extract_work(harvest, output, workers)
@@ -1716,7 +1717,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         stopped = self.stop_event.is_set()
         status = WARNING if stopped or (failed and got) else CARD_FAILED if failed and not got else \
             NOTHING if not got and not taken else "done"
-        folder = self.job.fetch.folder if self.job else ""
+        folder = pdf_folder(self.job.fetch.folder) if self.job else ""
         by_hand_rows = self._hand_rows()
         by_hand_count = len(by_hand_rows)
         missed = {key for key, _ in getattr(self, "_missed", None) or ()}
@@ -1725,7 +1726,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         left = max(phase.total - phase.done, 0) if stopped and phase is not None else 0
         actions = [*([] if extracting else [("Extract them", self.extract)]), ("See every paper of this download",
                                                     lambda: (self.downloads.show(force=True), self.book.select(self.downloads))),
-                   ("Open the papers folder", lambda: open_path(folder)), ("Show the log", lambda: self.book.select(self.activity))]
+                   ("Open the downloaded papers", lambda: open_path(folder)), ("Show the log", lambda: self.book.select(self.activity))]
         if by_hand_count:
             actions.insert(0 if extracting else 1, (f"Papers not downloaded ({number(by_hand_count)})…", self.show_missed))
         (self.card.announce if extracting else self.card.show)(Card(
@@ -1864,8 +1865,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
     def _extract_work(self, harvest: Harvest, output: str, workers: int) -> None:
         harvest.output_dir = output
         before = snapshot(output)
-        total = pending_pdfs(harvest.folder, output)
-        self.app.post(self._extraction_started, total, harvest.folder, output)
+        harvest.gather_pdfs()
+        total = pending_pdfs(harvest.pdfs, output)
+        self.app.post(self._extraction_started, total, harvest.pdfs, output)
         with self.app.writing("Web scraping", output, self.stop_event):
             harvest.extract(max_workers=workers, stop_event=self.stop_event,
                             progress_callback=lambda name, paper: self.app.post(self._paper_extracted, name, paper))
@@ -1914,10 +1916,10 @@ class WebPanel(Pausable, ttk.LabelFrame):
         stopped = self.stop_event.is_set()
         self.card.show(extraction_outcome(
             output, before, failed=getattr(self, "_failed", 0), stopped=stopped, started=self._started, prefix=prefix, step="4 · Extract",
-            pdfs_pending=pending_pdfs(self.job.fetch.folder, output) if stopped and self.job else None,
+            pdfs_pending=pending_pdfs(pdf_folder(self.job.fetch.folder), output) if stopped and self.job else None,
             actions=[("Check the values (Verify)", self.open_verify),
                      ("Browse every table", self.results.browse),
                      ("Open the workbook", lambda: open_path(workbook) if os.path.exists(workbook) else None),
                      ("Open the results folder", lambda: open_path(output)),
-                     (DELETE_TEXT, lambda folder=self.job.fetch.folder if self.job else "":
+                     (DELETE_TEXT, lambda folder=pdf_folder(self.job.fetch.folder) if self.job else "":
                       offer_deletion(self, output, folder, web=True))]))

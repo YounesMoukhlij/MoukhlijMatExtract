@@ -56,7 +56,7 @@ papers at the most) waits there, when the run ends and when it is stopped: a cra
 most 50 papers, and the next run merges what was waiting. The Excel workbook is built once, at the end, from the CSVs.
 With 8 PDFs or more, each worker is a program of its own (about 550 MB), and no more of them run than the computer has
 cores, nor more than one for 2 GB of its memory. While a run writes into a folder, a second one waits for it.
-(Only the top level of `LocalExtraction/papers/` is read: PDFs fetched by the web project live in `WebScraping/papers/`.)
+(Only the top level of `LocalExtraction/papers/` is read: PDFs fetched by the web project live in `WebScraping/papers/downloaded papers/`.)
 When the folder already holds data and there are new PDFs to read, the window asks what becomes of
 it — **Add the new articles to it**, or **Start a new database** (the present files are moved to
 `<output>/previous_<date>/`, nothing deleted, and every PDF is read again). See

@@ -103,6 +103,14 @@ The package.
 - `mme/extraction/identity.py` alone says when two rows are of one material. The extraction no longer imports the parts
   built on it, and a test keeps it so.
 
+### Web scraping: the PDFs in a folder of their own (January 2027)
+- **“downloaded papers”:** in the folder of each job (`WebScraping/papers`, `papers_garnet_nasicon` …), the PDFs and the
+  files that go with them (`.json`, `.xml`) are in a folder “downloaded papers”. The CSV files, the ledger and `by_hand/`
+  stand alone beside it.
+- **The jobs there already** are put in order when they are opened: their PDFs are moved, not downloaded or extracted
+  again, and `extraction_status.csv` says where they are. A PDF put in the job's folder by hand is moved too. No file is
+  written over.
+
 ### Web scraping: failed downloads, tried again or not (January 2027)
 - **“Retry the failed downloads”**, in the Options beside “Download at most”. On, as before: the papers missed earlier are
   tried again, first. Off: they are left alone, and only the new papers are downloaded. The box holds for the download under

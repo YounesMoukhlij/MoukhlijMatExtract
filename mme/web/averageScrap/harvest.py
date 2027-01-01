@@ -31,6 +31,7 @@ from mme.web.averageScrap.ledger import (BACK_IN_LINE, DOI_LIST, APPROVED, APPRO
                                              Candidate, Ledger, Listed, Paper, copy_of)
 from mme.web.averageScrap.resolve import (NOT_FOUND_ADVICE, OPENALEX_WORKS, S2_BATCH_SIZE, SPRINGER_PREFIXES, Resolver,
                                               email_advice)
+from mme.web.averageScrap.pdf_folder import gather, pdf_at, pdf_folder
 from mme.web.averageScrap.sidecar import read_provenance
 from mme.web.averageScrap.retry import MAX_ATTEMPTS
 from mme.web.averageScrap.sources.arxiv import ArXiv
@@ -211,6 +212,7 @@ class Harvest:
         self.job, self.output_dir = job, output_dir
         self.folder = job.fetch.folder
         os.makedirs(self.folder, exist_ok=True)
+        self.gather_pdfs()
         self.client = client or PoliteClient(job.email())
         self.email_problem = ""  # set by fetch(): why Unpaywall could not be asked (resolve.email_advice)
         self.blocks: Optional[SiteBlocks] = None  # set by fetch(): the sites refusing programs during this run
@@ -261,6 +263,21 @@ class Harvest:
         self._started_with: Dict[str, Tuple[set, float, int]] = {}  # paper under way → what it could be asked with
         if self.ledger.note(ASKED_WITH) is None:
             self.ledger.set_note(ASKED_WITH, json.dumps({**self._ways(), "lost": {}}))
+
+    @property
+    def pdfs(self) -> str:
+        """The folder of the downloaded PDFs, in the papers folder (pdf_folder.py)."""
+        return pdf_folder(self.folder)
+
+    def gather_pdfs(self) -> None:
+        """The PDFs in the papers folder itself (put there by an earlier version, or by hand) go into the folder of the
+        downloaded papers, and extraction_status.csv says where they are now."""
+        from mme.extraction import filestatus
+        try:
+            if gather(self.folder) and self.output_dir and os.path.exists(filestatus.path_of(self.output_dir)):
+                filestatus.ExtractionStatus(self.output_dir, self.pdfs).save()
+        except OSError as error:  # found where they are (pdf_at): it must not stop a step
+            logging.warning(f"The PDFs of {self.folder} could not be put in their folder: {error}")
 
     # ------------------------------------------------------------------
     # Settings changed during a step (mme/extraction/livesettings.py)
@@ -1410,6 +1427,7 @@ class Harvest:
         self._decided_for = (*self._decision_settings()[:-1], frozenset())
         self.decide(final=True)  # the settings changed since the last search hold: papers are let in, or left out
         self.reopen_gained()
+        self.gather_pdfs()
         taken = self.taken_in = by_hand.take_in(self.folder, self.ledger, self.hand_list_path)
         if taken:
             logging.info(f"By hand: {taken} PDF(s) of {self.by_hand_folder} taken in, with their source recorded.")
@@ -1439,7 +1457,7 @@ class Harvest:
             self.write_hand_list()
             self.write_status()
             return {DOWNLOADED: 0, CLOSED: 0, FAILED: 0, "waiting": 0}
-        logging.info(f"Fetching {len(todo)} paper(s) into {self.folder} ...")
+        logging.info(f"Fetching {len(todo)} paper(s) into {self.pdfs} ...")
         tried = self._tried = {c.key for c in todo}
         self._joining = self._started_papers = 0
         rounds = 0
@@ -1601,7 +1619,7 @@ class Harvest:
                 if {"filename", "doi", "paper_id"} <= set(known.columns):
                     papers.update({f: d for f, d in zip(known["filename"], known["doi"]) if str(d).startswith("10.")})
                     checked = set(known.loc[known["paper_id"].isin(by_hand_checked), "filename"])
-            there = set(os.listdir(self.folder))
+            there = set(os.listdir(self.pdfs))
             papers = {f: d for f, d in papers.items()
                       if f not in checked and (f in there or (self.job.fetch.xml_database and f.lower().endswith(".pdf")))}
             return fulltext_xml.fetch(self.client, self.folder, papers, stop_event, wanted, self.notice)
@@ -1663,7 +1681,7 @@ class Harvest:
         """The damaged PDFs this job downloaded go (mme/extraction/filestatus.py), so that they are downloaded again."""
         from mme.extraction import filestatus
         try:
-            filestatus.delete_damaged(self.output_dir, self.folder)
+            filestatus.delete_damaged(self.output_dir, self.pdfs)
         except Exception as error:  # a file that cannot go must never stop a download
             logging.warning(f"The damaged PDFs could not be deleted: {error}")
 
@@ -1673,15 +1691,15 @@ class Harvest:
         afresh. The papers already extracted are not: their values are in the database. Returns how many go back."""
         again = 0
         for c in self.ledger.listed(DOWNLOADED):
-            if os.path.isfile(os.path.join(self.folder, download_log.file_of(c))):
+            if os.path.isfile(pdf_at(self.folder, download_log.file_of(c))):
                 continue
             self.ledger.update(c.key, **BACK_IN_LINE, file="", sha256="", source_used="", source_url="", retrieved_at="",
                                tried_at=_utc_now())
             again += 1
         if again:
-            logging.info(f"{again} downloaded paper(s) whose PDF was deleted from {self.folder} before it was "
+            logging.info(f"{again} downloaded paper(s) whose PDF was deleted from {self.pdfs} before it was "
                          "extracted (damaged, say): they are downloaded again.")
-        gone = sum(not os.path.isfile(os.path.join(self.folder, download_log.file_of(c)))
+        gone = sum(not os.path.isfile(pdf_at(self.folder, download_log.file_of(c)))
                    for c in self.ledger.listed(EXTRACTED))
         if gone:
             logging.info(f"{gone} extracted paper(s) whose PDF was deleted: their values are in the database — not "
@@ -1755,7 +1773,7 @@ class Harvest:
         self._resolver = resolver
         if self.blocks is None:
             self.blocks = SiteBlocks()
-        downloader = Downloader(self.folder, self.client, resolver, lambda: self.job.fetch.max_pdf_mb, blocks=self.blocks,
+        downloader = Downloader(self.pdfs, self.client, resolver, lambda: self.job.fetch.max_pdf_mb, blocks=self.blocks,
                                 elsewhere=getattr(self, "elsewhere", None))
         missed = 0
         for c in filter(self._is_copy, todo):
@@ -1988,8 +2006,9 @@ class Harvest:
         """Runs the Project 1 pipeline over the fetched PDFs, with the metadata the sources gave."""
         from mme.extraction.pipeline import NaLiXPipeline  # spaCy and the PDF models: loaded when needed, not
         # when the web window opens
+        self.gather_pdfs()
         pipeline = NaLiXPipeline(
-            self.folder, self.output_dir, provenance=read_provenance(self.folder),
+            self.pdfs, self.output_dir, provenance=read_provenance(self.pdfs),
             properties=self.job.extract.properties or None, require_material=self.job.extract.require_material,
             origin="web", lookup=True, domain=self.job.extract.domain)
         self._pipeline = pipeline  # its properties follow the settings changed during the step (_follow_sources)
@@ -2019,11 +2038,11 @@ class Harvest:
         done = set(known["filename"]) if known is not None and "filename" in known.columns else set()
         if done:
             try:  # the files of the database checked again: an error page saved under .pdf is damaged
-                filestatus.ExtractionStatus(self.output_dir, self.folder).save(known)
+                filestatus.ExtractionStatus(self.output_dir, self.pdfs).save(known)
             except Exception as error:
                 logging.debug(f"The extraction status could not be brought up to date: {error}")
             ids = set(known["paper_id"]) if "paper_id" in known.columns else set()
-            done |= filestatus.copies(self.output_dir, self.folder, done | ids, deleted=True)
+            done |= filestatus.copies(self.output_dir, self.pdfs, done | ids, deleted=True)
         damaged = {row["file"] for row in filestatus.read(self.output_dir) if row.get("result") == filestatus.DAMAGED}
         self.ledger.update_many([(c.key, {"status": EXTRACTED}) for c in self.ledger.listed(DOWNLOADED)
                                  if c.file in done and c.file not in damaged])
@@ -2037,7 +2056,7 @@ class Harvest:
         if lost:
             logging.info(f"{len(lost)} paper(s) marked extracted are not in the database {path} (it was deleted, or "
                          "they were taken out of it): they count as not extracted now — extracted again while their PDF "
-                         f"is in {self.folder}, downloaded again if it is gone.")
+                         f"is in {self.pdfs}, downloaded again if it is gone.")
         if back:
             logging.info(f"{len(back)} paper(s) were taken for extracted though their PDF is damaged: they count as not "
                          f"extracted now (listed first in {filestatus.STATUS_NAME}). Once their PDF is deleted, the "

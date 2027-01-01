@@ -164,7 +164,7 @@ next to their sentence and page.
 ├── configs/                      the job files of the web search (electrolyte/, cathode/, anode/)
 ├── LocalExtraction/papers/       ← put your own PDFs here
 ├── LocalExtraction/local_output/ the database of step 1
-├── WebScraping/papers/           the PDFs downloaded in step 2
+├── WebScraping/papers/           the lists of step 2 (CSV); its PDFs are in “downloaded papers”
 ├── WebScraping/web_output/       the database of step 2
 ├── SelectingTopMaterial/results/ the ranking
 ├── Classification/               the classes

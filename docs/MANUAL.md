@@ -194,7 +194,8 @@ A job's DOIs go to its own list (`search.doi_list` in the job file): `mme-dois -
 │   ├── papers/                  your own PDFs (electrolytes); papers_cathode/, papers_anode/ for electrodes
 │   └── local_output/            database of your PDFs;  output_cathode/, output_anode/
 ├── WebScraping/
-│   ├── papers/                  downloaded PDFs + search ledger (electrolytes); papers_cathode/, papers_anode/
+│   ├── papers/                  lists (CSV) + search ledger (electrolytes); papers_cathode/, papers_anode/
+│   │   └── downloaded papers/   the downloaded PDFs
 │   ├── web_output/              database of the downloaded papers; web_output_cathode/, web_output_anode/
 │   └── Fetch_DOIs/              DOI lists (dois.csv, dois_cathode.csv, dois_anode.csv)
 ├── SelectingTopMaterial/results/   the ranking;  results_cathode/, results_anode/

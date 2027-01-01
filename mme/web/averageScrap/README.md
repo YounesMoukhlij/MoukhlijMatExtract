@@ -9,7 +9,7 @@ papers, fetch the ones you can legally read, and extract from them with the pipe
 | | |
 |---|---|
 | **Input** | the job file `configs/electrolyte/sse.yaml` (what to search for) and the web |
-| **Output** | the PDFs in `WebScraping/papers/`, and the database `WebScraping/web_output/` — the same files as [mme.extraction's](../../extraction/README.md#output) |
+| **Output** | the PDFs in `WebScraping/papers/downloaded papers/`, and the database `WebScraping/web_output/` — the same files as [mme.extraction's](../../extraction/README.md#output) |
 | **Read by** | [SelectingTopMaterial](../../ranking/README.md) and [Crystal and Structure Classification](../../classification/README.md) |
 
 ## Set up (once)
@@ -137,7 +137,7 @@ WebScraping/screening     — score from title/abstract, flag preprints/duplicat
 WebScraping/resolve+fetch — publishers' APIs → open links → arXiv → repositories (PubMed Central, OSTI, HAL, CORE, ...);
                           only a real PDF with the right title is kept
     ▼
-WebScraping/papers/*.pdf (+ .json provenance, ledger.sqlite)
+WebScraping/papers/downloaded papers/*.pdf (+ .json provenance)
     ▼
 LocalExtraction's pipeline — the same tables, every cell answered → WebScraping/web_output/
 ```
@@ -227,7 +227,7 @@ asked again, to find the papers published since (`--refresh`: now).
    marked `closed` ("needs a manual PDF": drop it into `LocalExtraction/papers/` and Project 1 handles it).
    The papers it could not get are listed after each download, with why and what to do — see
    [Papers to download by hand](#papers-to-download-by-hand).
-5. **Extract** — Project 1's pipeline over `WebScraping/papers/`, with the metadata the source reported
+5. **Extract** — Project 1's pipeline over `WebScraping/papers/downloaded papers/`, with the metadata the source reported
    (a better title, journal and DOI than can be guessed from a PDF's first page) — what the source
    did not report (a license, an OpenAlex id) is completed from OpenAlex — and only the data you
    asked for (`extract.properties`, `extract.require_material`). Every cell of every table is
@@ -242,8 +242,8 @@ asked again, to find the papers published since (`--refresh`: now).
 
 | Path | What |
 |---|---|
-| `WebScraping/papers/<doi>.pdf` | A fetched paper, named from its DOI (`arxiv_<id>.pdf` for an arXiv-only paper), so its `paper_id` is stable across runs |
-| `WebScraping/papers/<doi>.json` | Its provenance: DOI, title, source, URL, license, retrieval date, SHA-256, page count, how well the title matched |
+| `WebScraping/papers/downloaded papers/<doi>.pdf` | A fetched paper, named from its DOI (`arxiv_<id>.pdf` for an arXiv-only paper), so its `paper_id` is stable across runs |
+| `WebScraping/papers/downloaded papers/<doi>.json` | Its provenance: DOI, title, source, URL, license, retrieval date, SHA-256, page count, how well the title matched |
 | `WebScraping/papers/ledger.sqlite` | One row per paper ever found, with its status: new → screened → approved/rejected → downloaded/closed/failed → extracted |
 | `WebScraping/papers/candidates.csv` | The review list |
 | `WebScraping/papers/download_status.csv` | Where every paper to download stands now, one line each, the ones that need you first: damaged (the next download deletes its PDF and gets it again), not downloaded (why, what to do), waiting, PDF deleted (downloaded again by the next download), to download, downloaded, extracted, extracted with its PDF deleted (not downloaded again: its values are in the database). Rewritten after every download and extraction |
@@ -251,6 +251,9 @@ asked again, to find the papers published since (`--refresh`: now).
 | `WebScraping/papers/to_download_by_hand.csv` | Every paper the downloads could not get: DOI, title, journal, open-access status, reason, what to do, link |
 | `WebScraping/papers/by_hand/` | Where you save the PDFs of that list from your browser; the next download takes them in |
 | `WebScraping/web_output/` | The database of the web papers. In its `papers.csv`, `origin` = `web`, with `source_service`, `source_url`, `license`, `retrieved_at`, `file_sha256`, `openalex_id` and `metadata_basis` |
+
+PDFs found in `WebScraping/papers/` itself (put there by hand, or by a version before January 2027) are moved into
+`downloaded papers/` when the job is opened, and by each download and extraction. None is written over.
 
 `WebScraping/papers/` is git-ignored: the PDFs are someone else's copyright. The keys are kept outside the repository, in `~/MoukhlijMatExtract/.env`, readable by you alone.
 
@@ -670,7 +673,7 @@ Open a link, save the PDF into the **`by_hand/`** folder of the papers folder un
    (`10.3390_batteries9020137.pdf`), and
 2. its first pages carry the paper's title.
 
-It is then moved into the papers folder under the paper's name, with the same provenance record as a
+It is then moved into `downloaded papers/` under the paper's name, with the same provenance record as a
 downloaded paper: `source_service` = "by hand (the article's page, in a browser)", `source_url` = its
 link, its license, the date and its SHA-256. It counts as a legal copy from then on, in the database
 and in the evaluation. A PDF that matches nothing stays in `by_hand/`, and the log says why. The list

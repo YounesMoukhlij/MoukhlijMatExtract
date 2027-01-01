@@ -206,13 +206,15 @@ class ExtractionStatus:
                                        "what_to_do": TODO[EXTRACTED], "paper_id": record.get("paper_id") or name,
                                        "checked_at": "", "path": os.path.abspath(os.path.join(self.input_dir, name))}
         for row in self.rows.values():
-            here = os.path.isfile(row.get("path") or "") or os.path.isfile(os.path.join(self.input_dir, row["file"]))
+            here = os.path.isfile(row.get("path") or "")
+            if not here and os.path.isfile(os.path.join(self.input_dir, row["file"])):
+                here = True  # the folder was moved, or its PDFs put in another one
+                row["path"] = os.path.abspath(os.path.join(self.input_dir, row["file"]))
             row["pdf_in_folder"] = "yes" if here else "no"
             # A file read in full with no value that is no PDF at all (an error page saved under .pdf, taken in before
             # such files were caught): damaged, so that it is not taken for extracted — deleted, it is downloaded again.
             if here and row["result"] in (EXTRACTED, NO_DATA) and row.get("values") in ("", "0"):
-                where = row.get("path") if os.path.isfile(row.get("path") or "") else os.path.join(self.input_dir, row["file"])
-                if not looks_like_pdf(where):
+                if not looks_like_pdf(row["path"]):
                     row.update(result=DAMAGED, values="", why=NOT_A_PDF)
             if not here and row["result"] in (DAMAGED, FAILED):
                 row["what_to_do"] = GONE + " A web paper is downloaded again by the next “3 · Download”."

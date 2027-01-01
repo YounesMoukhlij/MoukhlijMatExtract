@@ -12,6 +12,7 @@ from mme.extraction import totals as local
 from mme.extraction.parser import DamagedPDF
 from mme.web.averageScrap import by_hand, totals
 from mme.web.averageScrap.ledger import APPROVED, CLOSED, DOWNLOADED, EXTRACTED, FAILED, Candidate, Ledger
+from mme.web.averageScrap.pdf_folder import pdf_folder
 
 
 class WebTotalsTests(unittest.TestCase):
@@ -19,7 +20,8 @@ class WebTotalsTests(unittest.TestCase):
         self.root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.root, True)
         self.folder, self.out = os.path.join(self.root, "papers"), os.path.join(self.root, "out")
-        os.makedirs(self.folder)
+        pdfs = pdf_folder(self.folder)
+        os.makedirs(pdfs)
         self.ledger = Ledger(os.path.join(self.folder, "ledger.sqlite"))
         self.addCleanup(self.ledger.close)
         papers = (("10.1/got", DOWNLOADED, "10.1_got.pdf", ""),
@@ -35,10 +37,10 @@ class WebTotalsTests(unittest.TestCase):
             self.ledger.add(Candidate(key=key, doi=key, title=f"Paper {key[5:]}", status=status, decision="yes",
                                       file=name, error=error))
             if name:
-                with open(os.path.join(self.folder, name), "wb") as f:
+                with open(os.path.join(pdfs, name), "wb") as f:
                     f.write(b"%PDF-1.4")
-        status = filestatus.ExtractionStatus(self.out, self.folder)
-        status.failed("10.1_bad.pdf", os.path.join(self.folder, "10.1_bad.pdf"), DamagedPDF("cut short"))
+        status = filestatus.ExtractionStatus(self.out, pdfs)
+        status.failed("10.1_bad.pdf", os.path.join(pdfs, "10.1_bad.pdf"), DamagedPDF("cut short"))
         status.save()
 
     def test_every_paper_is_counted_once_where_it_stands(self):
