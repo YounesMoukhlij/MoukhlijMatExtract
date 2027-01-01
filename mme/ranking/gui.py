@@ -178,8 +178,8 @@ class App:
         self.root._mme_finish_first = True
         design.footer(self.root, about=lambda: open_about(self.root)).pack(side="bottom", fill="x")
 
-        # The settings and the card of the last ranking above, the ranked materials below, with a divider between:
-        # the tables keep their room in a short window (_fit_split), and the divider can be dragged.
+        # The settings and the card of the last ranking above; Rank and the ranked materials below, with a divider
+        # between: the tables keep their room in a short window (_fit_split), and the divider can be dragged.
         split = ttk.PanedWindow(self.root, orient="vertical")
         split.pack(fill="both", expand=True)
         from mme.extraction.gui.widgets import Scrolled
@@ -310,8 +310,11 @@ class App:
         ttk.Checkbutton(options, text="Only definite compositions (no doped sample without its amount, no series without its x)",
                         variable=self.definite_var).grid(row=11, column=0, columnspan=5, sticky="w", pady=(2, 0))
 
-        # Where the ranking is written, and the buttons
-        actions = ttk.Frame(top, padding=(12, 6, 12, 4))
+        # Rank, where the ranking is written, and what is going on: right above the tables, outside the part that
+        # scrolls. Nothing is ranked until Rank is pressed: it is never out of sight.
+        lower = ttk.Frame(split)
+        split.add(lower, weight=1)
+        actions = ttk.Frame(lower, padding=(12, 6, 12, 2))
         actions.pack(fill="x")
         self._actions = actions
         # The files of the ranking on a line of their own: on one line with the rest, a narrow window cut them.
@@ -353,11 +356,11 @@ class App:
 
         self.summary = tk.StringVar(value="")
         from mme.extraction.gui.widgets import WrapLabel  # wraps at the window's width, whatever it is
-        self.summary_label = WrapLabel(top, textvariable=self.summary, wraplength=900, padding=(12, 4))
+        self.summary_label = WrapLabel(lower, textvariable=self.summary, wraplength=900, padding=(12, 2, 12, 4))
         self.summary_label.pack(fill="x")
 
-        self.book = ttk.Notebook(split, padding=(8, 0, 8, 8))
-        split.add(self.book, weight=1)
+        self.book = ttk.Notebook(lower, padding=(8, 0, 8, 8))
+        self.book.pack(fill="both", expand=True)
         self.card = ResultCard(top, padx=8)  # what the last ranking found
         for event in ("<Map>", "<Unmap>"):  # the card shown or closed: the divider follows
             self.card.bind(event, lambda e: self.root.after_idle(self._fit_split), add="+")
@@ -419,15 +422,15 @@ class App:
 
     def _fit_split(self) -> None:
         """The divider below the settings and the card, but never so low that the tables keep less than half of the
-        window (they are what a ranking is for), nor above the settings and their buttons (Rank) — unless the screen
+        window (they are what a ranking is for), nor above the settings and their buttons — unless the screen
         is so short (1024 × 768, a laptop at 150 %) that the settings would leave the tables a few rows: then the
         tables keep their share and the settings scroll."""
         try:
             self._upper.update_idletasks()
             total = self._split.winfo_height()
             if total > 1:
-                settings = (self._settings.winfo_reqheight() + self._actions.winfo_reqheight()
-                            + self._files_row.winfo_reqheight() + self._mp_row.winfo_reqheight())
+                settings = (self._settings.winfo_reqheight() + self._files_row.winfo_reqheight()
+                            + self._mp_row.winfo_reqheight())
                 wanted = max(settings, min(self._upper.winfo_reqheight(), int(total * 0.5)))
                 wanted = min(wanted, max(total - total // 2, 120))  # the tables keep half, at the least
                 if abs(self._split.sashpos(0) - wanted) > 1:  # moved only when its place changed
@@ -494,11 +497,15 @@ class App:
         if not self._ranking:  # else the ranking under way is made again by this quantity (live)
             self._wait_for_rank()
 
+    def _show_summary(self) -> None:
+        """The line under Rank (the card of a ranking done took its place): above the tables, where it was."""
+        if not self.summary_label.winfo_manager():
+            self.summary_label.pack(fill="x", before=self.book)
+
     def _wait_for_rank(self) -> None:
         """No ranking is shown: what to do to have one."""
         self.card.hide()
-        if not self.summary_label.winfo_manager():
-            self.summary_label.pack(fill="x")
+        self._show_summary()
         self.ion_box.configure(values=())
         self._fill_tables()
         self._buttons()
@@ -669,8 +676,7 @@ class App:
         ticked = [(folder, status) for folder, var, status in self.sources if var.get()]
         self._mp_read()
         self.card.hide()
-        if not self.summary_label.winfo_manager():
-            self.summary_label.pack(fill="x")
+        self._show_summary()
         if not ticked:
             self.summary.set(_NO_FOLDER)
             return

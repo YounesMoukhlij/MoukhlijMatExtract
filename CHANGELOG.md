@@ -108,6 +108,8 @@ The package.
   runs. The four steps of Web scraping, Start extraction, Classify everything, Rank, the Materials Project check, the ML
   dataset, the charts to save, the papers to open in the browser, the five parts in the main window; in Evaluate…, the step
   to take next.
+- **Rank is always in view**, right above the ranked materials, with the line that says what the ranking does. It was at the
+  end of the settings: below the part shown, one had to scroll to find it.
 
 ### Classification and Ranking start when asked (January 2027)
 - **Nothing starts as the window opens:** the classification begins with “Classify everything”, the ranking with “Rank”;
