@@ -7,6 +7,7 @@ Project leaves without one; the structure type named offline (AFLOW prototypes);
 import shutil
 import tempfile
 import unittest
+import warnings
 from pathlib import Path
 from unittest import mock
 
@@ -124,6 +125,21 @@ class NamingTests(unittest.TestCase):
         name = mp.named(cache, "mp-1", cscl)
         self.assertEqual(mp.named(cache, "mp-1", None), name)  # kept: not matched again
         self.assertEqual(mp.prototype_name(rock_salt(5.64, "Na", "Cl")).split(" (")[0], "Halite, Rock Salt")
+
+    def test_the_matcher_is_not_one_that_pymatgen_removes(self):
+        with mock.patch.object(mp, "_MATCHER", []), warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            self.assertIsNotNone(mp._matcher())
+
+    def test_without_a_matcher_it_is_said_and_no_empty_name_is_kept(self):
+        cache = {}
+        with mock.patch.object(mp, "_MATCHER", []), \
+                mock.patch.dict("sys.modules", {"pymatgen.analysis.prototypes": None}), \
+                self.assertLogs(level="WARNING") as said:
+            self.assertEqual(mp.named(cache, "mp-1", rock_salt(5.64, "Na", "Cl")), "")
+            self.assertEqual(mp.named(cache, "mp-2", rock_salt(5.64, "Na", "Cl")), "")
+        self.assertEqual(len(said.output), 1)  # once, not for every structure
+        self.assertIn("Halite", mp.named(cache, "mp-1", rock_salt(5.64, "Na", "Cl")))  # named once it can be
 
 
 class NatureTests(unittest.TestCase):

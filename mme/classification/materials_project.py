@@ -435,18 +435,35 @@ def judge(formula: str, entries: List[dict], structures: Dict[str, Optional[dict
 _MATCHER = []
 
 
+def _matcher():
+    """pymatgen's matcher on its library of AFLOW prototypes, made once; None (said once) when this pymatgen has none."""
+    if not _MATCHER:
+        try:
+            try:
+                import pandas as pd
+                from pymatgen.analysis.prototypes import AFLOW_PROTOTYPE_LIBRARY, PrototypeDatabaseMatcher
+                _MATCHER.append(PrototypeDatabaseMatcher(pd.DataFrame(AFLOW_PROTOTYPE_LIBRARY)))
+            except ImportError:  # an earlier pymatgen: the same matcher, under its earlier name
+                from pymatgen.analysis.prototypes import AflowPrototypeMatcher
+                _MATCHER.append(AflowPrototypeMatcher())
+        except Exception as error:
+            logging.warning(f"The structure types of no family are not named: pymatgen's AFLOW prototypes cannot be "
+                            f"used ({error}).")
+            _MATCHER.append(None)
+    return _MATCHER[0]
+
+
 def prototype_name(structure) -> str:
     """The AFLOW prototype a structure matches, offline (pymatgen's library of AFLOW prototypes, compared as a
     framework, whatever its elements): "Corundum (D5_1, A2B3_hR10_167_c_e)"; "" when it matches none. It names the
     structure type of what is of none of the families — it never gives a family."""
-    import warnings
+    matcher = _matcher()
+    if matcher is None:
+        return ""
     try:
-        from pymatgen.analysis.prototypes import AflowPrototypeMatcher
-        if not _MATCHER:
-            _MATCHER.append(AflowPrototypeMatcher())
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            matches = _MATCHER[0].get_prototypes(structure) or []
+            matches = matcher.get_prototypes(structure) or []
     except Exception as error:  # a structure the matcher cannot handle: no name
         logging.debug(f"AFLOW prototypes: {error}")
         return ""
@@ -459,9 +476,12 @@ def prototype_name(structure) -> str:
 
 
 def named(cache: dict, key: str, structure) -> str:
-    """prototype_name, kept in the check's cache under `key` (an entry's id)."""
+    """prototype_name, kept in the check's cache under `key` (an entry's id) — not when there is no matcher to name it:
+    it is then asked again the next time."""
     names = cache.setdefault("prototypes", {})
     if key not in names:
+        if structure is not None and _matcher() is None:
+            return ""
         names[key] = prototype_name(structure) if structure is not None else ""
     return names[key]
 

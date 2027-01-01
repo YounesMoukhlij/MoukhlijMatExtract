@@ -106,6 +106,8 @@ The package.
 ### Linux, and the names of the structures (January 2027)
 - **Linux: the Options button of the Web scraping window is whole** in the smallest window too. That window can no longer be made
   narrower than its row of buttons, whatever the size of the text, as far as the screen allows.
+- **Structure types:** they are named with the matcher that replaces the one pymatgen is removing. Without one, the
+  classification says so, and no longer keeps empty names.
 
 ### Web scraping: the PDFs in a folder of their own (January 2027)
 - **“downloaded papers”:** in the folder of each job (`WebScraping/papers`, `papers_garnet_nasicon` …), the PDFs and the
