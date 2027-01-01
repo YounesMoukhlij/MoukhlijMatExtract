@@ -50,7 +50,7 @@ Every material a paper names, with its composition, structure and ionic radii.
 | `structure_basis` | text | Where the structure comes from: stated, the context, known for this composition. |
 | `ionic_radii` | JSON | Shannon ionic radius (Å) of each ion, from the composition (charge-balanced, six-fold coordination): {"Li+": 0.76, …}. |
 | `ionic_radii_basis` | text | The oxidation states and coordination assumed for ionic_radii. |
-| `is_known_alias` | boolean | The material was named by a known abbreviation (LLZO, LGPS, …). |
+| `is_known_alias` | boolean | The material was named by a known abbreviation (LLZO, LGPS, …) or in words (lithium cobalt oxide). |
 | `confidence` | 0–1 | A heuristic score of the extraction (the context of the sentence and of the material link). Not a calibrated probability. |
 | `extracted_from` | Text | Table | Figure | The part of the paper the value was read from (a figure: its caption; plotted points are not read). |
 | `page` | integer | The page of the PDF. |
@@ -244,7 +244,7 @@ Values read without the formula of their material (“the SPE”, “sample SN5�
 |---|---|---|
 | `paper_id` | text | The paper: its PDF file name (the key that joins every table). |
 | `title` | text | The article's title, as the paper (else OpenAlex) states it; the file name marked “no title found in the paper” otherwise. |
-| `material_formula` | text | Always “no formula”: the paper gives none where the value is read, or does not say which of its materials the value is for. The sentence says what it is called. |
+| `material_formula` | text | “no formula”: the paper gives none where the value is read, or does not say which of its materials the value is for. A liquid electrolyte is named after it (“no formula: 1 M LiPF6 in EC/DMC”). The sentence says what the others are called. |
 | `category` | text | The kind of property: ELECTROCHEMICAL, STRUCTURAL, DFT, AIMD, ML, SYNTHESIS, … |
 | `property_name` | text | The property: Activation_Energy, Ionic_Conductivity, Lattice_Parameter, … |
 | `raw_value` | text | The value as the paper writes it (1.16 mS cm−1). |

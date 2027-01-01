@@ -9,6 +9,16 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 The first public release. The sections below it, by date, are the development versions that led to it; they were never
 published.
 
+### Names in words and liquid electrolytes (January 2027)
+- **Compounds named in words.** “Lithium lanthanum zirconate”, “lithium cobalt oxide”, “lithium titanate”, “lithium
+  hexafluorophosphate”: more than 200 names of solid electrolytes, cathodes, anodes and salts are read as their formula. Nine were
+  before. A name the paper explains (“lithium scandium phosphate (Li3Sc2(PO4)3)”) is learnt for that paper. β- and β″-alumina are no longer
+  read as Al2O3.
+- **Liquid electrolytes.** A value of “1 M LiPF6 in EC/DMC”, “2 M ZnSO4” or “[EMIM][TFSI]” is named so after “no formula”, and is not
+  given to the salt, nor to the solid it is compared with.
+- **Electrodes.** A diffusion coefficient “in graphite”, “in hard carbon” or “in silicon” is that element's. SnO2, MoS2, TiS2, carbon and a few
+  more are marked as electrodes in a database of electrolytes.
+
 ### Values without a formula (January 2027)
 - **Every value is kept.** A value whose material the paper gives no formula for (“the SPE”, “sample SN5”) has “no formula” as its
   material, in `unassigned_values.csv`. The jobs dropped them (`extract.require_material`): that setting is gone, and a job file

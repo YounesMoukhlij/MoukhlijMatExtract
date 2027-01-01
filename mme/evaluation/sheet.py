@@ -60,6 +60,7 @@ Goal: a reference set to measure how accurately MoukhlijMatExtract extracts valu
      value, a duplicate, …). Pick an error_type.
    A material “no formula” is a value read without the formula of its material (“the SPE”, “sample SN5”). Its material is
    right when the paper gives no formula for it; when it gives one, the row is partly, with the formula in true_material.
+   “no formula: 1 M LiPF6 in EC/DMC” names the liquid electrolyte of the value: right when that is the electrolyte.
    A general statement (“an electrolyte needs 1 mS/cm”) is of no material: wrong.
    For partly and wrong rows, error_type says what went wrong (it feeds the error analysis).
 3. Missed sheet: add one row for every value of a property of the drop-down list (every property chosen in the
@@ -121,7 +122,7 @@ def read_database(folder: Path) -> Database:
         frames.append(_listed(table[~table["property_name"].map(props.key).isin(list(PROPERTIES))], folder))
     table = _read(folder / "unassigned_values.csv")
     if "property_name" in table:  # every property, the four too: the values whose material has no formula
-        frames.append(_listed(table.assign(material_formula=NO_FORMULA), folder))
+        frames.append(_listed(table if "material_formula" in table else table.assign(material_formula=NO_FORMULA), folder))
     frames = [frame for frame in frames if len(frame)]
     values = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=SHOWN + HIDDEN)
     return Database(folder, papers, values)
@@ -299,7 +300,7 @@ def build(databases: Sequence[Database], papers: pd.DataFrame) -> Dict[str, pd.D
         })
         if len(mine):
             order = props.order(mine["property"])
-            mine = mine.assign(_order=mine["property"].map(order.index), _last=mine["material"] == NO_FORMULA).sort_values(
+            mine = mine.assign(_order=mine["property"].map(order.index), _last=mine["material"].astype(str).str.startswith(NO_FORMULA)).sort_values(
                 ["_order", "_last", "material"], kind="stable")
             link = _pdf_link(paper)  # each value row opens its paper too
             for _, value in mine.iterrows():

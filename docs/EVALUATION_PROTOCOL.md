@@ -24,7 +24,7 @@ is wrong in the fields whose `true_` column is filled; a value marked `wrong` is
 | Field | Right when |
 |---|---|
 | number | the value and its unit, after conversion, match the paper within 1 % (or the paper's last digit) |
-| material | the stored formula is the sample the value belongs to. A doped sample stored under its parent formula (Li7La3Zr2O12 for a Ta-doped sample) is **wrong**. "no formula" is right only if the paper gives no formula for the material |
+| material | the stored formula is the sample the value belongs to. A doped sample stored under its parent formula (Li7La3Zr2O12 for a Ta-doped sample) is **wrong**. "no formula" is right only if the paper gives no formula for the material; "no formula: 1 M LiPF6 in EC/DMC" is right if that is the liquid electrolyte measured |
 | component | bulk, grain boundary or total, as the paper states; "assumed" counts as right only if the paper does not say |
 | origin | experimental or computed |
 | energy kind, attribution, mobile ion, temperature | `energy_kind`, this work / cited, the ion (the fields the article's ranking filters on) and the temperature. The workbook has no correction column for them: a wrong one is marked `partly`, with the right answer in `note`. A `partly` row with no `true_` column filled counts as wrong here |

@@ -66,6 +66,8 @@ _DISSOLVED_CATIONS = {"Li": 1, "Na": 1, "K": 1, "Rb": 1, "Cs": 1, "Ag": 1, "Mg":
 # as solid conductors.)
 _DISSOLVED = frozenset({"ZnSO4", "MgSO4", "Na2SO4", "K2SO4", "ZnCl2", "MgCl2", "CaCl2", "AlCl3", "MgBr2", "ZnBr2", "ZnI2",
                         "NaBr", "NaI", "KBr", "KI", "NaNO3", "KNO3", "KOH", "Zn(NO3)2"})
+# The binary compounds of conversion, intercalation and alloying electrodes that none of the rules below knows, by formula.
+_ELECTRODES = frozenset({"SiO", "SnO", "SnO2", "SnS2", "MoS2", "MoO2", "MoO3", "WO3", "TiS2", "CuO", "Cu2O", "Nb2O5", "Na2Ti3O7"})
 _MOLECULES = frozenset({"H2O", "CO2", "H2", "O2", "N2", "CH4", "CH4N2O", "NH3"})
 # What holds no metal is seldom a solid that conducts ions: "HF" is an acid or "high frequency", "CF3" a group of a polymer,
 # "NH4Br" the salt of a biopolymer, "SN2" a mechanism. These elements alone, or these compounds, can be one.
@@ -180,6 +182,8 @@ def material_scope(formula: str, composition: Union[str, Composition, None] = No
         if _dissolved(formula, amounts):
             return "a salt of a liquid, gel or polymer electrolyte (LiPF6, NaClO4 ...), not a solid electrolyte"
         elements = set(amounts)
+        if canonical in _ELECTRODES or elements in ({"C"}, {"P"}):
+            return "an electrode material, not an electrolyte"
         if len(elements) > 1 and elements <= _NO_METAL and elements not in _AMMONIUM_SOLID \
                 and not any(elements <= solid for solid in _SOLIDS_WITHOUT_METAL):
             return "a formula with no metal (a molecule, a group or an abbreviation), not a solid ion conductor"

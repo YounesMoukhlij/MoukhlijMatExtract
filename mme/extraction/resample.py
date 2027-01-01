@@ -20,9 +20,8 @@ from typing import Any, Collection, Dict, List, NamedTuple, Optional, Sequence, 
 
 import pandas as pd
 
-from .bystanders import ONCE_CHANGED, TABLE_TEXT, WITH_POLYMER, bystanders, is_table_text, of_none
+from .bystanders import LIQUID, ONCE_CHANGED, TABLE_TEXT, WITH_POLYMER, bystanders, is_table_text, no_formula, of_none
 from .chemistry import ChemistryEngine, beyond_count
-from .config import NO_FORMULA
 from .context import comparison_clauses, pairs_off, without_type_labels
 from .dopants import DOPED, UNNAMED, doped, sample_of, speaks_of_doping, written_out
 from .exporter import StrictExporter
@@ -45,7 +44,8 @@ UNTOLD = Named("NONE")
 # Why a value is not of the material it is stored under, whatever the rest of the paper says. (A class of materials, or the
 # second number of a "vs.", is of the material named in one sentence out of two: of 31 read, 2026-12-29.)
 _FOR_SURE = {WITH_POLYMER: "it is of a composite with a polymer", TABLE_TEXT: "a table run into the text: what stands beside a number is chance",
-             ONCE_CHANGED: "it is of the sample once changed, and the sentence does not say into what"}
+             ONCE_CHANGED: "it is of the sample once changed, and the sentence does not say into what",
+             LIQUID: "it is of a liquid electrolyte"}
 _IN_PASSING = "the sentence names the material in passing (an example, an impurity, what is absent, another sentence)"
 
 
@@ -227,7 +227,7 @@ def with_added(piece: pd.DataFrame, added: Dict[str, List[Row]]) -> pd.DataFrame
 def of_no_material(row: Row) -> Row:
     """A row of properties.csv as one of unassigned_values.csv: what it says of a material goes."""
     said = ("material_id", "material_formula", "composition", "structure", "ionic_radii", "material_link")
-    return {**{k: v for k, v in row.items() if k not in said}, "material_formula": NO_FORMULA,
+    return {**{k: v for k, v in row.items() if k not in said}, "material_formula": no_formula(str(row.get("sentence", "")), str(row.get("raw_value", ""))),
             "basis": re.sub(r"^structure: .*? \| (?=\w+: )", "", str(row.get("basis", "")))}
 
 
