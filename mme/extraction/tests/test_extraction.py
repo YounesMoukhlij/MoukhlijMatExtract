@@ -794,6 +794,13 @@ class ExportTests(unittest.TestCase):
         self.assertFalse(without_conditions(self, properties).isin(["NONE", ""]).any().any())
         self.assertEqual((row.pressure, row.assumed_pressure), ("NONE", "ambient pressure"))  # the paper gives none
 
+    def test_every_value_without_a_formula_is_kept_not_the_first_five(self):
+        text = " ".join(f"The SPE shows an ionic conductivity of {n}.5 mS/cm at this stage." for n in range(1, 10))
+        StrictExporter(self.folder).export([self.paper(COMPUTATIONAL, text)])
+        kept = self.table("unassigned_values")
+        self.assertEqual(sorted(kept[kept.property_name == "Ionic_Conductivity"].normalized_value),
+                         [f"{(n + 0.5) / 1000:g} S/cm" for n in range(1, 10)])
+
     def test_an_older_database_is_told_its_values_without_a_formula(self):
         """A database made before unassigned_values.csv named the material: the column is added, nothing is rebuilt."""
         StrictExporter(self.folder).export([self.paper(COMPUTATIONAL, "A band gap of 4 eV was computed.")])

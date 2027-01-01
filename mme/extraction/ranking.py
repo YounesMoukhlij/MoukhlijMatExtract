@@ -6,10 +6,12 @@ from typing import Any, Dict, List, Set, Tuple
 from .config import SchemaConfig
 from .models import ExtractedField, Material, Relation
 
-TOP_K = 5  # return multiple ranked candidates per property, not just one (schema section 15)
+TOP_K = 5  # of a setting of the study or a bare mention (a software, a technique): several candidates, not just one
 # ... and every value of a material: a paper that gives eight activation energies of Li3YCl6 gives
 # eight. (Still bounded, so that a table read wrongly cannot flood the database.)
 PER_MATERIAL = 25
+# The values whose material has no formula ("the SPE", "sample SN5") are of several materials together, so there are more.
+WITHOUT_FORMULA = 100
 
 
 def _safe_int(value: str, default: int = 0) -> int:
@@ -91,9 +93,11 @@ class Ranker:
                 continue
             # The limit is applied per material and per transport type ("NONE" when a value has
             # neither), so one material's values — or a paper's bulk / grain-boundary / surface /
-            # total values — don't crowd the others out. A material's own values are data rather
-            # than candidates, so their limit is only a guard against a mis-read table.
-            if kept_per_group.get(group, 0) >= (PER_MATERIAL if c.material_id != "NONE" else TOP_K):
+            # total values — don't crowd the others out. Values are data rather than candidates, with a
+            # material or without (`basis`: where its conditions come from, which only a value has), so
+            # their limit is only a guard against a mis-read table.
+            limit = PER_MATERIAL if c.material_id != "NONE" else WITHOUT_FORMULA if c.basis else TOP_K
+            if kept_per_group.get(group, 0) >= limit:
                 continue
             seen.add(key)
             unique.append(c)
