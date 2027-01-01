@@ -185,10 +185,11 @@ class WindowTests(unittest.TestCase):
         button = self.app.rank_button
         self.assertEqual(str(button.cget("style")), theme.MAIN)
         width, height = self.root.minsize()
+        self.root.minsize(983, 675)  # what a 1024 × 768 screen allows, whatever the screen of this computer is
         for waiting in (False, True):  # a ranking is shown (its card says what it did), then none is
             if waiting:
                 self.app._wait_for_rank()
-            for size in (f"{width}x{height}", "1320x820"):
+            for size in ("983x675", f"{width}x{height}", "1320x820"):
                 self.root.geometry(size)
                 for _ in range(20):
                     self.root.update()
@@ -200,7 +201,8 @@ class WindowTests(unittest.TestCase):
                 self.assertLessEqual(button.winfo_rooty() + button.winfo_height(), under.winfo_rooty(), size)
                 if waiting:  # “… press Rank”: between the button and the tables
                     self.assertLessEqual(line.winfo_rooty() + line.winfo_height(), tables.winfo_rooty(), size)
-                self.assertGreater(self.app.table.winfo_height(), 150, size)
+                # The line takes its height from the tables while they are empty; a ranking shown has it back.
+                self.assertGreater(self.app.table.winfo_height(), 120 if waiting else 150, size)
 
     def test_the_materials_project_key_is_typed_in_a_window_of_its_own_hidden_and_saved(self):
         from mme.web.averageScrap import job as web_job
