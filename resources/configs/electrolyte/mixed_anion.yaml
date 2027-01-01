@@ -442,6 +442,5 @@ fetch:
 extract:
   properties: [Activation_Energy, Ionic_Conductivity, Diffusion_Coefficient, Electronic_Conductivity,
                Ionic_Radius]
-  require_material: true
   # Materials of another kind (electrodes, interphase salts) are flagged; the ranking leaves them out.
   domain: electrolyte

@@ -243,7 +243,7 @@ class JobTests(unittest.TestCase):
                   screen=ScreenConfig(topic_words=["solid electrolyte"], property_words=["activation energy"],
                                       exclude_words=["supercapacitor"], min_score=3, propose_closed=True),
                   fetch=FetchConfig(folder="WebScraping/papers", sources=["arxiv", "osti"], workers=2, max_pdf_mb=40),
-                  extract=ExtractConfig(properties=["Activation_Energy"], require_material=True))
+                  extract=ExtractConfig(properties=["Activation_Energy"]))
         self.assertEqual(load_job(self.write(dump_job(job))), job)
         no_years = Job(search=SearchConfig(queries=["a"]))
         self.assertEqual(load_job(self.write(dump_job(no_years))), no_years)
@@ -1701,7 +1701,7 @@ class HarvestTests(unittest.TestCase):
             name="t", search=SearchConfig(queries=["solid electrolyte"], sources=["openalex"]),
             screen=ScreenConfig(topic_words=["solid electrolyte"], property_words=["activation energy"], review=True),
             fetch=FetchConfig(folder=os.path.join(self.root, "papers", "web"), sources=["openalex"], workers=2),
-            extract=ExtractConfig(properties=["Activation_Energy"], require_material=True))
+            extract=ExtractConfig(properties=["Activation_Energy"]))
         self.harvest = Harvest(self.job, os.path.join(self.root, "output"), client=client_for(self.session))
         self.addCleanup(self.harvest.ledger.close)
         # The main folder whose other jobs a download looks in (elsewhere.py): this test's own, empty.
@@ -2297,7 +2297,7 @@ class HarvestTests(unittest.TestCase):
         self.assertEqual(self.harvest.ledger.get("10.1000/other").status, REJECTED)
         # the extraction is Project 1's pipeline, told where the files came from and what to keep
         _, kwargs = pipeline.call_args
-        self.assertEqual((kwargs["origin"], kwargs["properties"], kwargs["require_material"]), ("web", ["Activation_Energy"], True))
+        self.assertEqual((kwargs["origin"], kwargs["properties"]), ("web", ["Activation_Energy"]))
         self.assertEqual(kwargs["provenance"]("10.1000_good.pdf")["source_service"], "openalex")
         # resume: the paper is not fetched twice
         before = self.session.hits("good.pdf")
@@ -2535,12 +2535,19 @@ class SharedPipelineTests(unittest.TestCase):
         self.assertEqual({r.property_name for r in paper.relations}, {"Activation_Energy"})
         self.assertEqual([m.normalized_formula for m in paper.materials], ["LiBiO2"])
 
-    def test_require_material_drops_unlinked_numbers_but_not_settings(self):
+    def test_a_value_without_a_material_is_kept_whatever_an_older_job_file_says(self):
+        """`require_material: true` dropped the values whose material has no formula: a job file that still has it is read,
+        and they are kept."""
         paper, Pipeline = self.paper(self.TEXT)
-        self.assertTrue(any(c.material_id == "NONE" for c in paper.electronic["Band_Gap"]))
-        Pipeline("in", "out", require_material=True)._restrict(paper)
-        self.assertTrue(all(c.material_id != "NONE" for c in paper.electronic["Band_Gap"]))
-        self.assertTrue(paper.dft["Software"])  # VASP has no material and is not a material property
+        Pipeline("in", "out", properties=["Band_Gap"])._restrict(paper)
+        self.assertEqual(sorted(c.material_id == "NONE" for c in paper.electronic["Band_Gap"]), [False, True])
+        path = os.path.join(tempfile.mkdtemp(), "job.yaml")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path), True)
+        Path(path).write_text("name: old\nsearch:\n  queries: [garnet]\nextract:\n  properties: [Band_Gap]\n  require_material: true\n",
+                              encoding="utf-8")
+        job = load_job(path)
+        self.assertEqual(job.extract.properties, ["Band_Gap"])
+        self.assertNotIn("require_material", dump_job(job))
 
     def test_a_papers_own_record_beats_the_guess_from_its_first_page(self):
         from mme.extraction.pipeline import NaLiXPipeline

@@ -305,7 +305,6 @@ class FetchConfig:
 @dataclass
 class ExtractConfig:
     properties: List[str] = field(default_factory=list)  # the wished data; empty = every property
-    require_material: bool = False  # drop a value that cannot be tied to a material
     # What the papers are about: "electrolyte", "cathode" or "anode" (mme/extraction/scope.py). The values of a
     # material of another kind are flagged, and the ranking leaves them out.
     domain: str = "electrolyte"
@@ -607,6 +606,8 @@ def load_job(path: str) -> Job:
     job.search = _build(SearchConfig, sections["search"], f"{path}: search")
     job.screen = _build(ScreenConfig, sections["screen"], f"{path}: screen")
     job.fetch = _build(FetchConfig, sections["fetch"], f"{path}: fetch")
+    if isinstance(sections["extract"], dict):  # a setting of earlier versions: every value is kept now ("no formula")
+        sections["extract"].pop("require_material", None)
     job.extract = _build(ExtractConfig, sections["extract"], f"{path}: extract")
 
     s = job.search

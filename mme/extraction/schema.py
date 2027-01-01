@@ -23,7 +23,7 @@ TABLES: Dict[str, str] = {
     "ionic_conductivity": "The ionic conductivities, one numeric column in S/cm.",
     "electronic_conductivity": "The electronic conductivities, one numeric column in S/cm.",
     "diffusion_coefficient": "The diffusion coefficients, one numeric column in cm²/s.",
-    "unassigned_values": "Values no material could be established for.",
+    "unassigned_values": "Values read without the formula of their material (“the SPE”, “sample SN5”): never ranked or classified.",
     "methods": "How each study was done: DFT / AIMD / ML settings, synthesis, techniques (no material, no context).",
     "relations": "Every material ↔ value link, with the method that made it.",
     "tables": "The tables of the papers: caption, headers, rows.",
@@ -168,6 +168,8 @@ for _prop, _table, _column, _unit in QUANTITY_TABLES:
 
 PER_TABLE: Dict[Tuple[str, str], Tuple[str, str]] = {
     ("summary", "origin"): COLUMN["origin"],
+    ("unassigned_values", "material_formula"): ("text", "Always “no formula”: the paper gives none where the value is read, or does not "
+                                                        "say which of its materials the value is for. The sentence says what it is called."),
 }
 
 

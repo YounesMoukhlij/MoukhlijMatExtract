@@ -18,7 +18,7 @@ import pandas as pd
 from . import filestatus, folderlock, fulltext, livesettings, metadata, readers, runcontrol, waiting
 from .duplicates import is_a_copy
 from .exporter import CATEGORY_FIELDS, StrictExporter, read_table
-from .extractor import ExtractorEngine, require_language_model
+from .extractor import require_language_model
 from .models import ExtractedField, PaperData
 from .provenance import Run
 
@@ -122,12 +122,11 @@ class _Work:
 class NaLiXPipeline:
     def __init__(self, input_dir: str, output_dir: str,
                  provenance: Optional[Callable[[str], Dict[str, str]]] = None,
-                 properties: Optional[Iterable[str]] = None, require_material: bool = False,
+                 properties: Optional[Iterable[str]] = None,
                  origin: str = "local", lookup: bool = False, domain: str = "electrolyte"):
         """`provenance` (optional) gives, for a file name, what is known about it besides its text:
         the metadata a source reported (better than a guess from the PDF) and where it came from.
-        `properties` (optional) limits the output to the wished properties; `require_material` drops
-        the numeric values that cannot be tied to a material. `origin` is recorded for every paper.
+        `properties` (optional) limits the output to the wished properties. `origin` is recorded for every paper.
         `lookup` completes each paper's title, authors, journal, DOI, year and license from OpenAlex
         (metadata.py) — off by default so that nothing goes on the network unless asked. `domain`
         ("electrolyte", "cathode", "anode") is what the database is about (scope.py): keep one output
@@ -136,7 +135,6 @@ class NaLiXPipeline:
         self.output_dir = output_dir
         self.provenance = provenance
         self.properties = set(properties) if properties else None
-        self.require_material = require_material
         self.origin = origin
         self.lookup = lookup
         self.domain = domain
@@ -149,12 +147,11 @@ class NaLiXPipeline:
         self.errors: Dict[str, BaseException] = {}
         self._readers: Optional[readers.Readers] = None  # the programs that read the PDFs of a run (readers.py)
 
-    def set_options(self, properties: Optional[Iterable[str]] = None, require_material: bool = False) -> None:
-        """The wished properties and require_material changed during the step: the PDFs read from now on follow
+    def set_options(self, properties: Optional[Iterable[str]] = None) -> None:
+        """The wished properties changed during the step: the PDFs read from now on follow
         them (those read already keep what they gave). The domain is not changed during a step: one database holds
         one domain."""
         self.properties = set(properties) if properties else None
-        self.require_material = require_material
 
     def known_papers(self) -> pd.DataFrame:
         """The papers the database already has (papers.csv). Raises UnreadableTable when it cannot be
@@ -289,15 +286,12 @@ class NaLiXPipeline:
         return work.paper_id
 
     def _restrict(self, paper: PaperData) -> None:
-        """Keeps the wished data only: the chosen properties and, if asked, only the numeric values
-        tied to a material (a DFT setting or a software name has no material and is left alone)."""
+        """Keeps the wished data only: the chosen properties. A value without a material is one of them (NO_FORMULA)."""
         for name in CATEGORY_FIELDS:
             kept = {}
             for prop, candidates in (getattr(paper, name, {}) or {}).items():
                 if self.properties is not None and prop not in self.properties:
                     candidates = []
-                elif self.require_material and ExtractorEngine._has_context(name.upper(), prop):
-                    candidates = [c for c in candidates if c.material_id != "NONE"]
                 kept[prop] = candidates
             setattr(paper, name, kept)
         if self.properties is not None:
@@ -379,7 +373,7 @@ class NaLiXPipeline:
             origin=self.origin,
             provenance=extra,
         )
-        if self.properties is not None or self.require_material:
+        if self.properties is not None:
             self._restrict(paper)
         return paper
 
@@ -472,7 +466,7 @@ class NaLiXPipeline:
         `batch_size`: papers are saved to the database every this many, not only at the end.
         `max_workers`: how many PDFs are read at once — a number, or a function read again as each PDF starts (the
         window's “PDFs read at once”, changed during the step: fewer or more PDFs are read from then on). The
-        properties and require_material are read for each PDF too (set_options, during the step).
+        properties are read for each PDF too (set_options, during the step).
         """
         workers_now = max_workers if callable(max_workers) else (lambda: max_workers)
         require_language_model()
@@ -481,7 +475,7 @@ class NaLiXPipeline:
             "input": os.path.abspath(self.input_dir), "output": os.path.abspath(self.output_dir),
             "workers": workers_now(), "origin": self.origin, "metadata_lookup": self.lookup,
             "properties": sorted(self.properties) if self.properties else "all",
-            "require_material": self.require_material, "domain": self.domain})
+            "domain": self.domain})
         found = StrictExporter.merge_waiting(self.output_dir)
         if found:
             logging.info(f"{found} paper(s) read by a run that was cut short were merged into the database.")

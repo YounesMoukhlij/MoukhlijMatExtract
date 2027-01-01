@@ -194,7 +194,7 @@ Each project fills its own folder — `LocalExtraction/local_output/` for the ar
 | `electronic_conductivity.csv` | The electronic conductivities, in S/cm (`electronic_conductivity_S_cm`) |
 | `diffusion_coefficient.csv` | The diffusion coefficients, in cm²/s (`diffusion_coefficient_cm2_s`) |
 | `properties.csv` | **Every value of a material**, of any property (the four above too), with its unit, confidence and full [value context](#value-context) — up to 25 per property and transport type, a guard against a table read wrongly |
-| `unassigned_values.csv` | The values no material could be established for (a class of materials, a sample label the paper never defines, a sentence cut by a page break). Same columns as `properties.csv`, without the material ones |
+| `unassigned_values.csv` | The values no material could be established for (a class of materials, a sample label the paper never defines, a sentence cut by a page break). Same columns as `properties.csv`, with “no formula” as `material_formula` and no other column on the material |
 | `methods.csv` | How the study was done and what it mentions: DFT / AIMD / ML settings, synthesis conditions, characterization techniques, structure mentions. These have no material and no measurement context, so they have no such columns |
 | `relations.csv` | Every material ↔ value link, with the method that made it |
 | `tables.csv` | The tables of the papers (caption, headers, rows, the column of material names). What PDF extraction took for a table but is none — figure text, a reference list, an empty grid — is left out; a table printed without a caption is named from its headers (`caption_basis` says so) |
@@ -236,8 +236,7 @@ An energy is *not* taken for an activation energy when the quantity named last b
 another one — a band gap, a formation energy, an energy above the hull, a Hubbard U, the error of a
 model — or when its unit is per atom or per length (`25 meV/atom`, `0.01 eV/Å`); nor is a Schottky
 or tunnelling barrier. An activation energy is a property of a material, so only values tied to a
-material are in this table; the others are in `unassigned_values.csv` (or dropped, when the run
-asks for `require_material`).
+material are in this table; the others are in `unassigned_values.csv`, with “no formula” as their material.
 
 ## Value context
 
@@ -464,8 +463,8 @@ they came from:
   quoted from another source, whose conditions are in that source. Every row has at least one
   such answer (most have two or three). `basis` marks each of them `assumed`, with its reason, and
   `n_assumed` counts them: filter on these before drawing a conclusion from a condition column.
-- **A value whose material cannot be established is not guessed.** With `require_material: true`
-  (the web job's default) it is dropped; without it, it goes to `unassigned_values.csv`. This is
+- **A value whose material cannot be established is not guessed.** It goes to
+  `unassigned_values.csv`, with “no formula” as its material, and is never ranked or classified. This is
   the price of tying fewer values to a wrong material.
 - **Experimental or simulated, for a paper that does both**, is only known where the wording says
   so. A paper is called computational or experimental as a whole when the vocabulary of the other

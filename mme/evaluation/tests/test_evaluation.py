@@ -151,6 +151,39 @@ class WorkbookAndScoreTests(unittest.TestCase):
         self.assertEqual(book["Values"].max_row - 1, 5)
         self.assertTrue(book["Values"].data_validations.dataValidation)  # drop-down lists
 
+    def _with_no_formula(self):
+        """The database with two values whose material has no formula, and a workbook made from it."""
+        common = {"title": "t", "category": "ELECTROCHEMICAL", "data_origin": "experimental", "extracted_from": "Text",
+                  "confidence": "0.6", "page": "5"}
+        pd.DataFrame([{**common, "paper_id": "p4.pdf", "property_name": "Ionic_Conductivity", "raw_value": "1.3 × 10−2 S cm−1",
+                       "normalized_value": "0.013 S/cm", "unit": "S/cm", "sentence": "The SPE exhibits 1.3 × 10−2 S cm−1."},
+                      {**common, "paper_id": "p4.pdf", "property_name": "Ionic_Radius", "raw_value": "0.76 Å",
+                       "normalized_value": "0.76 angstrom", "unit": "angstrom", "sentence": "Its radius is 0.76 Å."}]).to_csv(
+            self.db / "unassigned_values.csv", index=False)  # as an older version wrote it: it names no material
+        book = self.base / "no_formula.xlsx"
+        sheet.make([self.db], book, count=10, seed=7, version="test")
+        return book
+
+    def test_the_values_without_a_formula_are_in_the_workbook(self):
+        values = pd.read_excel(self._with_no_formula(), sheet_name="Values", dtype=str, keep_default_na=False)
+        self.assertEqual(len(values), 7)
+        mine = values[values["paper_id"] == "p4.pdf"]
+        self.assertEqual([tuple(r) for r in mine[["property", "material", "value", "unit"]].values],
+                         [("ionic_conductivity", "no formula", "0.013", "S/cm"), ("ionic_radius", "no formula", "0.76", "Å")])
+        self.assertIn("SPE", mine["sentence"].iloc[0])
+
+    def test_their_precision_is_given_apart(self):
+        done = self.base / "done.xlsx"
+        _annotate(self._with_no_formula(), done, {**VERDICTS, ("p4.pdf", 0.013): {"verdict": "correct"},
+                                                  ("p4.pdf", 0.76): {"verdict": "wrong", "error_type": "other"}}, MISSED)
+        annotation = score.read_annotation(done)
+        metrics = score.evaluate(annotation)
+        apart = metrics["precision_by_material"]
+        self.assertEqual((apart["no formula"]["n"], apart["no formula"]["precision"]), (2, 0.5))
+        self.assertEqual(apart["with a formula"]["n"], 5)
+        self.assertEqual(metrics["marks"]["all"]["judged"], 7)
+        self.assertIn("| no formula | 2 | 50.0 |", score.report_text(metrics, annotation, "x", {}))
+
     def test_papers_without_any_value_still_make_a_workbook(self):
         for name in ("activation_energy", "ionic_conductivity"):  # a database with papers but no value yet
             path = self.db / f"{name}.csv"

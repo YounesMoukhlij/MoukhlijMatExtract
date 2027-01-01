@@ -16,6 +16,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tupl
 import pandas as pd
 
 from mme.extraction.conditions import shown
+from mme.extraction.config import NO_FORMULA
 from mme.extraction.duplicates import is_a_copy
 from mme.extraction.fileurls import file_url, path_from_url
 
@@ -57,6 +58,9 @@ Goal: a reference set to measure how accurately MoukhlijMatExtract extracts valu
      If the wrong field has no true_ column (the kind of energy, this work or cited, the ion, the temperature), say it in note.
    • wrong — not a value of this property for a material of this paper (another property, another species, a cited
      value, a duplicate, …). Pick an error_type.
+   A material “no formula” is a value read without the formula of its material (“the SPE”, “sample SN5”). Its material is
+   right when the paper gives no formula for it; when it gives one, the row is partly, with the formula in true_material.
+   A general statement (“an electrolyte needs 1 mS/cm”) is of no material: wrong.
    For partly and wrong rows, error_type says what went wrong (it feeds the error analysis).
 3. Missed sheet: add one row for every value of a property of the drop-down list (every property chosen in the
    extraction settings) the paper reports that is NOT in the Values sheet (or is there only as a wrong row):
@@ -112,24 +116,25 @@ def read_database(folder: Path) -> Database:
             "confidence": table.get("confidence", ""), "sentence": table.get("sentence", ""),
             "source": folder.name,
         }))
-    other = _other_properties(folder)
-    if len(other):
-        frames.append(other)
+    table = _read(folder / "properties.csv")
+    if "property_name" in table:  # every property but the four, which have a table each (Ionic_Radius, Band_Gap, …)
+        frames.append(_listed(table[~table["property_name"].map(props.key).isin(list(PROPERTIES))], folder))
+    table = _read(folder / "unassigned_values.csv")
+    if "property_name" in table:  # every property, the four too: the values whose material has no formula
+        frames.append(_listed(table.assign(material_formula=NO_FORMULA), folder))
+    frames = [frame for frame in frames if len(frame)]
     values = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=SHOWN + HIDDEN)
     return Database(folder, papers, values)
 
 
-def _other_properties(folder: Path) -> pd.DataFrame:
-    """The values of every property but the four (Ionic_Radius, Band_Gap, Space_Group, …), from properties.csv: the
-    number in the unit the extraction normalized it to — the text, for a property that is a word."""
-    table = _read(folder / "properties.csv")
-    if table.empty or "property_name" not in table:
-        return pd.DataFrame()
-    names = table["property_name"].map(props.key)
-    table = table.assign(_prop=names)[~names.isin(list(PROPERTIES)) & (names != "")]
+def _listed(table: pd.DataFrame, folder: Path) -> pd.DataFrame:
+    """The rows of properties.csv or unassigned_values.csv, one value each, its property in property_name: the number in
+    the unit the extraction normalized it to — the text, for a property that is a word."""
     rows = []
     for row in table.to_dict("records"):
-        prop = row["_prop"]
+        prop = props.key(row["property_name"])
+        if not prop:
+            continue
         normalized = str(row.get("normalized_value") or "").strip()
         if props.is_text(prop):
             value, unit = normalized or str(row.get("raw_value") or "").strip(), ""
@@ -139,7 +144,7 @@ def _other_properties(folder: Path) -> pd.DataFrame:
             value, unit = props.number_and_unit(normalized)
             if value is None:
                 continue  # not a number the extraction could normalize: nothing to check
-            unit = unit.replace("angstrom", "Å").replace("**", "") or props.unit_of(prop)
+            unit = PROPERTIES[prop][1] if prop in PROPERTIES else unit.replace("angstrom", "Å").replace("**", "") or props.unit_of(prop)
         rows.append({"paper_id": row.get("paper_id", ""), "title": row.get("title", ""), "property": prop,
                      "material": row.get("material_formula", ""), "value": value, "unit": unit, "component": "",
                      "origin": row.get("data_origin", ""), "mobile_ion": "", "plausibility": "",
@@ -294,8 +299,8 @@ def build(databases: Sequence[Database], papers: pd.DataFrame) -> Dict[str, pd.D
         })
         if len(mine):
             order = props.order(mine["property"])
-            mine = mine.assign(_order=mine["property"].map(order.index)).sort_values(
-                ["_order", "material"], kind="stable")
+            mine = mine.assign(_order=mine["property"].map(order.index), _last=mine["material"] == NO_FORMULA).sort_values(
+                ["_order", "_last", "material"], kind="stable")
             link = _pdf_link(paper)  # each value row opens its paper too
             for _, value in mine.iterrows():
                 value_rows.append({**{c: value.get(c, "") for c in SHOWN if c in value}, "paper_no": number,
@@ -315,7 +320,7 @@ def build(databases: Sequence[Database], papers: pd.DataFrame) -> Dict[str, pd.D
 def fingerprint(databases: Iterable[Database]) -> str:
     digest = hashlib.sha256()
     for database in databases:
-        for name in ["papers", *PROPERTIES, "properties"]:
+        for name in ["papers", *PROPERTIES, "properties", "unassigned_values"]:
             path = database.folder / f"{name}.csv"
             if path.exists():
                 digest.update(path.name.encode())

@@ -1,6 +1,7 @@
 # mme/extraction/extractor.py
 
 import logging
+import math
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field as dataclass_field
@@ -88,6 +89,27 @@ _CELL_MAGNITUDE_UNIT = re.compile(rf'[~≈∼]?\s*{NUM_MAGNITUDE}{_CELL_UNIT}')
 _LOST_TIMES = re.compile(r'^([~≈∼]?\s*\d+(?:\.\d+)?)\s+(?=10\s?[-−–]\s?\d{1,2}(?!\d|\.\d))')
 # The unit of a column: in round or square brackets, "Ea (eV)", "σ [S cm−1]", or after a slash, "σ / S cm−1".
 _HEADER_UNIT = re.compile(r'\(([^)]+)\)|\[([^\]]+)\]|(?<![A-Za-z0-9])/\s*([A-Za-zµμΩ°Å][^/()\[\]]*?)\s*$')
+# A column that gives the logarithm of a conductivity: "−log σ (S·cm−1)", "log10(σ / S cm−1)", "ln σ". The product with the
+# temperature, "log(σT)", is no conductivity, and "(log scale)" does not say what the cells are.
+_LOGARITHM = re.compile(r'(?<![A-Za-z])(?:[Ll]og|[Ll]g|[Ll]n|LOG)(?![a-z])')
+_LOG_OF_CONDUCTIVITY = re.compile(
+    r'(?P<minus>[-−–]\s*)?(?<![A-Za-z])(?P<log>[Ll]og|[Ll]g|[Ll]n|LOG)\s*_?\s*(?:10)?\s*[\[(]?\s*'
+    r'(?:(?:[Ii]onic|[Ee]lectronic|[Tt]otal|[Bb]ulk)\s*)?(?:σ\s*(?:[A-Za-z]{1,6}\b)?(?<!T)|[Cc]onductivity)(?!\s*[·×*.]?\s*T\b)'
+    r'\s*(?:/\s*(?P<unit>[^()\[\]]+?)\s*[\])]?\s*$)?')
+_PLAIN_NUMBER = re.compile(r'^\s*([-−–]?)\s*(\d+(?:\.\d+)?)\s*(?:±\s*\d+(?:\.\d+)?)?\s*$')
+# A column in a power of ten of its unit: "σ (×10−4 S cm−1)", "σ × 10−4 (S cm−1)", "(S/cm)·10−5": "4.96" is 4.96 × 10−4 S/cm.
+# "σ·10^3 (S cm−1)" says the same the other way: the cells are 1000 times the conductivity.
+_HEADER_POWER = re.compile(r'(?P<times>[×xX∙·⋅*]\s*)?(?<![\d.])10\s?\^?\s?(?P<sign>[-−–])?\s?(?P<power>[1-9]\d?)(?![\d.])')
+_BARE_UNIT = re.compile(r'^\s*((?:[mµμ]?S|[ck]?m\s?2)\b[^()\[\]]*?)\s*$')
+# A character the font of a PDF has no name for, by its place: the sign of a power ("10 (cid:0) 6"), or "×" before it.
+_UNNAMED_MINUS = re.compile(r'(?<=10)\s*\(cid:\d+\)\s*(?=\d{1,2}(?!\d))|(?<=m)\s*\(cid:\d+\)\s*(?=[12]\b)')
+_UNNAMED_TIMES = re.compile(r'(?<=\d)\s*\(cid:\d+\)\s*(?=10(?!\d))')
+_UNNAMED = re.compile(r'\s*\(cid:\d+\)')
+# A power of ten cut off: "5.98 × 10", "1.28 ×", its exponent on another line of the table — where "10 (cid:0) 6" is alone.
+_CUT_POWER = re.compile(r'\d\s*[×x]\s*(?:10)?\s*$')
+_LONE_POWER = re.compile(r'^\s*10\s*\(cid:\d+\)\s*\d{1,2}\s*$')
+# Two numbers side by side: two columns, or two rows, the PDF gave as one cell ("84 0.34", a density then an energy).
+_TWO_NUMBERS = re.compile(r'^\s*[~≈∼<>]?\s*[-−–]?\d+(?:\.\d+)?\s+(?:[~≈∼]?\d+\.\d|\d+\s+\d)')
 _FILLER_CAPTION = re.compile(r'(?i)\b(?:fillers?|additives?|plasticizers?)\b')
 
 
@@ -1824,16 +1846,25 @@ class ExtractorEngine:
                              block: Dict[str, Any]) -> Optional[ExtractedField]:
         _, norm_type = SchemaConfig.SCHEMA[cat][prop]
         pattern = _CELL_MAGNITUDE_UNIT if norm_type in ("conductivity", "diffusion") else _CELL_NUM_UNIT
-        cell = quantities.without_errors(cell_value.strip())
+        cell, header = (_UNNAMED.sub("", _UNNAMED_MINUS.sub("−", _UNNAMED_TIMES.sub(" × ", text))) if "(cid:" in text else text
+                        for text in (cell_value.strip(), header))
+        cell = quantities.without_errors(cell)
         if pattern is _CELL_MAGNITUDE_UNIT:
             cell = _LOST_TIMES.sub(r"\1 × ", cell)
+        if prop in QUANTITY_PROPERTIES and (_TWO_NUMBERS.match(cell) or _CUT_POWER.search(cell) or _LONE_POWER.match(cell_value)):
+            return None  # nothing says which of the two is the value, or what its power of ten is
+        if norm_type == "conductivity" and _LOGARITHM.search(header):
+            header, cell = ExtractorEngine._without_logarithm(header, cell)
+        elif pattern is _CELL_MAGNITUDE_UNIT:
+            header, cell = ExtractorEngine._with_header_power(header, cell)
         m = pattern.match(cell)
         if not m:
             return None
         value_str, unit_str = m.group(1), (m.group(2) or "").strip()
         # Last bracketed group: "Ea (GB) (eV)" has a qualifier before the unit.
         header_units = [next(g for g in u.groups() if g) for u in _HEADER_UNIT.finditer(header)]
-        header_unit = header_units[-1].strip() if header_units else ""
+        header_unit = re.split(r",|@|\bat\b", header_units[-1])[0].strip() if header_units else ""  # "(S cm−1, 25 °C)"
+        header_unit = re.sub(r"^([mµμ]?S)(?=c?m\s?[-−–])", r"\1 ", header_unit)  # "(Scm−1)", its space lost
         if prop in QUANTITY_PROPERTIES:
             # The four quantities go to a column of one unit (eV, S/cm, cm2/s): a cell is taken only in that unit,
             # never with a unit the normalizer keeps as it is ("25" under "(MPa)", "281 Wh/kg"), whose number would be
@@ -1854,6 +1885,45 @@ class ExtractorEngine:
             source_page=page, source_section=section, source_sentence=block.get("caption", "NONE"),
             source_type="Table", unit=unit, category=cat, property_name=prop,
         )
+
+    @staticmethod
+    def _with_header_power(header: str, cell: str) -> Tuple[str, str]:
+        """(header, cell) with the power of ten of the header given to the cell: "4.96" under "σ (×10−4 S cm−1)" is "4.96e-4"
+        under "σ (S cm−1)". A number before it makes it a value ("(S/cm) 1.07 × 10−3"), and two powers a range: no factor.
+        A cell with a power of its own keeps it."""
+        powers = list(_HEADER_POWER.finditer(header))
+        if len(powers) != 1:
+            return header, cell
+        found = powers[0]
+        before, after = header[:found.start()].rstrip(), header[found.end():]
+        inside = re.search(r"[(\[][^()\[\]]*$", before) is not None
+        if before and (before[-1] in "-−–.><" or before[-1].isdigit() and not re.search(r"m\s?\^?[-−–]?\s?[12]$", before)):
+            return header, cell
+        if not found.group("times") and not (before[-1:] in ("(", "[", "/", ",") and _BARE_UNIT.match(re.split(r"[)\],]", after)[0])):
+            return header, cell  # "at 10−3 Hz"
+        if not found.group("sign") and (inside or not found.group("times")):
+            return header, cell  # "(10^4 S/cm)" can be either
+        unit = _BARE_UNIT.match(after) if not inside else None
+        header = f"{before.rstrip('/, ')} ({unit.group(1)})" if unit else f"{before} {after}"
+        if re.search(r"10\s*\^?\s*[-−–]\s*\d|[eE][-−–]\d", cell):
+            return header, cell
+        return header, re.sub(r"^([~≈∼<>]?\s*\d+(?:\.\d+)?)", rf"\1e-{found.group('power')}", cell)
+
+    @staticmethod
+    def _without_logarithm(header: str, cell: str) -> Tuple[str, str]:
+        """(header, cell) of a conductivity given by its logarithm, with the conductivity itself: "2.66" under "−log σ (S·cm−1)"
+        is 0.00219 S/cm. The cell is empty when the value cannot be told: "log(σT)", "(log scale)", or a logarithm that
+        makes more than 10 (a minus sign the PDF lost: no ion conductor is there). A cell with its power of ten stays."""
+        of = _LOG_OF_CONDUCTIVITY.search(header)
+        number = _PLAIN_NUMBER.match(cell)
+        if not number:
+            return header, cell if re.search(r"10\s*\^?\s*[-−–]\s*\d|[eE][-−–]\d", cell) else ""
+        if not of:
+            return header, ""
+        power = float(number.group(2)) * (-1 if number.group(1) else 1) * (-1 if of.group("minus") else 1)
+        power /= math.log(10) if of.group("log").lower() == "ln" else 1
+        unit = of.group("unit")
+        return (f"σ ({unit})" if unit else header), f"{10 ** power:.3g}" if power <= 1 else ""
 
     # ------------------------------------------------------------------
     # Figures (schema section 9)

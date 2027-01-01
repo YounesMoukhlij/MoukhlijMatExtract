@@ -170,7 +170,7 @@ class LiveSettingsTests(unittest.TestCase):
         with self.assertLogs(level="WARNING"):
             self.harvest.apply_settings(job)
         self.assertEqual(self.harvest.job.extract.domain, "electrolyte")
-        pipeline.set_options.assert_called_with(["Ionic_Conductivity"], False)  # the properties follow at once
+        pipeline.set_options.assert_called_with(["Ionic_Conductivity"])  # the properties follow at once
 
     def test_the_largest_pdf_is_read_for_each_file(self):
         most = [60]

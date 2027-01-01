@@ -64,7 +64,8 @@ Open the workbook; its **Guide** sheet says how. In short, paper by paper:
 
 - **Values** sheet — every value extracted from the paper: `correct`, `partly` (a real value of the paper,
   with a field wrong: write the right one in the `true_` columns) or `wrong` (not a value of this property
-  for a material of the paper), and for partly / wrong an `error_type`.
+  for a material of the paper), and for partly / wrong an `error_type`. A material “no formula” is a value read without the
+  formula of its material (“the SPE”): right when the paper gives none, `partly` (formula in `true_material`) when it does.
 - **Missed** sheet — every value the paper reports that the program did not find: its property from the
   drop-down list (the Properties sheet: every property of the extraction settings), its unit as written
   (eV, meV, kJ/mol; S/cm, mS/cm, S/m; cm²/s, m²/s; Å, nm, GPa, … for the others; empty = the unit the

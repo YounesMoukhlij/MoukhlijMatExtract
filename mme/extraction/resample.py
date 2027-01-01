@@ -22,6 +22,7 @@ import pandas as pd
 
 from .bystanders import ONCE_CHANGED, TABLE_TEXT, WITH_POLYMER, bystanders, is_table_text, of_none
 from .chemistry import ChemistryEngine, beyond_count
+from .config import NO_FORMULA
 from .context import comparison_clauses, pairs_off, without_type_labels
 from .dopants import DOPED, UNNAMED, doped, sample_of, speaks_of_doping, written_out
 from .exporter import StrictExporter
@@ -226,7 +227,7 @@ def with_added(piece: pd.DataFrame, added: Dict[str, List[Row]]) -> pd.DataFrame
 def of_no_material(row: Row) -> Row:
     """A row of properties.csv as one of unassigned_values.csv: what it says of a material goes."""
     said = ("material_id", "material_formula", "composition", "structure", "ionic_radii", "material_link")
-    return {**{k: v for k, v in row.items() if k not in said},
+    return {**{k: v for k, v in row.items() if k not in said}, "material_formula": NO_FORMULA,
             "basis": re.sub(r"^structure: .*? \| (?=\w+: )", "", str(row.get("basis", "")))}
 
 

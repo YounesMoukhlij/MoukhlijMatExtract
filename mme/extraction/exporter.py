@@ -17,6 +17,7 @@ import pandas as pd
 
 from . import waiting, workbook
 from .chemistry import ChemistryEngine, common_radii
+from .config import NO_FORMULA
 from .conditions import CONDITIONS, split, split_columns
 from .models import ExtractedField, Material, PaperData, TableRecord, as_written
 from .provenance import extracted_with
@@ -104,7 +105,7 @@ COLUMNS: Dict[str, List[str]] = {
                for column in ([value] if name == "{value}" else
                               [name, _KIND_COLUMN[table]] if name == "needs_check" and table in _KIND_COLUMN else [name])]
        for _, table, value, _ in QUANTITY_TABLES},
-    "unassigned_values": ["paper_id", "category", "property_name", "raw_value", "normalized_value", "unit",
+    "unassigned_values": ["paper_id", "material_formula", "category", "property_name", "raw_value", "normalized_value", "unit",
                           "extracted_from", "page", *_VALUE_CONTEXT, "confidence", "source", "section", "sentence"],
     "methods": ["paper_id", "category", "property_name", "raw_value", "normalized_value", "unit", "extracted_from",
                 "page", "confidence", "source", "section", "sentence"],
@@ -476,6 +477,18 @@ class StrictExporter:
         logging.info(f"Added the article title to {len(lacking)} table(s) of {output_dir}.")
         return len(lacking)
 
+    @staticmethod
+    def name_no_formula(output_dir: str) -> bool:
+        """Writes “no formula” in unassigned_values.csv of a database made before the table said so. Returns whether it did."""
+        path = os.path.join(output_dir, "unassigned_values.csv")
+        header = _header(path) if os.path.exists(path) and os.path.getsize(path) else []
+        if "paper_id" not in header or "material_formula" in header:
+            return False
+        frame = read_table(path)
+        frame.insert(header.index("category") if "category" in header else 1, "material_formula", NO_FORMULA)
+        _write_atomically(path, lambda part: frame.to_csv(part, index=False, encoding="utf-8-sig"))
+        return True
+
     @classmethod
     def is_outdated(cls, output_dir: str) -> bool:
         """Whether the folder holds a database written by an earlier version: one of its tables is
@@ -486,6 +499,7 @@ class StrictExporter:
             return False
         try:
             cls.add_titles(output_dir)  # a missing title column is added, not a reason to rebuild
+            cls.name_no_formula(output_dir)  # nor is this one
         except (OSError, UnreadableTable) as error:
             logging.warning(f"The article titles could not be added to {output_dir}: {error}")
         for name in TABLE_NAMES:
@@ -914,7 +928,8 @@ class StrictExporter:
                             tables["methods"].append({**named, **value, **where})
                             continue
                         if c.material_id == "NONE":
-                            tables["unassigned_values"].append({**named, **value, **cls._condition_columns(c), **where})
+                            tables["unassigned_values"].append({**named, "material_formula": NO_FORMULA, **value,
+                                                                **cls._condition_columns(c), **where})
                             continue
                         tables["properties"].append({
                             "paper_id": pid, **cls._material_columns(c, materials),
@@ -1092,6 +1107,7 @@ class StrictExporter:
         `streaming` merges a paper or a row at a time, so that a save holds its batch and not the database; False
         merges in memory. A file the streamed merge does not take is merged in memory too."""
         self.add_titles(self.output_dir)  # the rows already there get their title too
+        self.name_no_formula(self.output_dir)
         replaced = set(replaced)
         json_path = os.path.join(self.output_dir, "database.json")
         parts: List[Tuple[str, str]] = []  # (part file, the file it replaces)

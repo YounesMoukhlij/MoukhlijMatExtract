@@ -238,12 +238,13 @@ The diffusion coefficients, one numeric column in cm²/s.
 
 ## `unassigned_values.csv`
 
-Values no material could be established for.
+Values read without the formula of their material (“the SPE”, “sample SN5”): never ranked or classified.
 
 | Column | Type / unit | Meaning |
 |---|---|---|
 | `paper_id` | text | The paper: its PDF file name (the key that joins every table). |
 | `title` | text | The article's title, as the paper (else OpenAlex) states it; the file name marked “no title found in the paper” otherwise. |
+| `material_formula` | text | Always “no formula”: the paper gives none where the value is read, or does not say which of its materials the value is for. The sentence says what it is called. |
 | `category` | text | The kind of property: ELECTROCHEMICAL, STRUCTURAL, DFT, AIMD, ML, SYNTHESIS, … |
 | `property_name` | text | The property: Activation_Energy, Ionic_Conductivity, Lattice_Parameter, … |
 | `raw_value` | text | The value as the paper writes it (1.16 mS cm−1). |

@@ -1218,7 +1218,6 @@ fetch:
 extract:
   properties: [Activation_Energy, Ionic_Conductivity, Diffusion_Coefficient, Electronic_Conductivity,
                Ionic_Radius]
-  require_material: true
   # NASICON cathodes (for example Na3V2(PO4)3) and other non-electrolyte
   # materials may be flagged; verify the domain filter in the ranking stage.
   domain: electrolyte

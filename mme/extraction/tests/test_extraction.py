@@ -785,12 +785,24 @@ class ExportTests(unittest.TestCase):
         self.assertIn("origin: ", row.basis)
         self.assertEqual(set(properties.property_name), {"Activation_Energy", "Ionic_Conductivity"})
         self.assertTrue((properties.material_formula == "Li6PS5Cl").all())
-        self.assertEqual(list(unassigned.property_name), ["Band_Gap"])  # no material could be established for it
+        # No material could be established for it: the table says so, in a word that is neither sodium nor an empty cell.
+        self.assertEqual([(r.property_name, r.material_formula) for r in unassigned.itertuples()], [("Band_Gap", "no formula")])
+        self.assertEqual(pd.read_csv(os.path.join(self.folder, "unassigned_values.csv")).material_formula.tolist(), ["no formula"])
         self.assertIn("Software", set(methods.property_name))
         # Nothing is left empty but the conditions: each is stated by the paper, or assumed in a column of its own.
         self.assertFalse(without_conditions(self, energies).isin(["NONE", ""]).any().any(), energies.to_dict("records"))
         self.assertFalse(without_conditions(self, properties).isin(["NONE", ""]).any().any())
         self.assertEqual((row.pressure, row.assumed_pressure), ("NONE", "ambient pressure"))  # the paper gives none
+
+    def test_an_older_database_is_told_its_values_without_a_formula(self):
+        """A database made before unassigned_values.csv named the material: the column is added, nothing is rebuilt."""
+        StrictExporter(self.folder).export([self.paper(COMPUTATIONAL, "A band gap of 4 eV was computed.")])
+        path = os.path.join(self.folder, "unassigned_values.csv")
+        now = pd.read_csv(path, dtype=str, keep_default_na=False)
+        now.drop(columns="material_formula").to_csv(path, index=False, encoding="utf-8-sig")
+        self.assertFalse(StrictExporter.is_outdated(self.folder))
+        pd.testing.assert_frame_equal(pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig"), now)
+        self.assertFalse([name for name in os.listdir(self.folder) if name.startswith("previous_")])
 
     def test_every_value_says_which_part_of_the_paper_it_was_read_from_and_the_page(self):
         blocks = [{"text": "Li6PS5Cl has an activation energy of 0.30 eV.", "page": 4, "section": "Results", "type": "Text"},

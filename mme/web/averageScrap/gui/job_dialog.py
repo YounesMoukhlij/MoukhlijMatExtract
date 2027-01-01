@@ -369,9 +369,8 @@ class JobDialog(Dialog):
                 var = self.properties.setdefault(name, tk.BooleanVar())
                 ttk.Checkbutton(grid, text=name.replace("_", " "), variable=var).grid(
                     row=index // _COLUMNS, column=index % _COLUMNS, sticky="w", padx=(0, 16))
-        self.require_material = tk.BooleanVar()
-        ttk.Checkbutton(tab, text="Drop a value that cannot be tied to a material",
-                        variable=self.require_material).pack(anchor="w", pady=(12, 0))
+        _note(tab, "Every value is kept. One the article gives no formula for (“the SPE”) has “no formula” as its material: it is in "
+                   "unassigned_values.csv, and never ranked.")
 
     # --- filling the form ----------------------------------------------
     def _fill(self, job: Job, headings: Dict[str, List[str]]) -> None:
@@ -406,7 +405,6 @@ class JobDialog(Dialog):
         self.fetch_workers.set(str(f.workers))
         self.max_pdf_mb.set(f"{f.max_pdf_mb:g}")
         self._tick(e.properties or ALL_PROPERTIES)
-        self.require_material.set(e.require_material)
         for scroll in self._scrolls:  # the boxes of the sources were made again
             scroll.wheel_everywhere()
 
@@ -522,8 +520,7 @@ class JobDialog(Dialog):
             fetch=dataclasses.replace(
                 job.fetch, sources=fetch_sources, workers=number(self.fetch_workers, "workers", "Downloads at once"),
                 max_pdf_mb=number(self.max_pdf_mb, "max_pdf_mb", "Largest PDF")),
-            extract=dataclasses.replace(job.extract, properties=properties,
-                                        require_material=self.require_material.get()))
+            extract=dataclasses.replace(job.extract, properties=properties))
 
     def _layouts(self) -> Dict[str, List[str]]:
         return {"search.queries": _layout(self.queries), "search.fulltext_queries": _layout(self.fulltext_queries),
