@@ -249,6 +249,7 @@ def test_a_value_of_a_doped_sample_nobody_names_has_no_material(database):
         assert ("a.pdf", "Ionic_Conductivity") not in {(r["paper_id"], r["property_name"]) for r in table(copy, repeated)}
     row, = table(copy, "unassigned_values")
     assert (row["paper_id"], row["raw_value"], row["property_name"]) == ("a.pdf", value, "Ionic_Conductivity")
+    assert row["material_formula"] == "no formula"
     assert "structure: " not in row["basis"]
     under, level, relations = in_json(copy)
     assert under["Li7La3Zr2O12"] == [] and level == ["NONE"] and relations == []

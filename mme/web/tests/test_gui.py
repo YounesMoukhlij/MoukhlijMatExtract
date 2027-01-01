@@ -39,7 +39,7 @@ class WindowTests(WindowTest):
         self.job = Job(search=SearchConfig(queries=["solid electrolyte"], sources=["openalex"]),
                        screen=ScreenConfig(topic_words=["solid electrolyte"], property_words=["activation energy"]),
                        fetch=FetchConfig(folder=self.web_folder, sources=["openalex"]),
-                       extract=ExtractConfig(properties=["Activation_Energy"], require_material=True))
+                       extract=ExtractConfig(properties=["Activation_Energy"]))
         with open(self.job_path, "w", encoding="utf-8") as f:
             f.write(dump_job(self.job))
         ledger = Ledger(os.path.join(self.web_folder, "ledger.sqlite"))

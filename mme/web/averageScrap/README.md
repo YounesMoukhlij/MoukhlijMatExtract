@@ -230,7 +230,7 @@ asked again, to find the papers published since (`--refresh`: now).
 5. **Extract** — Project 1's pipeline over `WebScraping/papers/downloaded papers/`, with the metadata the source reported
    (a better title, journal and DOI than can be guessed from a PDF's first page) — what the source
    did not report (a license, an OpenAlex id) is completed from OpenAlex — and only the data you
-   asked for (`extract.properties`, `extract.require_material`). Every cell of every table is
+   asked for (`extract.properties`). Every cell of every table is
    answered, as in [mme.extraction](../../extraction/README.md#no-open-answer). The result goes to
    the job's own database, beside its PDF folder: `WebScraping/web_output/` for `WebScraping/papers/`,
    `WebScraping/web_output_NAME/` for `WebScraping/papers_NAME/` (`--output` to choose another folder). Two jobs never
@@ -280,7 +280,6 @@ otherwise quietly keep its default).
 | `fetch.xml` | `true` (default): at the end of “3 · Download”, the publisher's XML of the open-access papers in the folder is saved beside their PDF, from Europe PMC (free, no key). `false`: not asked. In the window: “Webscraping settings…” |
 | `fetch.xml_database` | `true`: also for the papers of the database whose PDF was deleted. `false` (default) |
 | `extract.properties` | The wished data: only these properties are exported (empty = every property); names as in `properties.csv`, e.g. `Activation_Energy` — which covers migration barriers and every other name of it (a job file that still lists `Migration_Barrier` keeps working) |
-| `extract.require_material` | Drop a numeric value that cannot be tied to a material (otherwise it goes to `unassigned_values.csv`) |
 
 ## Where papers are searched for
 

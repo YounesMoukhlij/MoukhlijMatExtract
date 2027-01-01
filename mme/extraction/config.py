@@ -107,6 +107,9 @@ QUANTITY_VALUES = {
     "diffusion": rf'{NUM_MAGNITUDE}\s*({_AREA_PER_SECOND})',
     "resistivity": rf'{NUM_MAGNITUDE}\s*({_OHM_CM})',
 }
+# What stands for the material of a value the paper gives no formula for ("the SPE", "sample SN5"). Not "NA", which reads as
+# sodium, nor "nan", which a spreadsheet and pandas take for an empty cell.
+NO_FORMULA = "no formula"
 QUANTITY_PROPERTIES = EA_PROPERTIES + ("Ionic_Conductivity", "Electronic_Conductivity", "Diffusion_Coefficient")
 
 # Categories whose values are measured or computed for a material, as opposed to the paper-level

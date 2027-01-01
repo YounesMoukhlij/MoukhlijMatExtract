@@ -9,6 +9,14 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 The first public release. The sections below it, by date, are the development versions that led to it; they were never
 published.
 
+### Values without a formula (January 2027)
+- **Every value is kept.** A value whose material the paper gives no formula for (“the SPE”, “sample SN5”) has “no formula” as its
+  material, in `unassigned_values.csv`. The jobs dropped them (`extract.require_material`): that setting is gone, and a job file
+  that still has it is read as before. They are never ranked or classified, as they have no composition.
+- **Evaluate….** These values are in the Values sheet, last of each property, to be judged like the others. The report gives the
+  precision of the values with a formula, the only ones ranked, apart from theirs.
+- A database made before is given the column by itself. The values its articles lost come back only when those are extracted again.
+
 ### Tables (January 2027)
 - **Columns of a table printed without lines.** A name wider than its column (“−log σ (S·cm−1)” over “2.66”) joined two columns, so
   that “0.03 2.66” gave 0.03 S/cm, the composition. Each column is now read alone, with its whole name, and the title of the

@@ -18,7 +18,8 @@ A newer run or another tool has no marks of its own: its values are paired one t
 values, at two levels (value: the right number for the right property in the right paper; record: the same,
 for the right material too), for precision, recall and F1. Every figure has a 95 % interval from resampling
 the papers (bootstrap). The marks are also scored field by field (FIELDS): precision, recall and F1 of the number,
-the material, the component, the origin and the rest, and the agreement of two annotators on each. Also the precision by where the value was read and the errors the annotators named."""
+the material, the component, the origin and the rest, and the agreement of two annotators on each. Also the precision by
+whether the material has a formula (only those values are ranked), by where the value was read, and the errors the annotators named."""
 
 from __future__ import annotations
 
@@ -33,12 +34,15 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import pandas as pd
 
+from mme.extraction.config import NO_FORMULA
+
 from .about import PROPERTIES, SEED, VERDICTS
 from . import properties as props
 from .compare import max_matching, same_material, same_value, to_database_unit
 from .sheet import read_database
 
 BOOTSTRAP = 2000
+WITH_FORMULA = "with a formula"
 
 
 class AnnotationError(ValueError):
@@ -555,6 +559,18 @@ def evaluate(annotation: Annotation, extracted: Optional[List[Item]] = None, see
         by_where[where][0] += 1
         by_where[where][1] += id(e) in correct
     result["precision_by_location"] = {k: {"n": n, "precision": ok / n} for k, (n, ok) in sorted(by_where.items())}
+    # Only a value with the formula of its material is classified and ranked: its precision is that of the ranking's values.
+    by_material: Dict[str, Dict[str, Counter]] = {WITH_FORMULA: defaultdict(Counter), NO_FORMULA: defaultdict(Counter)}
+    for e in extracted:
+        counts = by_material[NO_FORMULA if e.material in ("", NO_FORMULA) else WITH_FORMULA]
+        counts[e.paper]["correct" if id(e) in correct else "wrong"] += 1
+    result["precision_by_material"] = {}
+    for name, papers in by_material.items():
+        total = sum(papers.values(), Counter())
+        if total:
+            result["precision_by_material"][name] = {
+                "n": sum(total.values()), "precision": _from_marks(total)["precision"],
+                "ci95": _marks_interval([papers[p] for p in sorted(papers)], seed, BOOTSTRAP, names=("precision",))["precision"]}
     result["error_types"] = dict(annotation.error_types.most_common())
     result["verdicts"] = dict(Counter(annotation.verdicts.values()))
     result["_matches"] = matches
@@ -654,7 +670,11 @@ def report_text(metrics: Dict, annotation: Annotation, extracted_label: str, abo
                              f"{_ci(s['ci95']['precision'])} | {_pct(s['recall'])}{_ci(s['ci95']['recall'])} | "
                              f"{_pct(s['f1'])}{_ci(s['ci95']['f1'])} |")
             lines.append("")
-    lines += ["## Precision by where the value was read", "", "| Read from | Values | Precision |", "|---|---:|---:|"]
+    lines += ["## Precision by the material of the value", "", "Only a value with the formula of its material is classified and ranked.",
+              "", "| Material | Values | Precision |", "|---|---:|---|"]
+    for name, p in metrics["precision_by_material"].items():
+        lines.append(f"| {name} | {p['n']} | {_pct(p['precision'])}{_ci(p['ci95'])} |")
+    lines += ["", "## Precision by where the value was read", "", "| Read from | Values | Precision |", "|---|---:|---:|"]
     for where, p in metrics["precision_by_location"].items():
         lines.append(f"| {where} | {p['n']} | {_pct(p['precision'])} |")
     lines += ["", "## Errors named by the annotators", "", "| Error | Values |", "|---|---:|"]

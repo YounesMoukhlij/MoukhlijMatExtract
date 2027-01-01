@@ -303,7 +303,6 @@ extract:
   # properties.csv.
   properties: [Activation_Energy, Diffusion_Coefficient, Ionic_Conductivity, Electronic_Conductivity, Ionic_Radius,
                Specific_Capacity, Capacity_Retention, Voltage, Redox_Potential, Rate_Capability]
-  require_material: true
   # Values of materials that are no cathode (solid electrolytes, interphase salts, alloys, lithiated carbon) are
   # flagged, and the ranking leaves them out.
   domain: cathode

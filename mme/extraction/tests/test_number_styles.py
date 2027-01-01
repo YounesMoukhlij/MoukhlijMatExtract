@@ -78,8 +78,13 @@ def test_the_sentence_is_not_cut_after_the_error():
     ("5.0", "D (Å2/ns)", "Diffusion_Coefficient", "5e-07 cm**2/s"),
     ("5.6 10-8", "σ(S cm-1)", "Ionic_Conductivity", "5.6e-08 S/cm"),  # the table lost the "×"
     ("4.61 10-5 703K", "σ (S cm−1)", "Ionic_Conductivity", "4.61e-05 S/cm"),
-    ("0.20 0.21", "Ea (eV)", "Activation_Energy", "0.2 eV"),
 ])
 def test_table_cells(cell, header, prop, value):
     field = ExtractorEngine._extract_cell_value(cell, header, "ELECTROCHEMICAL", prop, "1", "Results", {"caption": "Table 1"})
     assert field.normalized_value == value and field.raw_value == cell
+
+
+def test_two_rows_in_one_cell_are_no_power_and_no_value():
+    """"0.20 0.21" beside "Li3InCl6 Li3ScCl6": two rows the PDF gave as one. Neither is the value of the row."""
+    assert ExtractorEngine._extract_cell_value("0.20 0.21", "Ea (eV)", "ELECTROCHEMICAL", "Activation_Energy", "1", "Results",
+                                               {"caption": "Table 1"}) is None

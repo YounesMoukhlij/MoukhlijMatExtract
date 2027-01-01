@@ -81,14 +81,14 @@ def run_extraction(input_dir: str, output_dir: str, max_workers: int = 4,
 					stop_event: Optional[threading.Event] = None,
 					progress_callback: Optional[Callable[[str, Optional[PaperData]], None]] = None,
 					provenance: Optional[Callable[[str], Dict[str, str]]] = None,
-					properties: Optional[Iterable[str]] = None, require_material: bool = False,
+					properties: Optional[Iterable[str]] = None,
 					origin: str = "local", lookup: bool = True, domain: str = "electrolyte") -> int:
 	"""Shared pipeline entry point used by both gates — the terminal (`main()`) and the window
 	(`mme/extraction/gui/panel.py`) — so the two never drift into two different ways of running the same extraction.
 
 	`stop_event` is the step's Stop (the window's button; Ctrl-C in the terminal), and
 	`progress_callback` gives the window its live per-paper feedback. `provenance`,
-	`properties`, `require_material`, `origin` and `lookup` are described in NaLiXPipeline.
+	`properties`, `origin` and `lookup` are described in NaLiXPipeline.
 	"""
 	if not os.path.isdir(input_dir):
 		# A relative path is read from the project folder (the command works from there), not from the
@@ -102,7 +102,7 @@ def run_extraction(input_dir: str, output_dir: str, max_workers: int = 4,
 
 	from .pipeline import NaLiXPipeline  # loads the PDF reader and the language model: only to extract
 	pipeline = NaLiXPipeline(input_dir=input_dir, output_dir=output_dir, provenance=provenance,
-							 properties=properties, require_material=require_material, origin=origin, lookup=lookup,
+							 properties=properties, origin=origin, lookup=lookup,
 							 domain=domain)
 	pipeline.execute(max_workers=max_workers, stop_event=stop_event, progress_callback=progress_callback)
 	return 0

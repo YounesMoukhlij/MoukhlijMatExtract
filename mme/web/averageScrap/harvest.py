@@ -395,7 +395,7 @@ class Harvest:
             self._resolver.elsevier, self._resolver.wiley = self.elsevier, self.wiley
             self._resolver.follow_keys(self.job.email(), ())
         if getattr(self, "_pipeline", None) is not None:
-            self._pipeline.set_options(self.job.extract.properties or None, self.job.extract.require_material)
+            self._pipeline.set_options(self.job.extract.properties or None)
 
     def _progress(self, phase: str, done: int, total: int, detail: str = "", new: int = 0) -> None:
         try:
@@ -2009,7 +2009,7 @@ class Harvest:
         self.gather_pdfs()
         pipeline = NaLiXPipeline(
             self.pdfs, self.output_dir, provenance=read_provenance(self.pdfs),
-            properties=self.job.extract.properties or None, require_material=self.job.extract.require_material,
+            properties=self.job.extract.properties or None,
             origin="web", lookup=True, domain=self.job.extract.domain)
         self._pipeline = pipeline  # its properties follow the settings changed during the step (_follow_sources)
         try:
