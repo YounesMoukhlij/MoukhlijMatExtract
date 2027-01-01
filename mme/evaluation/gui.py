@@ -132,7 +132,7 @@ class EvaluationDialog(Dialog):
     """The steps for the database in `source`; `part` ("local" or "web") names its default workbook."""
 
     def __init__(self, parent: tk.Misc, source: str, part: str, title: str):
-        super().__init__(parent, f"Evaluate — {title}", fit_to_screen(parent, "780x960"))
+        super().__init__(parent, f"Evaluate — {title}", fit_to_screen(parent, "1080x1000"))
         theme.apply(self)
         self.source, self.part = Path(source), part
         self._key = f"{part}:{os.path.abspath(source)}"

@@ -12,6 +12,8 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   colour at its left edge; a step is a band across the log, a warning or an error a tinted row. Three buttons above count the
   lines, the warnings and the errors, and show the warnings or the errors alone. Each text is readable on its row in the light and the dark
   appearance (contrast of 4.5 or more).
+- **Larger windows.** The five parts, the main window and Evaluate… open larger, as far as the screen allows; the log at the bottom of the
+  extraction windows shows five lines or more instead of three.
 - **Fixed, Classification:** “Show the crystal structures” and “Show the structure families”, on the card of the result, opened the tab before the one
   they name.
 

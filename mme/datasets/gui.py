@@ -38,7 +38,7 @@ class MLWindow:
         root.title("MoukhlijMatExtract (MME) · ML datasets")
         theme.apply(root)
         from mme.extraction.gui import layout
-        layout.place(root, (1000, 860), (760, 600))
+        layout.place(root, (1120, 940), (760, 600))
         design.header(root, "ML datasets", "filter the extracted data and prepare datasets for machine learning")
         design.footer(root).pack(side="bottom", fill="x")
         style = ttk.Style(root)

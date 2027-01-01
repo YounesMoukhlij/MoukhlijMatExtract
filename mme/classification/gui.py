@@ -223,7 +223,7 @@ class App:
         theme.apply(root)  # buttons that light up under the mouse and show the step that runs
         root.title(TITLE)
         from mme.extraction.gui import layout
-        layout.place(root, (1320, 860), (980, 640))  # fitted to the screen it opens on, centred
+        layout.place(root, (1400, 940), (980, 640))  # fitted to the screen it opens on, centred
         self.result = Result()
         self._queue: queue.Queue = queue.Queue()
         self._busy = False

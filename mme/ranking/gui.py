@@ -102,7 +102,7 @@ class App:
         # of a few rows (as far as the screen allows: the settings then scroll).
         # As wide as the settings need (two frames side by side, measured: about 1,270 px); a smaller screen gets
         # what it can show (layout.minimum), and the settings scroll.
-        layout.place(root, (1320, 820), (1280, 720))
+        layout.place(root, (1400, 920), (1280, 720))
         self.criteria_path = criteria_path
         self.selections: dict[str, Selection] = {}   # one ranking per mobile ion and component, by ranking_key
         self.written: list[Path] = []

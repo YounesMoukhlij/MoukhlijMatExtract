@@ -23,7 +23,7 @@ class App(Window):
         self.domain = domain  # electrolyte / cathode / anode (--domain): what the database is about
         super().__init__(root, "MoukhlijMatExtract (MME) · Local extraction",
                          "the PDFs on this computer, read into a folder of results", workers,
-                         size="1040x820", minsize=(820, 600))
+                         size="1180x900", minsize=(820, 600))
 
     def header_buttons(self, bar: ttk.Frame) -> None:
         from .csv_browser import results_buttons  # its folder is read when a button is pressed

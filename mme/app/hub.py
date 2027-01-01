@@ -388,7 +388,7 @@ def build(root):
         return band.winfo_reqheight() + frame.winfo_reqheight() + foot.winfo_reqheight() + 2
 
     root.update_idletasks()
-    layout.place(root, (max(820, frame.winfo_reqwidth()), wanted()), (820, 560))
+    layout.place(root, (max(920, frame.winfo_reqwidth()), wanted()), (820, 560))
     sized = {"by_us": int(root.geometry().split("x")[1].split("+")[0]), "by_hand": False}  # the height it opens at
 
     def fit_height() -> None:
