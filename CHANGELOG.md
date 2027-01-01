@@ -7,6 +7,11 @@ All notable changes to MoukhlijMatExtract are recorded here. The format follows
 
 The version stays 1.0.0. This is on GitHub's `main`, which the install command of the README takes.
 
+- **The activity log, in every window.** One look in Local extraction, Web scraping, Classification, Ranking, ML datasets and Evaluate…
+  (the last four had none). Each line has its time, a word in colour (STEP, DONE, INFO, NOTE, WARNING, ERROR) and a bar of that
+  colour at its left edge; a step is a band across the log, a warning or an error a tinted row. Three buttons above count the
+  lines, the warnings and the errors, and show the warnings or the errors alone. Each text is readable on its row in the light and the dark
+  appearance (contrast of 4.5 or more).
 - **Fixed, Classification:** “Show the crystal structures” and “Show the structure families”, on the card of the result, opened the tab before the one
   they name.
 

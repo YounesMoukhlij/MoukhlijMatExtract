@@ -17,13 +17,14 @@ from .. import runcontrol
 from ..runcontrol import RunControl
 from ..models import PaperData
 from .delete_outputs import delete_outputs_button
+from .logpane import LogPane
 from .outcomes import extraction_outcome, snapshot
 from .delete_pdfs import BUTTON_TEXT as DELETE_TEXT, offer_deletion
 from .result_card import DONE, FAILED, Outcome, ResultCard, Stat, number
 from .results import ResultsLine, pending_pdfs
 from .summary import Tally, final_line, final_summary, paper_line, summarize_paper
 from . import busy, theme
-from .widgets import LogPane, Pausable, Stopped, WrapLabel, open_path
+from .widgets import Pausable, Stopped, WrapLabel, open_path
 
 
 def run_extraction(*args, **kwargs) -> int:

@@ -13,9 +13,10 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 from typing import Dict, List, Optional
 
-from mme.extraction.gui import design, theme
+from mme.extraction.gui import design, logline, theme
+from mme.extraction.gui.logpane import Activity, keep_strip
 from mme.extraction.gui.remember import Remembered
-from mme.extraction.gui.widgets import Scrolled, WrapLabel, open_path
+from mme.extraction.gui.widgets import Scrolled, WrapLabel, open_path, short_path
 
 from . import export
 from .export import ANY, PROPERTIES, Settings
@@ -42,8 +43,14 @@ class MLWindow:
         design.footer(root).pack(side="bottom", fill="x")
         style = ttk.Style(root)
         style.configure("Big.Main.TButton", font=("TkDefaultFont", 16, "bold"), padding=(28, 14))
-        body = Scrolled(root)
-        body.pack(fill="both", expand=True)
+        # The steps above; below, what was written, line by line, as in the other windows (a line to drag between them).
+        split = ttk.PanedWindow(root, orient="vertical")
+        split.pack(fill="both", expand=True)
+        body = Scrolled(split)
+        split.add(body, weight=1)
+        self.activity = Activity(split, ("datasets",), height=4, empty="Nothing yet: each dataset written is said here.")
+        split.add(self.activity, weight=0)
+        keep_strip(split, tall=170, short=110)  # the row of its buttons too
         self.frame = ttk.Frame(body.inner, padding=(24, 14, 24, 18))
         self.frame.pack(fill="both", expand=True)
         WrapLabel(self.frame, foreground=_QUIET, justify="left", text=(
@@ -394,9 +401,11 @@ class MLWindow:
     def generate(self) -> Optional[Path]:
         """Writes the datasets (one per mobile ion, or one of them all); returns the first, whose buttons are shown."""
         started = time.time()
+        self.activity.begin("Dataset for machine learning", self.vars["name"].get().strip())
         try:
             self.folders = export.generate(self.settings(), self.home)
         except (ValueError, OSError) as error:
+            self.activity.end("The dataset could not be written", str(error), logline.ERROR)
             messagebox.showerror("ML datasets", str(error), parent=self.root)
             return None
         self.folder = self.folders[0]
@@ -425,6 +434,11 @@ class MLWindow:
         from mme.extraction.gui.result_card import GREY, Outcome, Stat, number
         from mme.extraction.gui.result_window import show_result
         counts, folder = [export.written_counts(f) for f in self.folders], self.folder
+        for count in counts:
+            self.activity.say(f"{count['ion']}: {number(int(count['materials']))} materials, {number(int(count['values']))} values",
+                              f"{number(int(count['excluded']))} values left out (excluded.csv)", logline.DONE)
+        self.activity.end(f"{len(counts)} dataset{'s' if len(counts) != 1 else ''} written",
+                          f"in {short_path(str(folder.parent if len(counts) > 1 else folder))}")
         many = len(counts) > 1
         stats = [Stat(number(len(counts)), "datasets", hint="one per mobile ion")] if many else []
         stats += [Stat(number(sum(int(c[key]) for c in counts)), word, *look) for key, word, look in (

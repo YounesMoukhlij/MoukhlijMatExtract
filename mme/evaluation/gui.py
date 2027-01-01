@@ -29,9 +29,10 @@ from tkinter import filedialog, messagebox, ttk
 from typing import Callable, Dict, Optional, Sequence
 
 from mme.extraction.about import PROJECT_HOME
-from mme.extraction.gui import theme
+from mme.extraction.gui import logline, theme
 from mme.extraction.runcontrol import RunControl, StepStopped, bound
 from mme.extraction.gui.dialogs import Dialog
+from mme.extraction.gui.logpane import Activity
 from mme.extraction.gui.remember import Remembered
 from mme.extraction.gui.result_card import GREY, WARNING, Outcome, Stat, number
 from mme.extraction.gui.result_window import show_result
@@ -146,8 +147,8 @@ class EvaluationDialog(Dialog):
         self._said = ""  # how far it is, said by its thread
         self._control = RunControl()  # the Stop of step 1, which can download PDFs for minutes
 
-        # From the bottom up: the bottom row and the status line keep their room on any screen; above them, the
-        # settings and the steps (scrolling when the window is short) and, below a line to drag, the text box.
+        # From the bottom up: the bottom row, with the status line, keeps its room on any screen; above it, the settings
+        # and the steps (scrolling when the window is short) and, below a line to drag, the result and the log.
         bottom = ttk.Frame(self.body)
         bottom.pack(side="bottom", fill="x", pady=(6, 0))
         ttk.Button(bottom, text="Close", command=self.destroy).pack(side="right")
@@ -157,10 +158,10 @@ class EvaluationDialog(Dialog):
                           lambda: (f"evaluation-{self.scores.name}",
                                    lambda scores=self.scores: evaluation_charts(scores, DEFAULT_DIR / "benchmark")),
                           side="right")
-        self.status = tk.StringVar()
-        WrapLabel(self.body, textvariable=self.status, foreground=_QUIET).pack(side="bottom", fill="x", pady=(8, 0))
+        self.status = tk.StringVar()  # beside these buttons: a line of its own took the room of the steps
+        WrapLabel(bottom, textvariable=self.status, foreground=_QUIET).pack(side="left", fill="x", expand=True)
         from mme.extraction.gui.layout import Stack
-        stack = Stack(self.body, keep=0.15)
+        stack = Stack(self.body, keep=0.21)
         body = stack.host
 
         WrapLabel(body, text="How accurate is this extraction? The program cannot grade its own answers: a person "
@@ -184,12 +185,13 @@ class EvaluationDialog(Dialog):
         self.folder_button.grid(row=1, column=2, sticky="e", pady=(4, 0))
         ttk.Label(setup, text="Random seed:").grid(row=2, column=0, sticky="w", pady=(4, 0))
         self.seed = tk.IntVar(value=SEED)
-        ttk.Spinbox(setup, from_=0, to=2 ** 31 - 1, width=12, textvariable=self.seed).grid(
-            row=2, column=1, sticky="w", padx=6, pady=(4, 0))
-        WrapLabel(setup, text="One file per annotator (a name alone, such as annotation_A, goes in the Evaluation "
+        row = ttk.Frame(setup)
+        row.grid(row=2, column=1, columnspan=2, sticky="ew", padx=6, pady=(4, 0))
+        ttk.Spinbox(row, from_=0, to=2 ** 31 - 1, width=12, textvariable=self.seed).pack(side="left", anchor="n")
+        WrapLabel(row, text="One file per annotator (a name alone, such as annotation_A, goes in the Evaluation "
                               "folder); the folder to draw from and score again from; the seed of the draw and of the "
                               "95 % intervals. A file made before gives back its seed and folder.",
-                  foreground=_QUIET).grid(row=3, column=0, columnspan=3, sticky="ew", pady=(6, 0))
+                  foreground=_QUIET).pack(side="left", fill="x", expand=True, padx=(12, 0))
 
         # 1 · Make the Excel file (the "workbook" of mme-eval)
         one = ttk.LabelFrame(body, text=" 1 · Make the Excel file to check ", padding=8)
@@ -263,10 +265,16 @@ class EvaluationDialog(Dialog):
         self.second_note = tk.StringVar(value="no file chosen")
         ttk.Label(row, textvariable=self.second_note, foreground=_QUIET).pack(side="left", padx=2)
 
-        self.result = tk.Text(self.body, height=6, wrap="word", relief="flat", padx=6, pady=4,
+        book = self.book = ttk.Notebook(self.body)
+        self.result = tk.Text(book, height=6, wrap="word", relief="flat", padx=6, pady=4,
                               font=("TkFixedFont", 11))
         self.result.tag_configure("bold", font=_BOLD)
-        stack.below(self.result)
+        book.add(self.result, text="Result")
+        # What each step did, line by line, as in the other windows (the PDFs are downloaded again by the web part).
+        self.activity = Activity(book, ("evaluation", "web"), height=6,
+                                 empty="Nothing yet: what each step does is said here once it runs.")
+        book.add(self.activity, text="Activity")
+        stack.below(book)
 
         # The window opens on the workbook last named for this results folder, else on the folder's own one (also when
         # the one used the last time was deleted).
@@ -385,6 +393,7 @@ class EvaluationDialog(Dialog):
         self._busy, self._step, self._said, self._started = True, step, "", time.time()
         self._control.clear()
         self.status.set(what + " …")
+        self.activity.begin(what, self.workbook.name)
         self.configure(cursor="watch")
         self._refresh()
         box: dict = {}
@@ -409,6 +418,8 @@ class EvaluationDialog(Dialog):
             if thread.is_alive():
                 try:
                     if self._said:
+                        if self.status.get() != self._said + " …":
+                            self.activity.say(self._said, key="how far")
                         self.status.set(self._said + " …")
                 except tk.TclError:  # the window was closed
                     pass
@@ -423,6 +434,7 @@ class EvaluationDialog(Dialog):
             self.configure(cursor="")
             self.status.set("")
             if step in self.live and self.live[step].finished():  # its settings changed during it: made again
+                self.activity.end("A setting changed during the step", "made again with it", logline.INFO)
                 self._refresh()
                 return
             if "stopped" in box:
@@ -430,6 +442,7 @@ class EvaluationDialog(Dialog):
                 self._result(f"{what}: stopped", "The PDFs already downloaded are kept: the next time starts from there.",
                              "Excel file", status=WARNING)
             elif "error" in box:
+                self.activity.end(f"{what}: not done", str(box["error"]), logline.ERROR)
                 messagebox.showerror("Evaluate", str(box["error"]), parent=self)
             else:
                 done(box["result"])
@@ -438,7 +451,11 @@ class EvaluationDialog(Dialog):
         root.after(100, wait)
 
     def _result(self, title: str, detail: str, step: str, stats=(), lines=(), actions=(), status: str = "done") -> None:
-        """The result of what has just ended, in the result window."""
+        """The result of what has just ended, in the result window and in the log."""
+        for line in lines:
+            self.activity.say(line)
+        self.activity.end(title, " · ".join(f"{stat.label} {stat.value}" for stat in stats) or detail,
+                          logline.WARNING if status == WARNING else logline.DONE)
         show_result(self, Outcome(title, status, detail, list(stats), list(lines), list(actions), self._started, step=step))
 
     # ------------------------------------------------------------------

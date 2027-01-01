@@ -889,7 +889,7 @@ class WindowTests(WindowTest):
     def test_the_log_keeps_up_with_a_flood_of_lines(self):
         """A long search writes thousands of lines: the log takes them in batches, so the window (and Stop)
         never waits behind them."""
-        from mme.extraction.gui.widgets import _MAX_LOG_LINES
+        from mme.extraction.gui.logpane import _MAX_LOG_LINES
         log = self.app.panel.activity
         started = time.time()
         for n in range(20000):

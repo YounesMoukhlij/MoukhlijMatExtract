@@ -170,6 +170,10 @@ command, and [COMMANDS.md](COMMANDS.md) holds the same.
   - the Verify tab's list and page, and its details and page;
   - Classification's classes and materials.
 - **Dragged lines:** a line you dragged stays where you put it; otherwise it follows the window as it is resized.
+- **The activity log:** each window says what it does, line by line, in its Activity tab (ML datasets: at its bottom).
+  Every line has its time and a word in colour: **STEP** (a step begins), **PART**, **DONE**, **INFO**, **NOTE**,
+  **WARNING** or **ERROR**. The buttons above show every line, the warnings or the errors only. “Copy the log” takes the
+  full messages, to send with a question.
 - **Small screens:** when the controls do not all fit (a small laptop, or after a line was dragged up), they scroll
   with the mouse wheel or their bar. Nothing is cut off.
 

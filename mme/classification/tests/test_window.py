@@ -232,6 +232,14 @@ class WindowTests(unittest.TestCase):
     def cells(self, table, row):
         return dict(zip(table.columns, table.tree.item(row, "values")))
 
+    def test_the_activity_tab_says_what_the_classification_did(self):
+        self.app.activity._flush()
+        lines = [line.split("\t")[2:] for line in self.app.activity.shown().split("\n") if line]
+        self.assertEqual(self.app.book.tab(self.app.activity, "text").strip(), "Activity")
+        self.assertEqual((lines[0][0], lines[-1][0]), ("STEP", "DONE"))
+        self.assertIn(("DONE", "garnet   1 material"), [tuple(line) for line in lines])
+        self.assertIn(f"Classification done: {len(self.app.result.classified.materials)} materials", lines[-1][1])
+
     def test_the_buttons_of_the_result_open_the_tab_they_name(self):
         self.app.show_outcome()
         for (name, press), tab in zip(self.app.card.outcome.actions[:2], ("Crystal structures", "Structure families")):

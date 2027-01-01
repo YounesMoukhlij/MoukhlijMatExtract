@@ -19,8 +19,9 @@ from typing import Any, Callable, Dict, Iterator, Optional
 from .. import folderlock, runcontrol
 from ..exporter import StrictExporter, UnreadableTable
 from . import design, dialogs, logline, theme
+from .logpane import LogPane, keep_strip
 from .remember import Remembered
-from .widgets import LogPane, Stopped
+from .widgets import Stopped
 
 WORKERS = 4  # PDFs read at once, unless another number is given or was set in the window
 
@@ -132,10 +133,9 @@ class Window:
         self.root._mme_busy, self.root._mme_close = self.panel.running, self.close
 
         # What the engine itself logs: small by default, the divider above it can be dragged.
-        self.log = LogPane(outer, height=3)
+        self.log = LogPane(outer, height=3, empty="What the program reports is written here.")
         outer.add(self.log, weight=0)
-        self._outer = outer
-        outer.bind("<Map>", self._place_divider)
+        keep_strip(outer)
 
     def _step_running(self) -> bool:
         running = getattr(self.panel, "running", None)
@@ -154,11 +154,6 @@ class Window:
         accuracy measured here and the environment."""
         from .about_window import open_about
         open_about(self.root)
-
-    def _place_divider(self, event: "tk.Event") -> None:
-        self._outer.unbind("<Map>")
-        self.root.update_idletasks()
-        self._outer.sashpos(0, max(self._outer.winfo_height() - 66, 200))
 
     # ------------------------------------------------------------------
     # What the panel needs from its window
