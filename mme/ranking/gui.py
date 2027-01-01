@@ -326,6 +326,11 @@ class App:
         self.rank_button = ttk.Button(actions, text="Rank", command=self.rank)
         self.rank_button.pack(side="left")
         # How far a ranking is (shown while it runs): reading and ranking, writing the files, Materials Project.
+        # How accurate the values ranked are: the evaluation of the database ticked, as its own window opens it.
+        from mme.evaluation.gui import evaluate_databases_button
+        self.evaluate_button = evaluate_databases_button(
+            actions, lambda: [folder for folder, var, _ in self.sources if var.get()], _shown)
+        self.evaluate_button.pack(side="left", padx=(6, 0))
         self.rank_progress = ttk.Progressbar(actions, mode="indeterminate", length=140, maximum=1000)
         from mme.extraction.gui.progress import details_button
         self.tracker = None  # the ranking followed in “⏱ Progress details”

@@ -292,3 +292,43 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(again.draw_from.get(), str(heldout))
         self.assertIn("Scores — annotation_A.xlsx", again.result.get("1.0", "end"))
         again.destroy()
+
+
+
+@unittest.skipUnless(has_screen(), "the window needs a screen")
+class FromTheRankingAndTheClassificationTests(unittest.TestCase):
+    """Evaluate… in the windows that read databases: the evaluation the part's own window opens."""
+
+    def setUp(self):
+        import tkinter as tk
+        self.base = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.base, True)
+        self.root = tk.Tk()
+        self.root.attributes("-alpha", 0.0)
+        self.addCleanup(self.root.destroy)
+        self.databases = []
+        for name in ("LocalExtraction/local_output", "WebScraping/web_output_garnet"):
+            _write_database(self.base / name)
+            self.databases.append(self.base / name)
+
+    def test_it_is_the_window_and_the_excel_file_of_the_part(self):
+        from mme.evaluation import gui
+        self.assertEqual([gui.part_of(folder) for folder in self.databases], ["local", "web"])
+        web = self.databases[1]
+        window = gui.open_evaluation(self.root, web)
+        self.addCleanup(window.destroy)
+        self.assertEqual(window.workbook.name, "annotation_web_garnet.xlsx")
+        from_the_web_window = gui.evaluate_button(self.root, lambda: str(web), "web", "web articles")
+        with mock.patch.object(gui, "EvaluationDialog", side_effect=AssertionError("a second window")):
+            from_the_web_window.invoke()  # the one open comes to the front
+
+    def test_with_several_databases_ticked_a_menu_asks_which(self):
+        from mme.evaluation import gui
+        ticked = [*self.databases, self.base / "not extracted yet"]
+        button = gui.evaluate_databases_button(self.root, lambda: ticked, lambda folder: folder.name)
+        menu = button.choices()
+        self.assertEqual([menu.entrycget(i, "label") for i in range(menu.index("end") + 1)],
+                         ["Evaluate local_output", "Evaluate web_output_garnet"])
+        with mock.patch.object(gui, "open_evaluation") as opened:
+            menu.invoke(1)
+        opened.assert_called_once_with(self.root, self.databases[1])

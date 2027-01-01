@@ -244,6 +244,7 @@ class App:
             offered += [Path(f) for f in self.remember.get("folders", []) if Path(f).is_dir() and Path(f) not in offered]
         self._build(offered, out_dir, write_files,
                     chosen=bool(sources))
+        layout.holds(root, self._buttons_row, around=40)  # no button cut where the text is wider (Linux)
         self.live.watch(self.write_files, self.out.var)
         if start and any(var.get() for var in self.sources.values()):
             self.classify()
@@ -284,6 +285,12 @@ class App:
         self.classify_button = ttk.Button(buttons, text=CLASSIFY_ALL, command=self.classify, style="Next.TButton")
         self.classify_button.pack(side="right")
         from mme.extraction.gui.csv_browser import results_buttons
+        # How accurate the values classified are: the evaluation of the database ticked, as its own window opens it.
+        from mme.evaluation.gui import evaluate_databases_button
+        self.evaluate_button = evaluate_databases_button(
+            buttons, lambda: [folder for folder, var in self.sources.items() if var.get()], _shown)
+        self.evaluate_button.pack(side="right", padx=(0, 6))
+        self._buttons_row = buttons
         results_buttons(buttons, "3 · Classification", lambda: str(_folder(self.out.get())))
         self.delete_button = delete_outputs_button(buttons, "classify", after=self._outputs_deleted)
         self.delete_button.pack(side="right")
