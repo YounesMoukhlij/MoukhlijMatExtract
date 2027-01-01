@@ -375,15 +375,14 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.limit_var.trace_add("write", lambda *_: self._limit_changed())
         ttk.Entry(most, textvariable=self.limit_var, width=6).pack(side="left", padx=4)
         ttk.Label(most, text="papers (empty: all)", foreground=_QUIET).pack(side="left")
-        # The articles filter (screen.articles_filter): the box starts as the job file says, then the window's choice
-        # holds for the job, the next times too (_filter_of), until another job file is chosen.
         self.retry_failed = tk.BooleanVar(value=True)
         self.remember.follow("retry_failed", self.retry_failed)
-        ttk.Checkbutton(papers, text="Retry failed downloads: try the papers that failed or were missed earlier",
-                        variable=self.retry_failed).pack(anchor="w", pady=(3, 0))
-        WrapLabel(papers, foreground=_QUIET,
-                  text="On: papers that failed, were refused, or had no copy are tried again (with a growing "
-                       "wait). Off: only papers never tried are downloaded.").pack(fill="x", padx=(24, 0))
+        self._retry_on = self.retry_failed.get()
+        self.retry_failed.trace_add("write", lambda *_: setattr(self, "_retry_on", self.retry_failed.get()))
+        ttk.Checkbutton(most, text="Retry the failed downloads (off: new papers only)",
+                        variable=self.retry_failed).pack(side="left", padx=(16, 0))
+        # The articles filter (screen.articles_filter): the box starts as the job file says, then the window's choice
+        # holds for the job, the next times too (_filter_of), until another job file is chosen.
         self.articles_filter = tk.BooleanVar(value=True)
         self._filter_job_path: Optional[str] = None
         ttk.Checkbutton(papers, text="Articles filter: look up the missing abstracts, then score every paper",
@@ -1631,9 +1630,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
             chained = False
         candidates = list(self._candidates.values()) if chained and self._candidates else harvest.ledger.listed()
         # What the fetch will take: every paper marked yes that is not fetched yet, and those earlier downloads missed.
-        do_retry = self.retry_failed.get()
         wanted = [c for c in candidates if (c.status in _REVIEWABLE and c.decision == YES)
-                  or (do_retry and retry.wanted(c))]
+                  or (self._retry_on and retry.wanted(c))]
         hand = by_hand.waiting(harvest.folder)  # PDFs saved by hand: the download is what takes them in
         again = harvest.decisions_outdated()  # a filter changed: the download first decides the papers again
         if again:
@@ -1684,13 +1682,12 @@ class WebPanel(Pausable, ttk.LabelFrame):
                     "every PDF downloaded so far is saved, and the next download goes on with the rest"
                     + (" (and what was already extracted stays in the database)" if then_extract else ""))
         self._limit_now = limit
-        self._retry_on = do_retry
         self._run(self._download_work, harvest, lambda: self._limit_now, then_extract, self.output.get(),
                   self.app.workers)
 
     def _download_work(self, harvest: Harvest, limit: Optional[int], then_extract: bool, output: str, workers: int) -> None:
         results = harvest.fetch(limit=limit, stop_event=self.stop_event,
-                                retry_failed=getattr(self, "_retry_on", True),
+                                retry_failed=lambda: self._retry_on,
                                 progress_callback=lambda c, outcome, done, total: self.app.post(
                                     self._paper_fetched, c.key, outcome, done, total))
         self.app.post(self.activity.write,

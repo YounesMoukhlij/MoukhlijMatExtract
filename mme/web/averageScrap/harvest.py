@@ -233,6 +233,7 @@ class Harvest:
         self._tried: set = set()
         self._joining = 0
         self._started_papers = 0
+        self._retry_failed: Callable[[], bool] = lambda: True  # whether the papers missed earlier are tried again (fetch)
         self._decided_for: object = None  # the settings the papers were last decided with (_decision_settings)
         # What a site refused, checked again later; and the count of what was checked (watcher.py).
         self.watcher = Watcher(self.ledger, sleep=self.client.pause)
@@ -1385,7 +1386,7 @@ class Harvest:
         return status
 
     def fetch(self, limit: "Optional[int] | Callable[[], Optional[int]]" = None, stop_event: Optional[threading.Event] = None,
-              retry_failed: bool = True,
+              retry_failed: "bool | Callable[[], bool]" = True,
               progress_callback: Optional[Callable[[Candidate, Outcome, int, int], None]] = None) -> Dict[str, int]:
         """Takes the review list's decisions, then fetches the papers earlier downloads missed — those the watcher was
         waiting for first — and every approved paper never tried (retry.line). The papers a site refused are
@@ -1393,8 +1394,9 @@ class Harvest:
         closed (no legal copy), failed, waiting (still refused). `progress_callback` (optional) is
         called after each paper as `callback(candidate, outcome, done, total)`. `limit`: the most papers downloaded, or
         a function read as each paper starts (the window's “Download at most”, changed during the download).
-        `retry_failed`: when True (the default), papers that failed, were refused, or had no copy are tried again
-        with a growing wait; when False, only papers never tried are downloaded."""
+        `retry_failed`: whether the papers missed earlier (failed, or without a copy) are tried again, or a function read
+        as each paper starts (the window's box, ticked or unticked during the download)."""
+        self._retry_failed = retry_failed if callable(retry_failed) else lambda: retry_failed
         self.watcher.start(DOWNLOAD)
         self.run_id = datetime.now().strftime("%Y-%m-%d %H:%M:%S")  # the run each line of download_log.csv belongs to
         decided = self.ledger.apply_decisions(self.review_path)
@@ -1422,7 +1424,7 @@ class Harvest:
             logging.info(f"{len(had) - FETCHED_NAMED:,} more paper(s) fetched already are skipped.")
         del had
         cap = limit if callable(limit) else None
-        todo = self._line(cap() if cap is not None else limit, retry_failed=retry_failed)
+        todo = self._line(cap() if cap is not None else limit)
         if limit is not None and cap is None:
             todo = todo[:limit]
         self.elsewhere = self._elsewhere(todo)
@@ -1443,12 +1445,14 @@ class Harvest:
         rounds = 0
 
         def fetch_joined() -> None:
-            """The papers approved during the download (a setting changed): downloaded too, until none is left."""
+            """The papers approved during the download, or missed earlier and wanted now (a setting changed): downloaded
+            too, until none is left."""
             while not (stop_event is not None and stop_event.is_set()):
                 if isinstance(stop_event, runcontrol.RunControl):
                     stop_event.look(force=True)  # settings saved as the last papers ended hold too
                 self.follow_decisions()
-                more = [c for c in self.ledger.listed(APPROVED) if c.key not in tried]
+                more = [c for c in self._in_line() if c.key not in tried
+                        and (c.status == APPROVED or not self._left_out(c))]
                 if limit is not None and cap is None:
                     more = more[:max(0, limit - len(tried))]
                 self._joining = 0
@@ -1526,18 +1530,18 @@ class Harvest:
         self.log_pipeline()
         return results
 
-    def _line(self, most: Optional[int], retry_failed: bool = True) -> List[Listed]:
+    def _in_line(self) -> List[Listed]:
+        """The papers a download takes now: those approved and, unless the user leaves them alone, those missed earlier."""
+        statuses = (APPROVED, FAILED, CLOSED) if self._retry_failed() else (APPROVED,)
+        return [c for c in self.ledger.listed(*statuses) if retry.wanted(c)]
+
+    def _line(self, most: Optional[int]) -> List[Listed]:
         """The papers of the download that starts, in the order it takes them (retry.line): those earlier downloads
-        missed first. `most`: how many papers it may take. `retry_failed`: when False, only APPROVED papers
-        never tried are listed (failed and closed papers are left out)."""
-        if retry_failed:
-            papers = self._without_copies_had([c for c in self.ledger.listed(APPROVED, FAILED, CLOSED)
-                                               if retry.wanted(c)])
-        else:
-            papers = self._without_copies_had(self.ledger.listed(APPROVED))
+        missed first. `most`: how many papers it may take."""
+        papers = self._without_copies_had(self._in_line())
         waiting = {row["item"] for row in self.watcher.pending(DOWNLOAD)}
         line = retry.line(papers, waiting, most)
-        if line["first"] and retry_failed:
+        if line["first"]:
             busy = sum(c.key in waiting for c in line["first"])
             self.notice(f"{len(line['first']):,} paper(s) missed by earlier downloads are tried again first"
                         + (f" ({busy:,} of them were waiting for a busy site)" if busy else "")
@@ -1843,7 +1847,8 @@ class Harvest:
         def take(candidate: Paper, *resume: Outcome) -> Optional[Outcome]:
             runcontrol.check(stop_event)  # its turn came: the settings as they are now
             self.follow_decisions()
-            if self._left_out(candidate):
+            left_alone = (candidate.status in (FAILED, CLOSED) and not later and not resume and not self._retry_failed())
+            if left_alone or self._left_out(candidate):
                 leaves_line(candidate.key, True)
                 with count_lock:
                     self._started_papers -= cap is not None and not resume

@@ -833,7 +833,8 @@ class WindowTests(WindowTest):
                        web.extract_button, web.evaluate_button, web.stop_button, web.options_button):
             self.assertTrue(button.winfo_ismapped(), button.cget("text"))
         self.assertFalse(any(button.winfo_ismapped() for button in tools))
-        self.assertEqual(web.options_note.get(), "Options on: extract after the download · retry failed downloads · articles filter (slow)")
+        self.assertEqual(web.options_note.get(), "Options on: extract after the download · retry failed downloads · "
+                                                 "articles filter (slow)")
         self.assertTrue(web._options_line.winfo_ismapped())
         self.assertEqual(web.options_button.cget("text"), "Options “Must see” ▾")
         from tkinter import ttk
@@ -1422,7 +1423,7 @@ class SmallestWindowTests(WindowTest):
         self.assertFalse(panel.stack.upper.scrolls())
         panel.options_button.invoke()
         self.pump(0.5)
-        if self.root.winfo_height() >= 950:  # a smaller screen: the options scroll
+        if self.root.winfo_height() >= 850:  # a smaller screen: the options scroll
             self.assertFalse(panel.stack.upper.scrolls())
         width, height = self.root.minsize()
         panel.options_button.invoke()

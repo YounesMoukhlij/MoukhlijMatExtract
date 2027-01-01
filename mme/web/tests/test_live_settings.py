@@ -263,7 +263,7 @@ class LiveSettingsTests(unittest.TestCase):
                 "oa_urls": ["https://x/a.pdf"] if more.get("access") != "closed" else [], **more}
         self.harvest.ledger.add(Candidate(key=f"10.1/{name}", doi=f"10.1/{name}", status=status, **more))
 
-    def download(self, on_paper, outcome=None, limit=None, **screen):
+    def download(self, on_paper, outcome=None, limit=None, retry=True, **screen):
         """Runs a download, one paper at a time; `on_paper(name, how many so far)` is called as each one starts. Returns
         the names of the papers asked for, and the (done, total) said."""
         for name, value in {"workers": 1}.items():
@@ -281,8 +281,8 @@ class LiveSettingsTests(unittest.TestCase):
         with mock.patch.object(Downloader, "fetch", fetch), runcontrol.bound(self.control):
             forget = harvest.follow(self.job_path, self.control)
             try:
-                self.results = harvest.fetch(limit=limit, stop_event=self.control, progress_callback=lambda c, o, done, total:
-                                             progress.append((done, total)))
+                self.results = harvest.fetch(limit=limit, stop_event=self.control, retry_failed=retry,
+                                             progress_callback=lambda c, o, done, total: progress.append((done, total)))
             finally:
                 forget()
         return asked, progress
@@ -599,6 +599,27 @@ class LiveSettingsTests(unittest.TestCase):
         self.paper("n4")
         now = line()  # those missed once first, those missed twice today after the new one; the closed one waits for its day
         self.assertEqual((sorted(now[:3]), now[3], sorted(now[4:])), (["n1", "n2", "n3"], "n4", ["failed", "no-copy"]))
+
+    def test_the_failed_downloads_are_left_alone_when_the_box_is_off(self):
+        self.paper("new")
+        self.paper("failed", FAILED, tried_at="2026-01-01T00:00:00+00:00", misses=1)
+        self.assertEqual(self.download(lambda *asked: None, retry=False)[0], ["new"])
+        self.assertEqual(self.status("failed"), FAILED)
+        self.assertEqual(self.download(lambda *asked: None)[0], ["failed"])  # on again: tried
+
+    def test_the_box_of_the_failed_downloads_holds_for_the_download_under_way(self):
+        old = "2026-01-01T00:00:00+00:00"
+        box = {"on": True}
+        for name in ("f1", "f2", "f3"):
+            self.paper(name, FAILED, tried_at=old, misses=1)
+        self.paper("new")
+        asked, _ = self.download(lambda *asked: box.update(on=False), retry=lambda: box["on"])
+        self.assertIn("new", asked)
+        self.assertEqual(len(asked), 2)  # unticked as the first one started: the other two are left alone
+        box["on"] = False
+        self.paper("new2")
+        asked, _ = self.download(lambda *asked: box.update(on=True), retry=lambda: box["on"])
+        self.assertEqual((asked[0], len(asked)), ("new2", 3))  # ticked as it started: the two left join, once each
 
     def test_a_stop_or_a_later_round_is_no_other_miss(self):
         self.paper("a", FAILED, misses=1)
