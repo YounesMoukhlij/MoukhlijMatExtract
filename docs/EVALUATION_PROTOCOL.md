@@ -37,7 +37,7 @@ check's 41 % (95 % interval 31–52 %, held-out round G of 2026-11-11, all solid
 - **Code:** the commit tagged for the article (for example `v1.2.0`). It is recorded in `run_manifest.json`, with
   `uncommitted_changes: false`. No rule is changed between the extraction and the scoring.
 - **Database:**
-  - rebuilt from `~/MoukhlijMatExtract/WebScraping/papers_garnet_nasicon` alone, into `web_output_garnet_nasicon`
+  - rebuilt from `~/MoukhlijMatExtract/WebScraping/papers_garnet_nasicon/downloaded papers` alone, into `web_output_garnet_nasicon`
     (`mme-local extract … --rebuild`, metadata lookup on);
   - legal copies only (`mme-eval sheet` draws no other).
 - **Language model:** `en_core_web_sm 3.8.0`, recorded per paper (`extracted_with`).

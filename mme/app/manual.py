@@ -114,7 +114,7 @@ MoukhlijMatExtract of your home folder (~/MoukhlijMatExtract), whatever folder y
     - 2 · Search — searches with the saved keywords and the saved DOIs, and proposes the papers worth
       reading; review them in the table.
     - 3 · Download — fetches the legal open-access copy of each paper kept (Unpaywall, arXiv, PubMed
-      Central, …) into  WebScraping/papers/ .
+      Central, …) into  WebScraping/papers/downloaded papers/ .
     - 4 · Extract — reads them into a database at  WebScraping/web_output/ .
     - “Search settings…” changes what it looks for (searches, years, sources, words).
     - The button Options “Must see” ▾ opens the rest: the steps made to follow one another, how many papers to download, the

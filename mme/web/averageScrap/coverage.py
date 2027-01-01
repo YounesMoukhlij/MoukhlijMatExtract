@@ -15,6 +15,7 @@ from collections import Counter, defaultdict
 from typing import Dict, Iterator, List, Optional, Tuple
 
 from .ledger import CLOSED, DOWNLOADED, EXTRACTED, FAILED, NEW
+from .pdf_folder import pdf_folder
 
 FAMILY_COLUMNS = ("job", "found", "screened", "proposed", "downloaded", "download_rate", "no_copy",
                   "extracted_papers", "activation_energies", "pdf_folder", "results_folder")
@@ -77,7 +78,7 @@ def by_family(configs: str = "configs") -> List[Dict[str, object]]:
                     "no_copy": sum(1 for s, _, _ in rows if s in (CLOSED, FAILED)),
                     "extracted_papers": _rows_of(os.path.join(results, "papers.csv")),
                     "activation_energies": _rows_of(os.path.join(results, "activation_energy.csv")),
-                    "pdf_folder": folder, "results_folder": results})
+                    "pdf_folder": pdf_folder(folder), "results_folder": results})
     return out
 
 

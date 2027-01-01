@@ -21,6 +21,7 @@ import requests
 from mme.extraction import runcontrol, safefile
 from mme.extraction.fulltext import article_xml, beside
 from mme.web.averageScrap.http import HttpError, PoliteClient
+from mme.web.averageScrap.pdf_folder import pdf_folder
 from mme.web.averageScrap.sidecar import sidecar_path, write_sidecar
 
 API = "https://www.ebi.ac.uk/europepmc/webservices/rest"
@@ -73,12 +74,13 @@ def _save(folder: str, file: str, doi: str, found: Dict[str, Any], data: bytes, 
 
 def fetch(client: PoliteClient, folder: str, papers: Dict[str, str], stop_event=None, wanted=lambda: True,
           say=logging.info) -> int:
-    """Saves the XML of the `papers` ({PDF file name: DOI}) that have one at Europe PMC; returns how many. `wanted`: read
+    """Saves the XML of the `papers` ({PDF file name: DOI}) of a papers folder that have one at Europe PMC; returns how many. `wanted`: read
     before every question, so that the setting turned off during the download holds at once."""
     from mme.extraction.jats import holds_full_text  # the PDF reader comes with it: loaded when needed
-    status = read_status(folder)
+    status, pdfs = read_status(folder), pdf_folder(folder)
+    os.makedirs(pdfs, exist_ok=True)
     todo = [(file, doi) for file, doi in papers.items()
-            if doi.startswith("10.") and '"' not in doi and not article_xml(beside(os.path.join(folder, file)))
+            if doi.startswith("10.") and '"' not in doi and not article_xml(beside(os.path.join(pdfs, file)))
             and not (_recent(status.get(doi.lower())) and status[doi.lower()]["result"] != SAVED)]
     if not todo:
         return 0
@@ -132,7 +134,7 @@ def fetch(client: PoliteClient, folder: str, papers: Dict[str, str], stop_event=
                     unanswered += 1
                     continue  # not noted: asked again at the next download
                 if response.status_code == 200 and holds_full_text(response.content):
-                    _save(folder, file, doi, found, response.content, url)
+                    _save(pdfs, file, doi, found, response.content, url)
                     note(doi, file, SAVED, found, url)
                     saved += 1
                 elif response.status_code in (200, 404):

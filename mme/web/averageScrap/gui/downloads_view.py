@@ -16,6 +16,7 @@ from mme.extraction.gui.widgets import Row
 
 from .. import download_log
 from ..download_log import GOT, MISSED, WAITING
+from ..pdf_folder import pdf_at
 
 _FILTERS = ("All", "Downloaded", "Not downloaded", "Waiting")
 LAST, EVERY = "Last download", "Every paper tried so far"
@@ -128,7 +129,7 @@ class DownloadsView(ttk.Frame):
         row, folder = self.rows.get(key), self.folder()
         if row is None:
             return
-        pdf = os.path.join(folder, row["file"]) if folder and row.get("file") else ""
+        pdf = pdf_at(folder, row["file"]) if folder and row.get("file") else ""
         if pdf and os.path.isfile(pdf):
             from mme.extraction.gui.widgets import open_path
             open_path(pdf)

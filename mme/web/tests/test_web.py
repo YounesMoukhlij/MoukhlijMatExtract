@@ -38,6 +38,7 @@ from mme.web.averageScrap.ledger import (APPROVED, CLOSED, DOWNLOADED, FAILED, R
 from mme.web.averageScrap.resolve import FetchOption, Resolver
 from mme.extraction import about
 from mme.extraction.parser import DamagedPDF
+from mme.web.averageScrap.pdf_folder import pdf_folder
 from mme.web.averageScrap.sidecar import read_provenance
 from mme.web.averageScrap.sources.arxiv import ArXiv, build_query, parse_feed
 from mme.web.averageScrap.sources.openalex import OpenAlex, abstract_from_index, candidate_from_work
@@ -1994,7 +1995,7 @@ class HarvestTests(unittest.TestCase):
 
         def fetch(downloader, candidate):
             tried.append(candidate.key)
-            Path(folder, "10.1000_junk.pdf").write_bytes(b"%PDF-1.4 the good copy")
+            Path(self.harvest.pdfs, "10.1000_junk.pdf").write_bytes(b"%PDF-1.4 the good copy")
             return Outcome(candidate.key, DOWNLOADED, service="osti", file="10.1000_junk.pdf")
         patches = (mock.patch.object(module.Downloader, "fetch", autospec=True, side_effect=fetch),
                    mock.patch.object(self.harvest.watcher, "wait"), mock.patch.object(self.harvest.client, "pause"))
@@ -2009,8 +2010,8 @@ class HarvestTests(unittest.TestCase):
         self.assertIn("not a PDF", lines["10.1000_junk.pdf"]["why"])
         self.assertEqual(lines["10.1000_fine.pdf"]["result"], filestatus.EXTRACTED)
 
-        os.remove(os.path.join(folder, "10.1000_junk.pdf"))  # deleted by hand
-        os.remove(os.path.join(folder, "10.1000_fine.pdf"))
+        os.remove(os.path.join(self.harvest.pdfs, "10.1000_junk.pdf"))  # deleted by hand
+        os.remove(os.path.join(self.harvest.pdfs, "10.1000_fine.pdf"))
         with patches[0], patches[1], patches[2]:
             self.harvest.fetch()
         self.assertEqual(tried, ["10.1000/junk"])  # downloaded again; the extracted one is not
@@ -2222,8 +2223,8 @@ class HarvestTests(unittest.TestCase):
             self.harvest.fetch()
         paper = self.harvest.ledger.get("10.3390/batteries9020137")
         self.assertEqual((paper.status, paper.file), (DOWNLOADED, "10.3390_batteries9020137.pdf"))
-        self.assertEqual(list(box.iterdir()), [])  # moved into the papers folder
-        sidecar = json.loads(Path(self.job.fetch.folder, "10.3390_batteries9020137.json").read_text(encoding="utf-8"))
+        self.assertEqual(list(box.iterdir()), [])  # moved among the downloaded papers
+        sidecar = json.loads(Path(self.harvest.pdfs, "10.3390_batteries9020137.json").read_text(encoding="utf-8"))
         self.assertEqual((sidecar["source_service"], sidecar["source_url"], sidecar["license"]),
                          (by_hand.BY_HAND_SERVICE, "https://doi.org/10.3390/batteries9020137", "cc-by"))
         self.assertFalse(Path(self.job.fetch.folder, HAND_LIST).exists())  # the list is done
@@ -2274,7 +2275,7 @@ class HarvestTests(unittest.TestCase):
         self.assertIn("python -m mme.web --job job.yaml --stage fetch", printed)
         self.assertIn("2 waiting for a decision", printed)
         self.assertEqual(self.session.hits("good.pdf"), 0)
-        self.assertEqual(os.listdir(self.job.fetch.folder).count("10.1000_good.pdf"), 0)
+        self.assertEqual(os.listdir(self.harvest.pdfs).count("10.1000_good.pdf"), 0)
         self.assertEqual({c.key: c.decision for c in self.harvest.ledger.all()}, {"10.1000/good": "yes", "10.1000/other": "no"})
         pipeline.assert_not_called()
 
@@ -2289,8 +2290,8 @@ class HarvestTests(unittest.TestCase):
         self.run_stage(start="discover")
         code, _, pipeline = self.run_stage(start="fetch")
         self.assertEqual(code, 0)
-        self.assertTrue(os.path.exists(os.path.join(self.job.fetch.folder, "10.1000_good.pdf")))
-        self.assertTrue(os.path.exists(os.path.join(self.job.fetch.folder, "10.1000_good.json")))
+        self.assertTrue(os.path.exists(os.path.join(pdf_folder(self.job.fetch.folder), "10.1000_good.pdf")))
+        self.assertTrue(os.path.exists(os.path.join(pdf_folder(self.job.fetch.folder), "10.1000_good.json")))
         good = self.harvest.ledger.get("10.1000/good")
         self.assertEqual((good.status, good.source_used, good.file, good.license), (DOWNLOADED, "openalex", "10.1000_good.pdf", "cc-by"))
         self.assertEqual(self.harvest.ledger.get("10.1000/other").status, REJECTED)

@@ -15,6 +15,7 @@ from mme.extraction.tracking import (DOWNLOAD, DOWNLOADS, EXTRACTIONS, RUNS, TIM
 from . import download_log
 from .download_log import GOT, MISSED, WAITING
 from .ledger import Ledger
+from .pdf_folder import pdf_at, pdf_folder
 
 
 def download_events(folder: str) -> List[Event]:
@@ -24,7 +25,7 @@ def download_events(folder: str) -> List[Event]:
         got = row["result"] == GOT
         events.append(Event(row["time"], DOWNLOAD, row["result"], row.get("title") or row.get("doi") or row["key"],
                             f"from {row['source']}" if got and row.get("source") else row.get("why", ""),
-                            row.get("what_to_do", ""), os.path.join(folder, row["file"]) if row.get("file") else "",
+                            row.get("what_to_do", ""), pdf_at(folder, row["file"]) if row.get("file") else "",
                             row.get("link", ""), row["key"]))
     return events
 
@@ -59,21 +60,23 @@ def _span(start: str, end: str) -> str:
 
 def web_source(name: str, folder: str, ledger: Ledger, output_dir: str) -> Source:
     """The Tracking source of the job `name`: its papers folder, its ledger, its results folder."""
+    pdfs = pdf_folder(folder)
+
     def read() -> Snapshot:
         downloads = download_log.status_rows(folder, ledger, output_dir)
         titles = {row["file"]: row["title"] for row in downloads if row.get("file") and row.get("title")}
         titles = {**titles_of(output_dir), **titles}  # what the source said of a paper beats the PDF's guess
         for row in downloads:
-            row["path"] = os.path.join(folder, row["file"]) if row.get("file") else ""
-        events = download_events(folder) + extraction_events(output_dir, folder, titles)
+            row["path"] = pdf_at(folder, row["file"]) if row.get("file") else ""
+        events = download_events(folder) + extraction_events(output_dir, pdfs, titles)
         events.sort(key=lambda e: e.time, reverse=True)
         runs = download_runs(folder) + run_rows(output_dir)
         runs.sort(key=lambda r: r["started"], reverse=True)
-        return Snapshot(events, downloads, extractions(output_dir, folder, titles), runs)
+        return Snapshot(events, downloads, extractions(output_dir, pdfs, titles), runs)
     ledger_file = os.path.join(folder, "ledger.sqlite")
     watched = [download_log.path_of(folder), ledger_file, ledger_file + "-wal", filestatus.log_path_of(output_dir),
                filestatus.path_of(output_dir), os.path.join(output_dir, "run_manifest.json"),
-               os.path.join(output_dir, "papers.csv"), folder]
-    return Source(name, read, watched, output_dir, folder,
+               os.path.join(output_dir, "papers.csv"), pdfs]
+    return Source(name, read, watched, output_dir, pdfs,
                   {TIMELINE: download_log.path_of(folder), DOWNLOADS: os.path.join(folder, download_log.STATUS_NAME),
                    EXTRACTIONS: filestatus.path_of(output_dir), RUNS: os.path.join(output_dir, "run_manifest.json")})

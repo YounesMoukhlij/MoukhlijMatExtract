@@ -19,6 +19,7 @@ from typing import Dict, List, Optional
 from mme.extraction import safefile
 from mme.web.averageScrap import by_hand
 from mme.web.averageScrap.ids import file_stem
+from mme.web.averageScrap.pdf_folder import pdf_at
 from mme.web.averageScrap.ledger import APPROVED, CLOSED, DOWNLOADED, EXTRACTED, FAILED, Candidate, Ledger, Paper
 
 LOG_NAME = "download_log.csv"
@@ -154,7 +155,7 @@ STATUS_ORDER = (DAMAGED, MISSED, WAITING, PDF_DELETED, TO_DOWNLOAD, GOT, "extrac
 
 
 def file_of(c: Paper) -> str:
-    """The name of the paper's PDF in the papers folder."""
+    """The name of the paper's PDF in the folder of the downloaded papers."""
     return c.file or f"{file_stem(c.key)}.pdf"
 
 
@@ -166,7 +167,7 @@ def status_rows(folder: str, ledger: Ledger, output_dir: str = "") -> List[Dict[
     rows = []
     for c in ledger.listed(APPROVED, DOWNLOADED, EXTRACTED, FAILED, CLOSED):
         name = file_of(c)
-        here = os.path.isfile(os.path.join(folder, name))
+        here = os.path.isfile(pdf_at(folder, name))
         read = extraction.get(name, {}) if c.status in (DOWNLOADED, EXTRACTED) else {}
         result, why, todo = "", "", ""
         if c.status == APPROVED:

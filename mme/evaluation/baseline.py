@@ -62,7 +62,8 @@ def paper_folders(source: str) -> List[Path]:
     if source.startswith("local_output"):
         folders.append(PROJECT_ROOT / "LocalExtraction" / ("papers" + source[len("local_output"):]))
     folders += sorted((PROJECT_ROOT / "WebScraping").glob("papers*")) + [PROJECT_ROOT / "LocalExtraction" / "papers"]
-    return [f for f in dict.fromkeys(folders) if f.is_dir()]
+    from mme.web.averageScrap.pdf_folder import NAME
+    return [f for folder in dict.fromkeys(folders) for f in (folder / NAME, folder) if f.is_dir()]
 
 
 def pdf_paths(workbook: Path) -> Dict[str, Path]:

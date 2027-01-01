@@ -21,6 +21,7 @@ from mme.extraction.totals import BAD, GOOD, INFO, WAIT, WARN, Item, Section, ex
 from . import by_hand, download_log
 from .fetch import HAND_LIST
 from .ledger import Ledger
+from .pdf_folder import pdf_folder
 
 DOWNLOADED, DAMAGED, BY_HAND, MISSED, WAITING, TO_DOWNLOAD = ("Downloaded", "Damaged files", "To download by hand",
                                                               "Missed", "Waiting", "Still to download")
@@ -64,7 +65,7 @@ def download_section(rows: Iterable[Dict[str, str]], folder: str) -> Section:
              if got else "Their PDF was got."),
         Item(DAMAGED, count.get(DAMAGED, 0), BAD,
              "Got, but the file cannot be read: the next “3 · Download” deletes it and gets it again (a PDF of your "
-             "own: delete it from the papers folder)."),
+             "own: delete it from “downloaded papers”)."),
         Item(BY_HAND, count.get(BY_HAND, 0), WARN, hand),
         Item(MISSED, count.get(MISSED, 0), BAD,
              "Not found at the sources, or the site did not answer: the next “3 · Download” tries again (or get "
@@ -79,7 +80,7 @@ def web_sections(folder: str, ledger: Ledger, output_dir: str) -> List[Section]:
     """The summary of a web job: its downloads, the extraction of its papers folder into `output_dir`, then the values
     of that database."""
     downloads = download_section(download_log.status_rows(folder, ledger, output_dir), folder)
-    extraction = extraction_section(filestatus.read(output_dir), folder,
-                                    "The file cannot be read: delete it from the papers folder, the next "
+    extraction = extraction_section(filestatus.read(output_dir), pdf_folder(folder),
+                                    "The file cannot be read: delete it from “downloaded papers”, the next "
                                     "“3 · Download” gets it again.")
     return [downloads, extraction, values_section(output_dir)]

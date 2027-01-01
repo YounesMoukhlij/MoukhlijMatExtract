@@ -6,7 +6,7 @@ under any name, is taken in by the next download:
 
   - its DOI is read from its first pages or its metadata (or from its name, 10.3390_batteries9020137.pdf);
   - it is taken in only if that DOI is one of the list's, and its first pages carry the paper's title;
-  - it is then moved into the papers folder under the paper's name, with the sidecar every downloaded
+  - it is then moved among the downloaded papers (pdf_folder.py) under the paper's name, with the sidecar every downloaded
     paper has: where it came from (the article's link, saved by hand in a browser), when, its checksum.
 
 A PDF that matches nothing stays in the by_hand folder, and the log says why."""
@@ -23,6 +23,7 @@ from mme.web.averageScrap.fetch import _NOT_NOW, NOT_ENTITLED_MARK, SITE_BLOCKED
 from mme.web.averageScrap.ids import file_stem, normalize_doi
 from mme.web.averageScrap.ledger import CLOSED, DOWNLOADED, FAILED, Ledger, Listed, Paper
 from mme.web.averageScrap.openalex_files import HELD_MARK
+from mme.web.averageScrap.pdf_folder import pdf_at, pdf_folder
 from mme.web.averageScrap.resolve import FetchOption
 
 BY_HAND_FOLDER = "by_hand"
@@ -75,7 +76,7 @@ def missed_rows(folder: str, ledger: Ledger, keys: Optional[set] = None) -> List
     rows = []
     for c in ledger.each(FAILED, CLOSED) if keys is None else ledger.each(
             FAILED, CLOSED, keys=[key for key in ledger.keys(FAILED, CLOSED) if key in keys]):
-        if os.path.isfile(os.path.join(folder, f"{file_stem(c.key)}.pdf")):
+        if os.path.isfile(pdf_at(folder, f"{file_stem(c.key)}.pdf")):
             continue
         reason = reason_of(c)
         rows.append({"doi": c.doi, "title": c.title, "year": str(c.year or ""), "journal": c.journal,
@@ -192,11 +193,12 @@ def take_in(folder: str, ledger: Ledger, hand_list: str) -> int:
         doi, found, check = match
         candidate = ledger.get(found.key) or found
         link = wanted[doi].get("link") or f"https://doi.org/{doi}"
-        outcome = save_copy(folder, candidate, FetchOption(BY_HAND_SERVICE, link, license=candidate.license), data, check)
+        outcome = save_copy(pdf_folder(folder), candidate, FetchOption(BY_HAND_SERVICE, link, license=candidate.license),
+                            data, check)
         ledger.update(candidate.key, status=DOWNLOADED, file=outcome.file, sha256=outcome.sha256,
                       source_used=BY_HAND_SERVICE, source_url=link, license=outcome.license, error="",
                       retrieved_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
-        os.remove(path)  # moved: the same bytes are in the papers folder now, with their record
+        os.remove(path)  # moved: the same bytes are among the downloaded papers now, with their record
         taken += 1
         logging.info(f"By hand: {name} taken in as {doi} → {outcome.file} (its source is recorded: {link}).")
     return taken

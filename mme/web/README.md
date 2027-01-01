@@ -2,7 +2,7 @@
 
 A part of [MoukhlijMatExtract (MME)](../../README.md). It finds papers in the **open sources** of the
 scholarly literature, downloads their **legal open-access copies** and extracts them with the
-[mme.extraction](../extraction/README.md) pipeline. The PDFs go into `WebScraping/papers/` and the
+[mme.extraction](../extraction/README.md) pipeline. The PDFs go into `WebScraping/papers/downloaded papers/` and the
 results into `WebScraping/web_output/` (the same files as part 1).
 
 Work inside the project's virtual environment (`.venv/`); see the
@@ -35,7 +35,7 @@ step says so and waits for it to come back.
 ```bash
 python -m mme.web                  # search, screen, download, extract (configs/electrolyte/sse.yaml)
 python -m mme.web --check          # test the setup (network, API keys, folders)
-python -m mme.web --stage extract  # only extract what is already in WebScraping/papers/
+python -m mme.web --stage extract  # only extract what is already in "WebScraping/papers/downloaded papers/"
 ```
 
 Keys and your e-mail (all free, all optional) live in `~/MoukhlijMatExtract/.env`. Set them in the

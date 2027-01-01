@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional
 
 from mme.web.averageScrap.ids import candidate_key
+from mme.web.averageScrap.pdf_folder import pdf_at
 
 LEDGER = "ledger.sqlite"
 DATABASE = "papers.csv"
@@ -128,7 +129,7 @@ def _from_ledger(folder: str, home: Path) -> Iterable[tuple]:
         db.close()
     where = _shown(folder, home)
     for key, status, file in rows:
-        yield key, Known(where, status, os.path.join(folder, file) if file else "")
+        yield key, Known(where, status, pdf_at(folder, file) if file else "")
 
 
 def _from_database(path: str, home: Path) -> Iterable[tuple]:

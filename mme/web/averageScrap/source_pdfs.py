@@ -33,6 +33,7 @@ from mme.extraction.safefile import put_in_place
 
 from .fetch import DOWNLOADED, Outcome
 from .ledger import Candidate, _from_row
+from .pdf_folder import pdf_at
 from .sidecar import sidecar_path
 
 FOLDER, REPORT = "source_pdfs", "source_pdfs.csv"
@@ -160,7 +161,7 @@ def _one(paper_id: str, mine: Dict[str, str], paper: Optional[Dict[str, str]], o
                 address=f"https://doi.org/{doi}" if doi not in ("", "NONE") else paper.get("source_url", ""))
     name = os.path.basename(paper.get("filename") or paper_id)
     here = out / (old.get("file") or name)
-    source = papers_folder / name
+    source = Path(pdf_at(str(papers_folder), name))
     if here.is_file():
         line.update(result=KEPT, source=old.get("source", ""))
     elif source.is_file():
