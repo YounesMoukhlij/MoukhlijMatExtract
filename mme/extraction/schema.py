@@ -79,7 +79,7 @@ COLUMN: Dict[str, Tuple[str, str]] = {
     "ionic_radii": ("JSON", "Shannon ionic radius (Å) of each ion, from the composition (charge-balanced, "
                             "six-fold coordination): {\"Li+\": 0.76, …}."),
     "ionic_radii_basis": ("text", "The oxidation states and coordination assumed for ionic_radii."),
-    "is_known_alias": ("boolean", "The material was named by a known abbreviation (LLZO, LGPS, …)."),
+    "is_known_alias": ("boolean", "The material was named by a known abbreviation (LLZO, LGPS, …) or in words (lithium cobalt oxide)."),
     "confidence": ("0–1", "A heuristic score of the extraction (the context of the sentence and of the "
                           "material link). Not a calibrated probability."),
     "extracted_from": ("Text | Table | Figure", "The part of the paper the value was read from (a figure: its "
@@ -168,8 +168,9 @@ for _prop, _table, _column, _unit in QUANTITY_TABLES:
 
 PER_TABLE: Dict[Tuple[str, str], Tuple[str, str]] = {
     ("summary", "origin"): COLUMN["origin"],
-    ("unassigned_values", "material_formula"): ("text", "Always “no formula”: the paper gives none where the value is read, or does not "
-                                                        "say which of its materials the value is for. The sentence says what it is called."),
+    ("unassigned_values", "material_formula"): ("text", "“no formula”: the paper gives none where the value is read, or does not say "
+                                                        "which of its materials the value is for. A liquid electrolyte is named after it "
+                                                        "(“no formula: 1 M LiPF6 in EC/DMC”). The sentence says what the others are called."),
 }
 
 

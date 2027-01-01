@@ -16,6 +16,7 @@ from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Sequ
 import pandas as pd
 
 from . import waiting, workbook
+from .bystanders import no_formula
 from .chemistry import ChemistryEngine, common_radii
 from .config import NO_FORMULA
 from .conditions import CONDITIONS, split, split_columns
@@ -485,7 +486,9 @@ class StrictExporter:
         if "paper_id" not in header or "material_formula" in header:
             return False
         frame = read_table(path)
-        frame.insert(header.index("category") if "category" in header else 1, "material_formula", NO_FORMULA)
+        named = [no_formula(str(sentence), str(raw)) for sentence, raw in zip(frame["sentence"], frame["raw_value"])] \
+            if {"sentence", "raw_value"} <= set(header) else NO_FORMULA
+        frame.insert(header.index("category") if "category" in header else 1, "material_formula", named)
         _write_atomically(path, lambda part: frame.to_csv(part, index=False, encoding="utf-8-sig"))
         return True
 
@@ -928,7 +931,7 @@ class StrictExporter:
                             tables["methods"].append({**named, **value, **where})
                             continue
                         if c.material_id == "NONE":
-                            tables["unassigned_values"].append({**named, "material_formula": NO_FORMULA, **value,
+                            tables["unassigned_values"].append({**named, "material_formula": no_formula(cls.sentence_of(c), str(c.raw_value)), **value,
                                                                 **cls._condition_columns(c), **where})
                             continue
                         tables["properties"].append({

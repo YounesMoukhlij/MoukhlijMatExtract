@@ -9,7 +9,7 @@ from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional, Se
 
 import spacy
 
-from . import quantities
+from . import names, quantities
 from .bystanders import ONCE_CHANGED, SALTS, bystanders, of_none, other_side
 from .chemistry import INERT, Abbreviations, ChemistryEngine
 from .config import (EA_PROPERTIES, MATERIAL_CATEGORIES, NUM, NUM_MAGNITUDE, QUANTITY_PROPERTIES,
@@ -1325,7 +1325,9 @@ class ExtractorEngine:
                                   and is_undoped(sent[:materials[apposed[k]]["start"]])))}
             aside = bystanders(sent, materials, item.span) if item.prop in QUANTITY_PROPERTIES else ()
             usable = [j for j, m in enumerate(materials)
-                      if not (item.prop in QUANTITY_PROPERTIES and (m["formula"] in INERT or j in added or j in aside))
+                      if not (item.prop in QUANTITY_PROPERTIES and (
+                          (m["formula"] in INERT and not (m.get("in_words") and names.is_the_element(sent, m["start"], m["end"])))
+                          or j in added or j in aside))
                       and not (numeric and (j in elsewhere or (item.prop, j) in spoken_for
                                             or (j in compared_with and not (
                                                 in_comparison and in_comparison[0] <= m["start"] < in_comparison[1]))))]

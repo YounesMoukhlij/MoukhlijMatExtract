@@ -22,12 +22,13 @@ import itertools
 import math
 import re
 from functools import lru_cache
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple, Union
 
 from pymatgen.core import Element
 
 from .dopants import SYMBOLS as _ELEMENT_SYMBOLS
 from .dopants import elements_of, is_undoped, named_before
+from . import names
 from .normalizer import normalize_scientific_text
 
 Amount = Union[float, str]  # a number, or — for a composition series — an expression in x ("1-x")
@@ -91,11 +92,10 @@ _VALUES_OF = re.compile(
     rf'(\s?[–−-]\s?\d|\s+to\s+\d)?')
 
 # Common shorthand that is not itself a parseable chemical formula string. An abbreviation stands
-# for the composition it is usually written for; a paper's own definition takes precedence.
+# for the composition it is usually written for; a paper's own definition takes precedence. Names in
+# words ("lithium iron phosphate", "graphite") are in names.py.
 ALIASES: Dict[str, str] = {
-    "lfp": "LiFePO4", "lithium iron phosphate": "LiFePO4",
-    "lco": "LiCoO2", "lithium cobalt oxide": "LiCoO2",
-    "lmo": "LiMn2O4", "lithium manganese oxide": "LiMn2O4",
+    "lfp": "LiFePO4", "lco": "LiCoO2", "lmo": "LiMn2O4",
     "lnmo": "LiNi0.5Mn1.5O4",
     "nca": "LiNi0.8Co0.15Al0.05O2",
     "llzo": "Li7La3Zr2O12", "llz": "Li7La3Zr2O12", "llzto": "Li6.4La3Zr1.4Ta0.6O12",
@@ -116,8 +116,6 @@ ALIASES: Dict[str, str] = {
     "gdc": "Ce0.9Gd0.1O1.95", "cgo": "Ce0.9Gd0.1O1.95", "sdc": "Ce0.8Sm0.2O1.9",
     "ysz": "Zr0.852Y0.148O1.926", "8ysz": "Zr0.852Y0.148O1.926",
     "lsgm": "La0.9Sr0.1Ga0.8Mg0.2O2.85",
-    "graphite": "C", "hard carbon": "C", "soft carbon": "C",
-    "silicon": "Si", "lithium metal": "Li", "sodium metal": "Na",
 }
 _ALIAS_REGEX = re.compile(
     r'\b(' + '|'.join(sorted((re.escape(k) for k in ALIASES), key=len, reverse=True)) + r')\b',
@@ -309,7 +307,7 @@ _POLYANIONS = {
     ("P", "S"): ("PS4", 4), ("H", "O"): ("OH", 1),
 }
 # Fillers, precursors, gases and electrodes: what a paper names next to a conductivity without it being theirs.
-INERT = {"SiO2", "Al2O3", "TiO2", "B2O3", "P2S5", "P2O5", "MgO", "ZnO", "H2O", "CO2", "C", "Li", "Na", "Si"}
+INERT = {"SiO2", "Al2O3", "TiO2", "B2O3", "P2S5", "P2O5", "MgO", "ZnO", "H2O", "CO2", "C", "Li", "Na", "Si", "K", "Mg", "Zn", "Ca", "P"}
 _LARGEST_COUNT = 200  # atoms of one element in a formula, beyond which it is a large cell or a formula read wrong
 _ZERO_FOR_O = re.compile(r"(?<=[A-Za-z])([1-9])0([1-9]\d?)$")
 _SUBSCRIPTS_AFTER = re.compile(r"([A-Za-z()]+)(\d{3,})")
@@ -609,8 +607,9 @@ class Abbreviations:
     "ME1-NZSP exhibits an activation energy of 0.29 eV" names no material at all. A label defined
     as two different formulas in the same paper is ambiguous and is not resolved."""
 
-    def __init__(self, definitions: Dict[str, Dict[str, Any]]):
+    def __init__(self, definitions: Dict[str, Dict[str, Any]], names_in_words: Optional[Dict[str, str]] = None):
         self.definitions = definitions
+        self.names = names_in_words or {}  # "lithium scandium phosphate" → its formula in this paper (names.py)
         # Longest label first, so "ME1-NZSP" wins over the "NZSP" inside it. A citation number may
         # be run into a label ("LASI-80Si32").
         self._pattern = re.compile(
@@ -620,16 +619,24 @@ class Abbreviations:
     @classmethod
     def from_texts(cls, texts: Iterable[str]) -> "Abbreviations":
         defined: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        worded: Dict[str, Set[str]] = {}
         for text in texts:
             for label, material in ChemistryEngine.find_definitions(text):
                 defined.setdefault(label, {})[material["formula"]] = material
+            for name, formula in ChemistryEngine.find_names(text):
+                worded.setdefault(name, set()).add(formula)
+        # "lithium lanthanum zirconate (LLZ-1)": a label told by a formula elsewhere in the paper is that formula.
+        for label, by_formula in defined.items():
+            if any(not m.get("in_words") for m in by_formula.values()):
+                defined[label] = {formula: m for formula, m in by_formula.items() if not m.get("in_words")}
         # "NaLaCl4 (NLC-HT)" also tells what "NLC" is, when the paper does not define it otherwise.
         for label in list(defined):
             stem = _TAGGED_LABEL.fullmatch(label)
             if stem and len(defined[label]) == 1:
                 defined.setdefault(stem.group(1) or stem.group(2), dict(defined[label]))
         return cls({label: next(iter(by_formula.values()))
-                    for label, by_formula in defined.items() if len(by_formula) == 1})
+                    for label, by_formula in defined.items() if len(by_formula) == 1},
+                   {name: next(iter(formulas)) for name, formulas in worded.items() if len(formulas) == 1})
 
     def mentions(self, text: str) -> List[Dict[str, Any]]:
         if self._pattern is None:
@@ -904,6 +911,18 @@ class ChemistryEngine:
         return found
 
     @staticmethod
+    def find_names(text: str) -> List[Tuple[str, str]]:
+        """(name, formula) for every compound the text names in words with its formula: "lithium scandium phosphate
+        (Li3Sc2(PO4)3)"."""
+        text = normalize_scientific_text(text)
+        if not names.may_define(text):
+            return []
+        formulas = [(m["start"], m["end"], m["formula"], m["elements"]) for m in ChemistryEngine.find_materials(text)
+                    if not m.get("in_words") and not m.get("is_known_alias") and not m.get("dopants")
+                    and "representative" not in m and not m.get("open_series")]
+        return list(names.defined(text, formulas))
+
+    @staticmethod
     def stated_values(text: str) -> List[Tuple[str, float]]:
         """(variable, value) for every value the text gives a composition variable, in text order:
         "for x = 0.25 and 0.6" -> [("x", 0.25), ("x", 0.6)]."""
@@ -1010,6 +1029,22 @@ class ChemistryEngine:
                 "start": m.start(),
                 "end": m.end(),
             })
+
+        # 2b. Compounds named in words ("lithium lanthanum zirconate", "graphite"): see names.py.
+        starts, ends = [r["start"] for r in results], [r["end"] for r in results]
+        written = [(r["formula"], set(r["elements"])) for r in results if r.get("elements")]
+        for named_in_words in names.find(text, abbreviations.names if abbreviations else None):
+            start, end, formula = named_in_words
+            inside = [r for r in results if start <= r["start"] and r["end"] <= end]
+            if inside:  # the Al2O3 of "Na-β″-Al2O3"
+                results = [r for r in results if r not in inside]
+            elif any(s < end and start < e for s, e in claimed_spans) or names.beside(text, named_in_words, starts, ends):
+                continue
+            amounts = _amounts(formula, {}) or {}
+            if names.written_out(amounts, written):
+                continue
+            results.append({"raw": text[start:end], "formula": _canonical(amounts) if len(amounts) > 1 else formula, "elements": amounts,
+                            "is_known_alias": True, "in_words": True, "start": start, "end": end})
 
         # 3. Generic NMCxyz / NCMxyz stoichiometry (NMC811 -> LiNi0.8Mn0.1Co0.1O2, NMC111 -> a third each).
         for m in _NMC_REGEX.finditer(text):

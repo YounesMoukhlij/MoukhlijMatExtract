@@ -109,6 +109,7 @@ QUANTITY_VALUES = {
 }
 # What stands for the material of a value the paper gives no formula for ("the SPE", "sample SN5"). Not "NA", which reads as
 # sodium, nor "nan", which a spreadsheet and pandas take for an empty cell.
+# A liquid electrolyte is named after it: "no formula: 1 M LiPF6 in EC/DMC" (liquids.py).
 NO_FORMULA = "no formula"
 QUANTITY_PROPERTIES = EA_PROPERTIES + ("Ionic_Conductivity", "Electronic_Conductivity", "Diffusion_Coefficient")
 

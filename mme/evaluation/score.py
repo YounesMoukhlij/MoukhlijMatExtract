@@ -562,7 +562,7 @@ def evaluate(annotation: Annotation, extracted: Optional[List[Item]] = None, see
     # Only a value with the formula of its material is classified and ranked: its precision is that of the ranking's values.
     by_material: Dict[str, Dict[str, Counter]] = {WITH_FORMULA: defaultdict(Counter), NO_FORMULA: defaultdict(Counter)}
     for e in extracted:
-        counts = by_material[NO_FORMULA if e.material in ("", NO_FORMULA) else WITH_FORMULA]
+        counts = by_material[NO_FORMULA if not e.material or e.material.startswith(NO_FORMULA) else WITH_FORMULA]
         counts[e.paper]["correct" if id(e) in correct else "wrong"] += 1
     result["precision_by_material"] = {}
     for name, papers in by_material.items():

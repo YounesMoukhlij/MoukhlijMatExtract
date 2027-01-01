@@ -236,7 +236,8 @@ An energy is *not* taken for an activation energy when the quantity named last b
 another one — a band gap, a formation energy, an energy above the hull, a Hubbard U, the error of a
 model — or when its unit is per atom or per length (`25 meV/atom`, `0.01 eV/Å`); nor is a Schottky
 or tunnelling barrier. An activation energy is a property of a material, so only values tied to a
-material are in this table; the others are in `unassigned_values.csv`, with “no formula” as their material.
+material are in this table; the others are in `unassigned_values.csv`, with “no formula” as their material
+(and the name of the liquid electrolyte, when it is one's).
 
 ## Value context
 
@@ -382,6 +383,15 @@ set, are sent along.
   `Ta-LLZO`) is another sample and is never taken for the base compound.
 - *Common abbreviations* (LLZO, LATP, LAGP, LLTO, LGPS, LiPON, NASICON, NMC811, …) stand for the
   composition they are usually written for; `is_known_alias` marks them in `materials.csv`.
+- *Names in words* ([`names.py`](names.py)): more than 200 solid electrolytes, cathodes, anodes and salts — “lithium lanthanum
+  zirconate”, “lithium cobalt oxide”, “lithium titanate”, “lithium hexafluorophosphate” — in any spelling (aluminium, sulphide,
+  hyphens) and with dopants (“tantalum-doped …”). “Lithium scandium phosphate (Li3Sc2(PO4)3)” teaches the name for the
+  rest of that paper, and a formula written beside a name always wins over the table. A name that fixes no composition has no
+  formula: a class (“lithium argyrodite”, “lithium thiophosphate glasses”), or NMC without its ratio.
+- *Liquid electrolytes* ([`liquids.py`](liquids.py)) are mixtures, so they have a name and no formula: “1 M LiPF6 in EC/DMC”,
+  “2 M ZnSO4”, “[EMIM][TFSI]”, “water-in-salt electrolyte”. Their conductivity is never given to the salt or to the solid they are
+  compared with. It is in `unassigned_values.csv`, as “no formula: 1 M LiPF6 in EC/DMC”, in an electrolyte, a cathode and
+  an anode database alike. A diffusion coefficient measured in a liquid electrolyte stays the electrode's.
 - *Not a material.* Acronyms that spell element symbols (LiTFSI, PVDF), building blocks of a
   structure (PO4 units, LiS4 tetrahedra, PS4³⁻ anions), a reference electrode ("vs. Na2Sn"), and a
   formula a table lost the subscripts of. A citation number run into a formula is cut off

@@ -12,6 +12,7 @@ compared with their sentences (2026-12-29), one such conductivity in three was o
     what is absent, or a trace      "the argyrodite without residual LiBr", "GeS2 impurities"
     what it resembles               "drawing inspiration from Li10GeP2S12, a new analogue, Na11Sn2PS12, ..."
     examples of a class             "halides of up to 10 mS/cm, such as Li3YCl6, Li3InCl6 and Li2ZrCl6"
+    a liquid electrolyte            "1 M LiPF6 in EC/DMC exhibits 10 mS/cm", "2 M ZnSO4": of the liquid (liquids.py)
     a salt, an interface, the parts of a solid solution
 
 `of_none` says why a value is of no material its sentence names; `bystanders` which of them it cannot be of. A value
@@ -22,8 +23,13 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
+from . import liquids
+from .config import NO_FORMULA
+from .context import comparison_clauses
+
 Span = Tuple[int, int]
 ONCE_CHANGED, WITH_POLYMER, TABLE_TEXT = "the sample once changed", "a composite with a polymer", "a table run into the text"
+LIQUID = "a liquid electrolyte"
 
 _POLYMER = re.compile(
     r'\b(?:PEO|PAN|PVDF|PMMA|PPC|PEG|PEGDA|PEGDME|PVA|PVP|PVC|PCL|PVB|PDMS|PTMC|PDOL|PETEA|CPEs?|SPEs?|GPEs?|HSEs?(?!\s+(?:functional|level|calc)))(?![A-Za-z\d])'
@@ -147,6 +153,8 @@ def of_none(sent: str, mentions: List[Dict[str, Any]], span: Span, before: Optio
     if any(m["formula"] in SALTS and not _SOLID.match(sent, m["end"]) and m["end"] <= span[0]
            and _OF_THE_SOLUTION.fullmatch(sent, m["end"], span[0]) for m in mentions):
         return "a solution of a salt"
+    if liquids.subject(sent, span, [m for j, m in enumerate(mentions) if j not in liquids.parts(sent, mentions)]):
+        return LIQUID
     subject = None
     for subject in _CLASS_SUBJECT.finditer(text, 0, max(0, span[0] - start)):
         pass
@@ -197,7 +205,11 @@ def _in_passing(sent: str, mention: Dict[str, Any], span: Span) -> bool:
 
 def bystanders(sent: str, mentions: List[Dict[str, Any]], span: Span) -> Set[int]:
     """The mentions (by index) a value at `span` cannot be of, whatever their distance to it."""
-    found: Set[int] = set()
+    found: Set[int] = liquids.parts(sent, mentions)  # the ZnSO4 of "2 M ZnSO4"
+    if any(m.get("in_words") for m in mentions):  # "... 1 mS/cm at 100 °C, close to that of liquids and the electrolyte β″-alumina"
+        others = [(a, sent.find(")", a) if sent[:a].endswith("(") and ")" in sent[a:b] else b) for a, b in comparison_clauses(sent)]
+        others = [(a, b) for a, b in others if not a <= span[0] < b]
+        found |= {j for j, m in enumerate(mentions) if m.get("in_words") and any(a <= m["start"] < b for a, b in others)}
     examples = False
     for j, mention in enumerate(mentions):
         left = sent[:mention["start"]]
@@ -230,3 +242,11 @@ def bystanders(sent: str, mentions: List[Dict[str, Any]], span: Span) -> Set[int
         if j and re.fullmatch(r'\s?[/|]\s?', between) and _INTERFACE.search(sent):
             found.update((j - 1, j))
     return found
+
+
+def no_formula(sent: str, raw_value: str) -> str:
+    """What stands for the material of a value without a formula: "no formula", and the liquid electrolyte it is of when its
+    sentence names one ("no formula: 1 M LiPF6 in EC/DMC")."""
+    at = sent.find(raw_value) if raw_value else -1
+    liquid = liquids.name(sent, (at, at + len(raw_value))) if at >= 0 and not is_table_text(sent) else ""
+    return f"{NO_FORMULA}: {liquid}" if liquid else NO_FORMULA
