@@ -6,6 +6,7 @@
                                    over the window it belongs to
     over(window, parent)           a dialog as large as what it holds, over the window it belongs to
     minimum(window, width, height) a smallest size the screen can hold
+    holds(window, row, around)     that smallest size made wide enough for a row of buttons, whatever the text
     Stack(parent)                  controls above (built in `.host`, scrolling when short), tabs below (`.below`),
                                    a line to drag between them"""
 
@@ -62,6 +63,17 @@ def minimum(window: tk.Misc, width: int, height: int) -> Tuple[int, int]:
     size = min(width, room_w), min(height, room_h)
     window.minsize(*size)
     return size
+
+
+def holds(window: tk.Misc, row: tk.Misc, around: int) -> None:
+    """The smallest width of `window` raised, if need be, to what `row` (its longest row of buttons) and the `around`
+    pixels beside it take: no button is cut where the text is wider (Linux, a larger font), as far as the screen
+    allows. Computed from what the row asks for, not measured on the window drawn: it is still settling then."""
+    window.update_idletasks()
+    low_w, low_h = window.minsize()
+    needed = min(row.winfo_reqwidth() + around, usable(window)[0])
+    if needed > low_w:
+        window.minsize(needed, low_h)
 
 
 def place(window: tk.Misc, size: Size, minsize: Optional[Size] = None, parent: Optional[tk.Misc] = None) -> None:
