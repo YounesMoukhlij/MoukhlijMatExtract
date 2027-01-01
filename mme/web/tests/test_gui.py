@@ -841,6 +841,9 @@ class WindowTests(WindowTest):
         style = str(web.options_button.cget("style"))
         self.assertEqual([str(ttk.Style(self.root).lookup(style, part)) for part in ("background", "foreground")],
                          ["#8c1d40", "white"])  # dark red, in light and in dark
+        from mme.extraction.gui import theme
+        self.assertEqual({str(button.cget("style")) for button in web._steps()}, {theme.MAIN})  # the four steps stand out
+        self.assertEqual(str(web.evaluate_button.cget("style")), "")  # the others do not
         # Folded or not, a setting holds, and the line follows it at once.
         web.limit_var.set("50")
         web.fetch_then_search.set(True)

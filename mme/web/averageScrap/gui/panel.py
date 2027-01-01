@@ -198,13 +198,13 @@ class WebPanel(Pausable, ttk.LabelFrame):
         # What is used every time is in view: the job, the four steps, what they are at. The rest is under “Options”.
         steps = ttk.Frame(host)
         steps.pack(fill="x")
-        self.fetch_dois_button = ttk.Button(steps, text="1 · Fetch DOIs", command=self.fetch_dois)
+        self.fetch_dois_button = ttk.Button(steps, text="1 · Fetch DOIs", style=theme.MAIN, command=self.fetch_dois)
         self.fetch_dois_button.pack(side="left")
-        self.search_button = ttk.Button(steps, text="2 · Search", command=self.search)
+        self.search_button = ttk.Button(steps, text="2 · Search", style=theme.MAIN, command=self.search)
         self.search_button.pack(side="left", padx=(6, 0))
-        self.download_button = ttk.Button(steps, text="3 · Download", command=self.download)
+        self.download_button = ttk.Button(steps, text="3 · Download", style=theme.MAIN, command=self.download)
         self.download_button.pack(side="left", padx=(6, 0))
-        self.extract_button = ttk.Button(steps, text="4 · Extract", command=self.extract)
+        self.extract_button = ttk.Button(steps, text="4 · Extract", style=theme.MAIN, command=self.extract)
         self.extract_button.pack(side="left", padx=(6, 0))
         from mme.evaluation.gui import evaluate_button  # how accurate the extraction in the results folder is
         self.evaluate_button = evaluate_button(steps, lambda: self.output.get(), "web", "web articles")
@@ -985,7 +985,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         return self.fetch_dois_button, self.search_button, self.download_button, self.extract_button
 
     def _current(self, button: ttk.Button) -> None:
-        """The button of the step that runs now stays blue."""
+        """The button of the step that runs now is green."""
         theme.mark(button, self._steps())
 
     def show_notice(self, text: str) -> None:

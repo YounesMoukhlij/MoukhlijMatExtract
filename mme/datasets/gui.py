@@ -41,7 +41,7 @@ class MLWindow:
         design.header(root, "ML datasets", "filter the extracted data and prepare datasets for machine learning")
         design.footer(root).pack(side="bottom", fill="x")
         style = ttk.Style(root)
-        style.configure("Big.Current.TButton", font=("TkDefaultFont", 16, "bold"), padding=(28, 14))
+        style.configure("Big.Main.TButton", font=("TkDefaultFont", 16, "bold"), padding=(28, 14))
         body = Scrolled(root)
         body.pack(fill="both", expand=True)
         self.frame = ttk.Frame(body.inner, padding=(24, 14, 24, 18))
@@ -331,7 +331,7 @@ class MLWindow:
 
     def _generate_step(self) -> None:
         step = self._new_step(5, "Generate")
-        self.generate_button = ttk.Button(step, text="Generate the dataset for ML", style="Big.Current.TButton",
+        self.generate_button = ttk.Button(step, text="Generate the dataset for ML", style="Big.Main.TButton",
                                           command=self.generate)
         self.generate_button.pack(fill="x", pady=(4, 6))
         ttk.Label(step, foreground=_QUIET, text=f"Saved in {self.home / export.READY}/<dataset name>/").pack(anchor="w")

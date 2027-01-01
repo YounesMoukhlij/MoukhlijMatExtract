@@ -5,9 +5,10 @@
   - hover        it lights up (blue tint) and the pointer becomes a hand: this is the one you would click
   - pressed      deep blue while the mouse button is down
   - disabled     faded
-  - current      the button of the step that is running stays blue until the step ends (and Pause stays
-                 blue while paused), so the window always shows which button was pressed
-  - next         the button of the step to take next, where a window guides through steps (Evaluate…): blue
+  - main         what the window is for (Rank, Classify everything, 1 · Fetch DOIs, Start extraction …): blue, in
+                 bold and a little larger, so that it is found at once; green while its step runs
+  - current      any other button whose action is under way stays blue until it ends (Pause while paused)
+  - next         the button that answers a dialog (I understand, Open the Options …): blue
   - must see     the button to look at before the others (the Options of the Web scraping window): dark red
 
 Only the buttons change: the native look of every other widget stays. The native macOS button cannot
@@ -15,7 +16,8 @@ take a colour, so the buttons are drawn with the "default" theme's elements (whi
 the rest uses. The colours follow the system's light or dark appearance when the window opens.
 
 `apply(root)` once per Tk interpreter (every window frame calls it; calling again does nothing);
-`mark(button)` / `unmark(button)` for the current step; `suggest(button, yes)` for the next one."""
+`style=MAIN` makes a main button; `mark(button)` / `unmark(button)` say that its step runs, or no longer;
+`suggest(button, yes)` makes it the main one for now, where a window guides through steps (Evaluate…)."""
 
 import sys
 import tkinter as tk
@@ -24,12 +26,18 @@ from typing import Iterable, Optional
 
 CURRENT = "Current.TButton"
 NEXT = "Next.TButton"
+MAIN = "Main.TButton"
+MAIN_RUNNING = "Running.Main.TButton"
+MAIN_FONT = "MmeMainButtonFont"
 MUST_SEE = "MustSee.TButton"
 _ELEMENT = "Mme.Button.fill"
 
 # (at rest, text, hover, pressed, current, current hovered, disabled, disabled text)
 _LIGHT = ("#ffffff", "#1f2328", "#cfe0ff", "#1e40af", "#2563eb", "#1d4ed8", "#e4e6e9", "#a0a6ad")
 _DARK = ("#50555d", "#f1f3f4", "#34507a", "#1e40af", "#2563eb", "#3b6fe0", "#383b40", "#8a9097")
+
+# (the step runs, hovered): green; white is read on it, in light and in dark
+_RUNNING = ("#1a7f37", "#1f9341")
 
 # (at rest, hover, pressed): dark red, the garnet of the design; white is read on it, in light and in dark
 _MUST_SEE = ("#8c1d40", "#a82a52", "#651230")
@@ -86,6 +94,17 @@ def apply(root: tk.Misc) -> None:
     style.configure(NEXT, background=current, foreground="white")
     style.map(NEXT, background=[("disabled", disabled), ("pressed", pressed), ("active", current_hover)],
               foreground=[("disabled", disabled_text), ("pressed", "white")])
+    _main_font(root)
+    # Where the text is wider (Linux), bold takes the room of the margins: the row of the Web scraping window stays whole.
+    from .layout import text_factor
+    style.configure(MAIN, background=current, foreground="white", font=MAIN_FONT,
+                    padding=(8 if text_factor(root) > 1.05 else 14, 7))
+    style.map(MAIN, background=[("disabled", disabled), ("pressed", pressed), ("active", current_hover)],
+              foreground=[("disabled", disabled_text), ("pressed", "white")])
+    running, running_hover = _RUNNING  # the same size as at rest: nothing moves when the step starts
+    style.configure(MAIN_RUNNING, background=running, foreground="white")
+    style.map(MAIN_RUNNING, background=[("disabled", running), ("pressed", running), ("active", running_hover)],
+              foreground=[("disabled", "white"), ("pressed", "white")])
     red, red_hover, red_pressed = _MUST_SEE
     style.configure(MUST_SEE, background=red, foreground="white")
     style.map(MUST_SEE, background=[("disabled", disabled), ("pressed", red_pressed), ("active", red_hover)],
@@ -109,6 +128,15 @@ def apply(root: tk.Misc) -> None:
     root.bind_class("TButton", "<Enter>", _hand, add="+")
     root.bind_class("TButton", "<Leave>", _arrow, add="+")
     root.bind_class("Treeview", "<Map>", lambda event: fit_headings(event.widget), add="+")
+
+
+def _main_font(root: tk.Misc) -> None:
+    """The font of the main buttons: the system's own, in bold. Made in Tk itself: a Font object would take it away
+    once Python lets go of it."""
+    from tkinter import font as tkfont
+    if MAIN_FONT not in tkfont.names(root):
+        plain = tkfont.nametofont("TkDefaultFont", root=root).actual()
+        root.tk.call("font", "create", MAIN_FONT, "-family", plain["family"], "-size", plain["size"], "-weight", "bold")
 
 
 def fit_headings(tree: ttk.Treeview) -> None:
@@ -156,12 +184,13 @@ def _arrow(event: tk.Event) -> None:
 
 
 def mark(button: Optional[ttk.Button], others: Iterable[ttk.Button] = ()) -> None:
-    """`button` is the one whose step runs: it stays blue; `others` go back to normal."""
+    """`button` is the one whose step runs: a main button turns green, another stays blue; `others` go back to what
+    they are at rest."""
     for other in others:
         unmark(other)
     if button is not None:
         try:
-            button.configure(style=CURRENT)
+            button.configure(style=MAIN_RUNNING if _is_main(button) else CURRENT)
         except tk.TclError:
             pass
 
@@ -169,16 +198,20 @@ def mark(button: Optional[ttk.Button], others: Iterable[ttk.Button] = ()) -> Non
 def unmark(button: Optional[ttk.Button]) -> None:
     if button is not None:
         try:
-            button.configure(style="TButton")
+            button.configure(style=MAIN if _is_main(button) else "TButton")
         except tk.TclError:
             pass
 
 
+def _is_main(button: ttk.Button) -> bool:
+    return str(button.cget("style")) in (MAIN, MAIN_RUNNING)
+
+
 def suggest(button: Optional[ttk.Button], yes: bool = True) -> None:
-    """`button` is (or is no longer) the one to press next: blue, like a step under way."""
+    """`button` is (or is no longer) the one to press next: it looks like the main button of a window."""
     if button is not None:
         try:
-            button.configure(style=NEXT if yes else "TButton")
+            button.configure(style=MAIN if yes else "TButton")
         except tk.TclError:
             pass
 

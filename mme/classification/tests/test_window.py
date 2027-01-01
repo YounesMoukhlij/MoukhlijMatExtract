@@ -255,6 +255,7 @@ class WindowTests(unittest.TestCase):
                 self.assertLessEqual(widget.winfo_reqwidth(), widget.winfo_width() + 2, widget.cget("text"))
         from mme.extraction.tests.test_layout import seen
         self.assertTrue(seen(self.app.classify_button))  # drawn in view, not merely laid out behind another widget
+        self.assertEqual(str(self.app.classify_button.cget("style")), "Main.TButton")
         self.assertTrue(seen(self.app.book))
 
     def test_the_materials_project_button_opens_a_window_that_shows_the_checks_done_before_and_starts_one(self):

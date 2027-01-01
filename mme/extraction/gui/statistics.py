@@ -56,7 +56,7 @@ class StatisticsWindow(tk.Toplevel):
         self.refresh_button = ttk.Button(buttons, text="Refresh", command=self.refresh)
         self.refresh_button.pack(side="left")
         self.save_button = ttk.Button(buttons, text="Save the charts (PNG 300 dpi + SVG)", command=self.save,
-                                      style="Current.TButton")
+                                      style=theme.MAIN)
         self.save_button.pack(side="left", padx=(6, 0))
         self.folder_button = ttk.Button(buttons, text="Open the Statistics folder", command=self.open_folder)
         self.folder_button.pack(side="left", padx=(6, 0))

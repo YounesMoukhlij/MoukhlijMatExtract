@@ -60,7 +60,8 @@ It covers three domains, each with its own search and its own database:
 | Evaluation | `mme-eval` | a database and a person's checks | precision, recall, F1 with intervals; recall against curated databases |
 
 **The window:** `mme-gui` opens one window with a button per part. Everything in this manual can also be done
-from the terminal.
+from the terminal. In each window the main buttons (**1 · Fetch DOIs**, **Classify everything**, **Rank** …) are blue and
+in bold; the one whose step is running is green.
 
 ---
 

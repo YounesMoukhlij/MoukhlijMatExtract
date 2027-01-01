@@ -103,6 +103,12 @@ The package.
 - `mme/extraction/identity.py` alone says when two rows are of one material. The extraction no longer imports the parts
   built on it, and a test keeps it so.
 
+### The main button of each window (January 2027)
+- **What a window is for is seen at once:** its main button is blue, in bold and a little larger, and green while its step
+  runs. The four steps of Web scraping, Start extraction, Classify everything, Rank, the Materials Project check, the ML
+  dataset, the charts to save, the papers to open in the browser, the five parts in the main window; in Evaluate…, the step
+  to take next.
+
 ### Classification and Ranking start when asked (January 2027)
 - **Nothing starts as the window opens:** the classification begins with “Classify everything”, the ranking with “Rank”;
   choosing another quantity to rank by no longer ranks either.

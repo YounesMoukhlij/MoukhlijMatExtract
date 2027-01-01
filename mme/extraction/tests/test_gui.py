@@ -391,8 +391,8 @@ class PauseTests(WindowTest):
         with mock.patch("mme.extraction.gui.panel.run_extraction", side_effect=extraction):
             panel.start()
             self.pump(until=lambda: done)
-            from mme.extraction.gui.theme import CURRENT
-            self.assertEqual(panel.start_button.cget("style"), CURRENT)  # the step that runs: its button stays blue
+            from mme.extraction.gui.theme import CURRENT, MAIN, MAIN_RUNNING
+            self.assertEqual(panel.start_button.cget("style"), MAIN_RUNNING)  # the step that runs: its button is green
             panel.toggle_pause()
             paused.set()
             self.assertEqual(panel._pause.cget("text"), "Resume")
@@ -412,7 +412,7 @@ class PauseTests(WindowTest):
             self.assertTrue(self.pump(until=lambda: not panel.running()))
         self.assertEqual(done, ["a.pdf", "b.pdf", "c.pdf"])
         self.assertTrue(self.pump(until=lambda: str(panel._pause.cget("state")) == "disabled"))
-        self.assertEqual((str(panel.start_button.cget("style")), str(panel._pause.cget("style"))), ("TButton", "TButton"))
+        self.assertEqual((str(panel.start_button.cget("style")), str(panel._pause.cget("style"))), (MAIN, "TButton"))
 
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")
@@ -437,6 +437,30 @@ class ThemeTests(unittest.TestCase):
         self.assertNotIn(style.lookup(theme.CURRENT, "background"), (rest, *colours.values()))
         theme.unmark(button)
         self.assertEqual(button.cget("style"), "TButton")
+
+    def test_a_main_button_stands_out_and_turns_green_while_its_step_runs(self):
+        from tkinter import font, ttk
+        from mme.extraction.gui import theme
+        root = tk.Tk()
+        root.attributes("-alpha", 0.0)
+        self.addCleanup(root.destroy)
+        theme.apply(root)
+        style = ttk.Style(root)
+        plain, main = ttk.Button(root, text="4 · Extract"), ttk.Button(root, text="4 · Extract", style=theme.MAIN)
+        self.assertGreater(main.winfo_reqheight(), plain.winfo_reqheight())
+        self.assertEqual(font.nametofont(theme.MAIN_FONT, root=root).actual("weight"), "bold")
+        colours = [str(style.lookup(name, "background")) for name in ("TButton", theme.MAIN, theme.MAIN_RUNNING)]
+        self.assertEqual(len(set(colours)), 3)  # an ordinary one, a main one, a main one whose step runs
+        size = main.winfo_reqwidth(), main.winfo_reqheight()
+        theme.mark(main)
+        main.configure(state="disabled")  # as the windows do while the step runs: it stays green, and readable
+        self.assertEqual(main.cget("style"), theme.MAIN_RUNNING)
+        self.assertEqual([str(style.lookup(theme.MAIN_RUNNING, part, ["disabled"])) for part in ("background", "foreground")],
+                         [colours[2], "white"])
+        self.assertEqual((main.winfo_reqwidth(), main.winfo_reqheight()), size)  # nothing moves around it
+        theme.mark(plain, [main])  # another step runs: this one is a main button at rest again
+        self.assertEqual((plain.cget("style"), main.cget("style")), (theme.CURRENT, theme.MAIN))
+        self.assertNotEqual(str(style.lookup(theme.MAIN, "background", ["disabled"])), colours[1])  # faded
 
 
 if __name__ == "__main__":

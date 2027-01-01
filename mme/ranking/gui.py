@@ -19,6 +19,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+from mme.extraction.gui import theme
 from mme.extraction.gui.delete_outputs import delete_outputs_button
 from mme.extraction.gui.result_card import FAILED, NOTHING, Outcome, ResultCard, Stat, number
 from mme.extraction.gui.widgets import open_path
@@ -93,7 +94,6 @@ class App:
         # rankings the tabs show: the one chosen the last time, if it is still ranked (_ranked)
         out_given = out_dir is not None
         out_dir = out_dir or results_folder(quantity)
-        from mme.extraction.gui import theme
         theme.apply(root)  # buttons that light up under the mouse
         root.title(f"MoukhlijMatExtract (MME) · {NAME} · Ranking the materials")
         from mme.extraction.gui import layout
@@ -324,7 +324,7 @@ class App:
         from mme.extraction.gui.widgets import WrapLabel as _Wrap
         self.classes_label = _Wrap(top, textvariable=self.classes_status, wraplength=900, padding=(12, 0, 12, 4))
         self.classes_label.pack(fill="x")
-        self.rank_button = ttk.Button(actions, text="Rank", command=self.rank)
+        self.rank_button = ttk.Button(actions, text="Rank", style=theme.MAIN, command=self.rank)
         self.rank_button.pack(side="left")
         # How accurate the values ranked are: the evaluation of the database ticked, as its own window opens it.
         from mme.evaluation.gui import evaluate_databases_button
@@ -692,6 +692,7 @@ class App:
         criteria_source = Path(self.criteria_path or criteria_file(self.quantity.key, self.domain_var.get()))
         criteria_stamp = _stamp(criteria_source)
         self.root.configure(cursor="watch")
+        theme.mark(self.rank_button)  # green while it ranks
         self.rank_button.configure(state="disabled")
         steps: list = []  # (phase, done, total, what it does), said by the working thread
         self.rank_progress.pack(side="left", padx=(8, 0), after=self.rank_button)
@@ -769,6 +770,7 @@ class App:
             tracker.finish("done" if done[0][0] is not None and not done[0][2] else "failed")
             style_running(self.summary_label, False)
             self.root.configure(cursor="")
+            theme.unmark(self.rank_button)
             self.rank_button.configure(state="normal")
             selections, written_by, problem, entries = done[0]
             if criteria_stamp != _stamp(criteria_source):

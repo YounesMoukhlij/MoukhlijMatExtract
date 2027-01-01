@@ -16,6 +16,7 @@ from pathlib import Path
 from tkinter import ttk
 from typing import Callable, Optional
 
+from mme.extraction.gui import theme
 from mme.extraction.gui.dialogs import Dialog
 from mme.extraction.gui.widgets import Table, WrapLabel, open_path
 
@@ -62,7 +63,7 @@ class MaterialsProjectWindow(Dialog):
         # The buttons and the bar first, at the bottom: the table above takes what room is left, never theirs.
         buttons = ttk.Frame(body)
         buttons.pack(side="bottom", fill="x", pady=(8, 0))
-        self.start_button = ttk.Button(buttons, text=START, command=self.start, style="Next.TButton")
+        self.start_button = ttk.Button(buttons, text=START, command=self.start, style=theme.MAIN)
         self.start_button.pack(side="left")
         self.open_button = ttk.Button(buttons, text=f"Open {mp.FILE}", command=self._open_file)
         self.open_button.pack(side="left", padx=(6, 0))
@@ -145,6 +146,7 @@ class MaterialsProjectWindow(Dialog):
 
     def _buttons(self) -> None:
         can = not self.running and not self._busy() and self.found.total > 0
+        (theme.mark if self.running else theme.unmark)(self.start_button)  # green while it checks
         self.start_button.configure(state="normal" if can else "disabled")
         self.open_button.configure(state="normal" if (self._folder() / mp.FILE).exists() else "disabled")
         if not self.running:
