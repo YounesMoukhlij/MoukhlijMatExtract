@@ -103,6 +103,10 @@ The package.
 - `mme/extraction/identity.py` alone says when two rows are of one material. The extraction no longer imports the parts
   built on it, and a test keeps it so.
 
+### Linux, and the names of the structures (January 2027)
+- **Linux: the Options button of the Web scraping window is whole** in the smallest window too. That window can no longer be made
+  narrower than its row of buttons, whatever the size of the text, as far as the screen allows.
+
 ### Web scraping: the PDFs in a folder of their own (January 2027)
 - **“downloaded papers”:** in the folder of each job (`WebScraping/papers`, `papers_garnet_nasicon` …), the PDFs and the
   files that go with them (`.json`, `.xml`) are in a folder “downloaded papers”. The CSV files, the ledger and `by_hand/`

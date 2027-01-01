@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Optional
 
+from mme.extraction.gui import layout
 from mme.extraction.gui.window import Window
 
 from ..about import DEFAULT_JOB
@@ -26,6 +27,9 @@ class App(Window):
         super().__init__(root, "MoukhlijMatExtract (MME) · Web scraping",
                          "search the literature, download the legal copies, extract them", workers,
                          size="1280x860", minsize=(960, 760))  # at 600 high the tabs had no room left
+        # The steps, Evaluate…, Stop, Pause and the Options: none cut. Beside them: the margins and borders of the
+        # window and of the panel, and the scroll bar of the controls.
+        layout.holds(root, self.panel._steps_row, around=44 + self.panel.stack.upper.bar.winfo_reqwidth())
 
     def header_buttons(self, bar: ttk.Frame) -> None:
         from mme.extraction.gui.csv_browser import results_buttons

@@ -1458,6 +1458,31 @@ class SmallestWindowTests(WindowTest):
 
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")
+class LargerTextTests(WindowTest):
+    """The same window where the text is wider, as on Linux."""
+    prepare = SmallestWindowTests.prepare
+
+    def make_app(self, root):
+        from tkinter import font
+        from mme.extraction.gui import layout
+        room = mock.patch.object(layout, "usable", return_value=(1900, 1000))  # whatever the screen of this computer is
+        room.start()
+        self.addCleanup(room.stop)
+        font.nametofont("TkDefaultFont", root=root).configure(size=20)
+        return SmallestWindowTests.make_app(self, root)
+
+    def test_the_smallest_window_is_wide_enough_for_its_row_of_buttons(self):
+        self.pump(0.5)
+        row = self.app.panel._steps_row
+        self.assertGreater(row.winfo_reqwidth(), 960)  # wider than the smallest window asked for
+        width, height = self.root.minsize()
+        self.assertEqual(height, 760)  # its height is left as it was
+        around = self.root.winfo_width() - row.winfo_width()  # once drawn and settled
+        self.assertGreaterEqual(width, row.winfo_reqwidth() + around)
+        self.assertLess(width, row.winfo_reqwidth() + around + 30)  # and no wider than it takes
+
+
+@unittest.skipUnless(has_screen(), "the window needs a screen")
 class SmallScreenTests(SmallestWindowTests):
     """The same window on a 1024 × 768 screen, whatever the screen of this computer is."""
 
