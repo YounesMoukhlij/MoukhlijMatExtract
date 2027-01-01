@@ -68,7 +68,7 @@ STEPS: Tuple[Step, ...] = (
     Step("install", "start", "Install the program", "Terminal, once",
          "Installs the program with everything it needs, then the English language model.",
          "Done once per computer. With the source code instead, make install does both; make install-locked "
-         "installs the exact versions used for published results.",
+         "installs the exact versions it was developed with.",
          make=("install", "install-locked"),
          pip=((f"pip install {PACKAGE}", "Installs the program and its mme commands (Python 3.11 to 3.13)."),
               ("python -m spacy download en_core_web_sm", "The language model, once: it ties each value to its material."),
@@ -150,7 +150,7 @@ STEPS: Tuple[Step, ...] = (
          make=("eval-benchmark", "eval-gold")),
     Step("paper", "share", "Every table and figure", "Terminal, with the source code",
          "Makes the article's tables and figures again from the data, the environment recorded.",
-         "Reproducibility: a reviewer runs one command and gets your numbers.",
+         "One command makes them all from your own data.",
          make=("paper",)),
     Step("documents", "care", "Documents and versions", "Terminal",
          "Writes the reference documents again, freezes the package versions, tidies up, says the version.",
@@ -178,7 +178,7 @@ PLACES: Dict[str, Tuple[int, int, int, str, str]] = {
     "database": (0, 3, 592, "Your database",
                  "LocalExtraction/local_output · WebScraping/web_output_<job> — see it with “Results…”"),
     "annotate": (1, 1, 926, "You annotate", "correct / partly / wrong, and the values missed"),
-    "article": (3, 3, 1112, "The article", "every number reproducible"),
+    "article": (3, 3, 1112, "The article", "its tables and figures"),
 }
 PLACE_H = 62
 EDGES: Tuple[Tuple[str, str], ...] = (

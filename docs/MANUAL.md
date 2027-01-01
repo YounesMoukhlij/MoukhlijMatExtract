@@ -1,8 +1,7 @@
 # MoukhlijMatExtract — manual
 
 How to install MoukhlijMatExtract (MME), use every part of it for solid electrolytes, cathodes and anodes, read
-its outputs, measure its accuracy and reproduce a result. Written for users and for reviewers of work that
-uses it.
+its outputs and measure its accuracy. Each user installs it and works on their own papers.
 
 - **Every option of every command:** [COMMANDS.md](COMMANDS.md). It is generated from the commands themselves, so
   it is always complete.
@@ -21,7 +20,7 @@ uses it.
 6. [Step by step](#6--step-by-step)
 7. [Reading the outputs](#7--reading-the-outputs)
 8. [Measuring the accuracy](#8--measuring-the-accuracy)
-9. [Reproducing a result](#9--reproducing-a-result)
+9. [What each run records](#9--what-each-run-records)
 10. [Where the papers come from](#10--where-the-papers-come-from)
 11. [Every command at a glance](#11--every-command-at-a-glance)
 12. [Troubleshooting](#12--troubleshooting)
@@ -90,7 +89,7 @@ python -m spacy download en_core_web_sm                 # the English language m
 ```bash
 git clone https://github.com/YounesMoukhlij/MoukhlijMatExtract.git && cd MoukhlijMatExtract
 make install            # .venv/, requirements.txt, the project, the language model
-make install-locked     # instead: the exact versions of requirements.lock, to reproduce published results
+make install-locked     # instead: the exact versions of requirements.lock, if a newer package breaks something
 ```
 
 Windows has no `make`. In the project folder, with the environment active:
@@ -720,34 +719,21 @@ mme-eval gold                           # the annotated papers as a public datas
 
 ---
 
-## 9 · Reproducing a result
+## 9 · What each run records
 
-Everything needed to reproduce a database or a ranking is recorded:
+Each database says how it was made, so you can always tell where a value of yours comes from:
 
 | What | Where |
 |---|---|
-| The code | the version of MoukhlijMatExtract of every run, in `run_manifest.json`, and of every paper (`extracted_with`) |
-| The environment | `requirements.lock` (`make install-locked`); Python, platform, package versions, Tesseract and the language model in each run manifest |
+| The program | the version of every run, in `run_manifest.json`, and of every paper (`extracted_with` in `papers.csv`) |
+| The computer | Python, platform, package versions, Tesseract and the language model, in each run manifest |
 | The settings | each run's command and settings (input, output, properties, domain …) in `run_manifest.json`; the job file for the web |
-| The papers | `papers.csv`: DOI, source, licence, retrieval date, SHA-256 of each PDF, and the code version that read it (`extracted_with`) |
+| The papers | `papers.csv`: DOI, source, licence, retrieval date and SHA-256 of each PDF |
 | The files | each run manifest lists the rows and SHA-256 of every file it wrote |
 | The random draws | `--seed` of `mme-eval sheet` and of the bootstrap |
 
-**To reproduce a published database:**
-
-```bash
-pip install https://github.com/YounesMoukhlij/MoukhlijMatExtract/archive/<the commit or the tag the publication gives>.zip
-mme-local --input <the PDFs of the publication> --output LocalExtraction/reproduced --offline --domain <its domain>
-# compare activation_energy.csv etc. with the published ones (same values; rows may be in another order)
-mme-rank --source LocalExtraction/reproduced --domain <its domain> <the filters of the publication>
-```
-
-**Notes:**
-- **Order and bytes:** the content is reproducible, but the row order depends on the number of workers. Compare
-  tables sorted, or run with `--workers 1`.
-- **Metadata:** completing titles and licences from OpenAlex (`--offline` turns it off) can differ between dates.
-- **Downloads:** they cannot be repeated exactly, because open-access copies come and go. Deposit the search
-  ledger (`candidates.csv`, with every decision and its reason) and the job file with the dataset.
+The order of the rows depends on the number of workers; the values do not. Metadata completed from OpenAlex can change from one day to the
+next (`--offline` turns it off), and an open-access copy can appear or go.
 
 ---
 

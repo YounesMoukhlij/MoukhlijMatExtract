@@ -1,5 +1,5 @@
 # mme/app/tests/test_release.py
-"""What a release needs to be consistent: one version everywhere, the licence files in every copy, and the Pythons it is
+"""One version everywhere, the licence files in every copy, and the Pythons it is
 tested on."""
 
 import re

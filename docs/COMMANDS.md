@@ -2,7 +2,7 @@
 
 Every command of the project with all of its options, as each prints them with `--help`.
 Written by `mme commands --markdown --output docs/COMMANDS.md` (or `make commands`): do not edit it by
-hand. How to use the commands, in order, and how to reproduce a result: [MANUAL.md](MANUAL.md).
+hand. How to use the commands, in order: [MANUAL.md](MANUAL.md).
 
 | Command | Same as | make | What it does |
 |---|---|---|---|

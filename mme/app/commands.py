@@ -60,7 +60,7 @@ def at_a_glance() -> str:
     make = make_lines()
     if make:
         lines += ["", "WITH MAKE (in the project folder)", ""] + ["  " + line for line in make]
-    lines += ["", f"Manuals: docs/MANUAL.md (how to use and reproduce), docs/COMMANDS.md (every option), {DOCS}"]
+    lines += ["", f"Manuals: docs/MANUAL.md (how to use it), docs/COMMANDS.md (every option), {DOCS}"]
     return "\n".join(lines) + "\n"
 
 
@@ -79,7 +79,7 @@ def reference(markdown: bool = False, commands: Sequence[Command] = COMMANDS) ->
         out += ["# MoukhlijMatExtract — command reference", "",
                 "Every command of the project with all of its options, as each prints them with `--help`.",
                 "Written by `mme commands --markdown --output docs/COMMANDS.md` (or `make commands`): do not edit it by",
-                "hand. How to use the commands, in order, and how to reproduce a result: [MANUAL.md](MANUAL.md).", "",
+                "hand. How to use the commands, in order: [MANUAL.md](MANUAL.md).", "",
                 "| Command | Same as | make | What it does |", "|---|---|---|---|"]
         out += [f"| [`{c.name}`](#{_anchor(c.name)}) | `{c.python_form}` | `{c.make or '–'}` | {c.what} |"
                 for c in commands]

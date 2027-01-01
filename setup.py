@@ -13,7 +13,6 @@ HERE = Path(__file__).resolve().parent
 # Each kind: (where it is in the repository, which files). The job files keep their folder
 # (electrolyte/, cathode/, anode/).
 SHIPPED = {"configs": ("resources/configs", "*/*.yaml"), "docs": ("docs", "*.md")}
-MAINTAINER_ONLY = {"RELEASING.md"}
 
 
 class BuildWithHomeFiles(build_py):
@@ -23,10 +22,9 @@ class BuildWithHomeFiles(build_py):
             target = Path(self.build_lib) / "mme" / "home" / kind
             target.mkdir(parents=True, exist_ok=True)
             for source in sorted((HERE / source_dir).glob(pattern)):
-                if source.name not in MAINTAINER_ONLY:
-                    copy = target / source.relative_to(HERE / source_dir)
-                    copy.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(source, copy)
+                copy = target / source.relative_to(HERE / source_dir)
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, copy)
 
 
 setup(cmdclass={"build_py": BuildWithHomeFiles})
