@@ -35,6 +35,19 @@ class ContentTests(unittest.TestCase):
             target = command.make.split()[1]
             self.assertRegex(makefile, rf"(?m)^{target}:", command.name)
 
+    def test_each_command_says_where_it_is_in_the_windows_or_that_it_has_none(self):
+        """The buttons named are in the code of the windows; the others are those the first message lists."""
+        self.assertEqual([c.name for c in manual.terminal_only()],
+                         ["mme-web update", "mme-web pdfs", "mme-eval benchmark", "mme-eval gold", "mme-eval reference"])
+        code = "\n".join(path.read_text(encoding="utf-8") for folder in ("app", "extraction/gui", "web", "ranking",
+                         "classification", "datasets", "evaluation") for path in (manual.ROOT / "mme" / folder).rglob("*.py")
+                         if "tests" not in path.parts and path.name not in ("manual.py", "process_flow.py"))
+        for command in manual.COMMANDS:
+            if "›" in command.window:
+                for button in command.window.split(" › ")[1].split(", "):
+                    if button != "Commands":  # a tab of the Manual itself
+                        self.assertRegex(code, rf'(text=|=) ?"[▶ ]*{button}', command.name)
+
     def test_the_overview_has_one_row_per_command(self):
         lines = manual.overview()
         self.assertEqual(len(lines), len(manual.COMMANDS) + 2)  # the header and its rule
@@ -161,6 +174,10 @@ class WindowTests(unittest.TestCase):
         window.flow.show("local")
         self.assertEqual(window.flow.chosen, "local")
         listed = window.manual_text.get("1.0", "end")
+        first = listed.split("Start here")[0]  # what only a terminal does comes before everything else
+        for command in manual.terminal_only():
+            self.assertIn(f"{command.name}\n", first)
+        self.assertIn("In the windows: 4 · Ranking › Rank\n", listed)
         for command in MAKE:
             self.assertIn(f"make {command.target}\n", listed)
         window.destroy()

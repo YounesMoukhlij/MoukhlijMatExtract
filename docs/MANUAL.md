@@ -174,6 +174,8 @@ command, and [COMMANDS.md](COMMANDS.md) holds the same.
   Every line has its time and a word in colour: **STEP** (a step begins), **PART**, **DONE**, **INFO**, **NOTE**,
   **WARNING** or **ERROR**. The buttons above show every line, the warnings or the errors only. “Copy the log” takes the
   full messages, to send with a question.
+- **Without a window:** `mme-web update`, `mme-web pdfs`, `mme-eval benchmark`, `mme-eval gold` and `mme-eval reference`
+  run only in a terminal. ☰ Manual → Commands explains them first, then every other command.
 - **Small screens:** when the controls do not all fit (a small laptop, or after a line was dragged up), they scroll
   with the mouse wheel or their bar. Nothing is cut off.
 
