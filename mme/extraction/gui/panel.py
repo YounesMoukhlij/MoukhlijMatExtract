@@ -66,7 +66,7 @@ class LocalPanel(Pausable, ttk.LabelFrame):
 
         buttons = ttk.Frame(host)
         buttons.pack(fill="x")
-        self.start_button = ttk.Button(buttons, text="Start extraction", command=self.start)
+        self.start_button = ttk.Button(buttons, text="Start extraction", style=theme.MAIN, command=self.start)
         self.start_button.pack(side="left")
         self.stop_button = ttk.Button(buttons, text="Stop", command=self.stop, state="disabled")
         self.stop_button.pack(side="left", padx=6)
@@ -146,7 +146,7 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         self.card.hide()
         self._run_shown = False
         self.stop_event.clear()
-        theme.mark(self.start_button)  # the step that runs: its button stays blue
+        theme.mark(self.start_button)  # the step that runs: its button is green
         self.start_button.configure(state="disabled")
         self.stop_button.configure(state="normal")
         self.delete_button.configure(state="disabled")

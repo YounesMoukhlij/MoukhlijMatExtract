@@ -179,6 +179,29 @@ class WindowTests(unittest.TestCase):
             if card_in_view:  # the card of the ranking done when it opened (smaller: drag the divider up to it)
                 self.assertTrue(self.app.card.winfo_ismapped())
 
+    def test_rank_stands_out_and_is_never_out_of_sight(self):
+        """Nothing is ranked until it is pressed: seen without scrolling, as the window opens and at its smallest."""
+        from mme.extraction.gui import theme
+        button = self.app.rank_button
+        self.assertEqual(str(button.cget("style")), theme.MAIN)
+        width, height = self.root.minsize()
+        for waiting in (False, True):  # a ranking is shown (its card says what it did), then none is
+            if waiting:
+                self.app._wait_for_rank()
+            for size in (f"{width}x{height}", "1320x820"):
+                self.root.geometry(size)
+                for _ in range(20):
+                    self.root.update()
+                divider = self.app._split.winfo_rooty() + self.app._split.sashpos(0)
+                self.assertGreaterEqual(button.winfo_rooty(), divider, size)  # below the part that scrolls
+                line, tables = self.app.summary_label, self.app.book
+                self.assertEqual(line.winfo_ismapped(), waiting, size)
+                under = line if waiting else tables
+                self.assertLessEqual(button.winfo_rooty() + button.winfo_height(), under.winfo_rooty(), size)
+                if waiting:  # “… press Rank”: between the button and the tables
+                    self.assertLessEqual(line.winfo_rooty() + line.winfo_height(), tables.winfo_rooty(), size)
+                self.assertGreater(self.app.table.winfo_height(), 150, size)
+
     def test_the_materials_project_key_is_typed_in_a_window_of_its_own_hidden_and_saved(self):
         from mme.web.averageScrap import job as web_job
         env = Path(tempfile.mkdtemp()) / ".env"

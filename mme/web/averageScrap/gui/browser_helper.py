@@ -12,7 +12,7 @@ import webbrowser
 from tkinter import filedialog, messagebox, ttk
 from typing import Dict, List, Optional, Sequence
 
-from mme.extraction.gui import layout
+from mme.extraction.gui import layout, theme
 from mme.extraction.gui.dialogs import Dialog
 
 from .. import by_hand
@@ -113,7 +113,7 @@ class BrowserHelperDialog(Dialog):
                "next “3 · Download” tries again." if skipped else "")))
         note.pack(side="bottom", fill="x", anchor="w", pady=(4, 0))
         self.table.pack(fill="both", expand=True)
-        self.open_button = ttk.Button(buttons, text="Open the next papers", command=self.open_next)
+        self.open_button = ttk.Button(buttons, text="Open the next papers", style=theme.MAIN, command=self.open_next)
         self.open_button.pack(side="left")
         ttk.Button(buttons, text="Skip", command=self.skip).pack(side="left", padx=(6, 0))
         ttk.Button(buttons, text="Take in now", command=self.take_in).pack(side="left", padx=(6, 0))

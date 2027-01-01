@@ -354,7 +354,7 @@ def build(root):
         tk.Frame(card, background=colours["garnet"], width=4).pack(side="left", fill="y")
         inner = ttk.Frame(card, padding=(12, 9, 0, 9))
         inner.pack(side="left", fill="x", expand=True)
-        ttk.Button(inner, text=label, width=22,
+        ttk.Button(inner, text=label, width=22, style=theme.MAIN,
                    command=lambda o=opener, n=label: _open(root, o, what=n.split(" · ", 1)[-1])).pack(side="left")
         ttk.Button(inner, text="Delete outputs…",
                    command=lambda p=part: _open(root, lambda r: open_delete(r, p), make_home=False)).pack(side="right")

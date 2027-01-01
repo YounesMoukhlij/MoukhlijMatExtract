@@ -26,6 +26,7 @@ from tkinter import filedialog, messagebox, ttk
 import pandas as pd
 
 from mme.extraction import outputs
+from mme.extraction.gui import theme
 from mme.extraction.gui.delete_outputs import delete_outputs_button
 from mme.extraction.gui.result_card import FAILED, NOTHING, Outcome, ResultCard, Stat, number
 from mme.extraction.exporter import article_title
@@ -218,7 +219,6 @@ class App:
         from mme.extraction.gui.remember import Remembered
         self.remember = Remembered("classification")
         self._keep_sources = not sources  # databases named on the command line hold for this opening only
-        from mme.extraction.gui import theme
         theme.apply(root)  # buttons that light up under the mouse and show the step that runs
         root.title(TITLE)
         from mme.extraction.gui import layout
@@ -283,7 +283,7 @@ class App:
         buttons = ttk.Frame(top)
         buttons.pack(fill="x", pady=(4, 0))
         ttk.Button(buttons, text="Add a database…", command=self._pick_source).pack(side="left")
-        self.classify_button = ttk.Button(buttons, text=CLASSIFY_ALL, command=self.classify, style="Next.TButton")
+        self.classify_button = ttk.Button(buttons, text=CLASSIFY_ALL, command=self.classify, style=theme.MAIN)
         self.classify_button.pack(side="right")
         # How accurate the values classified are: the evaluation of the database ticked, as its own window opens it.
         from mme.evaluation.gui import evaluate_databases_button
@@ -650,8 +650,7 @@ class App:
         out_dir = _folder(self.out.get()) if self.write_files.get() else None
         check_dir = _folder(self.out.get())  # where the Materials Project check is: its families are used
         self._busy = self._classifying = True
-        from mme.extraction.gui import theme
-        theme.mark(self.classify_button)  # stays blue while it runs
+        theme.mark(self.classify_button)  # green while it runs
         self.classify_button.configure(state="disabled")
         self.delete_button.configure(state="disabled")
         self.status.configure(text="Classifying the materials of " + ", ".join(_shown(f) for f in folders) + " …")
@@ -721,9 +720,8 @@ class App:
         if self.tracker is not None and self.tracker.ended is None:
             self.tracker.finish("failed" if result.error else "done")
         style_running(self.status, False, rest="#8c8c8c")
-        from mme.extraction.gui import theme
         theme.unmark(self.classify_button)
-        self.classify_button.configure(state="normal", style="Next.TButton")  # the one button stays the one to press
+        self.classify_button.configure(state="normal")
         self.delete_button.configure(state="normal")
         if self.live.finished():  # a setting changed during it: classified again with the settings as they are now
             return
