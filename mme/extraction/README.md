@@ -194,7 +194,7 @@ Each project fills its own folder — `LocalExtraction/local_output/` for the ar
 | `electronic_conductivity.csv` | The electronic conductivities, in S/cm (`electronic_conductivity_S_cm`) |
 | `diffusion_coefficient.csv` | The diffusion coefficients, in cm²/s (`diffusion_coefficient_cm2_s`) |
 | `properties.csv` | **Every value of a material**, of any property (the four above too), with its unit, confidence and full [value context](#value-context) — up to 25 per property and transport type, a guard against a table read wrongly |
-| `unassigned_values.csv` | The values no material could be established for (a class of materials, a sample label the paper never defines, a sentence cut by a page break). Same columns as `properties.csv`, with “no formula” as `material_formula` and no other column on the material |
+| `unassigned_values.csv` | The values no material could be established for (a class of materials, a sample label the paper never defines, a sentence cut by a page break). Same columns as `properties.csv`, with “no formula” as `material_formula` and no other column on the material — up to 100 per property and transport type |
 | `methods.csv` | How the study was done and what it mentions: DFT / AIMD / ML settings, synthesis conditions, characterization techniques, structure mentions. These have no material and no measurement context, so they have no such columns |
 | `relations.csv` | Every material ↔ value link, with the method that made it |
 | `tables.csv` | The tables of the papers (caption, headers, rows, the column of material names). What PDF extraction took for a table but is none — figure text, a reference list, an empty grid — is left out; a table printed without a caption is named from its headers (`caption_basis` says so) |

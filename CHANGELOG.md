@@ -12,7 +12,8 @@ published.
 ### Values without a formula (January 2027)
 - **Every value is kept.** A value whose material the paper gives no formula for (“the SPE”, “sample SN5”) has “no formula” as its
   material, in `unassigned_values.csv`. The jobs dropped them (`extract.require_material`): that setting is gone, and a job file
-  that still has it is read as before. They are never ranked or classified, as they have no composition.
+  that still has it is read as before. They are never ranked or classified, as they have no composition. A paper kept five of them
+  at most for a property; it keeps all of them (up to 100, a guard against a table read wrongly).
 - **Evaluate….** These values are in the Values sheet, last of each property, to be judged like the others. The report gives the
   precision of the values with a formula, the only ones ranked, apart from theirs.
 - A database made before is given the column by itself. The values its articles lost come back only when those are extracted again.
