@@ -443,6 +443,8 @@ is asked again: a search answered in full waits its 30 days, so `--refresh` is n
   ones. One closed because three tries failed is tried again after the same days. One no source has a legal copy of is asked
   again after 30 days, after the new ones: a copy may have been deposited since.
 - **“Download at most”:** the missed papers take half of the places, or more when fewer new ones wait.
+- **“Retry the failed downloads”** (Options of the window), unticked: the missed papers are left alone and only new papers
+  are downloaded. Ticked again, they come back, in the download under way too.
 - **1 · Fetch DOIs:** the keywords of its list of missed searches.
 
 **How a word is found.** A word is found in the title or the abstract whatever its case, with a space or a hyphen

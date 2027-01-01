@@ -103,6 +103,11 @@ The package.
 - `mme/extraction/identity.py` alone says when two rows are of one material. The extraction no longer imports the parts
   built on it, and a test keeps it so.
 
+### Web scraping: failed downloads, tried again or not (January 2027)
+- **“Retry the failed downloads”**, in the Options beside “Download at most”. On, as before: the papers missed earlier are
+  tried again, first. Off: they are left alone, and only the new papers are downloaded. The box holds for the download under
+  way, and is kept for the next times.
+
 ### The windows keep their settings (December 2026)
 - **Every window opens on the settings of the last time:** boxes, numbers, lists and folders of Local extraction, Web
   scraping (its job file and its Options too), Classification, Ranking, ML datasets (its steps, chosen again), Evaluate…,
