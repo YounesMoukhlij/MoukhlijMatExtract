@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 from typing import List, Optional, Sequence
 
-from .manual import COMMANDS, START, Command, help_text, make_lines, overview
+from .manual import COMMANDS, START, TERMINAL_TITLE, Command, help_text, make_lines, overview, terminal_only
 
 # The part names `mme <part>` takes, and the module each runs (its console script's).
 PARTS = {
@@ -56,6 +56,8 @@ def at_a_glance() -> str:
              "Run any of them as `mme <part> …` or as its own command (mme-local …). Add --help for its options;",
              "`mme commands` prints every option of every command.", ""]
     lines += overview()
+    lines += ["", TERMINAL_TITLE.upper(), "", "No window does these; the windows do nearly everything else:"]
+    lines += [f"  {command.name.ljust(20)} {command.what}" for command in terminal_only()]
     lines += _plain(START)
     make = make_lines()
     if make:
@@ -80,15 +82,16 @@ def reference(markdown: bool = False, commands: Sequence[Command] = COMMANDS) ->
                 "Every command of the project with all of its options, as each prints them with `--help`.",
                 "Written by `mme commands --markdown --output docs/COMMANDS.md` (or `make commands`): do not edit it by",
                 "hand. How to use the commands, in order: [MANUAL.md](MANUAL.md).", "",
-                "| Command | Same as | make | What it does |", "|---|---|---|---|"]
-        out += [f"| [`{c.name}`](#{_anchor(c.name)}) | `{c.python_form}` | `{c.make or '–'}` | {c.what} |"
+                "| Command | Same as | make | What it does | In the windows |", "|---|---|---|---|---|"]
+        out += [f"| [`{c.name}`](#{_anchor(c.name)}) | `{c.python_form}` | `{c.make or '–'}` | {c.what} | {c.window or '**only in a terminal**'} |"
                 for c in commands]
     for command in commands:
         ok, body = help_text(command)
         body = _portable(body) if ok else f"(its help could not be read: {body})"
         if markdown:
             out += ["", f"## {command.name}", "", f"*{command.part}* — {command.what}. "
-                    f"Same as `{command.python_form}`" + (f"; with make: `{command.make}`." if command.make else "."),
+                    f"Same as `{command.python_form}`" + (f"; with make: `{command.make}`." if command.make else ".")
+                    + (f" In the windows: {command.window}." if command.window else " Only in a terminal: no window does it."),
                     "", "```text", body, "```"]
         else:
             out += ["", "=" * 100, f"{command.name}   ({command.python_form}; {command.make or 'no make target'})",

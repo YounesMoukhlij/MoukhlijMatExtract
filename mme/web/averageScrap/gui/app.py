@@ -26,7 +26,7 @@ class App(Window):
         self._job_path, self._output_dir = job_path, output_dir
         super().__init__(root, "MoukhlijMatExtract (MME) · Web scraping",
                          "search the literature, download the legal copies, extract them", workers,
-                         size="1280x860", minsize=(960, 760))  # at 600 high the tabs had no room left
+                         size="1400x940", minsize=(960, 760))  # at 600 high the tabs had no room left
         # The steps, Evaluate…, Stop, Pause and the Options: none cut. Beside them: the margins and borders of the
         # window and of the panel, and the scroll bar of the controls.
         layout.holds(root, self.panel._steps_row, around=44 + self.panel.stack.upper.bar.winfo_reqwidth())

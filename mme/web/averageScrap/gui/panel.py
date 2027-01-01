@@ -20,6 +20,7 @@ from mme.extraction.outputs import Group
 from mme.extraction.gui.delete_outputs import delete_outputs_button
 from mme.extraction.gui.dialogs import DetailsDialog
 from mme.extraction.gui.delete_pdfs import BUTTON_TEXT as DELETE_TEXT, offer_deletion
+from mme.extraction.gui.logpane import LogPane
 from mme.extraction.gui.outcomes import extraction_outcome, snapshot
 from mme.extraction.gui.result_card import BAD, FAILED as CARD_FAILED, GOOD, GREY, NOTHING, WARNING, Outcome as Card, ResultCard, Stat, number
 from mme.extraction.gui.results import ResultsLine, pending_pdfs
@@ -29,7 +30,7 @@ from mme.extraction.gui.progress import (Tracker, details_button, show_fraction,
                                          style_running)
 from mme.extraction.gui.progress_text import Pace
 from mme.extraction.gui.remember import Remembered
-from mme.extraction.gui.widgets import FolderRow, LogPane, LongTable, Pausable, Row, Stopped, WrapLabel, open_path, short_path
+from mme.extraction.gui.widgets import FolderRow, LongTable, Pausable, Row, Stopped, WrapLabel, open_path, short_path
 from mme.extraction.models import PaperData
 
 from ..about import DEFAULT_OUTPUT, output_for

@@ -107,8 +107,26 @@ class AnnouncementTests(unittest.TestCase):
         card.unbind("<Enter>")
         return card
 
-    def test_it_lasts_seven_seconds_by_default(self):
-        self.assertEqual(self.hub.ANNOUNCEMENT_SECONDS, 7)
+    def test_it_lasts_the_time_to_read_it(self):
+        self.assertEqual(self.hub.ANNOUNCEMENT_SECONDS, 15)
+
+    def test_it_names_the_commands_without_a_window_and_opens_the_manual_on_them(self):
+        from mme.app import manual
+        card = self.hub.announce_website(self.root)
+        self.addCleanup(card.close)
+        texts = [w.cget("text") for w in _descendants(card) if isinstance(w, tk.Label)]
+        for command in manual.terminal_only():
+            self.assertIn(command.name, texts)
+            self.assertIn(command.what, texts)
+        self.assertIn("Manual → Commands", " ".join(texts))
+        with mock.patch.object(manual, "help_text", lambda command: (True, "usage: x")):
+            _click(card.manual)
+            self.wait(0.3)
+            window = next(w for w in self.root.winfo_children() if isinstance(w, tk.Toplevel) and hasattr(w, "tabs"))
+            self.addCleanup(window.destroy)
+            window.attributes("-alpha", 0.0)
+            self.assertEqual(window.tabs.tab(window.tabs.select(), "text").strip(), "Commands")
+        self.assertFalse(card.winfo_exists())  # out of the way of the Manual
 
     def test_it_tells_of_the_website_with_its_link_over_the_main_window(self):
         card = self.hub.announce_website(self.root)

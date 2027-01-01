@@ -3,6 +3,25 @@
 All notable changes to MoukhlijMatExtract are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## After the tag `v1.0.0` (January 2027)
+
+The version stays 1.0.0. This is on GitHub's `main`, which the install command of the README takes.
+
+- **The activity log, in every window.** One look in Local extraction, Web scraping, Classification, Ranking, ML datasets and Evaluate…
+  (the last four had none). Each line has its time, a word in colour (STEP, DONE, INFO, NOTE, WARNING, ERROR) and a bar of that
+  colour at its left edge; a step is a band across the log, a warning or an error a tinted row. Three buttons above count the
+  lines, the warnings and the errors, and show the warnings or the errors alone. Each text is readable on its row in the light and the dark
+  appearance (contrast of 4.5 or more).
+- **Larger windows.** The five parts, the main window and Evaluate… open larger, as far as the screen allows; the log at the bottom of the
+  extraction windows shows five lines or more instead of three.
+- **The first message of the main window** also lists the commands no window runs (`mme-web update`, `mme-web pdfs`, `mme-eval
+  benchmark`, `gold` and `reference`), with a button to Manual → Commands, where every command is explained. It stays 15 seconds instead
+  of 7, to be read; the pointer on it still holds it, and ✕ closes it.
+- **Manual → Commands** begins with those commands, and says for each command where the same is done in the windows. So does
+  `docs/COMMANDS.md`.
+- **Fixed, Classification:** “Show the crystal structures” and “Show the structure families”, on the card of the result, opened the tab before the one
+  they name.
+
 ## [1.0.0] — 2027-01-01
 
 The one version of MoukhlijMatExtract, frozen on GitHub as the tag `v1.0.0`. Anyone installs it and works on their own papers. The

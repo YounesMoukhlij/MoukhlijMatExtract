@@ -388,7 +388,7 @@ def build(root):
         return band.winfo_reqheight() + frame.winfo_reqheight() + foot.winfo_reqheight() + 2
 
     root.update_idletasks()
-    layout.place(root, (max(820, frame.winfo_reqwidth()), wanted()), (820, 560))
+    layout.place(root, (max(920, frame.winfo_reqwidth()), wanted()), (820, 560))
     sized = {"by_us": int(root.geometry().split("x")[1].split("+")[0]), "by_hand": False}  # the height it opens at
 
     def fit_height() -> None:
@@ -446,13 +446,14 @@ def about_footer(parent):
     return footer
 
 
-# How long the announcement of the website stays on the main window, unless closed sooner.
-ANNOUNCEMENT_SECONDS = 7
+# How long the first message stays on the main window, unless closed sooner: the time to read it.
+ANNOUNCEMENT_SECONDS = 15
 
 
 def announce_website(root, seconds: int = ANNOUNCEMENT_SECONDS):
     """A card over the top of the main window, each time it opens: the project has a website, to learn how to use
-    the program and to get an overview of the project, with its button. It slides in, counts down the seconds left
+    the program and to get an overview of the project, with its button; and the commands no window runs, explained in
+    the Manual (Commands), with its button too. It slides in, counts down the seconds left
     while a bar along its bottom shrinks with them, and closes by itself after `seconds` — or at once with its ✕.
     The pointer on it holds the countdown (time to read); leaving it lets the countdown go on. Drawn inside the
     window (not a window of its own): it never takes the focus nor outlives the hub. Returns the card; `card.close()`
@@ -492,12 +493,33 @@ def announce_website(root, seconds: int = ANNOUNCEMENT_SECONDS):
     cross = tk.Label(head, text="✕", background=paper, foreground=colours["muted"], cursor="hand2",
                      font=("TkDefaultFont", 13), padx=4)
     cross.pack(side="right", anchor="n", padx=(16, 0))
-    tk.Label(inner, background=paper, foreground=colours["ink"], justify="left", wraplength=420,
+    tk.Label(inner, background=paper, foreground=colours["ink"], justify="left", wraplength=560,
              text="Learn how to use the program, step by step, and get an overview of the project.").pack(
         anchor="w", pady=(6, 10))
     actions = tk.Frame(inner, background=paper)
     actions.pack(fill="x")
     design.website_button(actions, size=11, label=False).pack(side="left")
+
+    # What the windows do not do: said here, explained in the Manual.
+    from .manual import open_manual, terminal_only
+    tk.Frame(inner, background=colours["line"], height=1).pack(fill="x", pady=(14, 10))
+    tk.Label(inner, text="Some commands work only in a terminal", background=paper, foreground=colours["ink"],
+             font=("TkDefaultFont", 13, "bold")).pack(anchor="w")
+    tk.Label(inner, background=paper, foreground=colours["ink"], justify="left", wraplength=560,
+             text="The windows do nearly everything. These commands have no window:").pack(anchor="w", pady=(4, 4))
+    table = tk.Frame(inner, background=paper)
+    table.pack(anchor="w", fill="x")
+    for row, command in enumerate(terminal_only()):
+        tk.Label(table, text=command.name, background=paper, foreground=garnet, font=("TkFixedFont", 11, "bold")).grid(
+            row=row, column=0, sticky="nw", padx=(0, 14), pady=1)
+        tk.Label(table, text=command.what, background=paper, foreground=colours["ink"], justify="left", wraplength=400,
+                 font=("TkDefaultFont", 11)).grid(row=row, column=1, sticky="w", pady=1)
+    tk.Label(inner, background=paper, foreground=colours["ink"], justify="left", wraplength=560,
+             text="Every command is explained, with all its options, in ☰ Manual → Commands.").pack(anchor="w", pady=(6, 8))
+    manual = tk.Label(inner, text="☰  Open Manual → Commands", background=accent, foreground="white", cursor="hand2",
+                      font=("TkDefaultFont", 11, "bold"), padx=12, pady=5)
+    manual.pack(anchor="w")
+    theme.label_hover(manual, lambda: accent)
     note = tk.Label(inner, background=paper, foreground=colours["muted"], font=("TkDefaultFont", 9))
     note.pack(anchor="w", pady=(10, 0))
 
@@ -510,11 +532,11 @@ def announce_website(root, seconds: int = ANNOUNCEMENT_SECONDS):
     jobs = {}
 
     def say(left: float) -> None:
-        whole = max(0, int(left + 0.999))  # 7, 6, … 1: the second under way, as a person counts
+        whole = max(0, int(left + 0.999))  # 15, 14, … 1: the second under way, as a person counts
         if whole != state["shown"]:
             state["shown"] = whole
             note.configure(text=(f"Closes in {whole} s" if state["held"] is None else "Held while the pointer is here")
-                           + " · the button stays at the bottom of every window.")
+                           + " · the website button stays at the bottom of every window.")
 
     def tick() -> None:
         if not card.winfo_exists():
@@ -550,6 +572,11 @@ def announce_website(root, seconds: int = ANNOUNCEMENT_SECONDS):
         if card.winfo_exists():
             card.destroy()
 
+    def show_commands() -> None:
+        close()
+        open_manual(root).show_commands()
+
+    manual.bind("<ButtonRelease-1>", lambda event: root.after_idle(show_commands))
     # On release, after the event: a widget destroyed while the mouse is pressed on it can crash Tk on macOS
     # (design.go_back_later).
     cross.bind("<ButtonRelease-1>", lambda event: root.after_idle(close))
@@ -557,7 +584,7 @@ def announce_website(root, seconds: int = ANNOUNCEMENT_SECONDS):
     cross.bind("<Leave>", lambda event: cross.configure(foreground=colours["muted"]))
     card.bind("<Enter>", hold, add="+")
     card.bind("<Leave>", release, add="+")
-    card.close, card.cross, card.bar, card.note = close, cross, bar, note  # hooks for the tests
+    card.close, card.cross, card.bar, card.note, card.manual = close, cross, bar, note, manual  # hooks for the tests
 
     band = getattr(root, "_mme_band", None)
     root.update_idletasks()
@@ -672,7 +699,7 @@ def main(argv=None) -> None:
     crashlog.install("mme-gui")  # the hub does not enter the main folder: installed here
     crashlog.watch(root)  # every part opens on a Toplevel of this root: one place for their errors
     build(root)
-    root.after(300, lambda: announce_website(root))  # the website: how to use it, an overview (7 s, or its ✕)
+    root.after(300, lambda: announce_website(root))  # the website, the commands without a window (15 s, or its ✕)
     root.after(600, lambda: warn_if_missing(root))  # the folder or its job files missing: said, and offered to be made
     from . import cautions
     cautions.show_at_start(root, delay_ms=1500)

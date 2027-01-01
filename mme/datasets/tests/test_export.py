@@ -249,6 +249,10 @@ class WindowTests(ExportTests):
         folder = window.generate()
         self.assertTrue((folder / "dataset.csv").is_file())
         self.assertIn("Dataset written", window.result.get())
+        window.activity._flush()
+        said = [line.split("\t")[2:] for line in window.activity.shown().split("\n")]
+        self.assertEqual([word for word, _ in said], ["STEP", "DONE", "DONE"])  # the same log as the other windows
+        self.assertIn("2 materials, 3 values", said[1][1])
         result = root._mme_result.results["ML datasets"].outcome
         self.assertEqual([(s.value, s.label) for s in result.stats[:3]], [("2", "materials"), ("3", "values"), ("3", "papers")])
         root._mme_result.destroy()

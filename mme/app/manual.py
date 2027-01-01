@@ -32,6 +32,7 @@ class Command(NamedTuple):
     part: str          # the part of the program it belongs to
     what: str          # what it does, in a few words
     make: str          # the make shortcut, "" when there is none
+    window: str = ""   # where the same is done in the windows, "" when only a terminal does it
 
     @property
     def python_form(self) -> str:
@@ -40,41 +41,45 @@ class Command(NamedTuple):
 
 COMMANDS: List[Command] = [
     Command("mme", "mme.app.commands", (), "Every command", "every command in one: mme help, mme commands, mme <part> …",
-            "make help"),
-    Command("mme-gui", "mme.app", (), "The one window", "opens the main window: one button per part", "make gui"),
+            "make help", "☰ Manual › Commands"),
+    Command("mme-gui", "mme.app", (), "The one window", "opens the main window: one button per part", "make gui",
+            "the main window itself"),
     Command("mme-local", "mme.extraction", ("extract",), "1 · Local extraction",
-            "reads your PDFs into a database", "make local"),
+            "reads your PDFs into a database", "make local", "1 · Local extraction › Start extraction"),
     Command("mme-local gui", "mme.extraction", ("gui",), "1 · Local extraction", "the same, in its window",
-            "make local-gui"),
+            "make local-gui", "1 · Local extraction"),
     Command("mme-dois", "mme.web.Fetch_DOIs.get_dois", (), "2 · Web scraping",
-            "1 · Fetch DOIs: collects the DOIs of the topic", "make doi"),
+            "1 · Fetch DOIs: collects the DOIs of the topic", "make doi", "2 · Web scraping › 1 · Fetch DOIs"),
     Command("mme-web", "mme.web", ("run",), "2 · Web scraping",
-            "search, review, download and extract", "make web"),
-    Command("mme-web gui", "mme.web", ("gui",), "2 · Web scraping", "the same, in its window", "make web-gui"),
+            "search, review, download and extract", "make web", "2 · Web scraping › 2 · Search, 3 · Download, 4 · Extract"),
+    Command("mme-web gui", "mme.web", ("gui",), "2 · Web scraping", "the same, in its window", "make web-gui",
+            "2 · Web scraping"),
     Command("mme-web update", "mme.web", ("update",), "2 · Web scraping",
             "every job run before, searched for the papers published since", "make update"),
     Command("mme-web pdfs", "mme.web", ("pdfs",), "2 · Web scraping",
             "the PDFs behind a ranking, in one folder", "make source-pdfs"),
     Command("mme-web coverage", "mme.web", ("coverage",), "2 · Web scraping",
-            "how far each job's papers went, and by publisher", "make coverage"),
+            "how far each job's papers went, and by publisher", "make coverage", "2 · Web scraping › Coverage…"),
     Command("mme-classify", "mme.classification", (), "3 · Classification",
-            "sorts the materials by crystal and structure family", "make classify"),
+            "sorts the materials by crystal and structure family", "make classify",
+            "3 · Classification › Classify everything"),
     Command("mme-classify gui", "mme.classification", ("gui",), "3 · Classification", "the same, in its window",
-            "make classify-gui"),
+            "make classify-gui", "3 · Classification"),
     Command("mme-rank", "mme.ranking", (), "4 · Ranking",
-            "ranks the materials by activation energy", "make rank"),
+            "ranks the materials by activation energy", "make rank", "4 · Ranking › Rank"),
     Command("mme-rank gui", "mme.ranking", ("gui",), "4 · Ranking", "the same, in its window",
-            "make rank-gui"),
+            "make rank-gui", "4 · Ranking"),
     Command("mme-ml-export", "mme.datasets", (), "5 · ML datasets",
-            "prepares a dataset for machine learning into Ready for ML/", "make ml-export"),
+            "prepares a dataset for machine learning into Ready for ML/", "make ml-export",
+            "5 · ML datasets › Generate the dataset for ML"),
     Command("mme-ml-export gui", "mme.datasets", ("gui",), "5 · ML datasets", "the same, step by step in its window",
-            "make ml-gui"),
+            "make ml-gui", "5 · ML datasets"),
     Command("mme-eval sheet", "mme.evaluation", ("sheet",), "Evaluation",
-            "draws papers, writes the workbook to annotate", "make eval-sheet"),
+            "draws papers, writes the workbook to annotate", "make eval-sheet", "Evaluate… › Make the Excel file"),
     Command("mme-eval score", "mme.evaluation", ("score",), "Evaluation",
-            "precision, recall, F1 against the annotations", "make eval-score"),
+            "precision, recall, F1 against the annotations", "make eval-score", "Evaluate… › Compute the scores"),
     Command("mme-eval agree", "mme.evaluation", ("agree",), "Evaluation",
-            "agreement of two annotators", "make eval-agree"),
+            "agreement of two annotators", "make eval-agree", "Evaluate… › Compare"),
     Command("mme-eval benchmark", "mme.evaluation", ("benchmark",), "Evaluation",
             "MME against a keyword baseline and other tools, same papers", "make eval-benchmark"),
     Command("mme-eval gold", "mme.evaluation", ("gold",), "Evaluation",
@@ -82,6 +87,17 @@ COMMANDS: List[Command] = [
     Command("mme-eval reference", "mme.evaluation", ("reference",), "Evaluation",
             "recall against curated databases (OBELiX, Liverpool)", "make eval-reference"),
 ]
+
+
+def terminal_only() -> List[Command]:
+    """The commands no window runs: the main window says so when it opens, the Commands tab explains them."""
+    return [command for command in COMMANDS if not command.window]
+
+
+TERMINAL_TITLE = "Only in a terminal"
+TERMINAL_TEXT = ("The windows do nearly everything else. Open a terminal, type the command, and add --help for its options; each one "
+                 "is explained further down. A few options of the other commands (such as mme-rank --bootstrap or "
+                 "mme-eval score --predictions) and the make commands of the source code are for a terminal too.")
 
 # How to use the program and what it needs. "§ " heading, "• " bullet, "    - " sub-point, "$ " a command to type,
 # blank line a gap.
@@ -171,7 +187,8 @@ opening a part makes it too. Every table names its articles (a title column).
 
 § Good to know
 • The “Project flow” tab of this window draws the whole project, step by step, with the commands of each step; the
-  “Commands” tab lists every command with all its options, to run each part from a terminal.
+  “Commands” tab explains every command with all its options, to run each part from a terminal. A few have no window:
+  that tab lists them first.
 • Web scraping fetches legal open-access copies only, and follows each site's robots.txt.
 • macOS: when the main window opens, it offers to add MoukhlijMatExtract to the Dock (one click to start it, with
   its own name and icon). Declined? mme-gui --install-app makes the app, to open from Applications or drag to
@@ -476,6 +493,11 @@ def open_manual(parent) -> "object":
     # ---- every command, its options, the make commands
     tab = TextTab(pages["commands"])
     text = tab.text
+    tab.heading(TERMINAL_TITLE)
+    tab.write(TERMINAL_TEXT, "note")
+    for command in terminal_only():
+        tab.write(command.name, "target")
+        tab.write(f"{command.what[:1].upper()}{command.what[1:]}.", "cont")
     tab.write_marked(START)
     tab.heading("Every command at a glance")
     tab.write("\n".join(overview()), "fixed")
@@ -509,6 +531,7 @@ def open_manual(parent) -> "object":
         if command.make:
             also += f"   ·   make: {command.make}"
         tab.write(also, "note")
+        tab.write(f"In the windows: {command.window}" if command.window else "Only in a terminal: no window does it.", "note")
         tag = f"wait{n}"
         tab.write("Reading its options…", "pending", tag)
         pending[command] = tag
@@ -576,6 +599,7 @@ def open_manual(parent) -> "object":
 
     win.tabs, win.guide_text, win.flow, win.manual_text = tabs, guide.text, flow, text  # hooks for the tests
     win.manual_pending, win.find_entry = pending, tab.entry
+    win.show_commands = lambda: tabs.select(pages["commands"])  # what the first message of the main window opens
     poll()
     return win
 

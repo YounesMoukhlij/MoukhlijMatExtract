@@ -26,8 +26,9 @@ from tkinter import filedialog, messagebox, ttk
 import pandas as pd
 
 from mme.extraction import outputs
-from mme.extraction.gui import theme
+from mme.extraction.gui import logline, theme
 from mme.extraction.gui.delete_outputs import delete_outputs_button
+from mme.extraction.gui.logpane import Activity
 from mme.extraction.gui.result_card import FAILED, NOTHING, Outcome, ResultCard, Stat, number
 from mme.extraction.exporter import article_title
 from mme.extraction.gui.widgets import FolderRow, Table, WrapLabel, _sort_key, open_path
@@ -222,7 +223,7 @@ class App:
         theme.apply(root)  # buttons that light up under the mouse and show the step that runs
         root.title(TITLE)
         from mme.extraction.gui import layout
-        layout.place(root, (1320, 860), (980, 640))  # fitted to the screen it opens on, centred
+        layout.place(root, (1400, 940), (980, 640))  # fitted to the screen it opens on, centred
         self.result = Result()
         self._queue: queue.Queue = queue.Queue()
         self._busy = False
@@ -379,9 +380,11 @@ class App:
         self.materials: dict[str, Table] = {}
         self.captions: dict[str, ttk.Label] = {}
         self.headlines: dict[str, ttk.Label] = {}
+        self.pages: dict[str, ttk.Panedwindow] = {}  # the tab of each axis
         for axis, _, column in AXES:
             word = _AXIS_WORD.get(axis, "Structure family")
             pane = ttk.Panedwindow(self.book, orient="vertical")
+            self.pages[axis] = pane
             self.book.add(pane, text=f"  {word}s  " if axis == CRYSTAL_STRUCTURE else "  Structure families  ")
             upper = ttk.Frame(pane, padding=(0, 6, 0, 0))
             headline = ttk.Label(upper, text="", foreground="#8c8c8c")
@@ -425,6 +428,10 @@ class App:
         self.by_property = BranchesView(self.book, lambda: _folder(self.out.get()))
         self.book.insert(0, self.by_property, text="  By property  ")
         self.book.select(self.by_property)
+        # What each classification and each Materials Project check did, line by line, as in the other windows.
+        self.activity = Activity(self.book, ("classification",),
+                                 empty="Nothing yet: what a classification reads, finds and writes is said here once it runs.")
+        self.book.add(self.activity, text="  Activity  ")
         self._show_view(refresh=False)
 
     def _show_view(self, refresh: bool = True) -> None:
@@ -558,6 +565,7 @@ class App:
         for button in (self.classify_button, self.delete_button):
             button.configure(state="disabled")
         self.status.configure(text="Materials Project: reading the observed structures …")
+        self.activity.begin("Materials Project check", "the families of the observed structures")
         said: "queue.Queue" = queue.Queue()
         started = time.time()
 
@@ -584,6 +592,7 @@ class App:
                 if message[0] == "step":
                     _, phase, done, total = message
                     self.status.configure(text=f"{words.get(phase, phase)} — {done:,} of {total:,} …")
+                    self.activity.say(words.get(phase, phase), f"{done:,} of {total:,}", key=f"check:{phase}")
                     if window is not None:
                         window.progress(phase, done, total)
                     continue
@@ -593,6 +602,7 @@ class App:
                 if message[0] == "error" or message[1] is None:
                     why = message[1] if message[0] == "error" else "no key, or no classification (see the log)"
                     self.status.configure(text=f"Materials Project check not done: {why}")
+                    self.activity.end("Materials Project check not done", why, logline.ERROR)
                     if window is not None:
                         window.finished(None, why)
                     result("Materials Project check not done", FAILED, why)
@@ -601,6 +611,8 @@ class App:
                 found = sum(counts.get(k, 0) for k in WITH_FAMILY)
                 self.status.configure(text=f"Materials Project: {found:,} materials have a family in their observed "
                                            f"structure — {_shown(folder / FILE)}")
+                self.activity.end(f"Materials Project check done: {number(sum(counts.values()))} materials checked",
+                                  f"{number(found)} with a family in their observed structure · {_shown(folder / FILE)}")
                 from .materials_project import pending
                 again = bool(pending(folder))
                 largest = sorted(counts.items(), key=lambda kv: -kv[1])
@@ -636,6 +648,7 @@ class App:
     def _outputs_deleted(self, deleted: bool) -> None:
         if deleted:
             self.status.configure(text="The class folders were deleted. Press Classify to write them again.")
+            self.activity.say("The class folders were deleted", "Classify everything writes them again")
 
     def classify(self) -> None:
         if self._busy:
@@ -668,6 +681,8 @@ class App:
                        ("by_property", "Classification by property", "families")]
         self.tracker = Tracker("classify", "Classification · ▶ Classify everything", phases)
         self.tracker.start({"read": len(folders)})
+        self.activity.begin("Classification of " + ", ".join(_shown(f) for f in folders),
+                            f"the class folders go into {_shown(out_dir)}" if out_dir is not None else "no file written")
         self.status.configure(text=self.tracker.start_text(self.status.cget("text").rstrip(" …")))
         style_running(self.status, True)
         from mme.extraction.gui.single import existing
@@ -696,6 +711,9 @@ class App:
                 break
         if latest is not None:
             fraction, text, phase, done, total = latest
+            if self.tracker is not None and phase in self.tracker.phases:
+                self.activity.say(self.tracker.phases[phase].title,
+                                  f"{number(done)} of {number(total)}" if total > 1 else "", key=f"classify:{phase}")
             tracker = self.tracker
             if tracker is not None and phase in tracker.phases:
                 step = [key for key, _, _ in tracker.phases_spec].index(phase) + 1
@@ -724,15 +742,37 @@ class App:
         self.classify_button.configure(state="normal")
         self.delete_button.configure(state="normal")
         if self.live.finished():  # a setting changed during it: classified again with the settings as they are now
+            self.activity.end("A setting changed during the classification", "classified again with it", logline.INFO)
             return
         if result.error:
+            self.activity.end("Classification not done", result.error, logline.ERROR)
             self.status.configure(text=result.error)
             self.card.show(Outcome("Classification not done", FAILED, result.error, started=self._started, step="Classification"))
             return
         self.result = result
         self.refresh()
         self.by_property.show()  # the branches just written
+        self._say_classified()
         self.show_outcome()
+
+    def _say_classified(self) -> None:
+        """The classification just made, in the log: its largest crystal families, how many materials, where it is."""
+        classified = self.result.classified
+        if classified is None or not classified.materials:
+            self.activity.end("Nothing to classify", "the databases hold no material yet", logline.WARNING)
+            return
+        for source in self.result.sources:
+            if partly_rebuilt(source.path):
+                self.activity.say(f"{source.name} is only partly rebuilt", "run that part again to classify all its papers",
+                                  logline.WARNING)
+        attribute = next(a for axis, a, _ in AXES if axis == CRYSTAL_STRUCTURE)
+        families = class_groups(classified, attribute, CRYSTAL_STRUCTURE)
+        for label, keys in list(families.items())[:5]:
+            self.activity.say(label, f"{number(len(keys))} material{'s' if len(keys) != 1 else ''}", logline.DONE)
+        if len(families) > 5:
+            self.activity.say(f"{number(len(families) - 5)} other crystal families", "see the Crystal structures tab", logline.MINOR)
+        self.activity.end(f"Classification done: {number(len(classified.materials))} materials",
+                          f"written into {_shown(self.result.written)}" if self.result.written else "no file written")
 
     def show_outcome(self) -> None:
         """The card of the classification: how many materials and classes, the largest classes with their
@@ -770,8 +810,10 @@ class App:
             highlights.append(line)
         if not crystal:
             highlights.append("No material could be placed in a known crystal family; see the structure families.")
-        actions = [("Show the crystal structures", lambda: self.book.select(0)),
-                   ("Show the structure families", lambda: self.book.select(1))]
+        crystal_page = self.pages[CRYSTAL_STRUCTURE]
+        family_page = next(page for axis, page in self.pages.items() if axis != CRYSTAL_STRUCTURE)
+        actions = [("Show the crystal structures", lambda: self.book.select(crystal_page)),
+                   ("Show the structure families", lambda: self.book.select(family_page))]
         if self.result.written:
             every = self.result.written / "all_materials.csv"
             actions += [("Browse the files", self._browse), ("Open the class folders", self._open_folder),

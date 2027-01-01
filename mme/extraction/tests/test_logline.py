@@ -78,16 +78,16 @@ class ReadTests(unittest.TestCase):
 class LogPaneTests(unittest.TestCase):
     def setUp(self):
         import tkinter as tk
-        from mme.extraction.gui.widgets import LogPane
+        from mme.extraction.gui.logpane import LogPane
         self.root = tk.Tk()
         self.addCleanup(self.root.destroy)
         self.log = LogPane(self.root, clearable=True)
         self.log.pack()
 
     def lines(self):
-        """What is on the screen, the times left out."""
+        """What is on the screen, the times, the signs and the words of the kinds left out."""
         self.log._flush()
-        return [line.split("\t", 2)[2] for line in self.log.shown().split("\n") if line]
+        return [line.split("\t", 3)[3] for line in self.log.shown().split("\n") if line]
 
     def ocr(self, page, name="a.pdf"):
         self.log.write(f"Low text density on page {page} of papers/{name}. Triggering OCR...", "INFO")
@@ -115,12 +115,12 @@ class LogPaneTests(unittest.TestCase):
         self.log.write("--- Extraction of a into b: 1 new PDF(s)")
         self.ocr(2)
         self.assertEqual(len(self.lines()), 3)
-        with mock.patch("mme.extraction.gui.widgets.time.monotonic", return_value=time.monotonic() + 3600):
+        with mock.patch("mme.extraction.gui.logpane.time.monotonic", return_value=time.monotonic() + 3600):
             self.ocr(3)
         self.assertEqual(len(self.lines()), 4)
 
     def test_a_line_cut_off_the_top_of_a_long_log_is_said_again_at_the_end(self):
-        with mock.patch("mme.extraction.gui.widgets._MAX_LOG_LINES", 5):
+        with mock.patch("mme.extraction.gui.logpane._MAX_LOG_LINES", 5):
             self.ocr(1)
             self.lines()
             for n in range(8):

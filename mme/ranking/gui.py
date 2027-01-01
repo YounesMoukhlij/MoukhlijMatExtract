@@ -19,8 +19,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from mme.extraction.gui import theme
+from mme.extraction.gui import logline, theme
 from mme.extraction.gui.delete_outputs import delete_outputs_button
+from mme.extraction.gui.logpane import Activity
 from mme.extraction.gui.result_card import FAILED, NOTHING, Outcome, ResultCard, Stat, number
 from mme.extraction.gui.widgets import open_path
 from mme.extraction.identity import ELEMENTS
@@ -101,7 +102,7 @@ class App:
         # of a few rows (as far as the screen allows: the settings then scroll).
         # As wide as the settings need (two frames side by side, measured: about 1,270 px); a smaller screen gets
         # what it can show (layout.minimum), and the settings scroll.
-        layout.place(root, (1320, 820), (1280, 720))
+        layout.place(root, (1400, 920), (1280, 720))
         self.criteria_path = criteria_path
         self.selections: dict[str, Selection] = {}   # one ranking per mobile ion and component, by ranking_key
         self.written: list[Path] = []
@@ -367,6 +368,10 @@ class App:
         split.bind("<Configure>", lambda e: self._fit_split(), add="+")
         self.about = tk.Text(self.book, wrap="word", relief="flat", padx=10, pady=8, state="disabled")
         self.book.add(self.about, text="Rule and data")
+        # What each ranking read, found and wrote, line by line, as in the other windows.
+        self.activity = Activity(self.book, ("ranking", "classification"),
+                                 empty="Nothing yet: what a ranking reads, finds and writes is said here once you press Rank.")
+        self.book.add(self.activity, text="Activity")
         for component in COMPONENTS:  # bulk, grain boundary, total: each ranked on its own
             self._ranking_tab(component)
         self.book.select(0)
@@ -713,6 +718,9 @@ class App:
         tracker = self.tracker = Tracker("rank", "Ranking · Rank", phases)
         tracker.start()
         tracker.update("rank", 0, 0)
+        self.activity.begin(f"Ranking by {self.quantity.name}", f"{len(ticked)} results folder{'s' if len(ticked) != 1 else ''} · "
+                            + (f"files written into {_shown(out_dir)}" if will_write else "no file written"))
+        said_phases = {"rank"}
         self.summary.set(tracker.start_text("Reading the databases and ranking the materials"))
         style_running(self.summary_label, True)
         from mme.extraction.gui.single import existing
@@ -762,6 +770,9 @@ class App:
                 if steps:
                     phase, step_done, total, name = steps[-1]
                     try:
+                        if phase not in said_phases:
+                            said_phases.add(phase)
+                            self.activity.say(dict((key, what) for key, what, _ in phases).get(phase, phase))
                         tracker.update(phase, step_done, total, name)
                         if total:  # the whole ranking: the number the details window shows too
                             show_fraction(self.rank_progress, tracker)
@@ -782,18 +793,42 @@ class App:
             if criteria_stamp != _stamp(criteria_source):
                 self.live.pending = True  # the criteria file changed during it
             if self.live.finished():  # an option changed during it: ranked again with the options as they are now
+                self.activity.end("An option changed during the ranking", "ranked again with it", logline.INFO)
                 return
             if problem:
                 messagebox.showerror(NAME, problem, parent=self.root)
             self._mp_entries = entries
             if selections is not None:
                 self._ranked(ticked, selections, written_by, top, out_dir)
+                self._say_ranked(ticked, problem)
             else:  # failed: the line says so, not the step it was at (“Reading the databases …”)
                 self.summary.set((problem or "The ranking failed.").split("\n")[0] + "  Press Rank to try again.")
                 tracker.give_result(Outcome("Ranking failed", FAILED, self.summary.get(), step="Ranking"))
+                self.activity.end("Ranking failed", (problem or "").split(": ", 1)[-1], logline.ERROR)
 
         threading.Thread(target=work, name="ranking", daemon=True).start()
         self.root.after(50, finish)
+
+    def _say_ranked(self, ticked, problem: str) -> None:
+        """The ranking just made, in the log: what each folder gave, the best material of each ranking, the files."""
+        reports = next(iter(self.selections.values())).databases
+        for (folder, _), report in zip(ticked, reports):
+            self.activity.say(f"Read {_shown(folder)}", loader.describe(report), logline.WARNING if report.problem else logline.INFO)
+        ranked = [s for s in self.selections.values() if s.materials]
+        for s in ranked:
+            best = s.materials[0]
+            self.activity.say(f"{s.mobile_ion} {component_word(s.component)}: {number(len(s.materials))} "
+                              f"material{'s' if len(s.materials) != 1 else ''}",
+                              f"best {best.material}, {s.quantity.text(best.energy_eV)}", logline.DONE)
+        if problem:
+            self.activity.end(*problem.replace("\n", " ").split(": ", 1), kind=logline.ERROR)
+        elif not ranked:
+            self.activity.end("Nothing to rank", "no value of these folders passes the options"
+                              + (" (Strict is ticked: 3 values or more, from 2 papers)" if self.strict_var.get() else ""),
+                              logline.WARNING)
+        else:
+            self.activity.end(f"Ranking done: {len(ranked)} ranking{'s' if len(ranked) != 1 else ''}",
+                              f"{len(self.written)} files in {_shown(self._out_dir)}" if self.written else "no file written")
 
     def wait_ranked(self, timeout: float = 60.0) -> bool:
         """Turns the window's loop until the ranking under way is shown (for the tests)."""
@@ -1069,6 +1104,7 @@ class App:
             self.written_by = {c: [p for p in paths if p.exists()] for c, paths in self.written_by.items()}
             self._buttons()
             self.summary.set("The ranking files were deleted. Press Rank to write them again.")
+            self.activity.say("The ranking files were deleted", "Rank writes them again")
 
     def _browse(self) -> None:
         """The files of the ranking, table by table."""

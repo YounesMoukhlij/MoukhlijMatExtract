@@ -151,6 +151,26 @@ class WindowTests(unittest.TestCase):
         self.assertIn("Ranking by", self.root._mme_result.results["Ranking"].outcome.title)
         self.assertIn("Ranking by", self.app.tracker.results["Ranking"].title)  # “Progress details” says it too
 
+    def test_the_activity_tab_says_what_the_ranking_did(self):
+        def lines():
+            self.app.activity._flush()
+            return [line.split("\t")[2:] for line in self.app.activity.shown().split("\n") if line]
+        self.assertEqual(self.app.book.tab(self.app.activity, "text"), "Activity")
+        self.assertEqual([word for word, _ in lines()][:2], ["STEP", "INFO"])
+        self.assertTrue(lines()[-1][1].startswith("Ranking done"))
+        self.assertIn("no file written", lines()[-1][1])
+        self.app.activity.clear()
+        self.app.rank(write=True)
+        self.assertTrue(self.app.wait_ranked())
+        self.assertIn(f"files in {self.out}", lines()[-1][1].replace(str(self.out.resolve()), str(self.out)))
+        self.app.activity.clear()
+        with mock.patch.object(gui, "select_from_each", side_effect=ValueError("a broken table")), \
+                self.assertLogs("mme.ranking.gui", "ERROR"):
+            self.app.rank(write=False)
+            self.assertTrue(self.app.wait_ranked())
+        self.assertEqual(lines()[-1][0], "ERROR")
+        self.assertIn("a broken table", lines()[-1][1])
+
     def test_it_ranks_what_the_folder_holds_and_writes_only_when_asked(self):
         rows = self.rows()
         self.assertEqual([(r[1], r[2]) for r in rows],

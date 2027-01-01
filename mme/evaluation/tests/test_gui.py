@@ -147,6 +147,12 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(results["Excel file"].outcome.stats[0].value, "4")
         self.assertEqual([s.value for s in results["Scores"].outcome.stats], ["60.0 %", "60.0 %", "60.0 %", "42.9 %"])
 
+        dialog.activity._flush()
+        said = [line.split("\t")[2:] for line in dialog.activity.shown().split("\n")]
+        self.assertEqual([text.split("   ")[0] for word, text in said if word == "STEP"],
+                         ["Drawing the papers and writing the Excel file", "Computing the scores"])
+        self.assertEqual(said[-1], ["DONE", "Scores computed   precision 60.0 % · recall 60.0 % · F1 60.0 % · accuracy 42.9 %"])
+
         made = book.read_bytes()
         with mock.patch("mme.extraction.gui.dialogs.ask_choice", return_value=None) as asked:  # cancelled
             dialog.make()
