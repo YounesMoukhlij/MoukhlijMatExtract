@@ -551,11 +551,13 @@ values could be judged, how many lie far from the same material in other papers,
 
 **Computed data beside the ranking** (`mme-rank --materials-project`, with a free `MP_API_KEY`). In the Ranking
 window:
-- **The key:** type your own key in **Materials Project key** (hidden as you type; tick **Show** to read it back)
-  and press **Save the key**. It is kept with your other keys, in `~/MoukhlijMatExtract/.env`, which is never
-  shared.
-- **No key yet:** click "get one (free)" to open the page where a key is had.
-- **The entries:** tick **and write each material's entry** before **Rank**.
+- **What it is for:** facts on each ranked material, in a file beside the ranking. It is optional: the ranking never uses
+  them, and no rank changes with them.
+- **The key:** press **Materials Project key…**, type your own key (hidden; tick **Show the keys** to read it back) and press
+  **Save**. It is kept with your other keys, in `~/MoukhlijMatExtract/.env`, which is never shared. A red badge on the
+  button says that Materials Project refused it.
+- **No key yet:** **Get a free key**, in that window, opens the page where one is had.
+- **The entries:** tick **write each material's entry** before **Rank**.
 
 - **What it writes:** `materials_project.csv` beside the ranking, with each ranked material's Materials Project
   entry: its stability (energy above the convex hull), band gap, space group and a link to its page.

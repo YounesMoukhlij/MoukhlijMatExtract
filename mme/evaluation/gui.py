@@ -1,5 +1,6 @@
 # mme/evaluation/gui.py
-"""The Evaluate window of parts 1 and 2: how accurate is the extraction in one results folder?
+"""The Evaluate window: how accurate is the extraction in one results folder? Opened from Local extraction and Web
+scraping, and from Classification and Ranking on a database they read: the same window, the same Excel file.
 
 The program cannot grade its own answers, so the window takes the steps of `mme-eval`: draw papers at random into a
 workbook (sheet), let a person mark each extracted value in it (correct / partly / wrong, and the values missed),
@@ -25,7 +26,7 @@ import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict, Optional, Sequence
 
 from mme.extraction.about import PROJECT_HOME
 from mme.extraction.gui import theme
@@ -687,3 +688,48 @@ def evaluate_button(parent: tk.Misc, source: Callable[[], str], part: str, title
         open_once(f"evaluate:{part}:{folder}", f"Evaluate — {title}", parent,
                   lambda: EvaluationDialog(parent, folder, part, title))
     return ttk.Button(parent, text="Evaluate…", command=open_it)
+
+
+_TITLES = {"local": "local articles", "web": "web articles"}
+
+
+def part_of(source: "str | os.PathLike") -> str:
+    """The part a results folder is of: "web" for a database of the Web scraping, "local" for any other. Its evaluation is
+    then the one that part's own window opens."""
+    path = Path(os.path.abspath(source))
+    return "web" if path.name.startswith(_USUAL["web"]) or path.parent.name == "WebScraping" else "local"
+
+
+def open_evaluation(parent: tk.Misc, source: "str | os.PathLike"):
+    """The evaluation of a results folder, as the window of its part opens it."""
+    folder, part = os.path.abspath(source), part_of(source)
+    return open_once(f"evaluate:{part}:{folder}", f"Evaluate — {_TITLES[part]}", parent,
+                     lambda: EvaluationDialog(parent, folder, part, _TITLES[part]))
+
+
+def evaluate_databases_button(parent: tk.Misc, databases: Callable[[], Sequence[Path]],
+                              name: Callable[[Path], str] = str) -> ttk.Button:
+    """“Evaluate…” in a window that reads several databases (Classification, Ranking): opens the evaluation of the one
+    ticked; of several, the one chosen in a menu, each having its own Excel file. `name`: a folder as the window shows
+    it. The button carries `.choices()`, the menu of several (None: one or none)."""
+    def choices() -> Optional[tk.Menu]:
+        found = [folder for folder in databases() if (Path(folder) / "papers.csv").is_file()]
+        if not found:
+            messagebox.showinfo("Evaluate", "Tick a database that holds papers first: the evaluation checks the values "
+                                            "extracted into it.", parent=parent)
+        elif len(found) == 1:
+            open_evaluation(parent, found[0])
+        else:
+            menu = tk.Menu(button, tearoff=False)
+            for folder in found:
+                menu.add_command(label=f"Evaluate {name(folder)}", command=lambda f=folder: open_evaluation(parent, f))
+            return menu
+        return None
+
+    def open_it() -> None:
+        menu = choices()
+        if menu is not None:
+            menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height())
+    button = ttk.Button(parent, text="Evaluate…", command=open_it)
+    button.choices = choices
+    return button

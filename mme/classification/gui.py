@@ -5,8 +5,8 @@ component they describe — each class with its sub-classes: NASICON → bulk, g
 
     python -m mme.classification gui
 
-It classifies what the databases hold when it opens (and writes the class folders, as the command
-does, unless told not to). Each tab lists the classes of one axis, each with its sub-classes under
+It classifies what the databases hold once “Classify everything” is pressed (and writes the class folders,
+as the command does, unless told not to). Each tab lists the classes of one axis, each with its sub-classes under
 it; selecting a class or a sub-class lists its materials below, and a double click on a material shows every activation energy of it. The filters choose which
 activation energies count: measured or computed ones, the papers' own results only, only those whose
 component the paper itself states."""
@@ -212,7 +212,7 @@ _PER_LINE = 4  # database boxes on one line of the window
 
 class App:
     def __init__(self, root: tk.Tk, sources: Sequence[Path] | None = None, out_dir: Path | None = None,
-                 write_files: bool | None = None, start: bool = True):
+                 write_files: bool | None = None):
         """What is None is as it was left in the window the last time (remember.py)."""
         self.root = root
         from mme.extraction.gui.remember import Remembered
@@ -244,10 +244,12 @@ class App:
             offered += [Path(f) for f in self.remember.get("folders", []) if Path(f).is_dir() and Path(f) not in offered]
         self._build(offered, out_dir, write_files,
                     chosen=bool(sources))
+        layout.holds(root, self._buttons_row, around=40)  # no button cut where the text is wider (Linux)
         self.live.watch(self.write_files, self.out.var)
-        if start and any(var.get() for var in self.sources.values()):
-            self.classify()
-        elif start:  # a fresh project: nothing extracted yet, so nothing to tick
+        if any(var.get() for var in self.sources.values()):  # nothing starts until the person presses the button
+            self.status.configure(text="Nothing is classified yet in this window: tick the databases, then press "
+                                       f"{CLASSIFY_ALL.split('  ')[1]}.")
+        else:  # a fresh project: nothing extracted yet, so nothing to tick
             self.status.configure(text="No database yet: run 1 · Local extraction or 2 · Web scraping first, "
                                        "then press Classify.")
 
@@ -283,6 +285,12 @@ class App:
         ttk.Button(buttons, text="Add a database…", command=self._pick_source).pack(side="left")
         self.classify_button = ttk.Button(buttons, text=CLASSIFY_ALL, command=self.classify, style="Next.TButton")
         self.classify_button.pack(side="right")
+        # How accurate the values classified are: the evaluation of the database ticked, as its own window opens it.
+        from mme.evaluation.gui import evaluate_databases_button
+        self.evaluate_button = evaluate_databases_button(
+            buttons, lambda: [folder for folder, var in self.sources.items() if var.get()], _shown)
+        self.evaluate_button.pack(side="right", padx=(0, 6))
+        self._buttons_row = buttons
         from mme.extraction.gui.csv_browser import results_buttons
         results_buttons(buttons, "3 · Classification", lambda: str(_folder(self.out.get())))
         self.delete_button = delete_outputs_button(buttons, "classify", after=self._outputs_deleted)

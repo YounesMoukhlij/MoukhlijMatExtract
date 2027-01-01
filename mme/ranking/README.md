@@ -99,8 +99,8 @@ The window has the options below as fields: tick the results folders to read, ch
 and the filters, press *Rank*. It has a tab per component — *Bulk*, *Grain boundary*, *Total*, each
 with its count — and a results card with a tile for each. Each material is a row with its class, Ea, range, values, papers
 and checks; a double click shows every value behind it with its paper, page and sentence. With
-*write the files* ticked it writes the files above, which open from its buttons. It ranks what the
-folders hold as soon as it opens, and writes nothing until *Rank* is pressed. `gui --source DIR`,
+*write the files* ticked it writes the files above, which open from its buttons. Nothing is
+ranked until *Rank* is pressed. *Evaluate…* opens the evaluation of the database ticked (`mme/evaluation`). `gui --source DIR`,
 `--out DIR` and `--criteria FILE` work as below.
 
 ## Ranking by ionic conductivity

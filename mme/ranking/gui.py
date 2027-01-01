@@ -15,7 +15,6 @@ import re
 import threading
 import time
 import tkinter as tk
-import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -39,6 +38,8 @@ from .palette import REJECTED, class_colours
 from .selection import select_from_each
 
 _ANY = "any"
+_NO_FOLDER = ("Tick at least one results folder above. (None yet? Run the extraction first: python -m mme.extraction or "
+              "python -m mme.web.)")
 # (column, heading, width, anchor)
 _COLUMNS = (("rank", "#", 44, "e"), ("material", "material", 230, "w"), ("class", "class", 104, "w"),
             ("family", "crystal family", 130, "w"), ("ea", "Ea (eV)", 70, "e"), ("range", "range (eV)", 110, "w"), ("values", "values", 58, "e"),
@@ -127,7 +128,7 @@ class App:
             "rank_by_var", "policy_var", "origin_var", "attribution_var", "component_var", "elements_var",
             "confidence_var", "by_phase_var", "top_var", "rejected_var", "domain_var", "kind_var", "flagged_var",
             "verified_var", "strict_var", "stated_var", "definite_var", "family_var", "write_var", "out_var", "mp_var", "mp_key_var")))
-        self.rank(write=False)  # what the folders hold, at once; the files are written on “Rank”
+        self._wait_for_rank()  # nothing is ranked until the person presses Rank
 
     def _keep_options(self, out_given: bool) -> None:
         """The options as they were left the last time; each change is kept from now on."""
@@ -325,6 +326,11 @@ class App:
         self.classes_label.pack(fill="x")
         self.rank_button = ttk.Button(actions, text="Rank", command=self.rank)
         self.rank_button.pack(side="left")
+        # How accurate the values ranked are: the evaluation of the database ticked, as its own window opens it.
+        from mme.evaluation.gui import evaluate_databases_button
+        self.evaluate_button = evaluate_databases_button(
+            actions, lambda: [folder for folder, var, _ in self.sources if var.get()], _shown)
+        self.evaluate_button.pack(side="left", padx=(6, 0))
         # How far a ranking is (shown while it runs): reading and ranking, writing the files, Materials Project.
         self.rank_progress = ttk.Progressbar(actions, mode="indeterminate", length=140, maximum=1000)
         from mme.extraction.gui.progress import details_button
@@ -376,52 +382,40 @@ class App:
         return classes if classes.available else None
 
     def _materials_project_row(self, parent: ttk.Frame) -> None:
-        """The person's own Materials Project key (typed hidden, saved with the other keys in
-        ~/MoukhlijMatExtract/.env) and whether a ranking also writes each material's entry
-        (materials_project.py)."""
+        """The button of the person's own Materials Project key (a window of its own; the key is with the others in
+        ~/MoukhlijMatExtract/.env) and whether a ranking also writes each material's entry (materials_project.py)."""
+        from mme.web.averageScrap.gui.keys_button import KeyChecker, add_keys_button
         from mme.web.averageScrap.job import load_env
-        load_env()  # a key saved before (here or in the Web scraping window's "API keys…")
+        load_env()  # a key saved before (here or in the “API keys…” of another window)
         row = ttk.Frame(parent, padding=(12, 0, 12, 4))
         row.pack(fill="x")
         self._mp_row = row
-        ttk.Label(row, text="Materials Project key").pack(side="left")
-        self.mp_key_var = tk.StringVar(value=os.environ.get("MP_API_KEY", ""))
-        self.mp_key_entry = ttk.Entry(row, textvariable=self.mp_key_var, show="•", width=26)
-        self.mp_key_entry.pack(side="left", padx=(6, 4))
-        self.mp_show_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(row, text="Show", variable=self.mp_show_var, command=self._show_mp_key).pack(side="left")
-        ttk.Button(row, text="Save the key", command=self.save_mp_key).pack(side="left", padx=(6, 0))
-        self.mp_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(row, text="and write each material's entry", variable=self.mp_var).pack(side="left",
-                                                                                                padx=(12, 0))
+        self.mp_key_var = tk.StringVar(value=os.environ.get("MP_API_KEY", ""))  # never shown in this window
+        # Checked as the window opens, and when it is changed in any window: a red badge says it was refused.
+        self.key_checker = KeyChecker(self.root, names=["MP_API_KEY"])
+        self.mp_key_button = add_keys_button(row, self.key_checker, self.open_mp_key, text="Materials Project key…")
+        self.mp_key_button.pack(side="left")
         self.mp_status = tk.StringVar()
-        status = ttk.Label(row, textvariable=self.mp_status, foreground="#8c8c8c", cursor="hand2")
-        status.pack(side="left", padx=(10, 0))
-        status.bind("<Button-1>", lambda event: None if self.mp_key_var.get().strip() else webbrowser.open(
-            "https://next-gen.materialsproject.org/api"))  # no key yet: where a free one is had
-        self._mp_said()
+        ttk.Label(row, textvariable=self.mp_status, foreground="#8c8c8c").pack(side="left", padx=(2, 0))
+        self.mp_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(row, text="write each material's entry", variable=self.mp_var).pack(side="left", padx=(14, 0))
+        ttk.Label(row, text="(optional: stability, band gap, space group; the ranks do not depend on it)",
+                  foreground="#8c8c8c").pack(side="left", padx=(6, 0))
+        self.key_checker.listen(self._mp_read)
+        self.key_checker.check_and_watch()
+        self._mp_read()
 
-    def _mp_said(self, saved: bool = False) -> None:
-        """Whether a key is there — never the key itself."""
-        if self.mp_key_var.get().strip():
-            self.mp_status.set("✓ key saved" if saved else "✓ key set")
-        else:
-            self.mp_status.set("no key yet — get one (free) ↗")
+    def _mp_read(self) -> None:
+        """The key as it is now, whichever window saved it, and whether there is one — never the key itself."""
+        key = os.environ.get("MP_API_KEY", "").strip()
+        if key != self.mp_key_var.get():
+            self.mp_key_var.set(key)  # a ranking under way is made again with it (live)
+        self.mp_status.set("✓ key set" if key else "no key yet")
 
-    def _show_mp_key(self) -> None:
-        self.mp_key_entry.configure(show="" if self.mp_show_var.get() else "•")
-
-    def save_mp_key(self) -> None:
-        """Saves the key typed (an empty field removes it) where the other keys are, and uses it at once."""
-        from mme.web.averageScrap import job as web_job
-        key = self.mp_key_var.get().strip()
-        try:
-            web_job.save_env({"MP_API_KEY": key})  # ~/MoukhlijMatExtract/.env, made if missing
-        except OSError as error:
-            messagebox.showerror(NAME, f"The key could not be saved:\n{error}", parent=self.root)
-            return
-        self.mp_key_var.set(key)
-        self._mp_said(saved=True)
+    def open_mp_key(self):
+        """“Materials Project key…”: the window where the key is typed and saved."""
+        from mme.web.averageScrap.gui.dialogs import open_materials_project_key
+        return open_materials_project_key(self.root, on_saved=self._mp_read, checker=self.key_checker)
 
     def _fit_split(self) -> None:
         """The divider below the settings and the card, but never so low that the tables keep less than half of the
@@ -487,7 +481,7 @@ class App:
             status.set(self._source_status(folder))
 
     def _rank_by_changed(self) -> None:
-        """Another quantity: its fields, its default folder (unless another was chosen), and its ranking at once."""
+        """Another quantity: its fields and its default folder (unless another was chosen). It is ranked on “Rank”."""
         q = self.quantity
         other = next(k for k in QUANTITIES if k != q.key)
         if Path(self.out_var.get()).expanduser() == results_folder(other):
@@ -497,7 +491,22 @@ class App:
         self._keep_policy()
         self._fields_for_quantity()
         self.selections, self.written, self.written_by = {}, [], {}
-        self.rank(write=False)
+        if not self._ranking:  # else the ranking under way is made again by this quantity (live)
+            self._wait_for_rank()
+
+    def _wait_for_rank(self) -> None:
+        """No ranking is shown: what to do to have one."""
+        self.card.hide()
+        if not self.summary_label.winfo_manager():
+            self.summary_label.pack(fill="x")
+        self.ion_box.configure(values=())
+        self._fill_tables()
+        self._buttons()
+        self.about.configure(state="normal")
+        self.about.delete("1.0", "end")
+        self.about.configure(state="disabled")
+        self.summary.set(f"Nothing is ranked yet: choose the results folders and the options, then press Rank to rank by "
+                         f"{self.quantity.name}." if any(var.get() for _, var, _ in self.sources) else _NO_FOLDER)
 
     def _source_status(self, folder: Path) -> str:
         if not (folder / self.quantity.table).is_file():
@@ -642,7 +651,7 @@ class App:
     # ------------------------------------------------------------------
     def rank(self, write: bool | None = None, asked: bool | None = None) -> None:
         """Ranks what the ticked folders hold; writes the files when asked (by default: as the box says). `asked`: by the
-        button (by default: `write` not given), not by the window itself as it opens."""
+        button (by default: `write` not given), whose result opens in a window."""
         asked = write is None if asked is None else asked
         try:
             criteria = self.criteria()
@@ -658,12 +667,12 @@ class App:
             messagebox.showerror(NAME, str(error), parent=self.root)
             return
         ticked = [(folder, status) for folder, var, status in self.sources if var.get()]
+        self._mp_read()
         self.card.hide()
         if not self.summary_label.winfo_manager():
             self.summary_label.pack(fill="x")
         if not ticked:
-            self.summary.set("Tick at least one results folder above. (None yet? Run the extraction first: "
-                             "python -m mme.extraction or python -m mme.web.)")
+            self.summary.set(_NO_FOLDER)
             return
         out_dir = Path(self.out_var.get()).expanduser()
         write = self.write_var.get() if write is None else write
@@ -704,11 +713,11 @@ class App:
         if open_one is not None:
             open_one.follow(tracker)
         folders, policy, by_phase = [folder for folder, _ in ticked], self.policy_var.get(), self.by_phase_var.get()
-        # The Materials Project entries too, when ticked: with the key typed (saved or not).
+        # The Materials Project entries too, when ticked.
         mp_key = self.mp_key_var.get().strip() if self.mp_var.get() and write else ""
         if self.mp_var.get() and write and not mp_key:
-            messagebox.showinfo(NAME, "Type your Materials Project key first (free at "
-                                      "next-gen.materialsproject.org/api): the ranking is made without the entries.",
+            messagebox.showinfo(NAME, "No Materials Project key yet: save yours (free) with “Materials Project key…”. "
+                                      "This ranking is made without the entries.",
                                 parent=self.root)
         # The families of the last classification (3 · Classification), said above the ranking.
         classes = self._show_classes(folders)
@@ -915,8 +924,8 @@ class App:
         word = component_word(component)
         if selection is None:  # a component another ion has (surface), this one not
             tab["shown"] = []
-            tab["caption"].set(f"No {self.ion_var.get()} {word} ranking." if self.ion_var.get() else "")
-            self.book.tab(tab["frame"], text=f"{word.capitalize()} (0)")
+            tab["caption"].set(f"No {self.ion_var.get()} {word} ranking." if self.ion_var.get() and self.selections else "")
+            self.book.tab(tab["frame"], text=f"{word.capitalize()} (0)" if self.selections else word.capitalize())
             return
         accepted = [c for c in selection.criteria.classes if c.accepted]
         for energy_class, colour in zip(accepted, class_colours(len(accepted))):

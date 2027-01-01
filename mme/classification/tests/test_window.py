@@ -161,6 +161,7 @@ class WindowTests(unittest.TestCase):
         self.addCleanup(self.root.destroy)
         self.out = self.tmp / "classes"
         self.app = App(self.root, [self.database], self.out)
+        self.app.classify()  # the window waits for it: test_nothing_is_classified_until_the_button_is_pressed
         deadline = time.time() + 30
         while self.app.result.classified is None and time.time() < deadline:
             self.root.update()
@@ -174,7 +175,7 @@ class WindowTests(unittest.TestCase):
             top.attributes("-alpha", 0.0)
             with mock.patch.object(gui, "DEFAULT_SOURCES", (self.database,)), \
                     mock.patch("mme.ranking.loader.job_databases", return_value=[]):
-                return gui.App(top, start=False, **options)
+                return gui.App(top, **options)
         app = opened()
         app.write_files.set(False)
         app.out.var.set(str(self.tmp / "mine"))
@@ -189,6 +190,28 @@ class WindowTests(unittest.TestCase):
                          (False, str(self.tmp / "mine"), list(gui.ORIGINS)[1], True, True, list(gui.VIEWS)[1], False))
         named = opened(sources=[self.database], out_dir=self.out, write_files=True)
         self.assertEqual((named.write_files.get(), named.sources[self.database].get()), (True, True))
+
+    def test_nothing_is_classified_until_the_button_is_pressed(self):
+        from mme.classification import gui
+        top = tk.Toplevel(self.root)
+        top.attributes("-alpha", 0.0)
+        out = self.tmp / "not yet"
+        with mock.patch.object(gui, "run", return_value=gui.Result(error="stopped here")) as run:
+            app = gui.App(top, [self.database], out)
+            self.settle(0.3)
+            run.assert_not_called()
+            self.assertFalse(app.busy() or out.exists())
+            self.assertIn("press Classify everything", app.status.cget("text"))
+            app.classify_button.invoke()
+            self.settle(0.5)
+            run.assert_called_once()
+
+    def test_evaluate_opens_the_evaluation_of_the_database_ticked(self):
+        from mme.evaluation import gui as evaluation
+        with mock.patch.object(evaluation, "EvaluationDialog") as dialog, \
+                mock.patch.object(evaluation, "open_once", side_effect=lambda key, name, parent, make: make()):
+            self.app.evaluate_button.invoke()
+        self.assertEqual(dialog.call_args.args[1:], (str(self.database), "web", "web articles"))
 
     def settle(self, seconds: float = 0.3) -> None:
         """Lets the window finish what it was doing (a refresh, a redraw) before the test acts."""
@@ -227,7 +250,7 @@ class WindowTests(unittest.TestCase):
             widget = stack.pop()
             stack.extend(widget.winfo_children())
             if widget.winfo_class() == "TButton" and str(widget.cget("text")) in (
-                    "Add a database…", "▶  Classify everything", "Open the results folder", "Browse the CSV files…", "Delete outputs…"):
+                    "Add a database…", "▶  Classify everything", "Evaluate…", "Open the results folder", "Browse the CSV files…", "Delete outputs…"):
                 self.assertTrue(widget.winfo_ismapped(), widget.cget("text"))
                 self.assertLessEqual(widget.winfo_reqwidth(), widget.winfo_width() + 2, widget.cget("text"))
         from mme.extraction.tests.test_layout import seen

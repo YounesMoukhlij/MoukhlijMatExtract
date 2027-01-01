@@ -136,7 +136,7 @@ STEPS: Tuple[Step, ...] = (
          "Family → property → type → origin → filters → Generate: a clean dataset in “Ready for ML”.",
          "Comparable values, each measurement counted once, with a datasheet.", "ml",
          make=("ml-export", "ml-gui")),
-    Step("evaluate", "measure", "Evaluate…", "Local or Web window, next to the extraction: Evaluate… › Make the Excel file",
+    Step("evaluate", "measure", "Evaluate…", "Local, Web, Classification or Ranking window: Evaluate… › Make the Excel file",
          "Draws papers at random and writes the workbook to annotate.",
          "A journal will ask how often the extraction is right: this is where it starts.", "web",
          make=("eval-sheet", "eval-reference")),

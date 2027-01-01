@@ -65,6 +65,7 @@ class WindowTests(unittest.TestCase):
         self.addCleanup(self.root.destroy)
         self.out = self.tmp / "classes"
         self.app = App(self.root, [make_database(self.tmp / "web_output")], self.out)
+        self.app.classify()
         deadline = time.time() + 30
         while self.app.result.classified is None and time.time() < deadline:
             self.root.update()

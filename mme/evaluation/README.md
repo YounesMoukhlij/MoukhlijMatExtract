@@ -9,7 +9,7 @@ the extraction settings, against values checked by a person. It reads the databa
 | `LocalExtraction/local_output/`, `WebScraping/web_output/` | `Evaluation/annotation.xlsx` (to annotate) |
 | the annotated workbook | `Evaluation/scores/report.md`, `metrics.json`, `errors.csv` |
 
-## In the window — Evaluate… (Local extraction and Web scraping windows)
+## In the window — Evaluate… (Local extraction, Web scraping, Classification and Ranking windows)
 
 The window runs `sheet`, `score` and `agree` on the results folder of the window it was opened from. Its
 **Settings** give what a written protocol fixes: the **Excel file** (one per annotator — `annotation_A`, a name alone,
