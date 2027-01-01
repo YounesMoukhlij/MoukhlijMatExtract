@@ -126,6 +126,25 @@ class HeaderTests(unittest.TestCase):
                                     ("log σ (S/cm)", "3.5", None), ("log σ (S/cm)", "500", None)):
             self.assertEqual(self._read(header, cell), value, f"{header}: {cell}")
 
+    def test_the_power_of_ten_of_a_column(self):
+        for header in ("σtotal (×10−4 S cm−1)", "σ (10-4 S/cm)", "σ × 10−4 (S cm−1)", "σ (S cm−1) × 10−4", "σ x 10−4 S/cm",
+                       "σ [10 −4 S cm −1]", "σ /10−4 S cm−1", "σ total (S cm-1 x 10-4)", "σg(×10−4Scm−1)", "σ ×104 (S/cm)",
+                       "Ionic conductivity [×10−4 S cm−1, @70 °C]"):
+            self.assertEqual(self._read(header, "4.96"), "0.000496 S/cm", header)
+        for header, cell, value in (("Diffusivity, 10−9 m2/s", "4.96", "4.96e-05 cm**2/s"), ("σ (S cm−1, 25 °C)", "1.2e-5", "1.2e-05 S/cm"),
+                                    ("σ (×10−4 S/cm)", "1.2 × 10−4", "0.00012 S/cm"),  # a power of its own: the cell's
+                                    # A value in the header, a range, a frequency: no factor of the column.
+                                    ("σ (S/cm) 1.07 × 10 −3", "0.02", "0.02 S/cm"), ("σ (S·cm–1) 10–5–10–3", "0.02", "0.02 S/cm"),
+                                    ("σ (S cm−1) at 10−3 Hz", "0.02", "0.02 S/cm"), ("σ (10^4 S/cm)", "3", None)):
+            self.assertEqual(self._read(header, cell), value, f"{header}: {cell}")
+
+    def test_a_power_of_ten_whose_signs_the_pdf_does_not_name(self):
+        for header, cell, value in (("σ total (S/ cm)", "1.2 × 10 (cid:0) 6", "1.2e-06 S/cm"), ("σ (S/cm)", "2.51 (cid:3) 10 –4", "0.000251 S/cm"),
+                                    ("Ionic Conductivity (cid:0) (S cm 1)", "1.6 × 10 (cid:0) 6", "1.6e-06 S/cm"),
+                                    # Cut in two by the lines of the table: neither half is the value.
+                                    ("σ (S/cm)", "5.98 × 10", None), ("σ (S/cm)", "1.28 ×", None), ("σ (S/cm)", "10 (cid:0) 6", None)):
+            self.assertEqual(self._read(header, cell), value, f"{header}: {cell}")
+
     def test_two_numbers_in_one_cell_give_no_value(self):
         for header, cell, value in (("Relative density [%] Activation energy (eV)", "84 0.34", None), ("σ (S/cm)", "0.03 2.66", None),
                                     ("σ (S/cm)", "3 1.13 17", None), ("Ea (eV)", "0.34 [12]", "0.34 eV"),

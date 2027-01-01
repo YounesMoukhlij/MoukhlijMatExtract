@@ -15,6 +15,9 @@ published.
   next section (“3.4. Chemical Stability …”) is no longer a row. Of the 100 tables of 167 papers, 44 changed, most
   of them because their header was empty.
 - **Logarithms.** “2.66” under “−log σ (S·cm−1)” is 0.00219 S/cm. “log(σT)” and “(log scale)” give no value.
+- **A power of ten in the header.** “4.96” under “σ (×10−4 S cm−1)” is 0.000496 S/cm. Such columns gave nothing, or 4.96 S/cm when
+  the power stood outside the brackets. A power cut off (“5.98 × 10”) gives no value, and one whose minus sign the PDF does not
+  name (“1.2 × 10 (cid:0) 6”) is read.
 - **Two numbers in a cell.** “84 0.34”, a density then an energy, gives no value: nothing says which one it is.
 
 ### A full review: what was wrong, slow or not checked (December 2026)
