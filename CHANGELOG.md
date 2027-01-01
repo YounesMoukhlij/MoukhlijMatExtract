@@ -1,13 +1,12 @@
 # Changelog
 
 All notable changes to MoukhlijMatExtract are recorded here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [1.0.0] — not released yet
+## [1.0.0] — 2027-01-01
 
-The first public release. The sections below it, by date, are the development versions that led to it; they were never
-published.
+The one version of MoukhlijMatExtract, frozen on GitHub as the tag `v1.0.0`. Anyone installs it and works on their own papers. The
+sections below, by date, are the work that led to it.
 
 ### Names in words and liquid electrolytes (January 2027)
 - **Compounds named in words.** “Lithium lanthanum zirconate”, “lithium cobalt oxide”, “lithium titanate”, “lithium
@@ -2195,4 +2194,4 @@ The first installable version.
 - Installable package (`pip install .`) with the `mme-gui`, `mme-local`, `mme-web`, `mme-rank`,
   `mme-classify` and `mme-dois` commands; `make` shortcuts; and a test suite run by `make test`.
 
-[1.0.0]: https://github.com/YounesMoukhlij/MoukhlijMatExtract/releases/tag/v1.0.0
+[1.0.0]: https://github.com/YounesMoukhlij/MoukhlijMatExtract/tree/v1.0.0

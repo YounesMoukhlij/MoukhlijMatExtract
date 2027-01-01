@@ -24,7 +24,6 @@ from mme.extraction import safefile
 CONFIGS, DOCS = "configs", "docs"
 SUFFIX = {CONFIGS: ".yaml", DOCS: ".md"}
 JOB_FOLDERS = ("electrolyte", "cathode", "anode")  # the folders of configs/
-MAINTAINER_ONLY = {"RELEASING.md"}  # in the repository's docs/, not for a user's folder
 _HERE = Path(__file__).resolve().parent
 _SOURCE = _HERE.parents[1]  # the repository, when the code runs from a checkout
 _IN_SOURCE = {"configs": _SOURCE / "resources" / "configs", "docs": _SOURCE / "docs"}  # where each kind is there
@@ -44,8 +43,7 @@ def shipped(kind: str) -> List[str]:
         return []
     if kind == CONFIGS:
         return sorted(f"{name}/{p.name}" for name in JOB_FOLDERS for p in (where / name).glob("*" + SUFFIX[kind]))
-    return sorted(p.name for p in where.iterdir() if p.is_file() and p.suffix == SUFFIX[kind]
-                  and p.name not in MAINTAINER_ONLY)
+    return sorted(p.name for p in where.iterdir() if p.is_file() and p.suffix == SUFFIX[kind])
 
 
 def copy(kind: str, name: str, target: Path, replace: bool = False) -> bool:
@@ -120,5 +118,5 @@ def source_path(kind: str, name: str) -> Path:
     return _SOURCE / kind / name
 
 
-__all__ = ["CONFIGS", "DOCS", "JOB_FOLDERS", "MAINTAINER_ONLY", "copy", "folder", "job_files", "populate", "shipped",
+__all__ = ["CONFIGS", "DOCS", "JOB_FOLDERS", "copy", "folder", "job_files", "populate", "shipped",
            "sort_job_files", "source_path", "status"]

@@ -7,7 +7,7 @@ abstract: >-
   ranks the materials and classifies them by crystal and structure family.
 type: software
 version: "1.0.0"
-date-released: "2026-11-08"   # TODO: set to the day the 1.0.0 release is published
+date-released: "2027-01-01"   # the day 1.0.0 was frozen (the tag v1.0.0)
 license: AGPL-3.0-or-later
 repository-code: "https://github.com/YounesMoukhlij/MoukhlijMatExtract"
 url: "https://github.com/YounesMoukhlij/MoukhlijMatExtract"
@@ -25,5 +25,3 @@ authors:
     email: younes.moukhlij@usms.ac.ma
     affiliation: "Multidisciplinary Faculty of Khouribga (FPK), Sultan Moulay Slimane University (USMS)"
     orcid: "https://orcid.org/0009-0005-7348-7942"
-# TODO (optional): mint a release DOI (e.g. on Zenodo) and add it here, so the tool is citable by DOI:
-# doi: "10.5281/zenodo.XXXXXXX"

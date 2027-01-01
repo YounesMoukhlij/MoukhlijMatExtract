@@ -34,7 +34,7 @@ check's 41 % (95 % interval 31–52 %, held-out round G of 2026-11-11, all solid
 
 ## 2 · Code and data
 
-- **Code:** the commit tagged for the article (for example `v1.2.0`). It is recorded in `run_manifest.json`, with
+- **Code:** the commit tagged for the article (`v1.0.0`). It is recorded in `run_manifest.json`, with
   `uncommitted_changes: false`. No rule is changed between the extraction and the scoring.
 - **Database:**
   - rebuilt from `~/MoukhlijMatExtract/WebScraping/papers_garnet_nasicon/downloaded papers` alone, into `web_output_garnet_nasicon`

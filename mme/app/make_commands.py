@@ -119,10 +119,10 @@ COMMANDS: Tuple[MakeCommand, ...] = (
                 "your Python.", "make install"),
     MakeCommand("install-locked", "setup", "The same as make install, with the exact package versions of "
                 "requirements.lock.",
-                "To reproduce published results: the same versions give the same numbers. Reviewers use this one.",
+                "When a newer package breaks something: these are the versions the program was developed with.",
                 "make install-locked"),
     MakeCommand("test", "setup", "Runs every test of the project (about 900).",
-                "After installing, after an update, before a release: a failing test tells you something is broken "
+                "After installing or after an update: a failing test tells you something is broken "
                 "before your data does.", "make test FAST=1", "K=<words> TESTS=<files> VERBOSE=1 FAST=1 ARGS=…"),
     MakeCommand("hooks", "setup", "Turns on the git hook of .githooks/: every git push first runs every test, and "
                 "stops if one fails (git push --no-verify skips it).",
@@ -256,11 +256,11 @@ COMMANDS: Tuple[MakeCommand, ...] = (
     # 5 · Share and publish
     MakeCommand("paper", "share", "Makes every table and figure of the article again from the data, with the "
                 "environment recorded (environment.json) and RESULTS.md, into paper/.",
-                "Reproducibility: a reviewer runs one command and gets your numbers. Run it before submitting.",
+                "One command makes them all from your own data. Run it again when the data change.",
                 "make paper", "DATA= GOLD= TOOL= OUT="),
     # Look after the project
     MakeCommand("lock", "care", "Writes requirements.lock: the exact package versions of this environment.",
-                "Before sharing results: it freezes the environment they were made with.", "make lock"),
+                "After updating the packages: it records the versions that work.", "make lock"),
     MakeCommand("commands", "care", "Rewrites docs/COMMANDS.md: every command with all of its options.",
                 "After changing an option: the documentation stays exact.", "make commands"),
     MakeCommand("manual", "care", "Prints every command at a glance, with the typical runs (= mme help).",

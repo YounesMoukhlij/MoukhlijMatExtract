@@ -95,7 +95,7 @@ help:
 	@echo ""
 	@echo "Set up and look after"
 	@echo "  make install        create .venv/, install requirements.txt, the project and the language model"
-	@echo "  make install-locked the same, with the exact versions of requirements.lock (to reproduce published results)"
+	@echo "  make install-locked the same, with the exact versions of requirements.lock (if a newer package breaks something)"
 	@echo "  make lock           write requirements.lock: the exact versions of this venv"
 	@echo "  make dictionary     rewrite docs/DATA_DICTIONARY.md (every column of the database) from mme/extraction/schema.py"
 	@echo "  make demo           the worked example: two open-access papers through every step -> resources/examples/output/"
