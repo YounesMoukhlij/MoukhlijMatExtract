@@ -203,10 +203,12 @@ class WindowTests(Folder):
         self.addCleanup(root.destroy)
         with mock.patch("tkinter.messagebox.showerror"), mock.patch("tkinter.messagebox.showinfo"):
             app = gui.App(root, sources=[self.database], out_dir=self.tmp / "results", strict=False)
+            app.rank(write=False)
             self.assertTrue(app.wait_ranked())
             self.assertEqual(app.selections["Li/total"].materials[0].energy_eV, 0.2)  # by activation energy first
             app.rank_by_var.set("ionic_conductivity")
             app._rank_by_changed()
+            app.rank(write=False)
             self.assertTrue(app.wait_ranked())
         self.assertEqual(str(app.kind_box.cget("state")), "disabled")
         self.assertEqual(app.table.heading("ea", "text"), "σ (S/cm)")

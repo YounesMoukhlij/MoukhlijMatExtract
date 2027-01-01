@@ -38,6 +38,8 @@ from .palette import REJECTED, class_colours
 from .selection import select_from_each
 
 _ANY = "any"
+_NO_FOLDER = ("Tick at least one results folder above. (None yet? Run the extraction first: python -m mme.extraction or "
+              "python -m mme.web.)")
 # (column, heading, width, anchor)
 _COLUMNS = (("rank", "#", 44, "e"), ("material", "material", 230, "w"), ("class", "class", 104, "w"),
             ("family", "crystal family", 130, "w"), ("ea", "Ea (eV)", 70, "e"), ("range", "range (eV)", 110, "w"), ("values", "values", 58, "e"),
@@ -126,7 +128,7 @@ class App:
             "rank_by_var", "policy_var", "origin_var", "attribution_var", "component_var", "elements_var",
             "confidence_var", "by_phase_var", "top_var", "rejected_var", "domain_var", "kind_var", "flagged_var",
             "verified_var", "strict_var", "stated_var", "definite_var", "family_var", "write_var", "out_var", "mp_var", "mp_key_var")))
-        self.rank(write=False)  # what the folders hold, at once; the files are written on “Rank”
+        self._wait_for_rank()  # nothing is ranked until the person presses Rank
 
     def _keep_options(self, out_given: bool) -> None:
         """The options as they were left the last time; each change is kept from now on."""
@@ -324,12 +326,12 @@ class App:
         self.classes_label.pack(fill="x")
         self.rank_button = ttk.Button(actions, text="Rank", command=self.rank)
         self.rank_button.pack(side="left")
-        # How far a ranking is (shown while it runs): reading and ranking, writing the files, Materials Project.
         # How accurate the values ranked are: the evaluation of the database ticked, as its own window opens it.
         from mme.evaluation.gui import evaluate_databases_button
         self.evaluate_button = evaluate_databases_button(
             actions, lambda: [folder for folder, var, _ in self.sources if var.get()], _shown)
         self.evaluate_button.pack(side="left", padx=(6, 0))
+        # How far a ranking is (shown while it runs): reading and ranking, writing the files, Materials Project.
         self.rank_progress = ttk.Progressbar(actions, mode="indeterminate", length=140, maximum=1000)
         from mme.extraction.gui.progress import details_button
         self.tracker = None  # the ranking followed in “⏱ Progress details”
@@ -479,7 +481,7 @@ class App:
             status.set(self._source_status(folder))
 
     def _rank_by_changed(self) -> None:
-        """Another quantity: its fields, its default folder (unless another was chosen), and its ranking at once."""
+        """Another quantity: its fields and its default folder (unless another was chosen). It is ranked on “Rank”."""
         q = self.quantity
         other = next(k for k in QUANTITIES if k != q.key)
         if Path(self.out_var.get()).expanduser() == results_folder(other):
@@ -489,7 +491,22 @@ class App:
         self._keep_policy()
         self._fields_for_quantity()
         self.selections, self.written, self.written_by = {}, [], {}
-        self.rank(write=False)
+        if not self._ranking:  # else the ranking under way is made again by this quantity (live)
+            self._wait_for_rank()
+
+    def _wait_for_rank(self) -> None:
+        """No ranking is shown: what to do to have one."""
+        self.card.hide()
+        if not self.summary_label.winfo_manager():
+            self.summary_label.pack(fill="x")
+        self.ion_box.configure(values=())
+        self._fill_tables()
+        self._buttons()
+        self.about.configure(state="normal")
+        self.about.delete("1.0", "end")
+        self.about.configure(state="disabled")
+        self.summary.set(f"Nothing is ranked yet: choose the results folders and the options, then press Rank to rank by "
+                         f"{self.quantity.name}." if any(var.get() for _, var, _ in self.sources) else _NO_FOLDER)
 
     def _source_status(self, folder: Path) -> str:
         if not (folder / self.quantity.table).is_file():
@@ -634,7 +651,7 @@ class App:
     # ------------------------------------------------------------------
     def rank(self, write: bool | None = None, asked: bool | None = None) -> None:
         """Ranks what the ticked folders hold; writes the files when asked (by default: as the box says). `asked`: by the
-        button (by default: `write` not given), not by the window itself as it opens."""
+        button (by default: `write` not given), whose result opens in a window."""
         asked = write is None if asked is None else asked
         try:
             criteria = self.criteria()
@@ -650,12 +667,12 @@ class App:
             messagebox.showerror(NAME, str(error), parent=self.root)
             return
         ticked = [(folder, status) for folder, var, status in self.sources if var.get()]
+        self._mp_read()
         self.card.hide()
         if not self.summary_label.winfo_manager():
             self.summary_label.pack(fill="x")
         if not ticked:
-            self.summary.set("Tick at least one results folder above. (None yet? Run the extraction first: "
-                             "python -m mme.extraction or python -m mme.web.)")
+            self.summary.set(_NO_FOLDER)
             return
         out_dir = Path(self.out_var.get()).expanduser()
         write = self.write_var.get() if write is None else write
@@ -667,7 +684,6 @@ class App:
         if self._ranking:
             return  # a ranking is under way: its result comes in a moment
         from mme.extraction.gui.home_guard import ensure_home
-        self._mp_read()
         if not ensure_home(self.root, "The ranking"):  # the main folder deleted meanwhile: made again, or nothing done
             return
         self._ranking = True
@@ -908,8 +924,8 @@ class App:
         word = component_word(component)
         if selection is None:  # a component another ion has (surface), this one not
             tab["shown"] = []
-            tab["caption"].set(f"No {self.ion_var.get()} {word} ranking." if self.ion_var.get() else "")
-            self.book.tab(tab["frame"], text=f"{word.capitalize()} (0)")
+            tab["caption"].set(f"No {self.ion_var.get()} {word} ranking." if self.ion_var.get() and self.selections else "")
+            self.book.tab(tab["frame"], text=f"{word.capitalize()} (0)" if self.selections else word.capitalize())
             return
         accepted = [c for c in selection.criteria.classes if c.accepted]
         for energy_class, colour in zip(accepted, class_colours(len(accepted))):

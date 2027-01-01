@@ -205,8 +205,9 @@ values only; every value of the family is beside its properties, in `all_values/
 python -m mme.classification gui        # or: make classify-gui
 ```
 
-It classifies the databases when it opens — and writes the class folders, as the command does
-(untick *write the class folders* to only look; `--no-write` from the terminal).
+It classifies the databases ticked once **▶ Classify everything** is pressed — and writes the class folders, as the
+command does (untick *write the class folders* to only look; `--no-write` from the terminal). Nothing starts as it opens.
+**Evaluate…** opens the evaluation of the database ticked (`mme/evaluation`).
 
 - **Two tabs**, *Crystal structures* and *Structure families*, each a **tree of the classes and
   their sub-classes**: NASICON, and under it *bulk*, *grain boundary* and *total* — every class has

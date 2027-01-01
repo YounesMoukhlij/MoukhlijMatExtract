@@ -103,6 +103,13 @@ The package.
 - `mme/extraction/identity.py` alone says when two rows are of one material. The extraction no longer imports the parts
   built on it, and a test keeps it so.
 
+### Classification and Ranking start when asked (January 2027)
+- **Nothing starts as the window opens:** the classification begins with “Classify everything”, the ranking with “Rank”;
+  choosing another quantity to rank by no longer ranks either.
+- **Evaluate…**, in both windows: the evaluation of the database ticked, the same window and the same Excel file as from
+  Local extraction or Web scraping. With several databases ticked, a menu asks which one.
+- **Materials Project key…**, in the Ranking window, opens a window of its own to type and save the key, and says what it is for.
+
 ### Linux, and the names of the structures (January 2027)
 - **Linux: the Options button of the Web scraping window is whole** in the smallest window too. That window can no longer be made
   narrower than its row of buttons, whatever the size of the text, as far as the screen allows.

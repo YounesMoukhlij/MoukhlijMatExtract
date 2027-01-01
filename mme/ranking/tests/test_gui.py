@@ -55,6 +55,7 @@ class WindowTests(unittest.TestCase):
         self.root.attributes("-alpha", 0.0)  # drawn, as in real use, but not seen
         self.addCleanup(self.root.destroy)
         self.app = gui.App(self.root, sources=[self.database], out_dir=self.out, strict=False)
+        self.app.rank(write=False)  # the window waits for it: test_nothing_is_ranked_until_rank_is_pressed
         self.assertTrue(self.app.wait_ranked())  # the ranking runs on its own thread
 
     def open_again(self, **options) -> "gui.App":
@@ -63,8 +64,37 @@ class WindowTests(unittest.TestCase):
         known = mock.patch.object(gui.loader, "KNOWN_DATABASES", (str(self.database), str(self.tmp / "none")))
         with known, mock.patch.object(gui.loader, "job_databases", return_value=[]):
             app = gui.App(top, **options)
-        self.assertTrue(app.wait_ranked())
+        self.assertFalse(app._ranking)
         return app
+
+    def test_nothing_is_ranked_until_rank_is_pressed(self):
+        with mock.patch.object(gui, "select_from_each", side_effect=AssertionError("ranked by itself")) as ranked:
+            app = self.open_again(sources=[self.database], out_dir=self.out)
+            self.assertIn("press Rank", app.summary.get())
+            self.assertEqual((app.selections, app.table.get_children(), str(app.rank_button["state"])), ({}, (), "normal"))
+            self.assertEqual(app.book.tab(app.tabs["bulk"]["frame"], "text"), "Bulk")  # not “(0)”: it was not ranked
+            # Another quantity does not start it either, and the ranking shown by the other one is gone.
+            self.app.rank_by_var.set("ionic_conductivity")
+            self.app._rank_by_changed()
+            self.root.update()
+            self.assertEqual((self.app.selections, self.rows()), ({}, []))
+            self.assertIn("press Rank to rank by ionic conductivity", self.app.summary.get())
+            ranked.assert_not_called()
+        for _, ticked, _ in app.sources:
+            ticked.set(False)
+        app._wait_for_rank()
+        self.assertIn("Tick at least one", app.summary.get())
+
+    def test_evaluate_opens_the_evaluation_of_the_database_ticked(self):
+        from mme.evaluation import gui as evaluation
+        with mock.patch.object(evaluation, "EvaluationDialog") as dialog, \
+                mock.patch.object(evaluation, "open_once", side_effect=lambda key, name, parent, make: make()):
+            self.app.evaluate_button.invoke()
+            self.assertEqual(self.asked[-1][0], "showinfo")  # no papers.csv in it: said, nothing opened
+            dialog.assert_not_called()
+            (self.database / "papers.csv").write_text("paper_id\n", encoding="utf-8")
+            self.app.evaluate_button.invoke()
+        self.assertEqual(dialog.call_args.args[1:], (str(self.database), "local", "local articles"))
 
     def test_the_options_are_those_of_the_last_time(self):
         app = self.open_again()
@@ -94,7 +124,6 @@ class WindowTests(unittest.TestCase):
 
         again.rank_by_var.set("ionic_conductivity")
         again._rank_by_changed()
-        self.assertTrue(again.wait_ranked())
         third = self.open_again()
         self.assertEqual((third.quantity.key, third.out_var.get()), ("ionic_conductivity", str(self.tmp / "mine")))
         named = self.open_again(sources=[self.database], out_dir=self.out, quantity="activation_energy", strict=True)
@@ -104,7 +133,7 @@ class WindowTests(unittest.TestCase):
     def rows(self) -> list[tuple]:
         return [self.app.table.item(i, "values") for i in self.app.table.get_children()]
 
-    def test_the_result_opens_in_a_window_once_rank_is_pressed_not_as_the_window_opens(self):
+    def test_the_result_opens_in_a_window_once_rank_is_pressed(self):
         self.assertFalse(hasattr(self.root, "_mme_result"))
         self.app.rank_button.invoke()
         self.app.live.pending = True  # a setting changed meanwhile: ranked again, still what the person asked for
@@ -122,7 +151,7 @@ class WindowTests(unittest.TestCase):
         self.assertIn("Ranking by", self.root._mme_result.results["Ranking"].outcome.title)
         self.assertIn("Ranking by", self.app.tracker.results["Ranking"].title)  # “Progress details” says it too
 
-    def test_it_ranks_what_the_folder_holds_as_soon_as_it_opens_and_writes_nothing_yet(self):
+    def test_it_ranks_what_the_folder_holds_and_writes_only_when_asked(self):
         rows = self.rows()
         self.assertEqual([(r[1], r[2]) for r in rows],
                          [("Li6PS5Cl", "Superionic"), ("Li7La3Zr2O12", "Acceptable"), ("LiFePO4", "Rejected")])
