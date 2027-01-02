@@ -160,12 +160,12 @@ def restore(root) -> bool:
     return not home_problem()[0]
 
 
-def folder_button(parent, root):
+def folder_button(parent, root, width: int = 760):
     """The main results folder, ~/MoukhlijMatExtract, which holds the folders of every part, the job files (configs/)
     and the documents (docs/): "Create the main results folder" while it does not exist, then "Open the main results
     folder"; "Restore the job files" makes again whatever is missing; "Open the documents". The line under them
     says what is missing, if anything. It looks again each time the hub comes to the front (the folder may have been
-    deleted)."""
+    deleted). `width`: how wide the row will be."""
     from tkinter import ttk
 
     from mme.extraction.about import PROJECT_HOME
@@ -173,7 +173,7 @@ def folder_button(parent, root):
     from mme.extraction.gui.widgets import WrapLabel
 
     row = ttk.Frame(parent)
-    status = WrapLabel(row, justify="left", font=("TkDefaultFont", 11, "bold"))
+    status = WrapLabel(row, justify="left", font=("TkDefaultFont", 11, "bold"), wraplength=width - 6)
     status.pack(side="bottom", fill="x", pady=(6, 0))
     button = ttk.Button(row)
     button.pack(side="left")
@@ -212,6 +212,8 @@ def folder_button(parent, root):
 
     button.configure(command=press)
     refresh()
+    beside = sum(each.winfo_reqwidth() for each in (button, restore_button, docs_button)) + 2 * 6 + 2 * 10
+    where.configure(wraplength=max(width - beside - 6, 120))
     root.bind("<FocusIn>", lambda event: refresh() if event.widget is root else None, add="+")
     row.refresh = refresh  # the hub refreshes it after opening a part (which makes the folder)
     return row
@@ -302,6 +304,9 @@ def part_status(part: str) -> str:
     return f"classes written for {rows(every):,} materials" if every.is_file() else "no classes written yet"
 
 
+_WIDTH = 920  # of the hub, on the screen the sizes were chosen on
+
+
 def build(root):
     """Builds the hub on `root`."""
     import tkinter as tk
@@ -312,6 +317,9 @@ def build(root):
     theme.apply(root)  # buttons that light up under the mouse
     root.title("MoukhlijMatExtract (MME)")
     colours = theme.palette(root)
+    # As wide as it will be from the first, and its texts wrapped to that width: it opened too tall, and shrank at once.
+    wide, _ = layout.fitted(root, (_WIDTH, 1))
+    root.geometry(f"{wide}x600")
 
     band = design.header(root, "MoukhlijMatExtract (MME)",
                   "Battery-materials data from the scientific literature: search, legal retrieval, extraction, "
@@ -325,10 +333,11 @@ def build(root):
     foot = design.footer(root, about=about)  # as in every window: “Keep the computer awake”, the website
     foot.pack(side="bottom", fill="x")
     from mme.extraction.gui.widgets import Scrolled
-    body = Scrolled(root)  # a screen too short for it all: the rest is a scroll away, never cut off
+    body = Scrolled(root, wide)  # a screen too short for it all: the rest is a scroll away, never cut off
     body.pack(fill="both", expand=True)
     frame = ttk.Frame(body.inner, padding=(layout.MARGIN, 6, layout.MARGIN, 4))
     frame.pack(fill="both", expand=True)
+    room = wide - 2 * layout.MARGIN - body.gap.winfo_reqwidth()  # for its texts
 
     top = ttk.Frame(frame)
     top.pack(fill="x")
@@ -341,14 +350,13 @@ def build(root):
     ttk.Button(top, text="Good to know", command=lambda: _once(
         "cautions", "“Good to know”", root, lambda: cautions.open_window(root))).pack(side="right", padx=(0, 8))
 
-    WrapLabel(frame, style="Muted.TLabel", wraplength=860,
+    WrapLabel(frame, style="Muted.TLabel", wraplength=room - 6,
               text="Pick a step. Each opens in its own window; the pipeline runs left to right — "
                    "1 or 2 build the database, 3 classifies it, 4 and 5 use its classes.").pack(fill="x", pady=(2, 6))
-    folder = folder_button(frame, root)
+    folder = folder_button(frame, root, room)
     folder.pack(fill="x", pady=(0, 6))
 
-    statuses = []
-    wrapping = []  # the labels that wrap: the height the hub needs follows them
+    statuses, cards = [], []
     for label, description, opener, part in PARTS:
         card = ttk.Frame(frame, padding=(0, 0, 8, 0), relief="solid", borderwidth=1)
         card.pack(fill="x", pady=2)
@@ -368,8 +376,8 @@ def build(root):
         said.pack(fill="x", anchor="w")
         status = WrapLabel(texts, style="Muted.TLabel", font=("TkDefaultFont", 10), wraplength=360)
         status.pack(fill="x", anchor="w")
-        wrapping += [said, status]
         statuses.append((part, status))
+        cards.append((card, texts))
 
     def refresh(event=None) -> None:
         folder.refresh()
@@ -379,43 +387,31 @@ def build(root):
     refresh()
     root.bind("<FocusIn>", lambda event: refresh() if event.widget is root else None, add="+")  # a part ran meanwhile
 
-    about_footer(frame).pack(side="bottom", fill="x", pady=(6, 0))
+    about_footer(frame, room).pack(side="bottom", fill="x", pady=(6, 0))
     # It opens as tall as all it holds (the cards and the footer, whatever the fonts), as far as the screen allows,
-    # centred; it can be made smaller, the rest then scrolls. Its texts wrap as it is shown: it takes the height they
-    # need, no more and no less, until a person resizes it.
+    # centred; it can be made smaller, the rest then scrolls.
 
     def wanted() -> int:
         return band.winfo_reqheight() + frame.winfo_reqheight() + foot.winfo_reqheight() + 2
 
     root.update_idletasks()
-    _, height = layout.place(root, (max(920, frame.winfo_reqwidth()), wanted()), (820, 560))
-    sized = {"by_us": height, "by_hand": False}  # the height it opens at
-
-    def fit_height() -> None:
-        try:
-            height = min(wanted(), layout.usable(root)[1])
-            if not sized["by_hand"] and root.winfo_ismapped() and abs(root.winfo_height() - height) > 1:
-                sized["by_us"] = height
-                root.geometry(f"{root.winfo_width()}x{height}")
-        except tk.TclError:  # the window is closing
-            pass
-
-    def resized(width: int, height: int) -> None:
-        if height != sized["by_us"]:
-            sized["by_hand"] = True  # a person chose its size: left as it is
-
-    layout.resized(root, resized)
-    for label in wrapping:
-        label.bind("<Configure>", lambda event: root.after_idle(fit_height), add="+")
+    beside = [card.winfo_reqwidth() - texts.winfo_reqwidth() for card, texts in cards]  # the buttons of each card
+    for (_, texts), taken in zip(cards, beside):
+        for label in texts.winfo_children():
+            label.configure(wraplength=room - taken - 6)
+    root.update_idletasks()
+    layout.place(root, (max(wide, max(beside) + 360), wanted()), (820, 560), exact=True)
+    layout.as_tall_as(root, frame, wanted)
 
 
-def about_footer(parent):
-    """The end of the hub's page: what the project is, who made it, and where to find them."""
+def about_footer(parent, width: int):
+    """The end of the hub's page (`width`: how wide it will be): what the project is, who made it, and where to find them."""
     import tkinter as tk
     import webbrowser
     from tkinter import ttk
 
     from mme.extraction.about import ABOUT_AUTHOR, ABOUT_PROJECT, CITE_TEXT, CONTACT_EMAIL, REPOSITORY
+    from mme.extraction.gui.widgets import WrapLabel
 
     footer = ttk.Frame(parent)
     ttk.Separator(footer).pack(fill="x", pady=(0, 6))
@@ -427,10 +423,8 @@ def about_footer(parent):
         block.grid(row=0, column=column, sticky="new", padx=(0, 16) if column == 0 else 0)
         columns.columnconfigure(column, weight=1, uniform="about")
         ttk.Label(block, text=heading, font=("TkDefaultFont", 11, "bold")).pack(anchor="w")
-        text_label = ttk.Label(block, text=text, justify="left", wraplength=340)
-        text_label.pack(anchor="w", pady=(2, 0))
         # The text follows the width of its column when the window is resized.
-        block.bind("<Configure>", lambda event, label=text_label: label.configure(wraplength=max(200, event.width)))
+        WrapLabel(block, text=text, wraplength=width // 2 - 16 - 6).pack(anchor="w", fill="x", pady=(2, 0))
 
     ttk.Label(footer, text=CITE_TEXT, foreground="#888888", font=("TkDefaultFont", 9)).pack(anchor="w", pady=(6, 0))
     line = ttk.Frame(footer)

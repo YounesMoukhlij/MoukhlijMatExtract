@@ -171,19 +171,27 @@ class RoomTests(Windows):
         self.check(self.ranking)
 
     def test_the_main_window_is_as_tall_as_what_it_holds(self):
-        """Its texts wrap as it is shown: no empty strip is left under them."""
+        """No empty strip is left under its texts, whatever the screen and the letters; and it opens so: 136 pixels too tall,
+        it shrank in five steps as it was shown."""
+        from mme.extraction.gui import layout
+        placed, place = [], layout.place
         root = tk.Tk()
         root.withdraw()
-        self.main_window(root)
+        with mock.patch.object(layout, "place", lambda *given, **options: placed.append(place(*given, **options))):
+            self.main_window(root)
         root.attributes("-alpha", 0.0)
         root.deiconify()
         try:
             self.draw(root, 0.8)
             page = next(child for child in root.winfo_children() if type(child).__name__ == "Scrolled")
             needs = page.inner.winfo_reqheight()
-            self.assertLessEqual(page.winfo_height() - needs, 4)
+            said = f"{root.geometry()}, placed {placed}, the page {page.winfo_height()}, what it holds {needs}"
+            self.assertLessEqual(page.winfo_height() - needs, 4, said)
             if not page.scrolls():  # a screen tall enough for it all
-                self.assertGreaterEqual(page.winfo_height() + 2, needs)
+                self.assertGreaterEqual(page.winfo_height() + 2, needs, said)
+            self.assertAlmostEqual(placed[0][1], root.winfo_height(), delta=20, msg=said)  # a line of text at the most
+            for text in (each for each in self.every(page.inner) if each.winfo_class() == "TLabel"):
+                self.assertLessEqual(text.winfo_reqwidth(), text.winfo_width() + 1, text.cget("text"))  # no end of a line is cut
         finally:
             root.destroy()
 

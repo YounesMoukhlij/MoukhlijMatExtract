@@ -292,25 +292,40 @@ class RowTests(unittest.TestCase):
         self.assertGreaterEqual(int(given[1]), 2)
         self.assertLess(int(given[3]), 540)  # placed for the width given: the window did not grow
 
-    def test_a_window_says_its_own_size_only(self):
-        """Not that of each widget in it: a thousand calls while a window is laid out."""
+    def test_a_window_follows_what_it_holds_until_a_person_resizes_it(self):
+        """The answer of the system, late or another size than asked, was taken for a person's: on Linux the main window stayed
+        102 pixels too tall."""
         from mme.extraction.gui import layout
-        sizes = []
-        layout.resized(self.root, lambda *size: sizes.append(size))
-        for number in range(30):
-            ttk.Label(self.root, text=f"line {number}").pack(fill="x")
-        self.at("500x600")
-        self.assertEqual(sizes[-1], (500, 600))
-        self.assertLess(len(sizes), 6)
+        from mme.extraction.gui.widgets import Scrolled
         window = tk.Toplevel(self.root)
         window.attributes("-alpha", 0.0)
-        layout.resized(window, lambda *size: sizes.append(size))
-        window.geometry("321x234")
-        self.at("500x600")
-        self.assertEqual(sizes[-1], (321, 234))
-        window.destroy()
-        self.at("510x610")
-        self.assertEqual(sizes[-1], (510, 610))
+        page = Scrolled(window)
+        page.pack(fill="both", expand=True)
+        text = ttk.Frame(page.inner, width=400, height=200)
+        text.pack()
+        layout.place(window, (400, 200), exact=True)
+        layout.as_tall_as(window, page.inner, page.inner.winfo_reqheight)
+
+        def has(height, seconds=5.0) -> None:
+            end = time.monotonic() + seconds
+            while time.monotonic() < end and window.winfo_height() != height:
+                self.root.update()
+                time.sleep(0.01)
+            self.assertEqual(window.winfo_height(), height)
+        has(200)
+        text.configure(height=260)
+        has(260)
+        window.geometry("400x251")  # the system gives less than what it was asked
+        has(251)
+        with mock.patch.object(layout, "ANSWER", 0.0):
+            text.configure(height=300)
+            has(300)
+        window.geometry("400x280")  # a person's
+        has(280)
+        text.configure(height=340)
+        with self.assertRaises(AssertionError):
+            has(340, seconds=0.4)
+        has(280)
 
     def test_two_lists_share_a_short_window_until_the_line_is_dragged(self):
         from mme.extraction.gui import layout
@@ -407,21 +422,6 @@ class ScrolledTests(unittest.TestCase):
         self.assertEqual((done.returncode, done.stdout.strip()), (0, "settled"), done.stderr[-500:])
 
     @unittest.skipUnless(has_screen(), "the window needs a screen")
-    def test_a_late_resize_while_the_window_closes_is_no_error(self):
-        """Closing a window, Tk may still deliver a resize to a scrolling area whose canvas is already gone: it used
-        to raise (shown as "Something went wrong" while the window closed)."""
-        from mme.extraction.gui.widgets import Scrolled
-        root = tk.Tk()
-        root.attributes("-alpha", 0.0)
-        self.addCleanup(lambda: root.winfo_exists() and root.destroy())
-        area = Scrolled(root)
-        area.pack(fill="both", expand=True)
-        root.update()
-        area.canvas.destroy()
-        area._resized()                                       # no TclError
-        area._canvas_resized(type("Event", (), {"width": 200})())
-
-    @unittest.skipUnless(has_screen(), "the window needs a screen")
     def test_a_page_not_shown_yet_has_a_width_of_its_own(self):
         """As wide as its texts asked, while they wrap to its width, two of them could call for each other without end: the
         program stood still as the window opened."""
@@ -438,6 +438,21 @@ class ScrolledTests(unittest.TestCase):
             window.update_idletasks()
             # (1: some systems lay it out only once it is shown)
             self.assertIn(page.inner.winfo_width(), (1, wide - page.gap.winfo_reqwidth()))
+
+    @unittest.skipUnless(has_screen(), "the window needs a screen")
+    def test_a_late_resize_while_the_window_closes_is_no_error(self):
+        """Closing a window, Tk may still deliver a resize to a scrolling area whose canvas is already gone: it used
+        to raise (shown as "Something went wrong" while the window closed)."""
+        from mme.extraction.gui.widgets import Scrolled
+        root = tk.Tk()
+        root.attributes("-alpha", 0.0)
+        self.addCleanup(lambda: root.winfo_exists() and root.destroy())
+        area = Scrolled(root)
+        area.pack(fill="both", expand=True)
+        root.update()
+        area.canvas.destroy()
+        area._resized()                                       # no TclError
+        area._canvas_resized(type("Event", (), {"width": 200})())
 
     @unittest.skipUnless(has_screen(), "the window needs a screen")
     def test_a_window_sized_by_what_it_holds_settles(self):

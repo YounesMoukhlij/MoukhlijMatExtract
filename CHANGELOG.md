@@ -81,7 +81,8 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
 - **The content takes the room of the windows.** Thin borders (6 pixels, where there were up to 47), the list of each tab from one edge
   of the window to the other, one line for the title. In Web scraping the list had 28 % of the window; it has 52 %. “⇄ Flow” is in the
   title band, at its right, instead of over the content.
-- **The main window** is as tall as what it holds, with no empty strip at its bottom. So are “Webscraping settings…” and “AI opinion…”.
+- **The main window** opens as tall as what it holds, at once and on any screen: it opened too tall and shrank in steps, or kept an empty
+  strip at its bottom. “Webscraping settings…” and “AI opinion…” have no such strip either.
 - **Manual:** its texts use the whole width of the window.
 - **Nothing cut in the smaller windows:** “Rows per page” in the CSV files, what the Materials Project check said of each material, the
   last lines of the search settings in a narrow window, and “Delete selected” under the Arrhenius plot. The texts of the API keys use
