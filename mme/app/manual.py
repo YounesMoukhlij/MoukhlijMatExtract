@@ -108,14 +108,11 @@ MoukhlijMatExtract reads scientific papers on solid-state electrolytes, pulls ou
 them by structure. It has five parts; run them in order.
 
 § What it needs
-Everything the program needs is installed with it. Two things are worth a check, because the program opens without them:
-• Tesseract — reads scanned or image-only PDFs; without it, those pages give no text:
-    - macOS:    brew install tesseract
-    - Linux:    sudo apt install tesseract-ocr
-    - Windows:  installer at github.com/UB-Mannheim/tesseract/wiki
-• The language model — ties each value to its material; without it, fewer values are kept. “make install” installs it;
-  otherwise, once:
-$ python -m spacy download en_core_web_sm
+Everything the program needs is installed with it. Two files come by themselves, once, when they are first needed:
+• The language model — ties each value to its material. The first extraction downloads it (13 MB).
+• What reads scanned pages — downloaded at the first scanned page (4 MB). If this computer has the program Tesseract, that one
+  reads them instead, a little better.
+One thing is yours to enter:
 • API keys — one per website, nearly all free. Enter them with the “API keys…” button of “Good to know” or of the Web
   scraping window. Without any key the open sources still work, but fewer papers are found and downloaded.
 
@@ -202,7 +199,8 @@ opening a part makes it too. Every table names its articles (a title column).
 # The commands, in the same marks.
 START = """
 § Start here
-• Installed with pip (the README gives the command), the commands work from any folder:
+• Installed with pip (the README gives the command), the commands work from any folder (on Windows, as
+  .venv\\Scripts\\mme-gui, from the folder that holds .venv):
 $ mme gui                                the main window
 $ mme help                               every command at a glance
 • mme-gui is the same as mme gui, mme-local as mme local, and so on. Every part runs from the terminal, with the

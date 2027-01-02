@@ -87,7 +87,7 @@ class ContentTests(unittest.TestCase):
 
 class GuideTests(unittest.TestCase):
     def test_the_guide_names_what_the_program_needs(self):
-        for needed in ("Tesseract", "spacy download en_core_web_sm", "API keys",
+        for needed in ("Tesseract", "The language model", "API keys",
                        "Local extraction", "Web scraping", "Ranking", "Classification"):
             self.assertIn(needed, manual.GUIDE, needed)
         # … and the features a newcomer would not find alone.
@@ -170,7 +170,7 @@ class WindowTests(unittest.TestCase):
                          ["How to use it", "Project flow", "Commands"])
         guide = window.guide_text.get("1.0", "end")
         self.assertIn("Tesseract", guide)
-        self.assertIn("spacy download", guide)
+        self.assertIn("The language model", guide)
         window.flow.show("local")
         self.assertEqual(window.flow.chosen, "local")
         listed = window.manual_text.get("1.0", "end")

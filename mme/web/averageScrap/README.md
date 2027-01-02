@@ -14,16 +14,14 @@ papers, fetch the ones you can legally read, and extract from them with the pipe
 
 ## Set up (once)
 
-Install once, as the [main README](../../../README.md#install) says (Tesseract included),
-or from the source code:
+Install once, as the [main README](../../../README.md#install) says, or from the source code:
 
 ```bash
-make install                 # .venv/, the packages, the project and the language model
+make install                 # .venv/, the packages and the project
 source .venv/bin/activate    # in every new terminal (Windows: .venv\Scripts\activate)
 ```
 
-Without `make`: `pip install -r requirements.txt`, `pip install -e .` and
-`python -m spacy download en_core_web_sm`, inside a virtual environment.
+Without `make`: `pip install -r requirements.txt` and `pip install -e .`, inside a virtual environment.
 
 ## Run it
 

@@ -28,16 +28,14 @@ pieces, mobile ions and checks by hand of mme.extraction, the families of mme.cl
 
 ## Set up (once)
 
-Install once, as the [main README](../../README.md#install) says (Tesseract included),
-or from the source code:
+Install once, as the [main README](../../README.md#install) says, or from the source code:
 
 ```bash
-make install                 # .venv/, the packages, the project and the language model
+make install                 # .venv/, the packages and the project
 source .venv/bin/activate    # in every new terminal (Windows: .venv\Scripts\activate)
 ```
 
-Without `make`: `pip install -r requirements.txt`, `pip install -e .` and
-`python -m spacy download en_core_web_sm`, inside a virtual environment.
+Without `make`: `pip install -r requirements.txt` and `pip install -e .`, inside a virtual environment.
 
 ## Run it
 
@@ -48,9 +46,8 @@ python -m mme.ranking          # in the terminal
 python -m mme.ranking gui      # in a window
 ```
 
-It needs Python 3.11 to 3.13 and nothing beyond
-what the project already installs; only the Excel workbook needs `openpyxl`, and the other files
-are written without it.
+It needs nothing beyond what the project already installs; only the Excel workbook needs `openpyxl`, and the
+other files are written without it.
 
 **Each transport component is ranked on its own.** A bulk activation energy and a total one (bulk
 and grain boundary together) are not the same quantity, so they are never compared: every material

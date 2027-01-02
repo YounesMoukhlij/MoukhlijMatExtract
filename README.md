@@ -9,7 +9,7 @@
 > to the sentence, table or caption it came from.
 
 [![tests](https://github.com/YounesMoukhlij/MoukhlijMatExtract/actions/workflows/tests.yml/badge.svg)](https://github.com/YounesMoukhlij/MoukhlijMatExtract/actions/workflows/tests.yml)
-[![Python](https://img.shields.io/badge/python-3.11%20|%203.12%20|%203.13-blue)](https://github.com/YounesMoukhlij/MoukhlijMatExtract#install)
+[![Python](https://img.shields.io/badge/python-3.11%20to%203.15-blue)](https://github.com/YounesMoukhlij/MoukhlijMatExtract#install)
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20|%20Linux%20|%20Windows-lightgrey)](https://github.com/YounesMoukhlij/MoukhlijMatExtract#install)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://github.com/YounesMoukhlij/MoukhlijMatExtract/blob/main/LICENSE)
 
@@ -43,30 +43,38 @@ MME reads only your own PDFs and legal open copies. It never uses shadow librari
 
 ## Install
 
-You need:
+You need Python, 3.11 to 3.15, from [python.org](https://www.python.org/downloads/). Then, in a terminal:
 
-| | Why | How to get it |
-|---|---|---|
-| **Python 3.11–3.13** | runs MME | [python.org](https://www.python.org/downloads/) |
-| **Tesseract** | reads scanned pages | macOS `brew install tesseract` · Ubuntu `sudo apt install tesseract-ocr` · Windows [installer](https://github.com/UB-Mannheim/tesseract/wiki) |
-| **Tk** | draws the windows (the terminal commands work without it) | included with python.org · Homebrew `brew install python-tk@3.13` · Ubuntu `sudo apt install python3-tk` |
-
-Then, in a terminal:
+**macOS and Ubuntu** (on Ubuntu, first `sudo apt install python3-venv python3-tk`)
 
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate                # Windows: .venv\Scripts\activate
+source .venv/bin/activate
 pip install https://github.com/YounesMoukhlij/MoukhlijMatExtract/archive/refs/heads/main.zip
-python -m spacy download en_core_web_sm  # the English language model, once
 ```
+
+**Windows**
+
+```powershell
+py -m venv .venv
+.venv\Scripts\pip install https://github.com/YounesMoukhlij/MoukhlijMatExtract/archive/refs/heads/main.zip
+```
+
+That is all: everything MME needs comes with it. Two files are not on pip, so MME downloads them itself, once: the English
+language model at the first extraction (13 MB), and what reads scanned pages at the first one it meets (4 MB).
+
+- **Python from Homebrew:** the windows also need `brew install python-tk`. The terminal commands work without it.
+- **[Tesseract](https://github.com/tesseract-ocr/tesseract)**, if you have it, reads the scanned pages instead, a little better.
 
 ---
 
 ## Start
 
 ```bash
-mme-gui
+mme-gui                       # Windows: .venv\Scripts\mme-gui
 ```
+
+In a new terminal, first go back to the same folder; on macOS and Ubuntu, run `source .venv/bin/activate` again.
 
 To have it among your programs, with its icon, run this once: `mme-gui --install-app` (macOS: the Applications folder ·
 Windows: the Start menu and the Desktop · Ubuntu: the applications).
@@ -79,7 +87,6 @@ offers to create its working folder, `~/MoukhlijMatExtract`, where all your file
 | | |
 |---|---|
 | **Windows** | Close the result files in Excel before a step ends: Windows does not let a program replace an open file. Pause Windows Update before a step of many hours. |
-| **Ubuntu** | Install what it leaves out: `sudo apt install python3-venv python3-tk tesseract-ocr`. |
 | **Every system** | Enter your API keys, one per website (Elsevier, Wiley, OpenAlex …), nearly all free: without them fewer papers are found. Leave the laptop open and plugged in. Open the program once. Check a value against its paper before you publish it. Keep the PDFs for your own research. |
 
 The button **Good to know** of the main window says more, and warns when something is missing on your computer.

@@ -67,28 +67,36 @@ in bold; the one whose step is running is green.
 ## 2 · Install and check the installation
 
 **Requirements:**
-- Python 3.11, 3.12 or 3.13.
-- Tesseract OCR, for scanned PDFs: `brew install tesseract`, `sudo apt install tesseract-ocr`, or the Windows
-  installer.
-- Tk, for the windows only: included with python.org Python; `brew install python-tk@3.13`;
-  `sudo apt install python3-tk`.
-- On Ubuntu, also `sudo apt install python3-venv`, for the first command below.
+- Python, 3.11 to 3.15.
+- On Ubuntu, `sudo apt install python3-venv python3-tk`: the first is for the first command below, the second for the
+  windows. Python from python.org has both. With Homebrew's Python, the windows need `brew install python-tk`.
+
+Everything else comes with the program. Two files are not on pip, and MME downloads them itself, once, into
+`~/.moukhlijmatextract/extras`: the English language model at the first extraction (13 MB), and what reads scanned pages
+at the first one it meets (4 MB). On a computer without internet, the message says which file to put there. If the
+computer has the program Tesseract, it reads the scanned pages instead, a little better.
 
 MME works the same on macOS, Windows and Ubuntu: the same commands, windows, files and results.
 
-**The program alone:**
+**The program alone**, on macOS and Ubuntu:
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+python3 -m venv .venv && source .venv/bin/activate      # the second part again in every new terminal
 pip install https://github.com/YounesMoukhlij/MoukhlijMatExtract/archive/refs/heads/main.zip
-python -m spacy download en_core_web_sm                 # the English language model, once
+```
+
+On Windows, where `.venv\Scripts\` is written before every command (`.venv\Scripts\mme-gui`):
+
+```powershell
+py -m venv .venv
+.venv\Scripts\pip install https://github.com/YounesMoukhlij/MoukhlijMatExtract/archive/refs/heads/main.zip
 ```
 
 **From the source code** (gives the `make` shortcuts and the tests):
 
 ```bash
 git clone https://github.com/YounesMoukhlij/MoukhlijMatExtract.git && cd MoukhlijMatExtract
-make install            # .venv/, requirements.txt, the project, the language model
+make install            # .venv/, requirements.txt, the project
 make install-locked     # instead: the exact versions of requirements.lock, if a newer package breaks something
 ```
 
@@ -96,7 +104,6 @@ Windows has no `make`. In the project folder, with the environment active:
 
 ```bash
 pip install -r requirements.txt -e .
-python -m spacy download en_core_web_sm
 ```
 
 Then use the installed commands (`mme-gui`, `mme-local` …) wherever this manual writes `make …`.
@@ -106,8 +113,8 @@ Then use the installed commands (`mme-gui`, `mme-local` …) wherever this manua
 
 **Good to know before a long step.** The main window says this when it opens, until “Don't show this message again” is
 ticked; its button **Good to know** says it again. It starts with the **API keys** to enter: each website, ✓ once its key
-is there, and the button **API keys…** to enter them. It also looks at your computer, and warns in red when Tesseract is
-missing, when less than 10 GB are free, when the results are in a cloud folder (OneDrive, Dropbox …), or when the
+is there, and the button **API keys…** to enter them. It also looks at your computer, and warns in red when less than
+10 GB are free, when the results are in a cloud folder (OneDrive, Dropbox …), or when the
 computer cannot be kept awake.
 
 - **Windows:**
@@ -115,8 +122,7 @@ computer cannot be kept awake.
     for you, 10 minutes at most; if the file stays open, that save is not made and the earlier file stays.
   - Pause Windows Update before a step of many hours: it can restart the computer. After a restart, start the step again;
     it goes on from what was saved.
-- **Ubuntu:** install `python3-venv`, `python3-tk` and `tesseract-ocr`. The keep-awake switch needs `systemd-inhibit`,
-  which Ubuntu has.
+- **Ubuntu:** the keep-awake switch needs `systemd-inhibit`, which Ubuntu has.
 - **macOS and Ubuntu:** close a result file before a step ends. Excel, Numbers or LibreOffice keeps showing the old values,
   and saving there would put them back over the new ones.
 - **Every system:**
@@ -798,9 +804,10 @@ Every option of each: [COMMANDS.md](COMMANDS.md).
 
 | Problem | What to do |
 |---|---|
-| `command not found: mme-…` | enter the virtual environment: `source .venv/bin/activate` |
-| No language model | `python -m spacy download en_core_web_sm` |
-| Scanned PDFs give nothing | install Tesseract (§ 2) |
+| `command not found: mme-…` | enter the virtual environment: `source .venv/bin/activate`; on Windows, write `.venv\Scripts\mme-…`, from the folder that holds `.venv` |
+| “Running scripts is disabled on this system” (Windows) | there is nothing to activate: write `.venv\Scripts\` before the command |
+| “No extraction without it: the English language model could not be downloaded” | connect to the internet and start again; on a computer that stays offline, put the file the message names in the folder it names |
+| Scanned PDFs give nothing | the first scanned page needs the internet, once (4 MB): start again connected, or install Tesseract |
 | A window does not open | install Tk (§ 2); every part also runs in the terminal |
 | A small window with the program's name says “Please wait” | the program is busy with the step it names; it goes away by itself when that is done |
 | “Nothing new to extract”, and a PDF is damaged or incomplete | every other PDF is already in the database; one the web part downloaded is deleted by itself, and the next download looks for a good copy; delete or replace one of your own |
@@ -820,5 +827,5 @@ Settings the commands read from the environment (none is needed for normal use):
 | `MME_EMAIL` | the contact e-mail sent to the open indexes (Unpaywall needs one); set in **API keys…**, saved in `~/MoukhlijMatExtract/.env` |
 | `MME_OFFLINE` | `1`: no network lookup of a paper's title, authors, journal and license (what `--offline` does) |
 | `MME_NO_NET_WAIT` | `1`: a web request does not wait for the internet to come back; it fails at once |
-| `TESSERACT_CMD` | the full path of the Tesseract program, when it is not found on the `PATH` |
+| `TESSERACT_CMD` | the full path of the Tesseract program, when you have it and it is not found on the `PATH` |
 | `MME_AS_COMMAND` | `1`: the help shows the `mme-*` command names (used to write `docs/COMMANDS.md`) |
