@@ -132,6 +132,8 @@ def found_here(path):
 def enter_project_home(*parts: str) -> Path:
     """Makes ~/MoukhlijMatExtract and the folders of these parts (keys of PART_FOLDERS) when they are
     missing, then works from there, so every relative path of the project lands inside it."""
+    from .crashlog import install
+    install()  # an error the program did not expect: written to ~/MoukhlijMatExtract/logs/, said where
     PROJECT_HOME.mkdir(parents=True, exist_ok=True)
     for part in parts:
         for folder in PART_FOLDERS[part]:
@@ -140,8 +142,6 @@ def enter_project_home(*parts: str) -> Path:
     from mme.home import populate
     populate(PROJECT_HOME)
     os.chdir(PROJECT_HOME)
-    from .crashlog import install
-    install()  # an error the program did not expect: written to ~/MoukhlijMatExtract/logs/, said where
     return PROJECT_HOME
 
 

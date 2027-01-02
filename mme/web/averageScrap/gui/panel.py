@@ -15,7 +15,7 @@ from tkinter import messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple
 
 from mme.home import JOB_FOLDERS
-from mme.extraction import outputs, runcontrol, safefile
+from mme.extraction import crashlog, outputs, runcontrol, safefile
 from mme.extraction.outputs import Group
 from mme.extraction.gui.delete_outputs import delete_outputs_button
 from mme.extraction.gui.dialogs import DetailsDialog
@@ -1051,9 +1051,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
                 self.app.post(self.activity.write, "Stopped — what was finished is kept.")
             except Exception as error:  # the window must survive a failed step
                 self._step_failed = True
-                logging.getLogger(__name__).exception("A step of the web scraping failed")
-                self.app.post(self.activity.write, f"This step failed: {type(error).__name__}: {error}")
-                self.app.post(self.card.show, Card(f"{self._step_name()} failed", CARD_FAILED, f"{type(error).__name__}: {error}",
+                said = crashlog.step_failed("This step of the web scraping", error)
+                self.app.post(self.activity.write, f"This step failed: {said}")
+                self.app.post(self.card.show, Card(f"{self._step_name()} failed", CARD_FAILED, said,
                                                    self._progress_stats(), self._pipeline_lines(),
                                                    [("Show the log", lambda: self.book.select(self.activity))],
                                                    self._started, step=self._step_name()))

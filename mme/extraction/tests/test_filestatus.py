@@ -14,7 +14,7 @@ from unittest import mock
 
 from mme.extraction.pdflib import pymupdf
 
-from mme.extraction import filestatus
+from mme.extraction import filestatus, safefile
 from mme.extraction.parser import DamagedPDF
 from mme.extraction.pipeline import NaLiXPipeline
 from mme.extraction.tests.test_append import make_pdf
@@ -42,6 +42,14 @@ class ExtractionStatusTests(unittest.TestCase):
 
     def rows(self):
         return filestatus.read(self.out)
+
+    def test_no_pdf_is_read_for_a_folder_that_cannot_be_written(self):
+        make_pdf(os.path.join(self.pdfs, "good.pdf"), "Lithium argyrodite conduction")
+        pipeline = NaLiXPipeline(self.pdfs, self.out)
+        with mock.patch.object(safefile, "try_writing", side_effect=PermissionError(13, "Permission denied", self.out)), \
+                mock.patch.object(pipeline, "_execute") as read, self.assertRaises(PermissionError):
+            pipeline.execute()
+        read.assert_not_called()
 
     def test_every_pdf_gets_its_line_and_the_damaged_come_first(self):
         make_pdf(os.path.join(self.pdfs, "good.pdf"), "Lithium argyrodite conduction")

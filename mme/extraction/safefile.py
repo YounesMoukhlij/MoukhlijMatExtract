@@ -76,6 +76,23 @@ def replace(part: PathLike, path: PathLike, wait: float = MOMENT) -> None:
         time.sleep(0.25)
 
 
+def try_writing(folder: PathLike) -> None:
+    """Raises the error of the computer (no right to write there, a full or read-only disk) before work is done that
+    could not be saved. Leaves nothing behind."""
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, f".mme-write-{os.getpid()}")
+    try:
+        with open(path, "wb") as file:
+            file.write(b"\0" * 65536)
+    except OSError as error:
+        raise type(error)(error.errno, error.strerror, str(folder)) from None  # the folder is what a person looks at
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
 def put_in_place(part: PathLike, path: PathLike, wait: float = MOMENT) -> None:
     """`part`, whole and on the disk, becomes `path`."""
     with open(part, "rb+") as file:  # rb+: Windows only sends to the disk a file that is open for writing

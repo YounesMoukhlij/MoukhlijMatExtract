@@ -9,7 +9,6 @@ It reads the results folders and writes into its own results/ (which "Delete out
 from __future__ import annotations
 
 import argparse
-import logging
 import os
 import re
 import threading
@@ -19,6 +18,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+from mme.extraction import crashlog
 from mme.extraction.gui import layout, logline, theme
 from mme.extraction.gui.delete_outputs import delete_outputs_button
 from mme.extraction.gui.logpane import Activity
@@ -769,7 +769,7 @@ class App:
                         written_by = write_rankings(selections, out_dir, FORMATS, top)
                         record_ranking(out_dir, ranking_stamp(folders, settings), run, selections, written_by)
                     except OSError as error:
-                        problem = f"The files could not be written:\n{error}"
+                        problem = f"The files could not be written:\n{crashlog.plainly(error)}"
                     if mp_key and not problem:  # beside the ranking, not part of it
                         from . import materials_project
                         entries = materials_project.link(
@@ -777,8 +777,7 @@ class App:
                             progress=lambda done, total, name: steps.append(("mp", done, total, name)))
                 done.append((selections, written_by, problem, entries))
             except Exception as error:  # said in the window, never lost on the thread
-                logging.getLogger(__name__).exception("The ranking failed")
-                done.append((None, {}, f"The ranking failed: {type(error).__name__}: {error}", None))
+                done.append((None, {}, f"The ranking failed: {crashlog.step_failed('The ranking', error)}", None))
 
         def finish() -> None:
             if not done:

@@ -28,6 +28,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Callable, Dict, Optional, Sequence
 
+from mme.extraction import crashlog
 from mme.extraction.about import PROJECT_HOME
 from mme.extraction.gui import layout, logline, theme
 from mme.extraction.runcontrol import RunControl, StepStopped, bound
@@ -443,8 +444,10 @@ class EvaluationDialog(Dialog):
                 self._result(f"{what}: stopped", "The PDFs already downloaded are kept: the next time starts from there.",
                              "Excel file", status=WARNING)
             elif "error" in box:
-                self.activity.end(f"{what}: not done", str(box["error"]), logline.ERROR)
-                messagebox.showerror("Evaluate", str(box["error"]), parent=self)
+                error = box["error"]
+                said = crashlog.plainly(error) if crashlog.refusal(error) else str(error)
+                self.activity.end(f"{what}: not done", said, logline.ERROR)
+                messagebox.showerror("Evaluate", said, parent=self)
             else:
                 done(box["result"])
             self._refresh()

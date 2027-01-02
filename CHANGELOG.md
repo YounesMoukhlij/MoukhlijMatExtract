@@ -51,6 +51,9 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
 - **Small screens.** On a laptop whose text is enlarged to 150 %, or a screen of 1024 × 768, some buttons and fields were cut, or not
   shown at all: “PDFs read at once”, “Summary…”, “Find a material”, the verdicts of the Verify tab; and the lists of Classification
   showed no row. What does not fit beside now goes on a line under it, and every list keeps some rows.
+- **A full disk, or a folder that may not be written, is said in one sentence** with what to do, in the terminal and in every window, in
+  place of a Python error. It is found before the first paper is read or downloaded: papers were read for nothing, and a download on a
+  full disk asked for every paper of its list, and each one lost a try.
 
 ## [1.0.0] — 2027-01-01
 

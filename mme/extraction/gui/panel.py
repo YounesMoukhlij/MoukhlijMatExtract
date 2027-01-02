@@ -2,7 +2,6 @@
 """The articles on this computer. A folder of PDFs is read with mme.extraction.cli.run_extraction —
 what `python -m mme.extraction` runs — and its values are checked against their pages in the Verify tab."""
 
-import logging
 import os
 import threading
 import time
@@ -12,7 +11,7 @@ from typing import TYPE_CHECKING, Optional
 
 from .progress import Tracker, details_button, show_stop_note, stop_note, style_running
 from .progress_text import Pace
-from .. import outputs
+from .. import crashlog, outputs
 from .. import runcontrol
 from ..runcontrol import RunControl
 from ..models import PaperData
@@ -192,9 +191,8 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         except runcontrol.StepStopped:
             self.app.post(self.activity.write, "Stopped — what was finished is saved.")
         except Exception as error:  # the window must survive a failed run
-            self._step_failed = f"{type(error).__name__}: {error}"
-            logging.getLogger(__name__).exception("The local extraction failed")
-            self.app.post(self.activity.write, f"The extraction failed: {type(error).__name__}: {error}")
+            self._step_failed = crashlog.step_failed("The local extraction", error)
+            self.app.post(self.activity.write, f"The extraction failed: {self._step_failed}")
         finally:
             self._working = False
             self.app.post(self._finished)

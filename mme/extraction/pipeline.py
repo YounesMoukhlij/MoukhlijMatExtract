@@ -15,7 +15,7 @@ from typing import Callable, Dict, Iterable, Iterator, List, Optional, Set
 
 import pandas as pd
 
-from . import filestatus, folderlock, fulltext, livesettings, metadata, readers, runcontrol, waiting
+from . import filestatus, folderlock, fulltext, livesettings, metadata, readers, runcontrol, safefile, waiting
 from .duplicates import is_a_copy
 from .exporter import CATEGORY_FIELDS, StrictExporter, read_table
 from .extractor import require_language_model
@@ -455,6 +455,7 @@ class NaLiXPipeline:
         """See _execute. The computer is kept from going to sleep while it runs (runcontrol.stay_awake), and the results
         folder is held: another extraction into it, from any window or command, waits for this one (folderlock.py)."""
         began = False
+        safefile.try_writing(self.output_dir)  # before hours of reading that could not be saved
         with runcontrol.stay_awake("MoukhlijMatExtract is extracting papers"):
             try:
                 with folderlock.hold(self.output_dir, check=lambda: runcontrol.check(stop_event)):

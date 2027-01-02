@@ -13,6 +13,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 from typing import Dict, List, Optional
 
+from mme.extraction import crashlog
 from mme.extraction.gui import design, logline, theme
 from mme.extraction.gui.logpane import Activity, keep_strip
 from mme.extraction.gui.remember import Remembered
@@ -405,8 +406,9 @@ class MLWindow:
         try:
             self.folders = export.generate(self.settings(), self.home)
         except (ValueError, OSError) as error:
-            self.activity.end("The dataset could not be written", str(error), logline.ERROR)
-            messagebox.showerror("ML datasets", str(error), parent=self.root)
+            said = crashlog.plainly(error) if crashlog.refusal(error) else str(error)
+            self.activity.end("The dataset could not be written", said, logline.ERROR)
+            messagebox.showerror("ML datasets", said, parent=self.root)
             return None
         self.folder = self.folders[0]
         written = "\n".join(f"   {export.written_counts(f)['ion']}: {f}" for f in self.folders)

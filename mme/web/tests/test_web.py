@@ -6,6 +6,7 @@ real service. Run them with:  python -m unittest discover -s mme/web/tests -t . 
 """
 
 import csv
+import errno
 import io
 import json
 import os
@@ -13,6 +14,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -1188,7 +1190,6 @@ class DownloaderTests(unittest.TestCase):
 
     def test_a_site_that_wants_time_is_left_for_later_and_the_other_sources_are_asked_meanwhile(self):
         """A site slowed by a 429 (or a long crawl delay) is not waited for: the paper's next source is asked at once."""
-        import time
         d = self.downloader(
             [("slow.example.org", FakeResponse(200, self.pdf, {"Content-Type": "application/pdf"})),
              ("quick.example.org", FakeResponse(200, self.pdf, {"Content-Type": "application/pdf"}))],
@@ -1201,7 +1202,6 @@ class DownloaderTests(unittest.TestCase):
     def test_a_paper_only_a_busy_site_has_is_taken_up_again_on_that_site_alone(self):
         """No other source has it: the paper is not filed, its link is left for later (`later`); taken up again, only
         that link is asked — the sources that failed before are not asked twice."""
-        import time
         d = self.downloader(
             [("gone.example.org", FakeResponse(404)),
              ("slow.example.org", FakeResponse(200, self.pdf, {"Content-Type": "application/pdf"}))],
@@ -2150,7 +2150,6 @@ class HarvestTests(unittest.TestCase):
     def test_a_paper_that_cannot_be_filed_stops_the_download_at_once(self):
         """Filing a paper failed (the ledger could not be written): the papers not started are dropped. They were all
         downloaded, one after the other, before the error was said."""
-        import time
         from mme.web.averageScrap import harvest as module
         for n in range(40):
             self.harvest.ledger.add(Candidate(key=f"10.1000/q{n}", doi=f"10.1000/q{n}", status=APPROVED, decision="yes"))
@@ -2166,6 +2165,33 @@ class HarvestTests(unittest.TestCase):
                 mock.patch.object(module.Resolver, "prefetch"), self.assertRaises(OSError):
             self.harvest._fetch_batch(self.harvest.ledger.all(), None, None)
         self.assertLess(len(asked), 10)
+
+    def test_a_full_disk_stops_the_download_and_no_paper_is_given_up(self):
+        """Every paper of the line was asked for and failed on a full disk, and lost one of its tries."""
+        from mme.web.averageScrap import harvest as module
+        for n in range(40):
+            self.harvest.ledger.add(Candidate(key=f"10.1000/f{n}", doi=f"10.1000/f{n}", status=APPROVED, decision="yes"))
+        asked = []
+
+        def fetch(downloader, candidate):
+            time.sleep(0.05)
+            asked.append(candidate.key)
+            raise OSError(errno.ENOSPC, "No space left on device", "a.pdf.part")
+        self.harvest.job.fetch.workers = 1
+        with mock.patch.object(module.Downloader, "fetch", autospec=True, side_effect=fetch), \
+                mock.patch.object(module.Resolver, "prefetch"), self.assertRaises(OSError):
+            self.harvest._fetch_batch(self.harvest.ledger.all(), None, None)
+        self.assertLess(len(asked), 10)
+        self.assertEqual({(c.status, c.attempts) for c in self.harvest.ledger.all()}, {(APPROVED, 0)})
+
+    def test_a_folder_that_cannot_be_written_is_said_before_any_paper_is_asked_for(self):
+        from mme.web.averageScrap import harvest as module
+        self.harvest.ledger.add(Candidate(key="10.1000/w", doi="10.1000/w", status=APPROVED, decision="yes"))
+        refused = PermissionError(errno.EACCES, "Permission denied", self.harvest.pdfs)
+        with mock.patch.object(module.safefile, "try_writing", side_effect=refused), \
+                mock.patch.object(module.Downloader, "fetch", autospec=True) as fetch, self.assertRaises(PermissionError):
+            self.harvest.fetch()
+        fetch.assert_not_called()
 
     def test_a_paper_whose_sites_were_all_blocked_keeps_its_tries(self):
         self.harvest.ledger.add(Candidate(key="10.3390/b.1", doi="10.3390/b.1", status=APPROVED, decision="yes"))

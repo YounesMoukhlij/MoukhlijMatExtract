@@ -25,7 +25,7 @@ from tkinter import filedialog, messagebox, ttk
 
 import pandas as pd
 
-from mme.extraction import outputs
+from mme.extraction import crashlog, outputs
 from mme.extraction.gui import layout, logline, theme
 from mme.extraction.gui.delete_outputs import delete_outputs_button
 from mme.extraction.gui.logpane import Activity
@@ -703,7 +703,7 @@ class App:
             try:
                 self._queue.put(run(folders, out_dir, progress=lambda *said: steps.put(said), check_dir=check_dir))
             except Exception as error:  # the window must survive a failed run
-                self._queue.put(Result(error=f"The classification failed: {type(error).__name__}: {error}"))
+                self._queue.put(Result(error=f"The classification failed: {crashlog.step_failed('The classification', error)}"))
 
         threading.Thread(target=work, daemon=True).start()
         self.root.after(100, self._poll)

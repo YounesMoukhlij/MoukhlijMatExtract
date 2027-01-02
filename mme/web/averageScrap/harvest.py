@@ -18,7 +18,7 @@ from typing import Callable, Dict, Iterable, Iterator, List, Optional, Tuple
 import requests
 
 from mme.extraction.exporter import read_table
-from mme.extraction import livesettings, runcontrol
+from mme.extraction import crashlog, livesettings, runcontrol, safefile
 from mme.web.averageScrap import screening
 from mme.web.averageScrap import abstracts, by_hand, download_log, fulltext_xml, learn, openalex_files, retry, sources
 from mme.web.averageScrap.elsevier import Elsevier
@@ -1414,6 +1414,7 @@ class Harvest:
         `retry_failed`: whether the papers missed earlier (failed, or without a copy) are tried again, or a function read
         as each paper starts (the window's box, ticked or unticked during the download)."""
         self._retry_failed = retry_failed if callable(retry_failed) else lambda: retry_failed
+        safefile.try_writing(self.pdfs)  # before the first paper is asked for: none could be saved
         self.watcher.start(DOWNLOAD)
         self.run_id = datetime.now().strftime("%Y-%m-%d %H:%M:%S")  # the run each line of download_log.csv belongs to
         decided = self.ledger.apply_decisions(self.review_path)
@@ -1888,6 +1889,8 @@ class Harvest:
             except runcontrol.StepStopped:  # stopped while it was under way: tried again next run
                 raise
             except Exception as error:  # one bad paper must not stop a long run
+                if crashlog.disk_full(error):  # every other paper would fail the same way: said once, none is given up
+                    raise
                 return Outcome(candidate.key, FAILED, error=f"{type(error).__name__}: {error}")
 
         stopped = lambda: stop_event is not None and stop_event.is_set()  # noqa: E731

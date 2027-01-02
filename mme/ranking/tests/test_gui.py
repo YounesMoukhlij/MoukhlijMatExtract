@@ -165,7 +165,7 @@ class WindowTests(unittest.TestCase):
         self.assertIn(f"files in {self.out}", lines()[-1][1].replace(str(self.out.resolve()), str(self.out)))
         self.app.activity.clear()
         with mock.patch.object(gui, "select_from_each", side_effect=ValueError("a broken table")), \
-                self.assertLogs("mme.ranking.gui", "ERROR"):
+                self.assertLogs("mme.extraction.crashlog", "ERROR"):
             self.app.rank(write=False)
             self.assertTrue(self.app.wait_ranked())
         self.assertEqual(lines()[-1][0], "ERROR")

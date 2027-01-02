@@ -1,6 +1,7 @@
 """A saved file is on the disk before it takes the old one's place."""
 
 import contextlib
+import errno
 import os
 import tempfile
 import threading
@@ -32,6 +33,15 @@ class SafeFile(unittest.TestCase):
         self.assertEqual(done, ["content", "name"])
         self.assertEqual(self.path.read_text(encoding="utf-8"), "new")
         self.assertFalse(self.part.exists())
+
+    def test_a_folder_is_tried_before_the_work_and_nothing_stays_in_it(self):
+        folder = self.path.parent / "new" / "results"
+        safefile.try_writing(folder)
+        self.assertEqual(list(folder.iterdir()), [])
+        refused = PermissionError(errno.EACCES, "Permission denied", "the file tried")
+        with mock.patch("builtins.open", side_effect=refused), self.assertRaises(PermissionError) as said:
+            safefile.try_writing(folder)
+        self.assertEqual((said.exception.errno, said.exception.filename), (errno.EACCES, str(folder)))
 
     def test_a_folder_that_cannot_be_asked_still_saves(self):
         self.part.write_text("new", encoding="utf-8")
