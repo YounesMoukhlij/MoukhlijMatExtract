@@ -160,9 +160,9 @@ class _LinesTo:
         pass
 
 
-class WebPanel(Pausable, ttk.LabelFrame):
+class WebPanel(Pausable, ttk.Frame):
     def __init__(self, parent: tk.Misc, app: "Window", job_path: str, output_dir: str):
-        super().__init__(parent, text=" Web articles — search, download and extract ", padding=10)
+        super().__init__(parent, padding=(layout.EDGE, 2, layout.EDGE, 2))
         # The controls above (they scroll when short), the tabs below, a line to drag between them.
         from mme.extraction.gui.layout import Stack
         # The tabs (the papers, the values to check) keep half of the height at the least: on a short screen

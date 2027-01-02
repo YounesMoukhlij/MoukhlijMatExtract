@@ -6,10 +6,9 @@ the button, and the commands that do the same in a terminal: `mme …` once inst
 the source code; the step of the window it was opened from is
 marked “You are here”.
 
-Every window with a header band has the floating “⇄ Flow” button (design.header calls `add_flow_button`): a click
-opens this window, a drag moves the button out of the way. A click on a step says what it is, why it matters and
-where to click, with its commands to copy; the steps of the five parts can be opened from there. The Manual has the same
-flow in a tab of its own (FlowView)."""
+Every window with a header band has the “⇄ Flow” button in it (design.header calls `flow_button`), which opens this
+window. A click on a step says what it is, why it matters and where to click, with its commands to copy; the steps of
+the five parts can be opened from there. The Manual has the same flow in a tab of its own (FlowView)."""
 
 from __future__ import annotations
 
@@ -384,7 +383,7 @@ class FlowView:
         self.scrolled = scrolled = Scrolled(parent)
         scrolled.configure(width=380)
         scrolled.pack(side="right", fill="y")
-        self.panel = panel = ttk.Frame(scrolled.inner, padding=(18, 4, 10, 14))
+        self.panel = panel = ttk.Frame(scrolled.inner, padding=(10, 2, 2, 4))
         panel.pack(fill="both", expand=True)
         left = ttk.Frame(parent)
         left.pack(side="left", fill="both", expand=True)
@@ -526,14 +525,13 @@ def open_flow(parent, here_title: str = "") -> "object":
     win.title("MoukhlijMatExtract · Process flow")
     layout.place(win, (1320, 880), (900, 560), parent=parent)
     theme.apply(win)
-    design.header(win, "Process flow", "the whole of MoukhlijMatExtract, from scratch, window by window",
-                  compact=True, flow=False)
-    footer = ttk.Frame(win, padding=(14, 8))
+    design.header(win, "Process flow", "the whole of MoukhlijMatExtract, from scratch, window by window", flow=False)
+    footer = ttk.Frame(win, padding=(layout.EDGE, 4))
     ttk.Label(footer, style="Muted.TLabel",
               text="The “⇄ Flow” button of every window opens this; the Manual has it too.").pack(side="left")
     design.back_button(footer, win).pack(side="right")
     body = ttk.Frame(win)
-    body.pack(fill="both", expand=True, padx=14, pady=(10, 0))
+    body.pack(fill="both", expand=True, padx=layout.EDGE, pady=(4, 0))
     footer.pack(fill="x")
     design.website_line(win)
     win.bind("<Escape>", lambda event: design.go_back(win))
@@ -541,143 +539,19 @@ def open_flow(parent, here_title: str = "") -> "object":
     return win
 
 
-# ---------------------------------------------------------------------------------------------- the floating button
-# Where the button may sit, in order: (anchor, relx, rely, x, y). The first that covers no control is taken.
-SPOTS = (("se", 1.0, 1.0, -18, -40), ("se", 1.0, 1.0, -46, -40), ("se", 1.0, 1.0, -46, -76), ("s", 0.5, 1.0, 0, -40),
-         ("sw", 0.0, 1.0, 18, -40), ("se", 1.0, 1.0, -46, -120), ("e", 1.0, 0.5, -46, 0), ("sw", 0.0, 1.0, 18, -76))
-
-
-def _controls(window, skip):
-    """The rectangles (in the window's coordinates) of what a person clicks or types in: buttons, fields, boxes,
-    scroll bars, links."""
-    import tkinter as tk
-    from tkinter import ttk
-    kinds = (ttk.Button, tk.Button, ttk.Entry, tk.Entry, ttk.Combobox, ttk.Checkbutton, tk.Checkbutton,
-             ttk.Radiobutton, ttk.Scrollbar, tk.Scrollbar, ttk.Spinbox, ttk.Scale)
-    x0, y0 = window.winfo_rootx(), window.winfo_rooty()
-    found = []
-
-    def walk(widget):
-        for child in widget.winfo_children():
-            if isinstance(child, tk.Toplevel) or child is skip:
-                continue
-            try:
-                if not child.winfo_ismapped():
-                    continue
-                link = isinstance(child, tk.Label) and str(child.cget("cursor")) == "hand2"
-                if isinstance(child, kinds) or link:
-                    found.append((child.winfo_rootx() - x0, child.winfo_rooty() - y0,
-                                  child.winfo_width(), child.winfo_height()))
-            except tk.TclError:
-                continue
-            walk(child)
-    walk(window)
-    return found
-
-
-def _rectangle(spot, width, height, button_w, button_h):
-    anchor, relx, rely, dx, dy = spot
-    x, y = relx * width + dx, rely * height + dy
-    left = x - button_w if "e" in anchor else x if "w" in anchor else x - button_w / 2
-    top = y - button_h if anchor.startswith("s") else y - button_h / 2 if anchor in ("e", "w") else y
-    return left, top, button_w, button_h
-
-
-def free_spot(window, button):
-    """The first of SPOTS where the button covers no control of the window (the first when none is free)."""
-    width, height = window.winfo_width(), window.winfo_height()
-    bw, bh = button.winfo_reqwidth(), button.winfo_reqheight()
-    controls = _controls(window, button)
-    for spot in SPOTS:
-        x, y, w, h = _rectangle(spot, width, height, bw, bh)
-        if x < 0 or y < 0 or x + w > width or y + h > height:
-            continue
-        if not any(x < cx + cw and cx < x + w and y < cy + ch and cy < y + h for cx, cy, cw, ch in controls):
-            return spot
-    return SPOTS[0]
-
-
-def add_flow_button(window, title: str):
-    """The floating “⇄ Flow” button of a window, above its content: a click opens the process flow (the window's
-    steps marked), a drag moves it. It sits where it covers no button, field or scroll bar (SPOTS), looked for again
-    when the window is resized — until it is dragged: then it stays where it was put. Returns it."""
+def flow_button(band, title: str):
+    """“⇄ Flow”, in the header band of every window: opens the process flow, the steps of the window `title` marked. Not
+    packed."""
     import tkinter as tk
 
-    from mme.extraction.gui import layout, theme
-    colours = theme.palette(window)
+    from mme.extraction.gui import design, theme
+    window, colours = band.winfo_toplevel(), theme.palette(band)
     rest, lit = colours["accent"], colours["garnet"]
-    button = tk.Label(window, text="⇄  Flow", cursor="hand2", font=("TkDefaultFont", 11, "bold"),
-                      background=rest, foreground=ink_on(rest), padx=12, pady=5, relief="flat", bd=0)
-    state = {"spot": SPOTS[0], "dragged": False, "pending": None, "size": None}
-
-    def put() -> None:
-        anchor, relx, rely, x, y = state["spot"]
-        try:
-            button.place(relx=relx, rely=rely, x=x, y=y, anchor=anchor)
-            button.lift()
-        except tk.TclError:
-            pass
-
-    def settle() -> None:
-        state["pending"] = None
-        try:
-            if not window.winfo_exists() or state["dragged"]:
-                return
-            state["spot"] = free_spot(window, button)
-        except tk.TclError:
-            return
-        put()
-
-    def resized(*size: int) -> None:
-        button.lift()
-        if size == state["size"] or state["dragged"]:
-            return
-        state["size"] = size
-        if state["pending"] is not None:
-            window.after_cancel(state["pending"])
-        state["pending"] = window.after(400, settle)  # once the window has its size and its content
-    drag = {"from": None, "moved": False}
-
-    def press(event) -> None:
-        drag["from"] = (event.x_root, event.y_root, button.winfo_x(), button.winfo_y())
-        drag["moved"] = False
-
-    def move(event) -> None:
-        if drag["from"] is None:
-            return
-        x0, y0, bx, by = drag["from"]
-        dx, dy = event.x_root - x0, event.y_root - y0
-        if abs(dx) + abs(dy) > 4:
-            drag["moved"], state["dragged"] = True, True
-            left = min(max(bx + dx, 4), window.winfo_width() - button.winfo_width() - 4)
-            top = min(max(by + dy, 4), window.winfo_height() - button.winfo_height() - 4)
-            # kept from the bottom right, so that it stays in its corner when the window is resized
-            state["spot"] = ("se", 1.0, 1.0, left + button.winfo_width() - window.winfo_width(),
-                             top + button.winfo_height() - window.winfo_height())
-            put()
-
-    def release(event) -> None:
-        if not drag["moved"]:
-            open_flow(window, title)
-        drag["from"] = None
-
-    button.bind("<ButtonPress-1>", press)
-    button.bind("<B1-Motion>", move)
-    button.bind("<ButtonRelease-1>", release)
+    button = tk.Label(band, text="⇄  Flow", cursor="hand2", font=("TkDefaultFont", 11, "bold"), background=rest,
+                      foreground=ink_on(rest), padx=10, pady=3, takefocus=1)
+    button.bind("<ButtonRelease-1>", lambda event: open_flow(window, title) if design.released_over(button, event) else None)
+    for sequence in ("<Return>", "<space>"):
+        button.bind(sequence, lambda event: open_flow(window, title))
     button.bind("<Enter>", lambda event: button.configure(background=lit, foreground=ink_on(lit)))
     button.bind("<Leave>", lambda event: button.configure(background=rest, foreground=ink_on(rest)))
-    button.open = lambda: open_flow(window, title)  # hooks for the tests
-    button.settle = settle
-    window.after_idle(put)
-    window.after(600, settle)
-    layout.resized(window, resized)
-
-    def tab_changed(event) -> None:  # another tab, other controls in the corner: looked at again
-        if state["dragged"]:
-            return
-        if state["pending"] is not None:
-            window.after_cancel(state["pending"])
-        state["pending"] = window.after(250, settle)
-    window.bind("<<NotebookTabChanged>>", tab_changed, add="+")
-    window._mme_flow_button = button
     return button

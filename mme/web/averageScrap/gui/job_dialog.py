@@ -109,7 +109,7 @@ class ScrollFrame(ttk.Frame):
         self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0)
         bar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=bar.set)
-        self.inner = ttk.Frame(self.canvas, padding=(14, 10))
+        self.inner = ttk.Frame(self.canvas, padding=(2, 4, 4, 4))
         window = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
         self._window = window
         self.inner.bind("<Configure>", lambda e: self._fit())
@@ -222,7 +222,7 @@ class JobDialog(Dialog):
                   text=f"Saved in {os.path.abspath(path)}. The next search, download and extraction use them."
                   ).pack(fill="x")
         book = ttk.Notebook(self.body)
-        book.pack(fill="both", expand=True, pady=(8, 0))
+        book.pack(fill="both", expand=True, pady=(4, 0))
         self._scrolls: List[ScrollFrame] = []
         self._searches_tab(self._tab(book, "1 · Searches"))
         self._sources_tab(self._tab(book, "2 · Sources and years"))
@@ -233,9 +233,9 @@ class JobDialog(Dialog):
         WrapLabel(self.body, foreground=_GREY, justify="left",
                   text=f"Not set here — the contact e-mail and the API keys: “API keys…” in the web window. "
                        f"Fixed — the folder of the papers ({job.fetch.folder}/), the job's name and its DOI list."
-                  ).pack(fill="x", pady=(8, 0))
+                  ).pack(fill="x", pady=(4, 0))
         buttons = ttk.Frame(self.body)
-        buttons.pack(fill="x", pady=(8, 0))
+        buttons.pack(fill="x", pady=(4, 0))
         ttk.Button(buttons, text="Reset to defaults", command=self._reset).pack(side="left")
         ttk.Button(buttons, text="Save", command=lambda: self._save(self.path)).pack(side="right")
         ttk.Button(buttons, text="Save as…", command=self._save_as).pack(side="right", padx=6)

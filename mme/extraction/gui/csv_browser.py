@@ -191,13 +191,13 @@ class CsvBrowser(tk.Toplevel):
         self._sorted: Optional[Tuple[str, bool]] = None
         self._files: Dict[str, Path] = {}
 
-        body = ttk.Frame(self, padding=12)
+        body = ttk.Frame(self, padding=layout.EDGE)
         body.pack(fill="both", expand=True)
         from .design import website_line
         website_line(self)
         ttk.Label(body, text=f"{part} — the CSV files of the results", font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
         self.headline = tk.StringVar()
-        WrapLabel(body, textvariable=self.headline, foreground=_QUIET, justify="left").pack(fill="x", pady=(2, 8))
+        WrapLabel(body, textvariable=self.headline, foreground=_QUIET, justify="left").pack(fill="x", pady=(0, 4))
 
         sides = ttk.PanedWindow(body, orient="horizontal")
         sides.pack(fill="both", expand=True)
@@ -219,7 +219,7 @@ class CsvBrowser(tk.Toplevel):
         self.files.bind("<<TreeviewSelect>>", lambda e: self._pick())
 
         # On the right: the search, the rows of a page, the pages, the row in full.
-        right = ttk.Frame(sides, padding=(10, 0, 0, 0))
+        right = ttk.Frame(sides, padding=(4, 0, 0, 0))
         sides.add(right, weight=1)
         bar = ttk.Frame(right)
         bar.pack(fill="x")
@@ -231,7 +231,7 @@ class CsvBrowser(tk.Toplevel):
         ttk.Button(bar, text="Search", command=self._search).pack(side="left")
         ttk.Button(bar, text="Clear", command=self._clear_search).pack(side="left", padx=(6, 0))
         self.status = tk.StringVar(value="Pick a file on the left.")
-        ttk.Label(right, textvariable=self.status, foreground=_QUIET).pack(fill="x", pady=(6, 4))
+        ttk.Label(right, textvariable=self.status, foreground=_QUIET).pack(fill="x", pady=(4, 2))
 
         panes = ttk.PanedWindow(right, orient="vertical")
         panes.pack(fill="both", expand=True)
@@ -260,7 +260,7 @@ class CsvBrowser(tk.Toplevel):
         details_bar.pack(side="right", fill="y")
 
         pages = ttk.Frame(right)
-        pages.pack(fill="x", pady=(6, 0))
+        pages.pack(fill="x", pady=(4, 0))
         self.first_button = ttk.Button(pages, text="⏮ First", command=lambda: self._go(0))
         self.first_button.pack(side="left")
         self.previous_button = ttk.Button(pages, text="◀ Previous", command=lambda: self._go(self._page - 1))
@@ -286,7 +286,7 @@ class CsvBrowser(tk.Toplevel):
         sizes.bind("<<ComboboxSelected>>", lambda e: self._go(0))
 
         buttons = ttk.Frame(body)
-        buttons.pack(fill="x", pady=(10, 0))
+        buttons.pack(fill="x", pady=(4, 0))
         self.open_file_button = ttk.Button(buttons, text="Open this file", command=self._open_file)
         self.open_file_button.pack(side="left")
         ttk.Button(buttons, text="Open the results folder", command=self._open_folder).pack(side="left", padx=6)

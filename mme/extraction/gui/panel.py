@@ -37,9 +37,9 @@ if TYPE_CHECKING:
     from .window import Window
 
 
-class LocalPanel(Pausable, ttk.LabelFrame):
+class LocalPanel(Pausable, ttk.Frame):
     def __init__(self, parent: tk.Misc, app: "Window", input_dir: str, output_dir: str):
-        super().__init__(parent, text=" Local articles — the PDFs on this computer ", padding=10)
+        super().__init__(parent, padding=(layout.EDGE, 2, layout.EDGE, 2))
         # The controls above (they scroll when short), the tabs below, a line to drag between them.
         from mme.extraction.gui.layout import Stack
         self.stack = Stack(self)

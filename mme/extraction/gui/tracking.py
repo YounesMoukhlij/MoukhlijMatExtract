@@ -195,7 +195,7 @@ class TrackingWindow(tk.Toplevel):
         theme.apply(self)
         self.dark = theme.is_dark(self)
         self.colours = theme.palette(self)
-        design.header(self, "Tracking", f"{part} — every download and extraction, by time", compact=True, flow=False)
+        design.header(self, "Tracking", f"{part} — every download and extraction, by time", flow=False)
 
         self.source: Optional[Source] = None
         self.tabs: Dict[str, List[Line]] = {}
@@ -207,7 +207,7 @@ class TrackingWindow(tk.Toplevel):
         self._updated = ""
 
         # The bottom bar first: a short window shrinks the table, never cuts the buttons off.
-        bottom = ttk.Frame(self, padding=(16, 6, 16, 10))
+        bottom = ttk.Frame(self, padding=(layout.EDGE, 4))
         bottom.pack(side="bottom", fill="x")
         self.status = tk.StringVar(value="Reading the records …")
         ttk.Label(bottom, textvariable=self.status, foreground=self.colours["muted"]).pack(side="left")
@@ -217,13 +217,13 @@ class TrackingWindow(tk.Toplevel):
         self.file_button = ttk.Button(bottom, text="Open the file of this tab", command=self.open_file)
         self.file_button.pack(side="right", padx=(0, 6))
 
-        body = ttk.Frame(self, padding=(16, 10, 16, 0))
+        body = ttk.Frame(self, padding=(layout.EDGE, 4, layout.EDGE, 0))
         body.pack(side="top", fill="both", expand=True)
         self.cards = ttk.Frame(body)
-        self.cards.pack(fill="x", pady=(0, 10))
+        self.cards.pack(fill="x", pady=(0, 4))
 
         tools = ttk.Frame(body)
-        tools.pack(fill="x", pady=(0, 6))
+        tools.pack(fill="x", pady=(0, 2))
         ttk.Label(tools, text="🔎").pack(side="left")
         self.search = tk.StringVar()
         entry = ttk.Entry(tools, textvariable=self.search, width=34)
@@ -252,7 +252,7 @@ class TrackingWindow(tk.Toplevel):
         self._bold = tkfont.nametofont("TkDefaultFont").copy()
         self._bold.configure(weight="bold")
         for tab in (TIMELINE, DOWNLOADS, EXTRACTIONS, RUNS):
-            page = ttk.Frame(self.book, padding=(0, 6, 0, 0))
+            page = ttk.Frame(self.book, padding=(0, 2, 0, 0))
             table = Table(page, COLUMNS[tab], on_open=lambda iid, t=tab: self.open_line(t, iid), stretch=STRETCH[tab],
                           height=16)
             for tone, (light, dark) in TONES.items():  # what went well stays in plain ink: what needs you stands out

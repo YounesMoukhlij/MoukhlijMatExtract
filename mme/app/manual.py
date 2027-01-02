@@ -334,7 +334,7 @@ class TextTab:
 
         from mme.extraction.gui import theme
         colours = theme.palette(parent)
-        top = ttk.Frame(parent, padding=(4, 10, 4, 6))
+        top = ttk.Frame(parent, padding=(0, 4, 0, 4))
         top.pack(fill="x")
         ttk.Label(top, text="Find:").pack(side="left")
         self.query = tk.StringVar(master=parent)
@@ -356,7 +356,7 @@ class TextTab:
         self.sections.pack(fill="both", expand=True)
         panes.add(left, weight=0)
         right = ttk.Frame(panes)
-        self.text = text = tk.Text(right, wrap="word", padx=18, pady=12, relief="flat", font=("TkDefaultFont", 11),
+        self.text = text = tk.Text(right, wrap="word", padx=10, pady=4, relief="flat", font=("TkDefaultFont", 11),
                                    background=colours["card"], foreground=colours["ink"], undo=False,
                                    highlightthickness=0)
         bar = ttk.Scrollbar(right, orient="vertical", command=text.yview)
@@ -468,16 +468,16 @@ def open_manual(parent) -> "object":
     win.title("MoukhlijMatExtract · Manual")
     layout.place(win, (1320, 880), (900, 560), parent=parent)
     theme.apply(win)
-    design.header(win, "Manual", "how to use the program, the flow of the project, every command", compact=True,
+    design.header(win, "Manual", "how to use the program, the flow of the project, every command",
                   flow=False)
-    footer = ttk.Frame(win, padding=(14, 8))
-    tabs = ttk.Notebook(win)
-    tabs.pack(fill="both", expand=True, padx=14, pady=(10, 0))
+    footer = ttk.Frame(win, padding=(layout.EDGE, 4))
+    tabs = ttk.Notebook(win, padding=layout.BOOK)
+    tabs.pack(fill="both", expand=True)
     footer.pack(fill="x")
 
     pages = {}
     for key, title in (("guide", "How to use it"), ("flow", "Project flow"), ("commands", "Commands")):
-        pages[key] = ttk.Frame(tabs, padding=(4, 8, 4, 0) if key == "flow" else 0)
+        pages[key] = ttk.Frame(tabs, padding=(0, 2, 0, 0) if key == "flow" else 0)
         tabs.add(pages[key], text=f"  {title}  ")
 
     # ---- how to use it, and what it needs

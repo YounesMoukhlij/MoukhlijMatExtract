@@ -83,7 +83,7 @@ class VerifyView(ttk.Frame):
     def __init__(self, parent: tk.Misc, output_dir: Callable[[], str], pdf_folders: Callable[[], Sequence[str]],
                  verifications: Optional[Path] = None, window: str = "verify"):
         """`window`: the name its choices are kept under, from one time to the next (remember.py)."""
-        super().__init__(parent, padding=(0, 6, 0, 0))
+        super().__init__(parent, padding=(0, 2, 0, 0))
         self.remember = Remembered(window)
         self._output_dir, self._pdf_folders, self._home = output_dir, pdf_folders, verifications
         self.prop: Property = ENERGY
@@ -219,7 +219,7 @@ class VerifyView(ttk.Frame):
                             ("e", self.correct_it), ("u", self.undo)):
             self.table.tree.bind(f"<KeyPress-{key}>", lambda event, a=action: a())
 
-        right = ttk.Frame(panes, padding=(10, 0, 0, 0))
+        right = ttk.Frame(panes, padding=(4, 0, 0, 0))
         panes.add(right, weight=4)
         # The details above, the buttons and the page below, with a line to drag between them; the buttons head the
         # lower part, so they stay in view wherever the line is.
@@ -1052,11 +1052,10 @@ class CorrectionDialog(tk.Toplevel):
         super().__init__(parent)
         self.title("Correct the value")
         self.transient(parent.winfo_toplevel())
-        from .layout import over
-        over(self, parent)
+        layout.over(self, parent)
         self.bind("<Escape>", lambda event: self.destroy())
         self.on_save = on_save
-        body = ttk.Frame(self, padding=14)
+        body = ttk.Frame(self, padding=layout.MARGIN)
         body.pack(fill="both", expand=True)
         from .design import website_line
         website_line(self)
@@ -1079,7 +1078,7 @@ class CorrectionDialog(tk.Toplevel):
         self.note = tk.Text(body, width=40, height=3, wrap="word")
         self.note.grid(row=len(fields) + 1, column=1, sticky="w", pady=2)
         buttons = ttk.Frame(body)
-        buttons.grid(row=len(fields) + 2, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        buttons.grid(row=len(fields) + 2, column=0, columnspan=2, sticky="e", pady=(6, 0))
         ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right")
         ttk.Button(buttons, text="Save", command=self.save).pack(side="right", padx=6)
 

@@ -171,8 +171,7 @@ class App:
         from mme.extraction.gui import design
         from mme.extraction.gui.about_window import open_about
         design.header(self.root, "Ranking the materials",
-                      "by activation energy or ionic conductivity, one ranking per mobile ion and transport component",
-                      compact=True)
+                      "by activation energy or ionic conductivity, one ranking per mobile ion and transport component")
         # “‹ Back” during a ranking (seconds, its files written in one go): it goes back once the ranking is done.
         self.root._mme_busy = lambda: getattr(self, "_ranking", False)
         self.root._mme_finish_first = True
@@ -187,11 +186,11 @@ class App:
         top = holder.inner
         split.add(holder, weight=0)
         self._split, self._upper = split, top
-        settings = ttk.Frame(top, padding=(12, 4, 12, 4))
+        settings = ttk.Frame(top, padding=(layout.EDGE, 2, layout.EDGE, 2))
         settings.pack(fill="x")
         self._settings = settings
         by = ttk.Frame(settings)
-        by.pack(fill="x", pady=(0, 4))
+        by.pack(fill="x", pady=(0, 2))
         ttk.Label(by, text="Rank by").pack(side="left")
         for key, text in (("activation_energy", "activation energy (the lowest first)"),
                           ("ionic_conductivity", "ionic conductivity at room temperature (the highest first)")):
@@ -210,7 +209,7 @@ class App:
         columns.pack(fill="x")
 
         # Where the values come from
-        sources = ttk.LabelFrame(columns, text=" Results folders — the most trusted first ", padding=8)
+        sources = ttk.LabelFrame(columns, text=" Results folders — the most trusted first ", padding=layout.BOX)
         columns.add(sources, weight=1)
         self._sources_frame = sources
         self.sources: list[tuple[Path, tk.BooleanVar, tk.StringVar]] = []
@@ -221,7 +220,8 @@ class App:
             row=999, column=0, sticky="w", pady=(6, 0))
 
         # Which values take part, and how one stands for a material
-        options = ttk.LabelFrame(settings, text=" Which values, and which one stands for a material ", padding=8)
+        options = ttk.LabelFrame(settings, text=" Which values, and which one stands for a material ",
+                                 padding=layout.BOX)
         columns.add(options, weight=1)
         self.policy_var = tk.StringVar()
         self.origin_var = tk.StringVar(value=_ANY)
@@ -328,18 +328,19 @@ class App:
         # scrolls. Nothing is ranked until Rank is pressed: it is never out of sight.
         lower = ttk.Frame(split)
         split.add(lower, weight=1)
-        actions = ttk.Frame(lower, padding=(12, 6, 12, 2))
+        actions = ttk.Frame(lower, padding=(layout.EDGE, 4, layout.EDGE, 2))
         actions.pack(fill="x")
         self._actions = actions
         # The files of the ranking on a line of their own: on one line with the rest, a narrow window cut them.
-        files = ttk.Frame(top, padding=(12, 0, 12, 4))
+        files = ttk.Frame(top, padding=(layout.EDGE, 0, layout.EDGE, 2))
         files.pack(fill="x")
         self._files_row = files
         self._materials_project_row(top)
         # Whether the families are those of an up-to-date classification (3 · Classification).
         self.classes_status = tk.StringVar(value="")
         from mme.extraction.gui.widgets import WrapLabel as _Wrap
-        self.classes_label = _Wrap(top, textvariable=self.classes_status, wraplength=900, padding=(12, 0, 12, 4))
+        self.classes_label = _Wrap(top, textvariable=self.classes_status, wraplength=900,
+                                   padding=(layout.EDGE, 0, layout.EDGE, 2))
         self.classes_label.pack(fill="x")
         self.rank_button = ttk.Button(actions, text="Rank", style=theme.MAIN, command=self.rank)
         self.rank_button.pack(side="left")
@@ -372,12 +373,13 @@ class App:
 
         self.summary = tk.StringVar(value="")
         from mme.extraction.gui.widgets import WrapLabel  # wraps at the window's width, whatever it is
-        self.summary_label = WrapLabel(lower, textvariable=self.summary, wraplength=900, padding=(12, 2, 12, 4))
+        self.summary_label = WrapLabel(lower, textvariable=self.summary, wraplength=900,
+                                       padding=(layout.EDGE, 0, layout.EDGE, 2))
         self.summary_label.pack(fill="x")
 
-        self.book = ttk.Notebook(lower, padding=(8, 0, 8, 8))
+        self.book = ttk.Notebook(lower, padding=layout.BOOK)
         self.book.pack(fill="both", expand=True)
-        self.card = ResultCard(top, padx=8)  # what the last ranking found
+        self.card = ResultCard(top, padx=layout.EDGE)  # what the last ranking found
         for event in ("<Map>", "<Unmap>"):  # the card shown or closed: the divider follows
             self.card.bind(event, lambda e: self.root.after_idle(self._fit_split), add="+")
         split.bind("<Configure>", lambda e: self._fit_split(), add="+")
@@ -410,7 +412,7 @@ class App:
         from mme.web.averageScrap.gui.keys_button import KeyChecker, add_keys_button
         from mme.web.averageScrap.job import load_env
         load_env()  # a key saved before (here or in the “API keys…” of another window)
-        row = ttk.Frame(parent, padding=(12, 0, 12, 4))
+        row = ttk.Frame(parent, padding=(layout.EDGE, 0, layout.EDGE, 2))
         row.pack(fill="x")
         self._mp_row = row
         self.mp_key_var = tk.StringVar(value=os.environ.get("MP_API_KEY", ""))  # never shown in this window
@@ -460,9 +462,9 @@ class App:
 
     def _ranking_tab(self, component: str) -> dict:
         """The tab of one component's ranking: its own table, before the "Rule and data" tab."""
-        frame = ttk.Frame(self.book, padding=(0, 6, 0, 0))
+        frame = ttk.Frame(self.book, padding=(0, 2, 0, 0))
         caption = tk.StringVar()
-        ttk.Label(frame, textvariable=caption, foreground="#8c8c8c").pack(anchor="w", pady=(0, 4))
+        ttk.Label(frame, textvariable=caption, foreground="#8c8c8c").pack(anchor="w", pady=(0, 2))
         box = ttk.Frame(frame)
         box.pack(fill="both", expand=True)
         table = ttk.Treeview(box, columns=[c for c, _, _, _ in _COLUMNS], show="headings", selectmode="browse")

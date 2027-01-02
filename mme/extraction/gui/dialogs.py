@@ -22,7 +22,7 @@ class Dialog(tk.Toplevel):
             layout.over(self, parent)
         self.transient(parent.winfo_toplevel())
         self.bind("<Escape>", lambda event: self.destroy())
-        self.body = ttk.Frame(self, padding=12)
+        self.body = ttk.Frame(self, padding=layout.MARGIN)
         self.body.pack(fill="both", expand=True)
         from .design import website_line
         website_line(self, keep_awake)  # the website, at the bottom of every dialog
@@ -45,7 +45,7 @@ class DetailsDialog(Dialog):
         text.grid(row=0, column=0, sticky="nsew")
         bar.grid(row=0, column=1, sticky="ns")
         buttons = ttk.Frame(self.body)
-        buttons.grid(row=1, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        buttons.grid(row=1, column=0, columnspan=2, sticky="e", pady=(6, 0))
         for label, action in actions:
             ttk.Button(buttons, text=label, command=lambda act=action: (act(), self.destroy())).pack(side="left", padx=4)
         ttk.Button(buttons, text="Close", command=self.destroy).pack(side="left", padx=4)

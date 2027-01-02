@@ -61,7 +61,7 @@ class SettingsDialog(Dialog):
         if checker is not None:
             self._check_line(cards)
         bottom = ttk.Frame(self.body)
-        bottom.pack(fill="x", pady=(10, 0))
+        bottom.pack(fill="x", pady=(6, 0))
         self._show = tk.BooleanVar(value=False)
         ttk.Checkbutton(bottom, text="Show the keys", variable=self._show, command=self._toggle).pack(side="left")
         ttk.Button(bottom, text="Save", command=self._save).pack(side="right")
@@ -93,8 +93,8 @@ class SettingsDialog(Dialog):
             pass
 
     def _card(self, parent: tk.Misc, group: KeyGroup, stored: Dict[str, str]) -> None:
-        card = ttk.LabelFrame(parent, text=f" {group.organization} ", padding=10)
-        card.pack(fill="x", padx=(0, 10), pady=(0, 10))
+        card = ttk.LabelFrame(parent, text=f" {group.organization} ", padding=layout.BOX)
+        card.pack(fill="x", padx=(0, 4), pady=(0, 4))
         head = ttk.Frame(card)
         head.pack(fill="x")
         ttk.Label(head, text=group.opens, wraplength=620, justify="left").pack(side="left", fill="x", expand=True)
@@ -280,8 +280,8 @@ class StartDialog(Dialog):
         self.entry.focus_set()
 
     def _section(self, title: str, text: str) -> ttk.LabelFrame:
-        frame = ttk.LabelFrame(self.body, text=f" {title} ", padding=10)
-        frame.pack(fill="x", pady=(10, 0))
+        frame = ttk.LabelFrame(self.body, text=f" {title} ", padding=layout.BOX)
+        frame.pack(fill="x", pady=(6, 0))
         ttk.Label(frame, text=text, wraplength=520, justify="left").pack(anchor="w")
         return frame
 

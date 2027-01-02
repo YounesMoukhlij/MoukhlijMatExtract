@@ -1,6 +1,7 @@
 # mme/app/tests/test_small_screens.py
 """The windows on a small screen: a laptop whose text is enlarged to 150 % (1280 × 720 for the program), and the smallest
-screen MME is made for (1024 × 768). No button, box or field is cut, nor missing for want of room, in any tab."""
+screen MME is made for (1024 × 768). No button, box or field is cut, nor missing for want of room, in any tab. And on any
+screen, what a window holds takes its room: thin borders, nothing under the tabs but the footer."""
 
 import os
 import shutil
@@ -16,8 +17,9 @@ from mme.extraction.tests.whole import not_whole
 SCREENS = ((1280, 720), (1024, 768))
 
 
-@unittest.skipUnless(has_screen(), "the window needs a screen")
-class SmallScreenTests(unittest.TestCase):
+class Windows(unittest.TestCase):
+    """Opens each window on a small database, in a folder of its own, unseen."""
+
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.folder, True)
@@ -34,8 +36,55 @@ class SmallScreenTests(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
+    @staticmethod
+    def draw(root, seconds: float) -> None:
+        end = time.time() + seconds
+        while time.time() < end:
+            root.update()
+            time.sleep(0.01)
+
+    def books(self, widget) -> list:
+        found = [widget] if widget.winfo_class() == "TNotebook" and widget.winfo_ismapped() else []
+        return found + [book for child in widget.winfo_children() if child.winfo_class() != "Toplevel" for book in self.books(child)]
+
+    # Each builds its window in `root`, or returns the one it opened.
+    @staticmethod
+    def main_window(root):
+        from mme.app import hub
+        hub.build(root)
+
+    def local(self, root):
+        from mme.extraction.gui.app import App
+        App(root, input_dir=str(self.folder), output_dir=str(self.database), workers=2)
+
+    def web(self, root):
+        import mme.home
+        from mme.web.averageScrap.gui.app import App
+        job = self.folder / "configs" / "electrolyte" / "sse.yaml"
+        job.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(Path(mme.home.folder("configs")) / "electrolyte" / "sse.yaml", job)
+        App(root, job_path=str(job), output_dir=str(self.database), workers=2)
+
+    def classification(self, root):
+        from mme.classification.gui import App
+        App(root, [self.database], self.folder / "classes")
+
+    def ranking(self, root):
+        from mme.ranking.gui import App
+        App(root, [self.database], self.folder / "ranking")
+
+    def ml_datasets(self, root):
+        from mme.datasets.gui import MLWindow
+        MLWindow(root, home=self.folder)
+
+    def evaluation(self, root):
+        from mme.evaluation.gui import open_evaluation
+        return open_evaluation(root, self.database)
+
+
+@unittest.skipUnless(has_screen(), "the window needs a screen")
+class SmallScreenTests(Windows):
     def check(self, make) -> None:
-        """`make(root)` builds the window in `root`, or returns the one it opened."""
         for width, height in SCREENS:
             with self.subTest(screen=f"{width} × {height}"), \
                     mock.patch.object(tk.Misc, "winfo_screenwidth", lambda widget, w=width: w), \
@@ -56,49 +105,86 @@ class SmallScreenTests(unittest.TestCase):
                     self.draw(root, 0.2)
                     root.destroy()
 
-    @staticmethod
-    def draw(root, seconds: float) -> None:
-        end = time.time() + seconds
-        while time.time() < end:
-            root.update()
-            time.sleep(0.01)
-
-    def books(self, widget) -> list:
-        found = [widget] if widget.winfo_class() == "TNotebook" and widget.winfo_ismapped() else []
-        return found + [book for child in widget.winfo_children() if child.winfo_class() != "Toplevel" for book in self.books(child)]
-
-    # ------------------------------------------------------------------
     def test_the_main_window(self):
-        from mme.app import hub
-        self.check(lambda root: hub.build(root) and None)
+        self.check(self.main_window)
 
     def test_local_extraction(self):
-        from mme.extraction.gui.app import App
-        self.check(lambda root: App(root, input_dir=str(self.folder), output_dir=str(self.database), workers=2) and None)
+        self.check(self.local)
 
     def test_web_scraping(self):
-        import mme.home
-        from mme.web.averageScrap.gui.app import App
-        job = self.folder / "configs" / "electrolyte" / "sse.yaml"
-        job.parent.mkdir(parents=True)
-        shutil.copy(Path(mme.home.folder("configs")) / "electrolyte" / "sse.yaml", job)
-        self.check(lambda root: App(root, job_path=str(job), output_dir=str(self.database), workers=2) and None)
+        self.check(self.web)
 
     def test_classification(self):
-        from mme.classification.gui import App
-        self.check(lambda root: App(root, [self.database], self.folder / "classes") and None)
+        self.check(self.classification)
 
     def test_ranking(self):
-        from mme.ranking.gui import App
-        self.check(lambda root: App(root, [self.database], self.folder / "ranking") and None)
+        self.check(self.ranking)
 
     def test_ml_datasets(self):
-        from mme.datasets.gui import MLWindow
-        self.check(lambda root: MLWindow(root, home=self.folder) and None)
+        self.check(self.ml_datasets)
 
     def test_evaluation(self):
-        from mme.evaluation.gui import open_evaluation
-        self.check(lambda root: open_evaluation(root, self.database))
+        self.check(self.evaluation)
+
+
+@unittest.skipUnless(has_screen(), "the window needs a screen")
+class RoomTests(Windows):
+    BORDER = 12   # pixels beside a list, and its scroll bar, at the most (Windows draws an edge round the tabs)
+    FOOTER = 50   # what is under the tabs: the footer, whatever its font
+
+    def check(self, make) -> None:
+        root = tk.Tk()
+        root.attributes("-alpha", 0.0)
+        try:
+            window = make(root) or root
+            self.draw(root, 0.8)
+            left, right = window.winfo_rootx(), window.winfo_rootx() + window.winfo_width()
+            lists = [widget for widget in self.every(window) if widget.winfo_class() in ("Treeview", "Text")]
+            self.assertTrue(lists)
+            bars = [widget for widget in self.every(window) if widget.winfo_class() in ("TScrollbar", "Scrollbar")]
+            self.assertLessEqual(min(w.winfo_rootx() for w in lists) - left, self.BORDER)
+            self.assertLessEqual(right - max(w.winfo_rootx() + w.winfo_width() for w in lists + bars), self.BORDER)
+            tabs = self.books(window)[0]
+            self.assertLessEqual(window.winfo_rooty() + window.winfo_height() - tabs.winfo_rooty() - tabs.winfo_height(),
+                                 self.FOOTER)
+        finally:
+            self.draw(root, 0.2)
+            root.destroy()
+
+    def every(self, widget):
+        for child in widget.winfo_children():
+            if child.winfo_class() != "Toplevel" and child.winfo_viewable():
+                yield child
+                yield from self.every(child)
+
+    def test_local_extraction(self):
+        self.check(self.local)
+
+    def test_web_scraping(self):
+        self.check(self.web)
+
+    def test_classification(self):
+        self.check(self.classification)
+
+    def test_ranking(self):
+        self.check(self.ranking)
+
+    def test_the_main_window_is_as_tall_as_what_it_holds(self):
+        """Its texts wrap as it is shown: no empty strip is left under them."""
+        root = tk.Tk()
+        root.withdraw()
+        self.main_window(root)
+        root.attributes("-alpha", 0.0)
+        root.deiconify()
+        try:
+            self.draw(root, 0.8)
+            page = next(child for child in root.winfo_children() if type(child).__name__ == "Scrolled")
+            needs = page.inner.winfo_reqheight()
+            self.assertLessEqual(page.winfo_height() - needs, 4)
+            if not page.scrolls():  # a screen tall enough for it all
+                self.assertGreaterEqual(page.winfo_height() + 2, needs)
+        finally:
+            root.destroy()
 
 
 if __name__ == "__main__":

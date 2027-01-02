@@ -527,9 +527,9 @@ def _details_class():
             layout.place(self, (980, 760), (760, 560), parent=parent)
             theme.apply(self)
             self.colours, self.dark = theme.palette(self), theme.is_dark(self)
-            design.header(self, "Progress details", origin, compact=True, flow=False)
+            design.header(self, "Progress details", origin, flow=False)
             # The buttons first, at the bottom: a short window never cuts them off.
-            buttons = ttk.Frame(self, padding=(16, 6, 16, 8))
+            buttons = ttk.Frame(self, padding=(layout.EDGE, 4))
             buttons.pack(side="bottom", fill="x")
             self.pause_button = ttk.Button(buttons, text="Pause", command=self._pause)
             self.pause_button.pack(side="left")
@@ -537,14 +537,14 @@ def _details_class():
             self.stop_button.pack(side="left", padx=(6, 0))
             ttk.Button(buttons, text="Save the timeline (CSV)…", command=self._save).pack(side="left", padx=(12, 0))
             design.back_button(buttons, self).pack(side="right")
-            whole = ttk.Frame(self, padding=(16, 10, 16, 6))
+            whole = ttk.Frame(self, padding=(layout.EDGE, 4, layout.EDGE, 2))
             whole.pack(fill="both", expand=True)
             # The timeline next, below: it keeps its four lines on a small screen, where the result of a step pushed it
             # out of the window, and takes the room left on a large one. What stands above it then scrolls.
             table = ttk.Frame(whole)
             table.pack(side="bottom", fill="both", expand=True)
             ttk.Label(table, text="Timeline — what was searched or fetched, and when (the newest first)",
-                      style="Section.TLabel").pack(anchor="w", pady=(8, 2))
+                      style="Section.TLabel").pack(anchor="w", pady=(4, 2))
             self.upper = Scrolled(whole)
             self.upper.pack(side="top", fill="x")
             body = self.upper.inner
@@ -553,14 +553,14 @@ def _details_class():
             self.step_title = ttk.Label(body, text="", font=("TkDefaultFont", 14, "bold"))
             self.step_title.pack(anchor="w")
             self.estimate = WrapLabel(body, text="", style="Muted.TLabel", wraplength=700)
-            self.estimate.pack(anchor="w", fill="x", pady=(0, 8))
+            self.estimate.pack(anchor="w", fill="x", pady=(0, 4))
 
             tiles = ttk.Frame(body)
             tiles.pack(fill="x")
             self.tiles: Dict[str, ttk.Label] = {}
             self.captions: Dict[str, ttk.Label] = {}
             for column, name in enumerate(("Started", "Elapsed", "Time left", "Expected end", "Pace", "State")):
-                tile = ttk.Frame(tiles, padding=(10, 6), relief="solid", borderwidth=1)
+                tile = ttk.Frame(tiles, padding=(8, 2), relief="solid", borderwidth=1)
                 tile.grid(row=0, column=column, sticky="nsew", padx=(0 if column == 0 else 6, 0))
                 tiles.columnconfigure(column, weight=1, uniform="tile")
                 self.captions[name] = ttk.Label(tile, text=name, style="Muted.TLabel")
@@ -570,19 +570,19 @@ def _details_class():
                 self.tiles[name] = value
 
             line = ttk.Frame(body)
-            line.pack(fill="x", pady=(10, 2))
+            line.pack(fill="x", pady=(6, 2))
             self.overall = ttk.Progressbar(line, mode="determinate", maximum=1000)
             self.overall.pack(side="left", fill="x", expand=True)
             self.percent = ttk.Label(line, text="", width=6, anchor="e")
             self.percent.pack(side="left", padx=(8, 0))
 
             # What the step did, once it says so (_show_results): its place is kept here, above the rest.
-            self.result_box = ttk.LabelFrame(body, text=" Result ", padding=8)
+            self.result_box = ttk.LabelFrame(body, text=" Result ", padding=layout.BOX)
             self._results_shown: List[object] = []
 
             # Now: what it does at this moment, the counters, and the pace chart beside them.
-            now_box = self.now_box = ttk.LabelFrame(body, text=" Now ", padding=8)
-            now_box.pack(fill="x", pady=(8, 4))
+            now_box = self.now_box = ttk.LabelFrame(body, text=" Now ", padding=layout.BOX)
+            now_box.pack(fill="x", pady=(4, 2))
             self.chart = tk.Canvas(now_box, width=260, height=70, highlightthickness=0, background=self.colours["card"])
             self.chart.pack(side="right", padx=(12, 0))
             words = ttk.Frame(now_box)
@@ -599,8 +599,8 @@ def _details_class():
             ttk.Label(words, text="The chart: items done per minute, minute by minute", style="Muted.TLabel").pack(
                 anchor="w", pady=(6, 0))
 
-            self.phase_box = ttk.LabelFrame(body, text=" The phases of the step ", padding=8)
-            self.phase_box.pack(fill="x", pady=(4, 4))
+            self.phase_box = ttk.LabelFrame(body, text=" The phases of the step ", padding=layout.BOX)
+            self.phase_box.pack(fill="x", pady=(2, 2))
 
             self.timeline = ttk.Treeview(table, columns=("time", "phase", "what"), show="headings", height=4)
             for column, width, stretch in (("time", 80, False), ("phase", 200, False), ("what", 520, True)):

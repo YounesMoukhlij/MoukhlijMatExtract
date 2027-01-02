@@ -16,7 +16,7 @@ from pathlib import Path
 from tkinter import ttk
 from typing import Callable, Optional
 
-from mme.extraction.gui import theme
+from mme.extraction.gui import layout, theme
 from mme.extraction.gui.dialogs import Dialog
 from mme.extraction.gui.widgets import Table, WrapLabel, open_path
 
@@ -62,7 +62,7 @@ class MaterialsProjectWindow(Dialog):
         body = self.body
         # The buttons and the bar first, at the bottom: the table above takes what room is left, never theirs.
         buttons = ttk.Frame(body)
-        buttons.pack(side="bottom", fill="x", pady=(8, 0))
+        buttons.pack(side="bottom", fill="x", pady=(4, 0))
         self.start_button = ttk.Button(buttons, text=START, command=self.start, style=theme.MAIN)
         self.start_button.pack(side="left")
         self.open_button = ttk.Button(buttons, text=f"Open {mp.FILE}", command=self._open_file)
@@ -75,7 +75,7 @@ class MaterialsProjectWindow(Dialog):
             add_keys_button(buttons, checker, self.open_keys).pack(side="left", padx=(6, 0))
         ttk.Button(buttons, text="Close", command=self.destroy).pack(side="right")
         progress = ttk.Frame(body)
-        progress.pack(side="bottom", fill="x", pady=(8, 0))
+        progress.pack(side="bottom", fill="x", pady=(4, 0))
         self.bar = ttk.Progressbar(progress, mode="determinate", maximum=1.0)
         self.bar.pack(fill="x")
         self.step = ttk.Label(progress, text="")
@@ -88,9 +88,9 @@ class MaterialsProjectWindow(Dialog):
                              "structure type.", foreground="#8c8c8c").pack(fill="x")
 
         self.sources_line = WrapLabel(body)
-        self.sources_line.pack(fill="x", pady=(6, 0))
-        last = ttk.LabelFrame(body, text="The checks done before", padding=(10, 6))
-        last.pack(fill="both", expand=True, pady=(8, 0))
+        self.sources_line.pack(fill="x", pady=(4, 0))
+        last = ttk.LabelFrame(body, text="The checks done before", padding=layout.BOX)
+        last.pack(fill="both", expand=True, pady=(4, 0))
         self.when = ttk.Label(last, font=("TkDefaultFont", 12, "bold"))
         self.when.pack(anchor="w")
         self.since = WrapLabel(last)

@@ -62,7 +62,7 @@ class TotalsWindow(tk.Toplevel):
         theme.apply(self)
         self.dark = theme.is_dark(self)
         self.colours = theme.palette(self)
-        design.header(self, "Summary", f"{part} — {subtitle}", compact=True, flow=False)
+        design.header(self, "Summary", f"{part} — {subtitle}", flow=False)
         self.sections: List[Section] = []
         self.name = ""
         self._label_width = 0
@@ -73,7 +73,7 @@ class TotalsWindow(tk.Toplevel):
         self.bind("<Destroy>", lambda event: setattr(self, "_closed", True) if event.widget is self else None, add="+")
 
         # The buttons first, at the bottom: a short window shrinks the sections' area, never cuts them off.
-        buttons = ttk.Frame(self, padding=(16, 6, 16, 10))
+        buttons = ttk.Frame(self, padding=(layout.EDGE, 4))
         buttons.pack(side="bottom", fill="x")
         ttk.Button(buttons, text="⟳ Refresh", command=lambda: self.refresh(asked=True)).pack(side="left")
         self.copy_button = ttk.Button(buttons, text="Copy the summary", command=self.copy)
@@ -82,7 +82,7 @@ class TotalsWindow(tk.Toplevel):
         self.status = tk.StringVar(value="Counting …")
         ttk.Label(buttons, textvariable=self.status, foreground=self.colours["muted"]).pack(side="left", padx=(12, 0))
         self.area = Scrolled(self)
-        self.area.pack(side="top", fill="both", expand=True, padx=(16, 4), pady=(10, 0))
+        self.area.pack(side="top", fill="both", expand=True, padx=(layout.EDGE, 0), pady=(4, 0))
         self.live = live
         self.refresh(asked=True)
         if live:

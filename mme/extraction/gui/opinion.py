@@ -37,7 +37,7 @@ class OpinionWindow(tk.Toplevel):
         colours = theme.palette(self)
         self.bind("<Escape>", lambda event: self.close())
         self.protocol("WM_DELETE_WINDOW", self.close)
-        body = ttk.Frame(self, padding=14)
+        body = ttk.Frame(self, padding=layout.MARGIN)
         body.pack(fill="both", expand=True)
 
         WrapLabel(body, text="An AI model rereads the sentence of a value and says whether it agrees with the extraction: "
@@ -45,7 +45,7 @@ class OpinionWindow(tk.Toplevel):
                              "beside the value and never changes the data or the ranking.").pack(fill="x")
         WrapLabel(body, text="The model runs on this computer, with the free program Ollama: no text of your papers is sent "
                              "out. Small models make more mistakes than large ones.",
-                  foreground=colours["muted"]).pack(fill="x", pady=(4, 10))
+                  foreground=colours["muted"]).pack(fill="x", pady=(4, 6))
 
         line = ttk.Frame(body)
         line.pack(fill="x")

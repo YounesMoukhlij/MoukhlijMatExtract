@@ -28,6 +28,10 @@ GROW = 1.3
 # pixels a letter): the windows are made wider by as much, so that no button is cut.
 _SAMPLE, _SAMPLE_WIDTH, WIDER = "Open the results folder", 140, 1.35
 STILL = 60              # milliseconds a row of buttons must stay wide before it goes back on fewer lines
+EDGE = 6                # pixels between the edge of a window and what it holds: thin, the content takes the room
+MARGIN = EDGE + 2       # around what is read rather than worked in: the title band, the footer, the dialogs
+BOX = (6, 2, 6, 4)      # inside a titled box (ttk.LabelFrame), whose title has a line of its own above
+BOOK = (EDGE, 4, EDGE, 2)  # around tabs that fill a window from one edge to the other
 
 
 def _pair(size: Size) -> Tuple[int, int]:
@@ -208,8 +212,9 @@ def shares(split: ttk.PanedWindow, part: float) -> None:
     split.bind("<ButtonRelease-1>", lambda event: line.update(by_hand=True), add="+")
 
 
-def place(window: tk.Misc, size: Size, minsize: Optional[Size] = None, parent: Optional[tk.Misc] = None) -> None:
-    """Sizes `window` for the screen and centres it: on the screen, or over `parent` (a dialog)."""
+def place(window: tk.Misc, size: Size, minsize: Optional[Size] = None, parent: Optional[tk.Misc] = None) -> Tuple[int, int]:
+    """Sizes `window` for the screen and centres it: on the screen, or over `parent` (a dialog). Returns the size it will
+    have (Tk does not say it of a window not seen yet)."""
     width, height = fitted(window, size)
     if minsize is not None:
         low_w, low_h = minimum(window, *_pair(minsize))
@@ -224,6 +229,7 @@ def place(window: tk.Misc, size: Size, minsize: Optional[Size] = None, parent: O
     x = min(max(x, 0), max(screen_w - width, 0))
     y = min(max(y, 0), max(screen_h - height, 0))
     window.geometry(f"{width}x{height}+{x}+{y}")
+    return width, height
 
 
 def over(window: tk.Toplevel, parent: tk.Misc) -> None:

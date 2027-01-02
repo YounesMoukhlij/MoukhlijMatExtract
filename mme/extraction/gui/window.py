@@ -105,9 +105,9 @@ class Window:
 
     def _build(self, title: str, subtitle: str, workers: Optional[int]) -> None:
         # The band: the program, the window's title, what it does, the version.
-        kicker, _, part = title.rpartition(" · ")
-        self.band = design.header(self.root, part or title, subtitle, kicker=kicker or design.KICKER, compact=True)
-        top = ttk.Frame(self.root, padding=(12, 8, 12, 6))
+        part = title.rpartition(" · ")[2]
+        self.band = design.header(self.root, part or title, subtitle)
+        top = ttk.Frame(self.root, padding=(layout.EDGE, 4, layout.EDGE, 2))
         top.pack(fill="x")
         ttk.Button(top, text="About & methods", command=self.about).pack(side="left", padx=(0, 8))
         self.header_buttons(top)
@@ -124,7 +124,7 @@ class Window:
 
         design.footer(self.root, about=self.about).pack(side="bottom", fill="x")
         self.panel = self.build_panel(self.root)
-        self.panel.pack(fill="both", expand=True, padx=8, pady=(0, 2))
+        self.panel.pack(fill="both", expand=True)
         # Ctrl-C in the terminal stops this window's step as Stop does, before the window closes (crashlog).
         self._forget_step = runcontrol.register_step(self.panel.running, self.panel.stop)
         # “‹ Back” (design.header): asks first while a step runs, then closes as the close button does.

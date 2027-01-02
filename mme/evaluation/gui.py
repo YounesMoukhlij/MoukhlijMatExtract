@@ -152,8 +152,8 @@ class EvaluationDialog(Dialog):
         # From the bottom up: the bottom row, with the status line, keeps its room on any screen; above it, the settings
         # and the steps (scrolling when the window is short) and, below a line to drag, the result and the log.
         bottom = ttk.Frame(self.body)
-        bottom.pack(side="bottom", fill="x", pady=(6, 0))
-        ttk.Button(bottom, text="Close", command=self.destroy).pack(side="right")
+        bottom.pack(side="bottom", fill="x", pady=(4, 0))
+        ttk.Button(bottom, text="Close", command=self.destroy).pack(side="right", padx=(6, 0))
         from mme.extraction.gui.statistics import statistics_button
         from .stats import evaluation_charts
         statistics_button(bottom, f"Evaluation · {part}",
@@ -169,10 +169,10 @@ class EvaluationDialog(Dialog):
         WrapLabel(body, text="How accurate is this extraction? The program cannot grade its own answers: a person "
                              "checks the values of a few papers drawn at random, then the scores are computed from "
                              "those checks.").pack(fill="x")
-        WrapLabel(body, text=f"Results folder: {self.source}", foreground=_QUIET).pack(fill="x", pady=(2, 10))
+        WrapLabel(body, text=f"Results folder: {self.source}", foreground=_QUIET).pack(fill="x", pady=(2, 4))
 
         # Settings every step reads (mme-eval sheet --out --source --seed)
-        setup = ttk.LabelFrame(body, text=" Settings — for an article, those of your protocol ", padding=8)
+        setup = ttk.LabelFrame(body, text=" Settings — for an article, those of your protocol ", padding=layout.BOX)
         setup.pack(fill="x")
         setup.columnconfigure(1, weight=1)
         ttk.Label(setup, text="Excel file:").grid(row=0, column=0, sticky="w")
@@ -196,8 +196,8 @@ class EvaluationDialog(Dialog):
                   foreground=_QUIET).pack(side="left", fill="x", expand=True, padx=(12, 0))
 
         # 1 · Make the Excel file (the "workbook" of mme-eval)
-        one = ttk.LabelFrame(body, text=" 1 · Make the Excel file to check ", padding=8)
-        one.pack(fill="x", pady=(10, 0))
+        one = ttk.LabelFrame(body, text=" 1 · Make the Excel file to check ", padding=layout.BOX)
+        one.pack(fill="x", pady=(4, 0))
         row = ttk.Frame(one)
         row.pack(fill="x")
         ttk.Label(row, text="Papers to check:").pack(side="left")
@@ -215,8 +215,8 @@ class EvaluationDialog(Dialog):
                   foreground=_QUIET).pack(fill="x", pady=(4, 0))
 
         # 2 · Check the values
-        two = ttk.LabelFrame(body, text=" 2 · Check the values — your part ", padding=8)
-        two.pack(fill="x", pady=(10, 0))
+        two = ttk.LabelFrame(body, text=" 2 · Check the values — your part ", padding=layout.BOX)
+        two.pack(fill="x", pady=(4, 0))
         WrapLabel(two, text="Open the Excel file (its first sheet, Guide, explains it). For each value, look at the "
                             "paper at the page given and choose correct, partly or wrong; write the values it missed in "
                             "the Missed sheet (every property of the extraction settings is in its list); write yes "
@@ -230,8 +230,8 @@ class EvaluationDialog(Dialog):
         ttk.Label(row, textvariable=self.workbook_note, foreground=_QUIET).pack(side="left", padx=8)
 
         # 3 · Score
-        three = ttk.LabelFrame(body, text=" 3 · Compute the scores ", padding=8)
-        three.pack(fill="x", pady=(10, 0))
+        three = ttk.LabelFrame(body, text=" 3 · Compute the scores ", padding=layout.BOX)
+        three.pack(fill="x", pady=(4, 0))
         row = ttk.Frame(three)
         row.pack(fill="x")
         self.score_button = ttk.Button(row, text="Compute the scores", command=self.score)
@@ -253,8 +253,8 @@ class EvaluationDialog(Dialog):
                                     "papers were extracted again)", variable=self.rescore).pack(anchor="w", pady=(6, 0))
 
         # 4 · Agreement of two annotators (mme-eval agree)
-        four = ttk.LabelFrame(body, text=" 4 · Compare with a second annotator — optional ", padding=8)
-        four.pack(fill="x", pady=(10, 0))
+        four = ttk.LabelFrame(body, text=" 4 · Compare with a second annotator — optional ", padding=layout.BOX)
+        four.pack(fill="x", pady=(4, 0))
         WrapLabel(four, text="A second person checks a copy of the Excel file made before you start, without seeing "
                              "your verdicts (about 20 % of the papers): Cohen's κ, and how far your two sets of "
                              "reference values agree.").pack(fill="x")

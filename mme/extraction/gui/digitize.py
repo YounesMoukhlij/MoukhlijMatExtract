@@ -51,7 +51,7 @@ class DigitizeWindow(tk.Toplevel):
         colours = theme.palette(self)
 
         panes = ttk.PanedWindow(self, orient="horizontal")
-        panes.pack(fill="both", expand=True, padx=10, pady=10)
+        panes.pack(fill="both", expand=True, padx=layout.EDGE, pady=layout.EDGE)
 
         # ---- the plots waiting
         left = ttk.Frame(panes)
@@ -102,7 +102,7 @@ class DigitizeWindow(tk.Toplevel):
         self.canvas.bind("<Button-5>", lambda e: self.canvas.yview_scroll(1, "units"))
 
         # ---- the steps
-        right = ttk.Frame(panes, padding=(10, 0, 0, 0))
+        right = ttk.Frame(panes, padding=(4, 0, 0, 0))
         panes.add(right, weight=0)
         self._steps(right, colours)
 
@@ -118,7 +118,7 @@ class DigitizeWindow(tk.Toplevel):
 
         # The buttons first, at the bottom: in a short window the list above them gives way.
         foot = ttk.Frame(right)
-        foot.pack(side="bottom", fill="x", pady=(6, 0))
+        foot.pack(side="bottom", fill="x", pady=(4, 0))
         self.save_button = ttk.Button(foot, text="Save the value", command=self.save, state="disabled")
         self.save_button.pack(side="left")
         ttk.Button(foot, text="Close", command=self.close).pack(side="right")

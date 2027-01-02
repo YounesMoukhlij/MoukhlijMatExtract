@@ -30,18 +30,18 @@ class BranchesView(ttk.Frame):
     """`out_dir()`: the folder the classes are written into (by_property/ is inside it)."""
 
     def __init__(self, parent: tk.Misc, out_dir: Callable[[], Path]):
-        super().__init__(parent, padding=(0, 6, 0, 0))
+        super().__init__(parent, padding=(0, 2, 0, 0))
         self.out_dir = out_dir
         self.leaves: Dict[str, Dict[str, str]] = {}
         info = WrapLabel(self, text=INFO, foreground="#6b7280", justify="left")
-        info.pack(fill="x", pady=(0, 6))
+        info.pack(fill="x", pady=(0, 2))
         self.headline = tk.StringVar()
         headline = ttk.Label(self, textvariable=self.headline, font=("TkDefaultFont", 12, "bold"))
-        headline.pack(anchor="w", pady=(0, 4))
+        headline.pack(anchor="w", pady=(0, 2))
 
         def room(event: tk.Event) -> None:  # a short tab: the two lists keep it, the explanation goes (and comes back)
             if event.widget is self and (event.height >= _INFO_FROM) != bool(info.winfo_manager()):
-                info.pack_forget() if info.winfo_manager() else info.pack(fill="x", pady=(0, 6), before=headline)
+                info.pack_forget() if info.winfo_manager() else info.pack(fill="x", pady=(0, 2), before=headline)
         self.bind("<Configure>", room, add="+")
         panes = ttk.Panedwindow(self, orient="vertical")
         panes.pack(fill="both", expand=True)
@@ -61,7 +61,7 @@ class BranchesView(ttk.Frame):
         self.tree.tag_configure("family", font=("TkDefaultFont", 11, "bold"))
         self.tree.bind("<<TreeviewSelect>>", lambda event: self._selected())
         panes.add(upper, weight=3)
-        lower = ttk.Frame(panes, padding=(0, 6, 0, 0))
+        lower = ttk.Frame(panes, padding=(0, 2, 0, 0))
         row = ttk.Frame(lower)
         row.pack(fill="x")
         self.caption = tk.StringVar(value="Select a branch (…▸ experimental / simulation) to see its materials.")
@@ -74,7 +74,7 @@ class BranchesView(ttk.Frame):
                                        ("std", "spread (std)", 90), ("n_values", "values", 60), ("n_papers", "papers", 60),
                                        ("verified_values", "checked by hand", 110), ("paper_ids", "papers (files)", 320)],
                                stretch="paper_ids", height=9)
-        self.materials.pack(fill="both", expand=True, pady=(4, 0))
+        self.materials.pack(fill="both", expand=True, pady=(2, 0))
         panes.add(lower, weight=2)
         self.show()
 

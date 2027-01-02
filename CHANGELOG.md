@@ -78,6 +78,10 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
 - **No log at the bottom of the windows any more.** Web scraping, Local extraction and ML datasets had a small one under their tabs: the
   tabs take its place. Everything it said is in the Activity tab, which ML datasets now has too. With two windows at work, each Activity
   tab holds the lines of its own step only.
+- **The content takes the room of the windows.** Thin borders (6 pixels, where there were up to 47), the list of each tab from one edge
+  of the window to the other, one line for the title. In Web scraping the list had 28 % of the window; it has 52 %. “⇄ Flow” is in the
+  title band, at its right, instead of over the content.
+- **The main window** is as tall as what it holds, with no empty strip at its bottom.
 
 ## [1.0.0] — 2027-01-01
 
