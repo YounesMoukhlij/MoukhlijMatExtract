@@ -60,8 +60,8 @@ def tesseract() -> str:
     try:
         import pytesseract
         return str(pytesseract.get_tesseract_version())
-    except Exception:
-        return "not found (scanned pages are not read)"
+    except Exception:  # not on this computer: the one inside PyMuPDF reads the scanned pages (ocr.py)
+        return f"the one inside PyMuPDF {_version('PyMuPDF')}"
 
 
 def language_model() -> str:

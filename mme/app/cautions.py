@@ -1,7 +1,7 @@
 # mme/app/cautions.py
 """“Good to know”: the API keys to enter, website by website, what a person should be careful of before a long step, on
-their own system (Windows, Ubuntu, macOS), and what this computer itself lacks (no Tesseract, a disk almost full, a
-results folder that a cloud synchronises).
+their own system (Windows, Ubuntu, macOS), and what this computer itself lacks (a disk almost full, a results
+folder that a cloud synchronises).
 
 Shown when the main window opens, until “Don't show this message again” is ticked; the button “Good to know” of the main
 window opens it at any time. The same cautions are in docs/MANUAL.md, § 2."""
@@ -50,14 +50,6 @@ def websites() -> List[Tuple[str, bool]]:
 
 
 # --- What this computer lacks ------------------------------------------------------------------------------------------
-def has_tesseract() -> bool:
-    """Whether scanned pages can be read: tesseract where the reading of the PDFs looks for it (ocr.py)."""
-    import os
-    places = [os.environ.get("TESSERACT_CMD", ""), r"C:\Program Files\Tesseract-OCR\tesseract.exe",
-              r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe", "/opt/homebrew/bin/tesseract", "/usr/local/bin/tesseract"]
-    return shutil.which("tesseract") is not None or any(place and Path(place).is_file() for place in places)
-
-
 def free_gb(home: Path) -> Optional[float]:
     """The free space of the disk that holds the results; None when it cannot be read."""
     for folder in (home, *home.parents):
@@ -76,10 +68,6 @@ def in_a_cloud(home: Path) -> bool:
 def found_here(home: Path, platform: str = sys.platform) -> List[Caution]:
     """What was looked at on this computer, and needs something done."""
     found = []
-    if not has_tesseract():
-        how = {"win32": "Install it from github.com/UB-Mannheim/tesseract/wiki.", "darwin": "In a terminal: brew install tesseract"}
-        found.append(Caution("Scanned PDFs cannot be read yet", "Tesseract is not installed: pages that are pictures give no "
-                             f"value. {how.get(platform, 'In a terminal: sudo apt install tesseract-ocr')}"))
     free = free_gb(home)
     if free is not None and free < LOW_DISK_GB:
         found.append(Caution("The disk is almost full", f"{free:.1f} GB are free. A thousand PDFs take about 5 GB: free some "
@@ -106,8 +94,6 @@ _WINDOWS = (
 _LINUX = (
     Caution("Leave the laptop open and plugged in", "The computer is kept awake while a step runs, but closing the lid, or an "
             "empty battery, can still stop it."),
-    Caution("Install what Ubuntu leaves out", "The windows need python3-tk, and scanned PDFs need tesseract-ocr: "
-            "sudo apt install python3-tk tesseract-ocr"),
     Caution("Close a result file before a step ends", "LibreOffice keeps showing the old values, and saving there would put them "
             "back over the new ones. Open the file again after the step."),
 )

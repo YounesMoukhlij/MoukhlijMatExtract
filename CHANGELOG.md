@@ -30,6 +30,9 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
 - **One command installs everything.** The English language model is not on pip, and had to be installed by a second command: without it no
   extraction started. The first extraction now downloads it by itself (13 MB, once), checked against its fingerprint. A computer without
   internet takes the file put in `~/.moukhlijmatextract/extras`.
+- **Scanned pages without Tesseract.** They gave nothing on a computer where the program Tesseract was not installed. The one inside PyMuPDF
+  now reads them, column by column; its English data comes by itself (4 MB, once). The program Tesseract, when it is there, still reads
+  them, a little better.
 - **Fixed, Classification:** “Show the crystal structures” and “Show the structure families”, on the card of the result, opened the tab before the one
   they name.
 
