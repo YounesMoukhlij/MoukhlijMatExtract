@@ -187,9 +187,10 @@ class RoomTests(Windows):
             needs = page.inner.winfo_reqheight()
             said = f"{root.geometry()}, placed {placed}, the page {page.winfo_height()}, what it holds {needs}"
             self.assertLessEqual(page.winfo_height() - needs, 4, said)
-            if not page.scrolls():  # a screen tall enough for it all
+            self.assertLessEqual(root.winfo_height(), placed[0][1] + 20, said)  # (20: a line of text at the most)
+            if not page.scrolls():  # a screen tall enough for it all (on a shorter one, a Mac cuts it above its Dock)
                 self.assertGreaterEqual(page.winfo_height() + 2, needs, said)
-            self.assertAlmostEqual(placed[0][1], root.winfo_height(), delta=20, msg=said)  # a line of text at the most
+                self.assertGreaterEqual(root.winfo_height(), placed[0][1] - 20, said)
             for text in (each for each in self.every(page.inner) if each.winfo_class() == "TLabel"):
                 self.assertLessEqual(text.winfo_reqwidth(), text.winfo_width() + 1, text.cget("text"))  # no end of a line is cut
         finally:
