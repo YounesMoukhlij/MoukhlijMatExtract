@@ -301,7 +301,7 @@ source that needs a key is skipped — with a line saying so — until the key i
 | `core` | The full texts of the world's repositories — its search reads the full text, not only the abstract | `CORE_API_KEY`: https://core.ac.uk/services/api |
 | `springernature` | Springer, Nature and BioMed Central journals, with their abstracts | `SPRINGER_NATURE_API_KEY`: https://dev.springernature.com/ (Basic plan) |
 | `scopus` | Elsevier's index of every publisher's journals | `ELSEVIER_API_KEY` (the one of [Elsevier](#elsevier--sciencedirect)) |
-| `ads` | NASA ADS: the physics literature, each journal paper with its arXiv version | `ADS_API_TOKEN`: https://ui.adsabs.harvard.edu/ → Settings → API Token |
+| `ads` | NASA ADS: the physics literature, each journal paper with its arXiv version | `ADS_API_TOKEN`: https://scixplorer.org/user/settings/token (an ADS account works there) |
 | `ieee` | IEEE Xplore: the IEEE's journals and conferences (200 requests a day) | `IEEE_API_KEY`: https://developer.ieee.org/ |
 | `wos` | Web of Science Core Collection, through its Starter API (titles and DOIs) | `WOS_API_KEY`: https://developer.clarivate.com/apis/wos-starter (Free Trial: 50 requests a day) |
 | `zenodo` | CERN's open repository: papers, preprints, theses and reports deposited by their authors — often the free copy of a journal article, under the journal's DOI | — |

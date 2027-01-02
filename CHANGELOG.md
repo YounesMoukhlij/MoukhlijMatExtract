@@ -22,6 +22,7 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
 - **Verify tab: “Arrhenius plot…”**, at its top right, opens the window that reads an activation energy from an Arrhenius plot. It was
   “Digitize a plot…”, under the details, where nobody found it. When the PDFs are not in their folder, the window now says so, and
   where to put them, instead of staying empty.
+- **API keys window, NASA ADS:** its button opens the token page of SciX, the site ADS became in November 2026. An ADS account works there.
 - **Fixed, Classification:** “Show the crystal structures” and “Show the structure families”, on the card of the result, opened the tab before the one
   they name.
 

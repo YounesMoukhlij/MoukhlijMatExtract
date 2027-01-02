@@ -28,6 +28,10 @@ class GroupTests(unittest.TestCase):
             if group.fields[0][0] != "MME_EMAIL":  # an e-mail is your own: nothing to sign up for
                 self.assertTrue(group.signup.startswith("https://"), group.organization)
 
+    def test_the_ads_token_is_had_on_the_site_ads_moved_to(self):
+        signup = next(group.signup for group in KEY_GROUPS if group.organization == "NASA ADS")
+        self.assertTrue(signup.startswith("https://scixplorer.org/user/settings/token → "))
+
     def test_the_classification_opens_the_keys_of_the_structure_databases(self):
         self.assertEqual([g.organization for g in STRUCTURE_KEY_GROUPS],
                          ["Materials Project", "MPDS (Pearson's Crystal Data)", "ICSD (FIZ Karlsruhe)"])

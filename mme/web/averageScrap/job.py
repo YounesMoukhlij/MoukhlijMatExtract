@@ -59,7 +59,8 @@ KEY_SIGNUP = {
     "CORE_API_KEY": "https://core.ac.uk/services/api → Register now",
     "SPRINGER_NATURE_API_KEY": "https://dev.springernature.com/ → Sign up (the Basic plan)",
     "SPRINGER_NATURE_OA_KEY": "https://dev.springernature.com/ → API Management: the Open Access API key (Basic plan)",
-    "ADS_API_TOKEN": "https://ui.adsabs.harvard.edu/ → create an account, then Settings → API Token",
+    "ADS_API_TOKEN": "https://scixplorer.org/user/settings/token → log in (an ADS account works there) or "
+                     "register, free; the token is on that page",
     "IEEE_API_KEY": "https://developer.ieee.org/ → Register",
     "WOS_API_KEY": "https://developer.clarivate.com/apis/wos-starter → Subscribe (Free Trial: 50 requests a day)",
     "LENS_API_TOKEN": "https://www.lens.org/lens/user/subscriptions → API & Data → request access (through your "
