@@ -6,6 +6,9 @@ use. onnxruntime reports its use to Microsoft (its “telemetry”), and on macO
 that report for ever, a processor at full load. The values read are the same without it (compared on 19 papers), so it
 is kept out while PyMuPDF is loaded: nothing is sent, and the program starts half a second sooner.
 
+Nor does it print: for one damaged PDF it writes up to hundreds of lines of its own (“MuPDF error: syntax error: cannot load
+shading function”) in the terminal. What is wrong with a file is said by the extraction, in one line.
+
     from mme.extraction.pdflib import pymupdf"""
 
 import sys
@@ -22,6 +25,8 @@ def _load():
     finally:
         if kept_out:
             del sys.modules[_NOT_USED]
+    pymupdf.TOOLS.mupdf_display_errors(False)
+    pymupdf.TOOLS.mupdf_display_warnings(False)
     return pymupdf
 
 

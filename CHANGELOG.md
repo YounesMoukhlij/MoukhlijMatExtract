@@ -41,6 +41,7 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   or a folder whose name ends in “.pdf”, ended the whole extraction with an error. The PDF is now recorded as failed, with the reason,
   and tried again next time.
 - **Posters and other large scanned pages** are read at a size the memory holds: an A0 page took gigabytes and minutes.
+- **A damaged PDF no longer fills the terminal** with the PDF reader's own error lines. What is wrong with the file is said in one line.
 
 ## [1.0.0] — 2027-01-01
 

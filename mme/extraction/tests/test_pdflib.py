@@ -24,5 +24,18 @@ class PdfLibraryTests(unittest.TestCase):
         self.assertEqual(found, [])
 
 
+class QuietTests(unittest.TestCase):
+    def test_a_damaged_pdf_fills_no_terminal(self):
+        """PyMuPDF wrote its own errors there: 41 lines for one article cut short."""
+        code = ("from mme.extraction.pdflib import pymupdf, damage_of\nimport os, tempfile\n"
+                "d = pymupdf.open(); [d.new_page().insert_text((72, 72), 'text') for _ in range(5)]; data = d.tobytes()\n"
+                "path = os.path.join(tempfile.mkdtemp(), 'cut.pdf'); open(path, 'wb').write(data[:len(data) * 2 // 3])\n"
+                "print('said:', damage_of(path))")
+        done = subprocess.run([sys.executable, "-W", "ignore", "-c", code], cwd=PACKAGE.parent, capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn("MuPDF", done.stdout + done.stderr)
+        self.assertTrue(done.stdout.startswith("said:"), done.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
