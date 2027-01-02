@@ -17,7 +17,7 @@ from typing import Callable, Optional
 
 from . import brand, theme
 
-# The program's icon: brand/mme-icon.svg, drawn by scripts/make_icon.py.
+# The program's icon: the mark of brand.py on a tile.
 ICON = Path(__file__).resolve().parent / "assets" / "mme_icon.png"
 
 KICKER = "MoukhlijMatExtract (MME)"

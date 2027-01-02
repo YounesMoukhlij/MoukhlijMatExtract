@@ -2,9 +2,9 @@
 """The program's icon: in the Dock (macOS), the taskbar (Windows) and the title bar (Linux) of every window, in place
 of Tk's blank one. It ships inside the package."""
 
+import re
 import tomllib
 import unittest
-from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from unittest import mock
 
@@ -29,18 +29,26 @@ class IconFileTests(unittest.TestCase):
         self.assertIn("gui/assets/*.png", data.get("mme.extraction", []))
 
 
+def corners(path: str) -> tuple:
+    """The corners of a figure of straight lines, as an SVG path writes it: M8 4, l-2 3, H5, v-1 …"""
+    found, x, y = [], 0, 0
+    for command, numbers in re.findall(r"([MLHVmlhv])([-\d. ]*)", path):
+        given = [int(n) for n in re.findall(r"-?\d+", numbers)]
+        for step in (given[i:i + 2] for i in range(0, len(given), 2)) if command in "MLml" else ([n] for n in given):
+            dx, dy = step if len(step) == 2 else (step[0], None) if command in "Hh" else (None, step[0])
+            x = x if dx is None else dx + (x if command.islower() else 0)
+            y = y if dy is None else dy + (y if command.islower() else 0)
+            found += [x, y]
+    return tuple(found)
+
+
 class MarkTests(unittest.TestCase):
-    @unittest.skipUnless((ROOT / "brand").is_dir(), "the drawings are not in an installed copy")
-    def test_the_mark_of_the_windows_is_the_one_of_the_brand_folder(self):
-        import re
+    def test_the_mark_of_the_windows_is_the_one_of_the_logo(self):
         from mme.extraction.gui import brand
-        spec = spec_from_file_location("make_icon", ROOT / "scripts" / "make_icon.py")
-        make_icon = module_from_spec(spec)
-        spec.loader.exec_module(make_icon)
-        for name, on_dark in (("mme-mark.svg", 0), ("mme-mark-on-dark.svg", 1)):
+        for name, on_dark in (("mme-logo.svg", 0), ("mme-logo-on-dark.svg", 1)):
             drawing = (ROOT / "brand" / name).read_text(encoding="utf-8")
-            paths = re.findall(r'<path fill="([^"]+)" d="([^"]+)"', drawing)
-            self.assertEqual([(fill, tuple(n for p in make_icon.points(d) for n in p)) for fill, d in paths],
+            paths = re.findall(r'<path fill="([^"]+)" d="([^"]+)"', drawing)[:len(brand.PARTS)]  # then the letters
+            self.assertEqual([(fill, corners(d)) for fill, d in paths],
                              [(part[1 + on_dark], part[0]) for part in brand.PARTS])
             circle = re.search(r'<circle cx="(\d+)" cy="(\d+)" r="(\d+)" fill="([^"]+)"', drawing).groups()
             self.assertEqual(circle, (*map(str, brand.DOT[:3]), brand.DOT[3 + on_dark]))

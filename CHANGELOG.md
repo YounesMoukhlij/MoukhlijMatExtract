@@ -67,6 +67,10 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
 - **The sample of the evaluation leaves out the papers already read.** Those the extraction rules were written or checked with make the
   extraction look better than it is: list them in `Evaluation/papers_already_read.txt`, a file name or a DOI on each line, and they are
   never drawn. The window and the workbook say how many there were. It was a script to run by hand before the draw.
+- **The source folder holds what a user needs.** Gone: the script that made an article's tables and figures again (`make paper`; it
+  stays in the tag `v1.0.0`), the second list of packages (`requirements.txt`, `requirements.lock`, `make install-locked`, `make lock`:
+  `pyproject.toml` says what is needed, once), the git hook, the sources of the icon and the forms of GitHub and Zenodo. What pip
+  installs is the same: it never had them.
 
 ## [1.0.0] — 2027-01-01
 

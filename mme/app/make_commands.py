@@ -120,10 +120,6 @@ COMMANDS: Tuple[MakeCommand, ...] = (
     MakeCommand("test", "setup", "Runs every test of the project (about 2,300).",
                 "After installing or after an update: a failing test tells you something is broken "
                 "before your data does.", "make test FAST=1", "K=<words> TESTS=<files> VERBOSE=1 FAST=1 ARGS=…"),
-    MakeCommand("hooks", "setup", "Turns on the git hook of .githooks/: every git push first runs every test, and "
-                "stops if one fails (git push --no-verify skips it).",
-                "Once per clone, for whoever changes the code: a change that breaks a test never reaches GitHub.",
-                "make hooks"),
     MakeCommand("demo", "setup", "Runs the worked example: two open-access papers through every step, into "
                 "resources/examples/output/.",
                 "To see the whole pipeline work in a minute, and to check your installation gives the expected "

@@ -76,7 +76,7 @@ STEPS: Tuple[Step, ...] = (
          "Says the version installed. With the source code: runs the worked example, two open-access papers through "
          "every step, with the values expected.",
          "A version printed means the program is installed; the example shows that it gives the right values.",
-         make=("demo", "test", "hooks"),
+         make=("demo", "test"),
          pip=(("mme --version", "Prints the version: the program is installed and answers."),
               ("mme help", "Every command at a glance, with the typical runs."))),
     Step("folder", "start", "Create the main folder", "Main window › Create the main results folder",
