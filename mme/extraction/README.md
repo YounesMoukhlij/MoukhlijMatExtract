@@ -16,16 +16,14 @@ pipeline on the PDFs it fetches.
 
 ## Set up (once)
 
-Install once, as the [main README](../../README.md#install) says (Tesseract included),
-or from the source code:
+Install once, as the [main README](../../README.md#install) says, or from the source code:
 
 ```bash
-make install                 # .venv/, the packages, the project and the language model
+make install                 # .venv/, the packages and the project
 source .venv/bin/activate    # in every new terminal (Windows: .venv\Scripts\activate)
 ```
 
-Without `make`: `pip install -r requirements.txt`, `pip install -e .` and
-`python -m spacy download en_core_web_sm`, inside a virtual environment.
+Without `make`: `pip install -r requirements.txt` and `pip install -e .`, inside a virtual environment.
 
 ## Run it
 
@@ -111,7 +109,8 @@ so their work is not lost; everything is resumable.
 - **PDF parsing** — text, tables, and captions via PyMuPDF/pdfplumber, with per-block page and
   section tracking so every extracted value keeps its provenance.
 - **OCR fallback** — scanned/image-only pages are rendered at 400 DPI, cleaned up with OpenCV
-  (denoise, sharpen, adaptive threshold), and read with Tesseract.
+  (denoise, sharpen, adaptive threshold), and read with Tesseract: the program when the computer has it, else the one
+  inside PyMuPDF, whose English data is downloaded at the first scanned page.
 - **NLP + rule-based extraction** — SpaCy dependency parsing and regex patterns pull materials,
   properties (electrochemical, thermodynamic, mechanical, structural, electronic, thermal,
   spectroscopy), and computational parameters (DFT, AIMD, ML) out of running text and tables.
@@ -494,9 +493,8 @@ they came from:
   left unresolved rather than given the base compound's composition.
 - **Ionic radii assume one oxidation state per element**, the one that balances the formula; for a
   mixed-valence compound the key of each radius shows which was assumed.
-- **OCR quality depends on Tesseract being installed** (`brew install tesseract` /
-  `sudo apt install tesseract-ocr`); without it, image-only/scanned pages silently fall back to
-  the (near-empty) native text layer instead of erroring.
+- **Scanned pages are read a little less well without the program Tesseract.** The one inside PyMuPDF does not find the
+  columns of a page; they are found before (`ocr.py`), and a figure between them can disturb it.
 
 ## Tests
 

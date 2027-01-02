@@ -19,16 +19,15 @@ class CautionTests(unittest.TestCase):
         off.start()
         self.addCleanup(off.stop)
 
-    def _found(self, home=None, tesseract=True, free=500.0, awake=True, platform="linux"):
-        with mock.patch.object(cautions, "has_tesseract", return_value=tesseract), \
-                mock.patch.object(cautions, "free_gb", return_value=free), \
+    def _found(self, home=None, free=500.0, awake=True, platform="linux"):
+        with mock.patch.object(cautions, "free_gb", return_value=free), \
                 mock.patch("mme.extraction.keep_awake.KeepAwake.supported", return_value=awake):
             return [caution.title for caution in cautions.found_here(Path(home or self.base), platform)]
 
     def test_each_system_has_its_own_and_all_share_the_rest(self):
         titles = {system: [c.title for c in cautions.for_system(system)] for system in ("win32", "linux", "darwin")}
         self.assertIn("Close Excel before a step ends", titles["win32"])
-        self.assertIn("Install what Ubuntu leaves out", titles["linux"])
+        self.assertIn("Close a result file before a step ends", titles["linux"])
         self.assertFalse(any("Windows" in title or "Ubuntu" in title for title in titles["darwin"]))
         for said in titles.values():
             self.assertIn("Check a value before you publish it", said)
@@ -38,7 +37,6 @@ class CautionTests(unittest.TestCase):
         self.assertEqual(self._found(), [])
 
     def test_what_is_missing_here_is_said(self):
-        self.assertEqual(self._found(tesseract=False), ["Scanned PDFs cannot be read yet"])
         self.assertEqual(self._found(free=2.0), ["The disk is almost full"])
         self.assertEqual(self._found(home=self.base / "OneDrive - USMS" / "MoukhlijMatExtract"),
                          ["Your results are in a synchronised folder"])

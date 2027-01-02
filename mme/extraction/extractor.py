@@ -9,7 +9,7 @@ from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional, Se
 
 import spacy
 
-from . import names, quantities
+from . import extras, names, quantities
 from .bystanders import ONCE_CHANGED, SALTS, bystanders, of_none, other_side
 from .chemistry import INERT, Abbreviations, ChemistryEngine
 from .config import (EA_PROPERTIES, MATERIAL_CATEGORIES, NUM, NUM_MAGNITUDE, QUANTITY_PROPERTIES,
@@ -38,26 +38,48 @@ from .transport import classify_transport, classify_transport_contexts, componen
 # boundaries and the dependency tree are used, so the entity recogniser and the lemmatiser — half
 # of the running time — are left out; neither changes a sentence or a parse.
 _UNUSED_COMPONENTS = ["ner", "lemmatizer"]
-try:
-    nlp = spacy.load("en_core_web_sm", exclude=_UNUSED_COMPONENTS)
-except OSError:
-    nlp = spacy.blank("en")
-    nlp.add_pipe("sentencizer")
-# The model used, recorded with every paper it reads (papers.csv, extracted_with): another model splits
-# sentences and parses them differently, so the same PDF can give other values.
-if nlp.meta.get("name", "").startswith("core_"):
-    NLP_MODEL = f"en_{nlp.meta['name']} {nlp.meta.get('version', '')}".strip()
-else:
-    NLP_MODEL = "no language model (blank English, sentence splitter only)"
+_NO_MODEL = "no language model"
+
+
+def _load_language_model() -> None:
+    """The model installed with pip, else the one the program downloaded (extras.py), else none."""
+    global nlp, NLP_MODEL, _HAS_PARSER
+    nlp = None
+    for model in ("en_core_web_sm", extras.language_model()):
+        if nlp is None and model is not None:
+            try:
+                nlp = spacy.load(model, exclude=_UNUSED_COMPONENTS)
+            except Exception:  # not installed; or a file of it is missing or damaged
+                pass
+    if nlp is None:
+        nlp = spacy.blank("en")
+        nlp.add_pipe("sentencizer")
+    # The model used, recorded with every paper it reads (papers.csv, extracted_with): another model splits
+    # sentences and parses them differently, so the same PDF can give other values.
+    if nlp.meta.get("name", "").startswith("core_"):
+        NLP_MODEL = f"en_{nlp.meta['name']} {nlp.meta.get('version', '')}".strip()
+    else:
+        NLP_MODEL = f"{_NO_MODEL} (blank English, sentence splitter only)"
+    _HAS_PARSER = "parser" in nlp.pipe_names or "senter" in nlp.pipe_names
+
+
+_load_language_model()
 
 
 def require_language_model() -> None:
-    """Asked when an extraction starts — not when the code is loaded (`--version`, `--help`)."""
-    if NLP_MODEL.startswith("no language model"):
-        raise NoLanguageModel("The language model is not installed, and without it the values read would be other ones. "
-                              "Install it, then start again: python -m spacy download en_core_web_sm")
+    """Asked when an extraction starts — not when the code is loaded (`--version`, `--help`): a model that is not on this
+    computer is downloaded now, once."""
+    if not NLP_MODEL.startswith(_NO_MODEL):
+        return
+    try:
+        extras.fetch_language_model(again=extras.language_model() is not None)  # there, but it did not load: damaged
+    except extras.NotFetched as error:
+        raise NoLanguageModel(f"No extraction without it: {error}") from None
+    _load_language_model()
+    if NLP_MODEL.startswith(_NO_MODEL):
+        raise NoLanguageModel(f"The English language model in {extras.FOLDER} cannot be loaded by this version of spaCy "
+                              f"({spacy.__version__}). Install the program again, in a new environment.")
 
-_HAS_PARSER = "parser" in nlp.pipe_names or "senter" in nlp.pipe_names
 
 _EQUATION_TYPE_PATTERNS: List[Tuple[re.Pattern, str]] = [
     (re.compile(pattern), etype) for pattern, etype in SchemaConfig.EQUATION_PATTERNS.items()

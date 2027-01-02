@@ -25,7 +25,8 @@ def as_written(raw: Any) -> str:
 
 
 class NoLanguageModel(RuntimeError):
-    """The spaCy model is not installed: an extraction would tie fewer values to their material, and to others."""
+    """The spaCy model is not on this computer and could not be downloaded: an extraction without it would tie fewer values
+    to their material, and to others."""
 
 
 @dataclass

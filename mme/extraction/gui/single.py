@@ -5,12 +5,17 @@ comes to the front (shown again if it was minimised) and a short message says th
     win = single.open_once("about", "About & methods", parent, lambda: make_the_window())
 
 `make` returns the new window (a Toplevel), or None when it did not open one (a question cancelled). The window is
-forgotten when it is closed, so the next request opens a new one."""
+forgotten when it is closed, so the next request opens a new one.
+
+Tk is loaded by the functions, not with this file: the `mme` command reads the Manual, which uses it, and works in a
+terminal without Tk."""
 
 from __future__ import annotations
 
-import tkinter as tk
-from typing import Callable, Dict, Optional
+from typing import TYPE_CHECKING, Callable, Dict, Optional
+
+if TYPE_CHECKING:
+    import tkinter as tk
 
 _OPEN: Dict[str, tk.Misc] = {}
 
@@ -18,6 +23,7 @@ _OPEN: Dict[str, tk.Misc] = {}
 def alive(window: Optional[tk.Misc]) -> bool:
     if window is None:
         return False
+    import tkinter as tk
     try:
         return bool(window.winfo_exists())
     except tk.TclError:  # its Tk is gone
@@ -35,6 +41,7 @@ def existing(key: str) -> Optional[tk.Misc]:
 
 def register(key: str, window: tk.Misc) -> tk.Misc:
     """Remembers `window` as the one of `key` until it is closed."""
+    import tkinter as tk
     _OPEN[key] = window
 
     def closed(event) -> None:
@@ -49,6 +56,7 @@ def register(key: str, window: tk.Misc) -> tk.Misc:
 
 def bring_back(window: tk.Misc, name: str, say: bool = True) -> tk.Misc:
     """The open window in front of the others, and the message that it is already open."""
+    import tkinter as tk
     try:
         window.deiconify()
         window.lift()

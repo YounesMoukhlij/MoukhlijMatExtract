@@ -66,13 +66,13 @@ PACKAGE = "https://github.com/YounesMoukhlij/MoukhlijMatExtract/archive/refs/hea
 
 STEPS: Tuple[Step, ...] = (
     Step("install", "start", "Install the program", "Terminal, once",
-         "Installs the program with everything it needs, then the English language model.",
-         "Done once per computer. With the source code instead, make install does both; make install-locked "
+         "Installs the program with everything it needs. The first extraction downloads the English language model by itself.",
+         "Done once per computer. With the source code instead, make install does the same; make install-locked "
          "installs the exact versions it was developed with.",
          make=("install", "install-locked"),
-         pip=((f"pip install {PACKAGE}", "Installs the program and its mme commands (Python 3.11 to 3.13)."),
-              ("python -m spacy download en_core_web_sm", "The language model, once: it ties each value to its material."),
-              (f"pip install --upgrade --force-reinstall --no-deps {PACKAGE}", "Later: brings the program up to date."))),
+         pip=((f"pip install {PACKAGE}", "Installs the program and its mme commands (Python 3.11 to 3.15)."),
+              (f"pip install --upgrade --force-reinstall --no-deps {PACKAGE}", "Later: brings the program up to date."),
+              (f"pip install {PACKAGE}", "After it: adds what the new version needs, if anything."))),
     Step("check", "start", "Check it works", "Terminal, if you like",
          "Says the version installed. With the source code: runs the worked example, two open-access papers through "
          "every step, with the values expected.",
