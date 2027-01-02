@@ -96,7 +96,8 @@ where each key is had (see [Where papers are searched for](#where-papers-are-sea
   - **API keys…** shows one card per organization — your contact e-mail, Elsevier, Wiley, OpenAlex,
     Semantic Scholar, CORE, Springer Nature, NASA ADS, IEEE Xplore, Web of Science, The Lens, Dimensions,
     BASE — each with what
-    its key opens, whether it is set, and a **Get a free key ↗** button to its sign-up page. They are
+    its key opens, whether it is set, and a **Get a free key ↗** button to its sign-up page (**How to get access ↗**
+    where it takes a subscription, a licence or a registration). They are
     saved in `~/MoukhlijMatExtract/.env`, readable by you alone.
   - **Search settings…** shows the job as a form — searches, years, sources, screening words, where
     copies are looked for, the properties to keep — each number within its bounds, and saves it as a

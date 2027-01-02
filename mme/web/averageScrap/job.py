@@ -50,6 +50,9 @@ ENV_SETTINGS = (
     ("ICSD_LOGIN", "ICSD API login (an ICSD licence with the API agreement of FIZ Karlsruhe)", True),
     ("ICSD_PASSWORD", "ICSD API password", True),
 )
+# Access that is not simply a free key: The Lens comes with an institutional subscription (or a trial), BASE answers
+# registered networks, MPDS and the ICSD need a subscription or a licence. Their button and messages do not say "free".
+NOT_FREE = {"LENS_API_TOKEN", "BASE_ACCESS", "MPDS_API_KEY", "ICSD_LOGIN"}
 # Where each key is had — free, unless a line says otherwise.
 KEY_SIGNUP = {
     "ELSEVIER_API_KEY": "https://dev.elsevier.com/ → I want an API key (create it on your university's network)",

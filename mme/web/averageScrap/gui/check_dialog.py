@@ -24,8 +24,8 @@ from mme.extraction.gui.dialogs import Dialog
 from mme.extraction.gui.progress import still, turn
 from mme.extraction.gui.widgets import Scrolled
 
-from ..doctor import ESSENTIAL, GROUPS, MISSING, NOT_FREE, PROBLEM, WORKS, Finding, findings
-from ..job import KEY_SIGNUP, Job
+from ..doctor import ESSENTIAL, GROUPS, MISSING, PROBLEM, WORKS, Finding, findings
+from ..job import KEY_SIGNUP, NOT_FREE, Job
 
 _SIGNS = {WORKS: "✓", PROBLEM: "✕", MISSING: "○"}
 _COUNTS = ((WORKS, "working"), (PROBLEM, "to look at"), (MISSING, "without a key"))

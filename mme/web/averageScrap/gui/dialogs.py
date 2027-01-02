@@ -14,7 +14,7 @@ from typing import Callable, Dict, List, Optional, Sequence
 from mme.extraction.gui import layout
 from mme.extraction.gui.dialogs import Dialog
 
-from ..job import ENV_SETTINGS, KEY_GROUPS, KeyGroup, read_env, save_env
+from ..job import ENV_SETTINGS, KEY_GROUPS, NOT_FREE, KeyGroup, read_env, save_env
 from .job_dialog import JobDialog, open_job_settings  # noqa: F401  (the settings form lives in its own file)
 
 _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
@@ -132,7 +132,8 @@ class SettingsDialog(Dialog):
             link, _, how = group.signup.partition(" → ")
             row = ttk.Frame(card)
             row.pack(fill="x", pady=(6, 0))
-            ttk.Button(row, text="Get a free key ↗", command=lambda url=link.strip(): webbrowser.open(url)).pack(side="left")
+            text = "How to get access ↗" if group.fields[0][0] in NOT_FREE else "Get a free key ↗"
+            ttk.Button(row, text=text, command=lambda url=link.strip(): webbrowser.open(url)).pack(side="left")
             where = re.sub(r"^https?://", "", link.strip()).rstrip("/")
             ttk.Label(row, text=f"{where}" + (f" — {how}" if how else ""), foreground="#8c8c8c", wraplength=600,
                       justify="left", font=("TkDefaultFont", 10)).pack(side="left", padx=8)
