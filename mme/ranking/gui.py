@@ -504,6 +504,16 @@ class App:
             tab["table"].heading("range", text=f"range ({q.unit})")
         for folder, _, status in self.sources:
             status.set(self._source_status(folder))
+        self._show_policy()
+
+    def _show_policy(self) -> None:
+        """The policy “Rank” will use, seen before it is pressed: that of the classes, until another is chosen."""
+        if not self.policy_var.get():
+            try:
+                self.policy_var.set(self.criteria().policy)
+            except CriteriaError:  # said when Rank is pressed
+                return
+            self._policy_changed()
 
     def _rank_by_changed(self) -> None:
         """Another quantity: its fields and its default folder (unless another was chosen). It is ranked on “Rank”."""
@@ -687,9 +697,7 @@ class App:
         except CriteriaError as error:
             messagebox.showerror(NAME, str(error), parent=self.root)
             return
-        if not self.policy_var.get():
-            self.policy_var.set(criteria.policy)
-            self._policy_changed()
+        self._show_policy()
         try:
             filters, top = self.filters(), self.top()
         except ValueError as error:

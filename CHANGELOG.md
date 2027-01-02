@@ -83,6 +83,7 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   title band, at its right, instead of over the content.
 - **The main window** is as tall as what it holds, with no empty strip at its bottom.
 - **Manual:** its texts use the whole width of the window.
+- **Ranking** shows the policy it will use as soon as its window opens: the box stayed empty until Rank was pressed.
 
 ## [1.0.0] — 2027-01-01
 
