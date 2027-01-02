@@ -422,6 +422,24 @@ class ScrolledTests(unittest.TestCase):
         area._canvas_resized(type("Event", (), {"width": 200})())
 
     @unittest.skipUnless(has_screen(), "the window needs a screen")
+    def test_a_page_not_shown_yet_has_a_width_of_its_own(self):
+        """As wide as its texts asked, while they wrap to its width, two of them could call for each other without end: the
+        program stood still as the window opened."""
+        from mme.extraction.gui.widgets import Scrolled
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        root.withdraw()
+        for given, wide in (((), 640), ((900,), 900)):
+            window = tk.Toplevel(root)
+            window.withdraw()
+            page = Scrolled(window, *given)
+            page.pack(fill="both", expand=True)
+            ttk.Frame(page.inner, width=2000, height=50).pack()  # asks for more
+            window.update_idletasks()
+            # (1: some systems lay it out only once it is shown)
+            self.assertIn(page.inner.winfo_width(), (1, wide - page.gap.winfo_reqwidth()))
+
+    @unittest.skipUnless(has_screen(), "the window needs a screen")
     def test_a_window_sized_by_what_it_holds_settles(self):
         """Without a size of its own, a window takes the size its content asks for. The scroll bar of a short frame
         once asked for height, the window grew, the bar went, the window shrank, and so on: the window never settled
