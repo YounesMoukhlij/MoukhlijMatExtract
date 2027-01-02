@@ -9,6 +9,7 @@
     holds(window, row, around)     that smallest size made wide enough for a row of buttons, whatever the text
     wraps(row)                     a row of buttons whose last ones go on a line under it where it is too narrow for all
     shares(split, part)            the line between two lists, so that both show some rows in a short window
+    resized(window, then)          what to do when the window itself, and not something in it, changes size
     Stack(parent)                  controls above (built in `.host`, scrolling when short), tabs below (`.below`),
                                    a line to drag between them"""
 
@@ -16,7 +17,7 @@ from __future__ import annotations
 
 import tkinter as tk
 from tkinter import ttk
-from typing import Iterable, Optional, Sequence, Tuple, Union
+from typing import Callable, Iterable, Optional, Sequence, Tuple, Union
 
 Size = Union[str, Sequence[int]]
 _LARGE = (1600, 1000)   # a screen beyond this gets windows up to GROW times larger than asked
@@ -78,6 +79,14 @@ def holds(window: tk.Misc, row: tk.Misc, around: int) -> None:
         window.minsize(needed, low_h)
 
 
+def resized(window: tk.Misc, then: Callable[[int, int], None]) -> None:
+    """`then(width, height)` each time `window` itself changes size. What is bound to a window is called for everything in
+    it too, a thousand times while it is laid out, and each call of Python waits for its turn when a thread reads a
+    database: Tk looks first whose size it is (one pixel: a window not drawn yet)."""
+    call = window.register(lambda width, height: then(int(width), int(height)))
+    window.tk.call("bind", str(window), "<Configure>", f'+if {{"%W" eq "{window}" && %h > 1}} {{{call} %w %h}}')
+
+
 def wraps(row: tk.Misc) -> None:
     """Call it once the buttons of `row` are packed (side by side, each at the size it asks for): those the row is too
     narrow for go on a line under it, and come back when it is wide enough. Packed alone, the last ones were cut, then
@@ -85,17 +94,25 @@ def wraps(row: tk.Misc) -> None:
     ruler = ttk.Frame(row, height=1)  # as wide as the row: what its buttons are measured against
     packed: dict = {}                 # each button, and how it was packed
     lines: list = []                  # the lines under the first one
+    asked = {"fit": False}
 
     def where(child: tk.Misc) -> str:
         return str(child.pack_info()["in"]) if child.winfo_manager() == "pack" else ""
 
+    def soon(event: tk.Event) -> None:
+        """Once for all of them: each button says when it is drawn, moved or hidden."""
+        if not asked["fit"]:
+            asked["fit"] = True
+            row.nametowidget(".").after_idle(fit)  # not of the row's own: it may be gone by then
+
     def fit(event: Optional[tk.Event] = None) -> None:
+        asked["fit"] = False
         try:
             for child in row.pack_slaves():
                 if child is not ruler and child not in lines and child not in packed:
                     packed[child] = {name: value for name, value in child.pack_info().items() if name != "in"}
                     for sequence in ("<Configure>", "<Map>", "<Unmap>"):
-                        child.bind(sequence, fit, add="+")
+                        child.bind(sequence, soon, add="+")
             room = ruler.winfo_width()
             if room <= 1:  # not drawn yet
                 return

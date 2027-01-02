@@ -189,6 +189,42 @@ class RowTests(unittest.TestCase):
         self.at(f"{wide - 40}x300")
         self.assertEqual(lines(), 2)
 
+    def test_a_row_is_looked_at_once_for_all_its_buttons(self):
+        """Each look asks Tk some twenty things: made for each event of each button, they kept the window from answering
+        for seconds while a thread read a large database."""
+        from mme.extraction.gui import layout
+        row = ttk.Frame(self.root)
+        row.pack(fill="x")
+        for number in range(12):
+            ttk.Button(row, text=f"Button {number}").pack(side="left")
+        layout.wraps(row)
+        looks = []
+        inner = row.pack_slaves
+        row.pack_slaves = lambda: looks.append(1) or inner()
+        self.at("2000x300")
+        self.assertLessEqual(len(looks), 4)
+        self.assertGreaterEqual(len(looks), 1)
+
+    def test_a_window_says_its_own_size_only(self):
+        """Not that of each widget in it: a thousand calls while a window is laid out."""
+        from mme.extraction.gui import layout
+        sizes = []
+        layout.resized(self.root, lambda *size: sizes.append(size))
+        for number in range(30):
+            ttk.Label(self.root, text=f"line {number}").pack(fill="x")
+        self.at("500x600")
+        self.assertEqual(sizes[-1], (500, 600))
+        self.assertLess(len(sizes), 6)
+        window = tk.Toplevel(self.root)
+        window.attributes("-alpha", 0.0)
+        layout.resized(window, lambda *size: sizes.append(size))
+        window.geometry("321x234")
+        self.at("500x600")
+        self.assertEqual(sizes[-1], (321, 234))
+        window.destroy()
+        self.at("510x610")
+        self.assertEqual(sizes[-1], (510, 610))
+
     def test_two_lists_share_a_short_window_until_the_line_is_dragged(self):
         from mme.extraction.gui import layout
         split = ttk.PanedWindow(self.root, orient="vertical")

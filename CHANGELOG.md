@@ -60,6 +60,10 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   passed over: it stopped every command.
 - **Pages without a full stop** (raw data, long lists, a table in the text) are read in pieces: a few of them could keep the reading
   busy for hours.
+- **The windows answer at once while a large database is read.** Local extraction opened on a database of 30,000 papers stayed still for
+  5 seconds (longer on a slow computer): each of its thousands of small layout steps waited for the thread that reads the files. It now
+  takes about 1 second, and Web scraping opens in half the time. A font released by a working thread could also make that thread and the
+  window wait for each other.
 
 ## [1.0.0] — 2027-01-01
 

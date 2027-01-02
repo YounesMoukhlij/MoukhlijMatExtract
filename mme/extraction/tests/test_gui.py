@@ -469,7 +469,42 @@ if __name__ == "__main__":
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")
 class WorkerThreadTests(unittest.TestCase):
-    """A Tk variable freed on a worker thread is released by the main thread, without an error."""
+    """A Tk variable, image or font freed on a worker thread is released by the main thread, without an error, and
+    the window does not wait long for a thread that computes."""
+
+    def test_a_font_freed_on_a_worker_thread(self):
+        import gc
+        import threading
+        from tkinter import font as tkfont
+
+        from mme.extraction.gui import theme, tkthreads
+        root = tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        theme.apply(root)
+        tkthreads.release_waiting()
+        font = tkfont.Font(root, size=17)
+        name = font.name
+        box = [font]
+        del font
+        worker = threading.Thread(target=lambda: (box.clear(), gc.collect()), daemon=True)
+        worker.start()
+        worker.join(5)
+        self.assertFalse(worker.is_alive())  # it does not wait for the window
+        self.assertIn(name, tkfont.names(root))  # not yet: waiting
+        self.assertEqual(tkthreads.release_waiting(), 1)
+        self.assertNotIn(name, tkfont.names(root))
+
+    def test_the_window_has_its_turn_at_once(self):
+        from mme.extraction.gui import theme, tkthreads
+        before = sys.getswitchinterval()
+        self.addCleanup(sys.setswitchinterval, before)
+        sys.setswitchinterval(0.005)
+        root = tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        theme.apply(root)
+        self.assertAlmostEqual(sys.getswitchinterval(), tkthreads.TURN)
 
     def test_a_variable_freed_on_a_worker_thread(self):
         import gc

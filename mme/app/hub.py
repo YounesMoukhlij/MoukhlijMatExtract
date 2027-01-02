@@ -400,11 +400,11 @@ def build(root):
         except tk.TclError:  # the window is closing
             pass
 
-    def resized(event) -> None:
-        if event.widget is root and event.height not in (sized["by_us"], 1):
+    def resized(width: int, height: int) -> None:
+        if height != sized["by_us"]:
             sized["by_hand"] = True  # a person chose its size: left as it is
 
-    root.bind("<Configure>", resized, add="+")
+    layout.resized(root, resized)
     for label in wrapping:
         label.bind("<Configure>", lambda event: root.after_idle(fit_height), add="+")
 
