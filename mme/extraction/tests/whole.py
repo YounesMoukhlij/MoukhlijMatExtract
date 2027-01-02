@@ -39,8 +39,8 @@ def not_whole(window) -> List[str]:
         if kind not in _BUTTONS + _FIELDS:
             continue
         name = f"{kind} “{widget.cget('text')}”" if kind in _BUTTONS else str(widget)
-        if not widget.winfo_ismapped():
-            if widget.winfo_manager() in ("pack", "grid") and widget.master.winfo_ismapped():
+        if not widget.winfo_viewable():
+            if widget.winfo_manager() in ("pack", "grid") and widget.master.winfo_viewable():  # (not in another tab)
                 found.append(f"{name}: not shown")
             continue
         wide, high = widget.winfo_reqwidth(), widget.winfo_reqheight()

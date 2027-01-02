@@ -26,7 +26,7 @@ _VERDICTS = {"works": ("✓ Accepted by the service", "#1a7f37"), "refused": ("�
              "cannot be checked": ("● Set (this key has no quick check)", "#6b7280")}
 
 
-from mme.extraction.gui.widgets import Scrolled as _Scrollable  # noqa: E402  (one scrolling area for every window)
+from mme.extraction.gui.widgets import Scrolled as _Scrollable, WrapLabel  # noqa: E402  (one scrolling area for every window)
 
 
 class SettingsDialog(Dialog):
@@ -49,7 +49,7 @@ class SettingsDialog(Dialog):
         self._secret_entries: List[ttk.Entry] = []
         self.status: Dict[str, tk.StringVar] = {}  # organization -> "✓ set" / "not set"
         ttk.Label(self.body, text=heading, font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
-        ttk.Label(self.body, wraplength=820, justify="left", foreground="#8c8c8c",
+        WrapLabel(self.body, wraplength=820, foreground="#8c8c8c",
                   text=intro or "Every key is optional, and nearly all are free (The Lens comes with your institution's "
                        "subscription): the web search works without any of them, and each one opens more papers (a source whose key is missing is skipped, with a line saying so). They are "
                        "saved in ~/MoukhlijMatExtract/.env, readable by you alone, and never written to a log."
@@ -97,10 +97,10 @@ class SettingsDialog(Dialog):
         card.pack(fill="x", padx=(0, 4), pady=(0, 4))
         head = ttk.Frame(card)
         head.pack(fill="x")
-        ttk.Label(head, text=group.opens, wraplength=620, justify="left").pack(side="left", fill="x", expand=True)
         status = tk.StringVar()
         badge = ttk.Label(head, textvariable=status, font=("TkDefaultFont", 11, "bold"))
         badge.pack(side="right", padx=(10, 0))
+        WrapLabel(head, text=group.opens, wraplength=700).pack(side="left", fill="x", expand=True)
         ttk.Frame(card, height=6).pack(fill="x")
         boxes = ttk.Frame(card)
         boxes.pack(fill="x")
@@ -114,8 +114,8 @@ class SettingsDialog(Dialog):
                 self._secret_entries.append(entry)
             self._vars[name] = var
             if self._checker is not None:
-                self.verdicts[name] = ttk.Label(boxes, wraplength=560, justify="left", font=("TkDefaultFont", 10))
-                self.verdicts[name].grid(row=2 * row + 1, column=1, sticky="w")
+                self.verdicts[name] = WrapLabel(boxes, wraplength=560, font=("TkDefaultFont", 10))
+                self.verdicts[name].grid(row=2 * row + 1, column=1, sticky="ew")
                 self.verdicts[name].grid_remove()  # shown once there is something to say (_show_check)
         boxes.columnconfigure(1, weight=1)
         # The organization counts as set once its first box (its key) is filled.
@@ -135,8 +135,8 @@ class SettingsDialog(Dialog):
             text = "How to get access ↗" if group.fields[0][0] in NOT_FREE else "Get a free key ↗"
             ttk.Button(row, text=text, command=lambda url=link.strip(): webbrowser.open(url)).pack(side="left")
             where = re.sub(r"^https?://", "", link.strip()).rstrip("/")
-            ttk.Label(row, text=f"{where}" + (f" — {how}" if how else ""), foreground="#8c8c8c", wraplength=600,
-                      justify="left", font=("TkDefaultFont", 10)).pack(side="left", padx=8)
+            WrapLabel(row, text=f"{where}" + (f" — {how}" if how else ""), foreground="#8c8c8c", wraplength=600,
+                      font=("TkDefaultFont", 10)).pack(side="left", fill="x", expand=True, padx=8)
 
     def _check_line(self, cards: tk.Misc) -> None:
         """Above the cards: how many keys their service refused, and which; “Check again”."""
@@ -144,7 +144,7 @@ class SettingsDialog(Dialog):
         line.pack(fill="x", pady=(0, 8), before=cards)
         self.again = ttk.Button(line, text="Check again", command=self._checker.start)
         self.again.pack(side="right", padx=(10, 0))
-        self.checked = ttk.Label(line, font=("TkDefaultFont", 12, "bold"), wraplength=680, justify="left")
+        self.checked = WrapLabel(line, font=("TkDefaultFont", 12, "bold"), wraplength=680)
         self.checked.pack(side="left", fill="x", expand=True)
         unlisten = self._checker.listen(self._show_check)
         self.bind("<Destroy>", lambda event: event.widget is self and unlisten(), add="+")

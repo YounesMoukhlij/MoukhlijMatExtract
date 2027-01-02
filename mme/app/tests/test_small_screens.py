@@ -1,7 +1,8 @@
 # mme/app/tests/test_small_screens.py
 """The windows on a small screen: a laptop whose text is enlarged to 150 % (1280 × 720 for the program), and the smallest
 screen MME is made for (1024 × 768). No button, box or field is cut, nor missing for want of room, in any tab. And on any
-screen, what a window holds takes its room: thin borders, nothing under the tabs but the footer."""
+screen, what a window holds takes its room: thin borders, nothing under the tabs but the footer. The windows opened from a
+button of the others are whole too."""
 
 import os
 import shutil
@@ -185,6 +186,72 @@ class RoomTests(Windows):
                 self.assertGreaterEqual(page.winfo_height() + 2, needs)
         finally:
             root.destroy()
+
+
+@unittest.skipUnless(has_screen(), "the window needs a screen")
+class SecondWindowTests(Windows):
+    """Whole as it opens, and at the smallest size it can be given."""
+
+    def check(self, make, texts_only: bool = False) -> None:
+        root = tk.Tk()
+        root.attributes("-alpha", 0.0)
+        try:
+            window = make(root)
+            self.draw(root, 0.8)
+            self.assertEqual(not_whole(window), [], "as it opens")
+            if texts_only:  # as tall as they are: no empty strip under them
+                self.assertLessEqual(window.winfo_height() - window.winfo_reqheight(), 2)
+            width, height = window.minsize()
+            if width > 100:  # else it has none
+                window.geometry(f"{width}x{height}")
+                self.draw(root, 0.5)
+                self.assertEqual(not_whole(window), [], "at its smallest")
+        finally:
+            self.draw(root, 0.2)
+            root.destroy()
+
+    def job(self) -> str:
+        import mme.home
+        job = self.folder / "sse.yaml"
+        shutil.copy(Path(mme.home.folder("configs")) / "electrolyte" / "sse.yaml", job)
+        return str(job)
+
+    def test_the_csv_files(self):
+        from mme.extraction.gui.csv_browser import CsvBrowser
+        self.check(lambda root: CsvBrowser(root, "1 · Local extraction", self.database))
+
+    def test_the_search_settings(self):
+        from mme.web.averageScrap.gui.job_dialog import open_job_settings
+        self.check(lambda root: open_job_settings(root, self.job()))
+
+    def test_the_webscraping_settings(self):
+        from mme.web.averageScrap.gui.webscraping_settings import open_webscraping_settings
+        self.check(lambda root: open_webscraping_settings(root, self.job(), lambda path: None), texts_only=True)
+
+    def test_the_api_keys(self):
+        from mme.web.averageScrap.gui.dialogs import SettingsDialog
+        self.check(lambda root: SettingsDialog(root, path=str(self.folder / ".env")))
+
+    def test_the_arrhenius_plots(self):
+        from mme.extraction.gui.digitize import DigitizeWindow
+        self.check(lambda root: DigitizeWindow(root, self.database, lambda: [str(self.folder)], lambda: None, self.folder))
+
+    def test_the_ai_opinion(self):
+        from mme.extraction.gui.opinion import OpinionWindow
+        from mme.extraction.opinion import Computer, Unavailable
+        none = mock.Mock(**{"version.side_effect": Unavailable("Ollama is not running on this computer.")})
+        self.check(lambda root: OpinionWindow(root, lambda: None, lambda tag: "", self.folder, none, Computer(8.59, 14)),
+                   texts_only=True)
+
+    def test_the_materials_project_check(self):
+        from mme.classification.mp_window import MaterialsProjectWindow
+
+        def window(root):
+            made = MaterialsProjectWindow(root, lambda: self.folder / "classes", lambda: False, lambda: False)
+            self.draw(root, 0.5)
+            self.assertGreaterEqual(made.table.tree.column("mp_check", "width"), 210)  # what the check said, whole
+            return made
+        self.check(window)
 
 
 if __name__ == "__main__":

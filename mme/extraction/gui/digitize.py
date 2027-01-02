@@ -170,11 +170,13 @@ class DigitizeWindow(tk.Toplevel):
             self.boxes[name].grid(row=line, column=1, sticky="ew", pady=1)
         form.columnconfigure(1, weight=1)
 
-        head("Digitized in this paper")
         kept = ttk.Frame(right)
-        kept.pack(fill="both", expand=True)
-        self.delete_button = ttk.Button(kept, text="Delete the one selected", command=self.delete, state="disabled")
-        self.delete_button.pack(side="bottom", anchor="w", pady=(4, 0))
+        kept.pack(fill="both", expand=True, pady=(6, 0))
+        title = ttk.Frame(kept)
+        title.pack(fill="x", pady=(0, 2))
+        ttk.Label(title, text="Digitized in this paper", font=("TkDefaultFont", 12, "bold")).pack(side="left")
+        self.delete_button = ttk.Button(title, text="Delete selected", command=self.delete, state="disabled")
+        self.delete_button.pack(side="right")
         self.kept = ttk.Treeview(kept, columns=("value", "figure"), show="tree headings", height=3, selectmode="browse")
         for column, text, width in (("#0", "material", 150), ("value", "Ea (eV)", 60), ("figure", "figure", 50)):
             self.kept.heading(column, text=text)

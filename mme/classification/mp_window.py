@@ -100,6 +100,7 @@ class MaterialsProjectWindow(Dialog):
         ttk.Label(last, text="Double-click a material to open its entry in its database.",
                   foreground="#8c8c8c").pack(side="bottom", anchor="w", pady=(4, 0))
         self.table = Table(last, COLUMNS, on_open=self._open_row, stretch="mp_check", height=8)
+        self.table.tree.column("mp_check", minwidth=210)  # what the check said is read whole: the others scroll
         self.table.pack(fill="both", expand=True)
         self.refresh()
 

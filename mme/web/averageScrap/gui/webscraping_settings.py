@@ -19,6 +19,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 from typing import Callable
 
+from mme.extraction.gui import layout
 from mme.extraction.gui.dialogs import Dialog
 from mme.extraction.gui.single import once
 from mme.extraction.gui.widgets import WrapLabel
@@ -47,7 +48,8 @@ class WebscrapingSettings(Dialog):
     def __init__(self, parent: tk.Misc, path: str, relevance_score: bool, min_score: float,
                  on_saved: Callable[[str], None], approve_rejected: bool = False,
                  xml: bool = True, xml_database: bool = False):
-        super().__init__(parent, f"{TITLE} — {os.path.basename(path)}", "640x720")
+        super().__init__(parent, f"{TITLE} — {os.path.basename(path)}")
+        layout.wide(self.body, 640)
         self.path, self._on_saved = path, on_saved
         WrapLabel(self.body, justify="left",
                   text=f"Saved in {os.path.abspath(path)}. A step under way follows them from its next checkpoint; the next search and re-screen use them too.").pack(fill="x")

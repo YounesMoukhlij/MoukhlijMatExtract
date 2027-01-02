@@ -177,7 +177,7 @@ class CsvBrowser(tk.Toplevel):
         self.folder, self.part, self.extra = Path(folder), part, [(label, Path(p)) for label, p in extra]
         self.title(f"CSV files — {part}")
         from . import layout
-        layout.place(self, (1280, 820), (760, 480), parent=parent)  # fitted to the screen, centred
+        layout.place(self, (1280, 820), (960, 480), parent=parent)  # fitted to the screen, centred
         self.bind("<Escape>", lambda e: self.destroy())
 
         self._inbox: "queue.Queue[Tuple[int, str, object]]" = queue.Queue()
@@ -211,7 +211,7 @@ class CsvBrowser(tk.Toplevel):
         self.files.heading("date", text="Changed", anchor="w")
         self.files.column("#0", width=260, stretch=True)
         self.files.column("size", width=80, anchor="e", stretch=False)
-        self.files.column("date", width=110, stretch=False)
+        self.files.column("date", width=126, stretch=False)
         files_bar = ttk.Scrollbar(left, orient="vertical", command=self.files.yview)
         self.files.configure(yscrollcommand=files_bar.set)
         self.files.pack(side="left", fill="both", expand=True)
@@ -225,11 +225,11 @@ class CsvBrowser(tk.Toplevel):
         bar.pack(fill="x")
         ttk.Label(bar, text="Search in every column").pack(side="left")
         self.query = tk.StringVar()
-        entry = ttk.Entry(bar, textvariable=self.query)
+        ttk.Button(bar, text="Clear", command=self._clear_search).pack(side="right", padx=(6, 0))
+        ttk.Button(bar, text="Search", command=self._search).pack(side="right")
+        entry = ttk.Entry(bar, textvariable=self.query)  # the last one packed: it takes what the buttons leave
         entry.pack(side="left", fill="x", expand=True, padx=6)
         entry.bind("<Return>", lambda e: self._search())
-        ttk.Button(bar, text="Search", command=self._search).pack(side="left")
-        ttk.Button(bar, text="Clear", command=self._clear_search).pack(side="left", padx=(6, 0))
         self.status = tk.StringVar(value="Pick a file on the left.")
         ttk.Label(right, textvariable=self.status, foreground=_QUIET).pack(fill="x", pady=(4, 2))
 
@@ -266,24 +266,29 @@ class CsvBrowser(tk.Toplevel):
         self.previous_button = ttk.Button(pages, text="◀ Previous", command=lambda: self._go(self._page - 1))
         self.previous_button.pack(side="left", padx=(6, 0))
         self.page_text = tk.StringVar()
-        ttk.Label(pages, textvariable=self.page_text, width=22, anchor="center").pack(side="left", padx=6)
+        ttk.Label(pages, textvariable=self.page_text, width=-14, anchor="center").pack(side="left", padx=6)
         self.next_button = ttk.Button(pages, text="Next ▶", command=lambda: self._go(self._page + 1))
         self.next_button.pack(side="left")
         self.last_button = ttk.Button(pages, text="Last ⏭", command=lambda: self._go(self._pages() - 1))
         self.last_button.pack(side="left", padx=(6, 0))
-        ttk.Label(pages, text="Go to row").pack(side="left", padx=(16, 4))
+        row = ttk.Frame(pages)  # a field and its name stay together when the line is too long for the window (wraps)
+        row.pack(side="left", padx=(12, 0))
+        ttk.Label(row, text="Go to row").pack(side="left", padx=(0, 4))
         self.row_var = tk.StringVar()
-        row_entry = ttk.Entry(pages, textvariable=self.row_var, width=9)
+        row_entry = ttk.Entry(row, textvariable=self.row_var, width=8)
         row_entry.pack(side="left")
         row_entry.bind("<Return>", lambda e: self._go_to_row())
-        ttk.Label(pages, text="Rows per page").pack(side="left", padx=(16, 4))
+        size = ttk.Frame(pages)
+        size.pack(side="left", padx=(12, 0))
+        ttk.Label(size, text="Rows per page").pack(side="left", padx=(0, 4))
         self.page_size = tk.StringVar(value=str(_DEFAULT_PAGE))
         from .remember import Remembered
         Remembered("tables").follow("rows_per_page", self.page_size, among=[str(n) for n in PAGE_SIZES])
-        sizes = ttk.Combobox(pages, textvariable=self.page_size, values=[str(n) for n in PAGE_SIZES], width=6,
+        sizes = ttk.Combobox(size, textvariable=self.page_size, values=[str(n) for n in PAGE_SIZES], width=6,
                              state="readonly")
         sizes.pack(side="left")
         sizes.bind("<<ComboboxSelected>>", lambda e: self._go(0))
+        layout.wraps(pages)
 
         buttons = ttk.Frame(body)
         buttons.pack(fill="x", pady=(4, 0))

@@ -232,6 +232,12 @@ def place(window: tk.Misc, size: Size, minsize: Optional[Size] = None, parent: O
     return width, height
 
 
+def wide(body: tk.Misc, width: int) -> None:
+    """Call it first: what `body` will hold is at least this wide, in the text of this system. A window of texts is then as
+    tall as they are (`over`), rather than of a height chosen for it, with an empty strip under them."""
+    ttk.Frame(body, width=int(width * text_factor(body)), height=1).pack()
+
+
 def over(window: tk.Toplevel, parent: tk.Misc) -> None:
     """A dialog as large as what it holds, over the window it belongs to and whole on the screen (Windows opens it in a
     corner). Placed as soon as what it holds is there and that window is drawn (a question asked at the start comes

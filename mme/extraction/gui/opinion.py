@@ -28,7 +28,7 @@ class OpinionWindow(tk.Toplevel):
                  home: Optional[Path] = None, client: Optional[Ollama] = None, computer: Optional[Computer] = None):
         super().__init__(parent)
         self.title("AI second opinion (optional)")
-        layout.place(self, "760x600", minsize=(660, 520), parent=parent)
+        layout.over(self, parent)
         self._changed, self._scored, self._home = changed, scored, home
         self.client, self.computer = client or Ollama(), computer
         self.settings = Settings.load(home)
@@ -39,6 +39,7 @@ class OpinionWindow(tk.Toplevel):
         self.protocol("WM_DELETE_WINDOW", self.close)
         body = ttk.Frame(self, padding=layout.MARGIN)
         body.pack(fill="both", expand=True)
+        layout.wide(body, 740)
 
         WrapLabel(body, text="An AI model rereads the sentence of a value and says whether it agrees with the extraction: "
                              "is the number the right quantity, and of the right material? You decide: its opinion is shown "
@@ -89,7 +90,7 @@ class OpinionWindow(tk.Toplevel):
         self.enabled_box.pack(anchor="w", pady=(12, 0))
         self.score_said = WrapLabel(body, text="", foreground=colours["muted"])
         self.score_said.pack(fill="x", pady=(6, 0))
-        ttk.Button(body, text="Close", command=self.close).pack(side="bottom", anchor="e")
+        ttk.Button(body, text="Close", command=self.close).pack(side="bottom", anchor="e", pady=(8, 0))
         self._show()
         self.look()
 

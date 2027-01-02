@@ -112,6 +112,7 @@ class ScrollFrame(ttk.Frame):
         self.inner = ttk.Frame(self.canvas, padding=(2, 4, 4, 4))
         window = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
         self._window = window
+        self._followed: set = set()  # the rows whose size is followed
         self.inner.bind("<Configure>", lambda e: self._fit())
         self.canvas.bind("<Configure>", lambda e: self._fit())
         self.canvas.pack(side="left", fill="both", expand=True)
@@ -119,6 +120,10 @@ class ScrollFrame(ttk.Frame):
 
     def _fit(self) -> None:
         """The content as wide as the tab, and at least as high (no bare canvas shows below it)."""
+        for row in self.inner.winfo_children():  # a text on one more line makes the content taller: its row says it,
+            if row not in self._followed:        # the content, whose height is set here, does not
+                self._followed.add(row)
+                row.bind("<Configure>", lambda e: self._fit(), add="+")
         width, height = self.canvas.winfo_width(), self.canvas.winfo_height()
         self.canvas.itemconfigure(self._window, width=width, height=max(height, self.inner.winfo_reqheight()))
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
