@@ -135,6 +135,12 @@ class ExtractionStatusTests(unittest.TestCase):
                          [(filestatus.DAMAGED, "it is protected by a password — open it with its password and save a copy without one")])
         self.assertIn("No data extracted from locked.pdf (the file cannot be read)", self.said)
 
+    def test_a_folder_without_a_pdf_says_so(self):
+        """A folder named like a PDF is none: “All 0 PDF(s) in the folder are already extracted” was said of it."""
+        os.makedirs(os.path.join(self.pdfs, "a folder.pdf"))
+        self.assertEqual(self.run_pipeline(), 0)
+        self.assertIn(f"No PDFs found in {self.pdfs}", self.said)
+
     def test_damage_is_told_from_a_failure_of_the_program(self):
         self.assertTrue(filestatus.is_damage(DamagedPDF("cut short")))
         self.assertFalse(filestatus.is_damage(KeyError("a bug")))

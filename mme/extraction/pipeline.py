@@ -507,7 +507,7 @@ class NaLiXPipeline:
                 self._workbook()
             if rebuilt_from:
                 self._bring_back(rebuilt_from)
-            elif not any(f.lower().endswith((".pdf", ".xml")) for f in os.listdir(self.input_dir)):
+            elif not pdfs_in(self.input_dir) and not any(f.lower().endswith(".xml") for f in os.listdir(self.input_dir)):
                 logging.info(f"No PDFs found in {self.input_dir}. Add some and re-run.")
             else:
                 logging.info(f"All {self.skipped} PDF(s) in the folder are already extracted — nothing to do. "

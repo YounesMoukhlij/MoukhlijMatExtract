@@ -47,6 +47,7 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
 - **A PDF cut short, or protected by a password, is said as such.** One cut after its first pages can still list them all: it entered
   the database as a paper read in full, without the values of its other pages. One with a password failed with “'NoneType' object has no
   attribute 'get'”. Both are now listed as damaged, with what to do.
+- **A folder without a PDF** is said to have none, also when it holds a folder whose name ends in “.pdf”.
 
 ## [1.0.0] — 2027-01-01
 
