@@ -209,9 +209,11 @@ class SecondWindowTests(Windows):
             self.assertEqual(not_whole(window), [], "as it opens")
             if texts_only:  # as tall as they are: no empty strip under them
                 self.assertLessEqual(window.winfo_height() - window.winfo_reqheight(), 2)
-            width, height = window.minsize()
-            if width > 100:  # else it has none
-                window.geometry(f"{width}x{height}")
+            plain = tk.Toplevel(root)
+            least, none = window.minsize(), plain.minsize()  # (Windows gives one to every window: 120 × 1 pixels)
+            plain.destroy()
+            if least != none:
+                window.geometry("{}x{}".format(*least))
                 self.draw(root, 0.5)
                 self.assertEqual(not_whole(window), [], "at its smallest")
         finally:
