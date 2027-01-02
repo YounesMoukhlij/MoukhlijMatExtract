@@ -38,7 +38,7 @@ python -m mme.web --check          # test the setup (network, API keys, folders)
 python -m mme.web --stage extract  # only extract what is already in "WebScraping/papers/downloaded papers/"
 ```
 
-Keys and your e-mail (all free, all optional) live in `~/MoukhlijMatExtract/.env`. Set them in the
+Keys and your e-mail (all optional; free, unless a card says otherwise) live in `~/MoukhlijMatExtract/.env`. Set them in the
 window with **API keys…**: one card per organization, saying what its key opens and whether it is set,
-with a **Get a free key ↗** button to its sign-up page. Full options and the job-file format are in the
+with a button to its sign-up page (**Get a free key ↗**, or **How to get access ↗**). Full options and the job-file format are in the
 [averageScrap README](averageScrap/README.md).

@@ -13,7 +13,7 @@ import requests
 from mme.web.averageScrap import sources
 from mme.web.averageScrap.elsevier import Elsevier
 from mme.web.averageScrap.http import HttpError, PoliteClient
-from mme.web.averageScrap.job import KEY_SIGNUP, Job
+from mme.web.averageScrap.job import KEY_SIGNUP, NOT_FREE, Job
 from mme.web.averageScrap.ledger import Candidate
 from mme.web.averageScrap.openalex_files import RATE_LIMIT
 from mme.web.averageScrap.resolve import APS, HAL, OPENAIRE, OSTI, PMC_CLOUD, SEMANTIC_SCHOLAR, WAYBACK
@@ -42,11 +42,6 @@ _PROBES = {
 ESSENTIAL, SEARCH, COPIES = "The essentials", "Finding the papers", "Downloading the papers"
 GROUPS = (ESSENTIAL, SEARCH, COPIES)
 WORKS, PROBLEM, MISSING = "works", "problem", "missing"  # MISSING: a key that is not set, so its service is skipped
-
-
-# Access that is not simply a free key: The Lens comes with an institutional subscription (or a trial);
-# BASE answers registered networks. Their message says so instead of "a key is free".
-NOT_FREE = {"LENS_API_TOKEN", "BASE_ACCESS"}
 
 
 @dataclass(frozen=True)

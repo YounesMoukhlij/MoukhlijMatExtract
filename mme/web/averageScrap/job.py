@@ -50,6 +50,9 @@ ENV_SETTINGS = (
     ("ICSD_LOGIN", "ICSD API login (an ICSD licence with the API agreement of FIZ Karlsruhe)", True),
     ("ICSD_PASSWORD", "ICSD API password", True),
 )
+# Access that is not simply a free key: The Lens comes with an institutional subscription (or a trial), BASE answers
+# registered networks, MPDS and the ICSD need a subscription or a licence. Their button and messages do not say "free".
+NOT_FREE = {"LENS_API_TOKEN", "BASE_ACCESS", "MPDS_API_KEY", "ICSD_LOGIN"}
 # Where each key is had — free, unless a line says otherwise.
 KEY_SIGNUP = {
     "ELSEVIER_API_KEY": "https://dev.elsevier.com/ → I want an API key (create it on your university's network)",
@@ -59,7 +62,8 @@ KEY_SIGNUP = {
     "CORE_API_KEY": "https://core.ac.uk/services/api → Register now",
     "SPRINGER_NATURE_API_KEY": "https://dev.springernature.com/ → Sign up (the Basic plan)",
     "SPRINGER_NATURE_OA_KEY": "https://dev.springernature.com/ → API Management: the Open Access API key (Basic plan)",
-    "ADS_API_TOKEN": "https://ui.adsabs.harvard.edu/ → create an account, then Settings → API Token",
+    "ADS_API_TOKEN": "https://scixplorer.org/user/settings/token → log in (an ADS account works there) or "
+                     "register, free; the token is on that page",
     "IEEE_API_KEY": "https://developer.ieee.org/ → Register",
     "WOS_API_KEY": "https://developer.clarivate.com/apis/wos-starter → Subscribe (Free Trial: 50 requests a day)",
     "LENS_API_TOKEN": "https://www.lens.org/lens/user/subscriptions → API & Data → request access (through your "

@@ -1,7 +1,8 @@
 # mme/web/averageScrap/sources/ads.py
 """NASA ADS, the Astrophysics Data System: the physics literature (condensed matter, materials,
 chemical physics) with abstracts, and for each journal paper its arXiv version. Free token:
-ADS_API_TOKEN (create an account at https://ui.adsabs.harvard.edu/, then Settings -> API Token).
+ADS_API_TOKEN, from https://scixplorer.org/user/settings/token: the website became SciX on 2026-11-16, where an ADS
+account still works; the API stayed where it was.
 5000 requests a day."""
 
 from typing import Any, Dict, Iterator, List, Optional, Tuple

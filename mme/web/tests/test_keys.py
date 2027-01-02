@@ -28,6 +28,10 @@ class GroupTests(unittest.TestCase):
             if group.fields[0][0] != "MME_EMAIL":  # an e-mail is your own: nothing to sign up for
                 self.assertTrue(group.signup.startswith("https://"), group.organization)
 
+    def test_the_ads_token_is_had_on_the_site_ads_moved_to(self):
+        signup = next(group.signup for group in KEY_GROUPS if group.organization == "NASA ADS")
+        self.assertTrue(signup.startswith("https://scixplorer.org/user/settings/token → "))
+
     def test_the_classification_opens_the_keys_of_the_structure_databases(self):
         self.assertEqual([g.organization for g in STRUCTURE_KEY_GROUPS],
                          ["Materials Project", "MPDS (Pearson's Crystal Data)", "ICSD (FIZ Karlsruhe)"])
@@ -68,6 +72,25 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(window.status["Elsevier"].get(), "not set")
         window._vars["ELSEVIER_API_KEY"].set("els-456")  # typing a key sets its card at once
         self.assertEqual(window.status["Elsevier"].get(), "✓ set")
+
+    def test_each_button_opens_its_page_and_says_free_only_where_it_is(self):
+        from tkinter import ttk
+
+        def every(widget):
+            yield widget
+            for child in widget.winfo_children():
+                yield from every(child)
+        buttons = [w for w in every(self.dialog()) if isinstance(w, ttk.Button) and "↗" in str(w.cget("text"))]
+        groups = [group for group in KEY_GROUPS if group.signup]
+        self.assertEqual(len(buttons), len(groups))
+        not_free = set()
+        for button, group in zip(buttons, groups):
+            with mock.patch("webbrowser.open") as opened:
+                button.invoke()
+            opened.assert_called_once_with(group.signup.partition(" → ")[0])
+            if "free" not in button.cget("text"):
+                not_free.add(group.organization)
+        self.assertEqual(not_free, {"The Lens", "BASE (Bielefeld)", "MPDS (Pearson's Crystal Data)", "ICSD (FIZ Karlsruhe)"})
 
     def test_saving_writes_the_keys_into_the_env_file(self):
         window = self.dialog()

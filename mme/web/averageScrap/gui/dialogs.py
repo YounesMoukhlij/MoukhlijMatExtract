@@ -14,7 +14,7 @@ from typing import Callable, Dict, List, Optional, Sequence
 from mme.extraction.gui import layout
 from mme.extraction.gui.dialogs import Dialog
 
-from ..job import ENV_SETTINGS, KEY_GROUPS, KeyGroup, read_env, save_env
+from ..job import ENV_SETTINGS, KEY_GROUPS, NOT_FREE, KeyGroup, read_env, save_env
 from .job_dialog import JobDialog, open_job_settings  # noqa: F401  (the settings form lives in its own file)
 
 _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
@@ -132,7 +132,8 @@ class SettingsDialog(Dialog):
             link, _, how = group.signup.partition(" → ")
             row = ttk.Frame(card)
             row.pack(fill="x", pady=(6, 0))
-            ttk.Button(row, text="Get a free key ↗", command=lambda url=link.strip(): webbrowser.open(url)).pack(side="left")
+            text = "How to get access ↗" if group.fields[0][0] in NOT_FREE else "Get a free key ↗"
+            ttk.Button(row, text=text, command=lambda url=link.strip(): webbrowser.open(url)).pack(side="left")
             where = re.sub(r"^https?://", "", link.strip()).rstrip("/")
             ttk.Label(row, text=f"{where}" + (f" — {how}" if how else ""), foreground="#8c8c8c", wraplength=600,
                       justify="left", font=("TkDefaultFont", 10)).pack(side="left", padx=8)
@@ -151,6 +152,7 @@ class SettingsDialog(Dialog):
 
     def _show_check(self) -> None:
         """What the check of the keys found, on the line above the cards and on each card."""
+        from mme.web.averageScrap.keycheck import WHY_REFUSED
         checker = self._checker
         self.again.configure(state="disabled" if checker.running else "normal")
         results = {status.name: status for status in checker.results or []}
@@ -162,7 +164,7 @@ class SettingsDialog(Dialog):
         elif checker.results is None:
             text, colour = "The keys were not checked yet.", "#6b7280"
         elif bad:
-            text = f"{len(bad)} key{'s' if len(bad) != 1 else ''} refused, to replace: {', '.join(bad)}"
+            text = f"{len(bad)} key{'s' if len(bad) != 1 else ''} refused: {', '.join(bad)}"
             colour = "#d32f2f"
         else:
             works = sum(results[name].state == "works" for name in self.verdicts if name in results)
@@ -177,8 +179,8 @@ class SettingsDialog(Dialog):
                 continue
             words, colour = _VERDICTS.get(status.state, (status.state, "#6b7280"))
             if status.state == "refused":
-                words += (f" ({status.detail}): it has expired, been revoked or is mistyped. Paste a new one above, "
-                          "then press Save.")
+                words += (f" ({status.detail}): {WHY_REFUSED}. Press “Check again” later, or paste a new one above and "
+                          "press Save.")
             label.configure(text=words, foreground=colour)
             label.grid()
 

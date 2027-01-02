@@ -85,6 +85,7 @@ class KeyCheckTests(unittest.TestCase):
         refused = keycheck.KeyStatus("CORE_API_KEY", "CORE", keycheck.REFUSED, "HTTP 401")
         (line,) = keycheck.summary([refused, keycheck.KeyStatus("OPENALEX_API_KEY", "OpenAlex", keycheck.WORKS, "")])
         self.assertIn("CORE_API_KEY was refused (HTTP 401)", line)
+        self.assertIn("a new key may not be active yet", line)
         self.assertIn("https://core.ac.uk/services/api", line)
 
     def test_when_every_key_works_one_line_says_so(self):

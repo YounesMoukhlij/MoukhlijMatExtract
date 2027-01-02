@@ -36,7 +36,7 @@ python -m mme.web gui                # the same steps in a window
 ```
 
 At each start (`mme-web`, `mme-dois`, the Web scraping window) the API keys that are set are checked — one small
-request each, about two seconds: a key its service refuses (expired, revoked, mistyped, a subscription ended) is said, with
+request each, about two seconds: a key its service refuses (not active yet, expired, revoked, mistyped, a subscription ended) is said, with
 where a new one is had. In the Web scraping window, a red badge on **API keys…** counts the refused keys; a click opens
 the keys, each with what its service answered, and **Check again**. The Classification window does the same for the key
 of Materials Project. `MME_SKIP_KEY_CHECK=1` turns the automatic check off.
@@ -96,7 +96,8 @@ where each key is had (see [Where papers are searched for](#where-papers-are-sea
   - **API keys…** shows one card per organization — your contact e-mail, Elsevier, Wiley, OpenAlex,
     Semantic Scholar, CORE, Springer Nature, NASA ADS, IEEE Xplore, Web of Science, The Lens, Dimensions,
     BASE — each with what
-    its key opens, whether it is set, and a **Get a free key ↗** button to its sign-up page. They are
+    its key opens, whether it is set, and a **Get a free key ↗** button to its sign-up page (**How to get access ↗**
+    where it takes a subscription, a licence or a registration). They are
     saved in `~/MoukhlijMatExtract/.env`, readable by you alone.
   - **Search settings…** shows the job as a form — searches, years, sources, screening words, where
     copies are looked for, the properties to keep — each number within its bounds, and saves it as a
@@ -301,7 +302,7 @@ source that needs a key is skipped — with a line saying so — until the key i
 | `core` | The full texts of the world's repositories — its search reads the full text, not only the abstract | `CORE_API_KEY`: https://core.ac.uk/services/api |
 | `springernature` | Springer, Nature and BioMed Central journals, with their abstracts | `SPRINGER_NATURE_API_KEY`: https://dev.springernature.com/ (Basic plan) |
 | `scopus` | Elsevier's index of every publisher's journals | `ELSEVIER_API_KEY` (the one of [Elsevier](#elsevier--sciencedirect)) |
-| `ads` | NASA ADS: the physics literature, each journal paper with its arXiv version | `ADS_API_TOKEN`: https://ui.adsabs.harvard.edu/ → Settings → API Token |
+| `ads` | NASA ADS: the physics literature, each journal paper with its arXiv version | `ADS_API_TOKEN`: https://scixplorer.org/user/settings/token (an ADS account works there) |
 | `ieee` | IEEE Xplore: the IEEE's journals and conferences (200 requests a day) | `IEEE_API_KEY`: https://developer.ieee.org/ |
 | `wos` | Web of Science Core Collection, through its Starter API (titles and DOIs) | `WOS_API_KEY`: https://developer.clarivate.com/apis/wos-starter (Free Trial: 50 requests a day) |
 | `zenodo` | CERN's open repository: papers, preprints, theses and reports deposited by their authors — often the free copy of a journal article, under the journal's DOI | — |

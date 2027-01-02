@@ -91,8 +91,9 @@ class KeysButtonTests(unittest.TestCase):
         self.checked(holder)
         dialog = SettingsDialog(self.root, path=self.env, checker=holder.checker)
         dialog.attributes("-alpha", 0.0)
-        self.assertEqual(dialog.checked.cget("text"), "1 key refused, to replace: CORE_API_KEY")
+        self.assertEqual(dialog.checked.cget("text"), "1 key refused: CORE_API_KEY")
         self.assertIn("Refused by the service (HTTP 401)", dialog.verdicts["CORE_API_KEY"].cget("text"))
+        self.assertIn("a new key may not be active yet", dialog.verdicts["CORE_API_KEY"].cget("text"))
         self.assertIn("Accepted", dialog.verdicts["OPENALEX_API_KEY"].cget("text"))
         self.assertEqual(dialog.verdicts["IEEE_API_KEY"].cget("text"), "")  # not set: nothing to say
         dialog.again.invoke()

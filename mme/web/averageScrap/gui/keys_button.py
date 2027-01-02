@@ -1,8 +1,8 @@
 # mme/web/averageScrap/gui/keys_button.py
 """The “API keys…” button of the Web scraping and Classification windows. The keys that are set are checked in the
 background each time the window opens, and again after keys are saved (keycheck.py: one small request per key, a few
-seconds). A red badge on the button's corner counts the keys their service refused — expired, revoked, mistyped, a
-subscription ended — and is gone when none is. Clicked, the button opens the API keys window (dialogs.SettingsDialog),
+seconds). A red badge on the button's corner counts the keys their service refused — not active yet, expired, revoked,
+mistyped, a subscription ended — and is gone when none is. Clicked, the button opens the API keys window (dialogs.SettingsDialog),
 where the card of each key says what its service answered and what to do about a refused one."""
 
 import logging
