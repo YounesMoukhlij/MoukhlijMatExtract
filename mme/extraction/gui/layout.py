@@ -140,11 +140,12 @@ def wraps(row: tk.Misc, width: int = 0) -> None:
             for child in packed:
                 if not where(child):
                     continue
-                if wanted[-1] and taken + takes(child) > room:
+                wide = takes(child)
+                if wanted[-1] and taken + wide > room:
                     wanted.append([])
                     taken = 0
                 wanted[-1].append(child)
-                taken += takes(child)
+                taken += wide
             now = [[child for child in packed if where(child) == str(host)] for host in (row, *lines)]
             wanted, now = [line for line in wanted if line], [line for line in now if line]
             if wanted == now:
