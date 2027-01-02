@@ -85,8 +85,6 @@ EVAL_GOLD_OPTS = $(call opt,GOLD,--gold) $(call opt,SECOND,--second) $(call opt,
 EVAL_REF_OPTS = $(call list,DB,--db) $(call switch,NO_FETCH,--no-fetch) $(call opt,LIMIT,--limit) \
               $(call switch,REFRESH,--refresh) $(call opt,WORKERS,--workers) $(call list,PREDICTIONS,--predictions) \
               $(call opt,AGAINST,--against)
-PAPER_OPTS  = $(call list,DATA,--data) $(call opt,GOLD,--gold) $(foreach t,$(TOOL),--tool $(call quote,$(t))) \
-              $(call opt,OUT,--out)
 TEST_OPTS   = $(if $(call given,K),-k $(call quote,$(K))) $(call switch,VERBOSE,-v) $(call switch,FAST,-x) \
               $(if $(call given,TESTS),$(TESTS)) $(if $(call given,ARGS),$(ARGS))
 
@@ -181,10 +179,6 @@ help:
 	@echo "                      AGAINST=<results folder>: that database against them, material by material"
 	@echo "                      DB='obelix liverpool' NO_FETCH=1 LIMIT=<papers> REFRESH=1 WORKERS=<n>"
 	@echo "                      PREDICTIONS='<other_tool.csv> ...' (other tools scored the same way, side by side)"
-	@echo ""
-	@echo "The article — every table and figure made again from the data (scripts/reproduce_paper.py)"
-	@echo "  make paper          tables, figures, ranking, classification, scores, benchmark + environment -> paper/"
-	@echo "                      DATA='<folder> ...' GOLD=<annotated.xlsx> TOOL='NAME=file.csv ...' OUT=<folder>"
 	@echo ""
 	@echo "Each command's own help: make gui-help, local-help, local-gui-help, web-help, web-gui-help, doi-help,"
 	@echo "rank-help, rank-gui-help, classify-help, classify-gui-help, eval-help, mme-help"
@@ -351,10 +345,6 @@ eval-agree:
 	@test -n "$(FIRST)" -a -n "$(SECOND)" || { echo "make eval-agree FIRST=<a.xlsx> SECOND=<b.xlsx>"; exit 2; }
 	$(PYTHON) -m mme.evaluation agree $(call quote,$(FIRST)) $(call quote,$(SECOND))
 
-# ---- The article ------------------------------------------------------------------------------------
-paper:
-	$(PYTHON) scripts/reproduce_paper.py $(PAPER_OPTS)
-
 # ---- Each command's own help ------------------------------------------------------------------------
 gui-help:
 	@$(PYTHON) -m mme.app --help
@@ -389,10 +379,10 @@ mme-help:
         doi web web-check web-fetch web-extract \
         web-dois web-gui coverage source-pdfs update rank rank-gui classify classify-gui gui-help local-help local-gui-help web-help \
         web-gui-help doi-help rank-help rank-gui-help classify-help classify-gui-help eval-sheet eval-score \
-        eval-agree eval-benchmark eval-gold eval-reference eval-help paper
+        eval-agree eval-benchmark eval-gold eval-reference eval-help
 
 # Every target that runs the program first makes sure .venv knows the package as it is now ($(STAMP)).
-test demo reread dictionary commands manual gui local local-rebuild local-gui local-cathode local-anode doi web web-check web-fetch web-extract web-dois web-gui coverage source-pdfs update web-cathode web-anode rank rank-gui rank-cathode rank-anode classify classify-gui eval-sheet eval-score eval-reference eval-agree eval-benchmark eval-gold paper: | $(STAMP)
+test demo reread dictionary commands manual gui local local-rebuild local-gui local-cathode local-anode doi web web-check web-fetch web-extract web-dois web-gui coverage source-pdfs update web-cathode web-anode rank rank-gui rank-cathode rank-anode classify classify-gui eval-sheet eval-score eval-reference eval-agree eval-benchmark eval-gold: | $(STAMP)
 
 # ---- 5 · ML datasets ----------------------------------------------------------------------------------
 ml-export:  ## a dataset for machine learning: make ml-export FAMILY=garnet TARGET=Ea COMPONENT=bulk ORIGIN=experimental

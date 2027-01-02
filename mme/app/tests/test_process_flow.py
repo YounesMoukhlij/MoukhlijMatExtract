@@ -20,7 +20,7 @@ class ContentTests(unittest.TestCase):
         for a, b in flow.EDGES:
             self.assertIn(a, known)
             self.assertIn(b, known)
-        self.assertIn(("paper", "article"), flow.EDGES)   # the end of the process
+        self.assertIn(("gold", "zenodo"), flow.EDGES)   # the end of the process
 
     def test_each_step_says_where_what_and_why(self):
         for step in flow.STEPS:
@@ -38,16 +38,14 @@ class ContentTests(unittest.TestCase):
         self.assertEqual(set(shown), set(BY_TARGET))
 
     def test_every_step_has_the_command_of_the_installed_program(self):
-        """The program is installed with pip: a step without an `mme` (or pip) command needs the source code, and only
-        the article's figures do."""
-        without = [step.key for step in flow.STEPS if not step.installed]
-        self.assertEqual(without, ["paper"])
+        """The program is installed with pip: no step needs the source code."""
+        self.assertEqual([step.key for step in flow.STEPS if not step.installed], [])
         for step in flow.STEPS:
             for command, what in step.installed:
                 self.assertTrue(command.startswith(("mme ", "pip install ", "python -m spacy ")), command)
                 self.assertTrue(what)
-        self.assertEqual([flow.BY_KEY[k].main_command for k in ("install", "hub", "local", "download", "paper")],
-                         [f"pip install {flow.PACKAGE}", "mme gui", "mme local", "mme web --stage fetch", "make paper"])
+        self.assertEqual([flow.BY_KEY[k].main_command for k in ("install", "hub", "local", "download", "gold")],
+                         [f"pip install {flow.PACKAGE}", "mme gui", "mme local", "mme web --stage fetch", "mme eval gold"])
 
     def test_the_windows_it_marks_are_steps(self):
         for title, keys in flow.HERE.items():

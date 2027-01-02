@@ -31,7 +31,7 @@ STAGES = (
      "#1baf7a", "#199e70"),
     ("measure", "4 · Measure the accuracy", "How right is the extraction? Annotate a sample, score, compare.",
      "#6250d6", "#9085e9"),
-    ("share", "5 · Share and publish", "The dataset on Zenodo; every table and figure of the article.",
+    ("share", "5 · Share and publish", "The papers you annotated, as a dataset anyone can cite.",
      "#e34948", "#e66767"),
     ("care", "Look after the project", "Any time: the documents, the versions, tidying, the help of each command.",
      "#6b7280", "#9ba3ad"),
@@ -144,14 +144,14 @@ STEPS: Tuple[Step, ...] = (
          "Precision, recall and F1 with 95 % intervals, from the papers you annotated.",
          "The accuracy figure of the article — measured again after each change of the program.", "web",
          make=("eval-score", "eval-agree")),
-    Step("benchmark", "measure", "Benchmark · gold standard", "Terminal",
-         "MME against a keyword baseline and other tools; the annotated papers as a public dataset.",
-         "Shows it beats simpler methods, and gives others a reference set to cite.",
-         make=("eval-benchmark", "eval-gold")),
-    Step("paper", "share", "Every table and figure", "Terminal, with the source code",
-         "Makes the article's tables and figures again from the data, the environment recorded.",
-         "One command makes them all from your own data.",
-         make=("paper",)),
+    Step("benchmark", "measure", "Benchmark", "Terminal",
+         "MME against a keyword baseline and other tools, on the papers you annotated.",
+         "A method paper must show that it beats simpler methods.",
+         make=("eval-benchmark",)),
+    Step("gold", "share", "Gold-standard dataset", "Terminal",
+         "Packs the papers you annotated as a public dataset, ready for Zenodo.",
+         "Others can score their tools on it, and cite it.",
+         make=("eval-gold",)),
     Step("documents", "care", "Documents and versions", "Terminal",
          "Writes the reference documents again, freezes the package versions, tidies up, says the version.",
          "After a change to the program: its documents and its environment stay exact.",
@@ -171,14 +171,14 @@ NODES: Dict[str, Tuple[int, int]] = {
     "review": (1, 450), "download": (2, 450), "extract": (3, 450),
     "verify": (0, 740), "classify": (1, 740), "rank": (2, 740), "ml": (3, 740),
     "evaluate": (0, 926), "score": (2, 926), "benchmark": (3, 926),
-    "paper": (2, 1112),
+    "gold": (2, 1112),
     "documents": (0, 1298), "helps": (1, 1298),
 }
 PLACES: Dict[str, Tuple[int, int, int, str, str]] = {
     "database": (0, 3, 592, "Your database",
                  "LocalExtraction/local_output · WebScraping/web_output_<job> — see it with “Results…”"),
     "annotate": (1, 1, 926, "You annotate", "correct / partly / wrong, and the values missed"),
-    "article": (3, 3, 1112, "The article", "its tables and figures"),
+    "zenodo": (3, 3, 1112, "Zenodo", "a dataset to cite"),
 }
 PLACE_H = 62
 EDGES: Tuple[Tuple[str, str], ...] = (
@@ -188,7 +188,7 @@ EDGES: Tuple[Tuple[str, str], ...] = (
     ("local", "database"), ("extract", "database"),
     ("database", "verify"), ("database", "classify"), ("classify", "rank"), ("classify", "ml"),
     ("evaluate", "annotate"), ("annotate", "score"), ("score", "benchmark"),
-    ("paper", "article"),
+    ("score", "gold"), ("gold", "zenodo"),
 )
 LANES = (("start", 22, 190), ("build", 208, 674), ("use", 692, 860), ("measure", 878, 1046), ("share", 1064, 1232),
          ("care", 1250, 1418))

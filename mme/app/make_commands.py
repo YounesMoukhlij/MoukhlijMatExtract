@@ -22,7 +22,7 @@ STAGES = (
      "#1baf7a", "#199e70"),
     ("measure", "4 · Measure the accuracy", "How right is the extraction? From your database: annotate, score, compare.",
      "#6250d6", "#9085e9"),
-    ("share", "5 · Share and publish", "From your database: the dataset for Zenodo, every figure of the article.",
+    ("share", "5 · Share and publish", "From your database: the papers you annotated, as a dataset for Zenodo.",
      "#e34948", "#e66767"),
     ("care", "Look after the project", "Documentation, versions, tidying, each command's own help.",
      "#6b7280", "#9ba3ad"),
@@ -245,19 +245,15 @@ COMMANDS: Tuple[MakeCommand, ...] = (
                 "A method paper must show it beats simpler methods and existing tools, on the same data.",
                 "make eval-benchmark TOOL='ChemDataExtractor=cde.csv'",
                 "GOLD= TOOL='NAME=file.csv …' NO_BASELINE=1 SOURCE= OUT= SEED="),
-    MakeCommand("eval-gold", "measure", "Packages the annotated papers as a public gold-standard dataset: the values, "
-                "the papers, the guide, the agreement, a datasheet, .zenodo.json.",
-                "Others can score their tools on your reference set — a citable contribution of its own.",
-                "make eval-gold SECOND=b.xlsx", "GOLD= SECOND= NAME= OUT="),
     MakeCommand("eval-reference", "measure", "Recall against curated databases (OBELiX, Liverpool), on their own "
                 "papers.",
                 "A second, independent accuracy figure that needs no annotation by hand.", "make eval-reference",
                 "AGAINST= DB= NO_FETCH=1 LIMIT= REFRESH=1 WORKERS= PREDICTIONS="),
     # 5 · Share and publish
-    MakeCommand("paper", "share", "Makes every table and figure of the article again from the data, with the "
-                "environment recorded (environment.json) and RESULTS.md, into paper/.",
-                "One command makes them all from your own data. Run it again when the data change.",
-                "make paper", "DATA= GOLD= TOOL= OUT="),
+    MakeCommand("eval-gold", "share", "Packages the annotated papers as a public gold-standard dataset: the values, "
+                "the papers, the guide, the agreement, a datasheet, .zenodo.json.",
+                "Others can score their tools on your reference set — a citable contribution of its own.",
+                "make eval-gold SECOND=b.xlsx", "GOLD= SECOND= NAME= OUT="),
     # Look after the project
     MakeCommand("lock", "care", "Writes requirements.lock: the exact package versions of this environment.",
                 "After updating the packages: it records the versions that work.", "make lock"),
