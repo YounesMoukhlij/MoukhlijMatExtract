@@ -149,6 +149,10 @@ class VerifyView(ttk.Frame):
         self._progress_line.pack(fill="x", pady=(0, 2))
         self.ai_button = ttk.Button(self._progress_line, text="AI opinion…", command=self.ai_settings)
         self.ai_button.pack(side="right")
+        # Of the paper selected, or of any other: the window lists the plots of the papers that have no value yet. Up
+        # here, under a name that says what it is: below the details, as "Digitize a plot…", nobody found it.
+        self.digitize_button = ttk.Button(self._progress_line, text="Arrhenius plot…", command=self.digitize)
+        self.digitize_button.pack(side="right", padx=(0, 6))
         WrapLabel(self._progress_line, textvariable=self.progress, foreground=colours["muted"]).pack(
             side="left", fill="x", expand=True)
         # Which ranking, and how many of its materials: only for the top candidates (_top_line).
@@ -252,9 +256,6 @@ class VerifyView(ttk.Frame):
                          ttk.Button(more, text="Open the PDF", command=self.open_pdf)]
         self.buttons[-2].pack(side="left")
         self.buttons[-1].pack(side="left", padx=(4, 0))
-        # Of the paper selected, or of any other: the window lists the plots of the papers that have no value yet.
-        self.digitize_button = ttk.Button(more, text="Digitize a plot…", command=self.digitize)
-        self.digitize_button.pack(side="left", padx=(4, 0))
         self.compare_button = ttk.Button(more, text="Compare papers…", command=self.compare)
         self.compare_button.pack(side="left", padx=(4, 0))
         ttk.Label(more, text="keys: c, w, e, u · arrows to move", foreground=colours["muted"]).pack(side="left", padx=10)

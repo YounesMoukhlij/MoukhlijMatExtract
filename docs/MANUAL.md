@@ -511,7 +511,8 @@ values could be judged, how many lie far from the same material in other papers,
     of rows; cited values are judged but are no evidence.
   - Far does not mean wrong: a denser or purer sample may well be far. When most of the others were misread, it is the
     right value that looks far. Look at the page.
-- **Digitize a plot…:** reads an activation energy that a paper gives only as an Arrhenius plot.
+- **Arrhenius plot…** (at the top right of the tab): reads an activation energy that a paper gives only as an Arrhenius
+  plot. The PDF must be in the folder of the PDFs; when none is, the window says where to put it.
   1. Choose a plot on the left (papers with such a figure and no activation energy), or stay on the paper selected.
   2. Say what the axes show, click two ticks on each, far apart, and type the numbers printed at them. Zoom in first.
   3. Click the points of **one** sample. The energy, its error and R² follow each click; Backspace takes one back.
