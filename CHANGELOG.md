@@ -71,6 +71,8 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   stays in the tag `v1.0.0`), the second list of packages (`requirements.txt`, `requirements.lock`, `make install-locked`, `make lock`:
   `pyproject.toml` says what is needed, once), the git hook, the sources of the icon and the forms of GitHub and Zenodo. What pip
   installs is the same: it never had them.
+- **The small “Please wait” window was an empty box** once MME had been open for hours on a Mac: macOS no longer drew it. It is now seen
+  only once its text and its wheel are drawn; when they are not, it is closed and a new one takes its place within a second.
 
 ## [1.0.0] — 2027-01-01
 

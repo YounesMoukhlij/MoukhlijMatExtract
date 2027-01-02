@@ -26,6 +26,9 @@ class Orders:
     def send(self, **order):
         self.sent.append(order)
 
+    def gone(self):
+        return False
+
     def close(self):
         pass
 
@@ -48,19 +51,66 @@ class WheelTests(unittest.TestCase):
         self.assertEqual((done.returncode, done.stderr), (0, ""))
 
     @unittest.skipUnless(has_screen(), "no screen")
-    def test_the_wheel_turns_while_it_is_shown(self):
+    def test_its_process_ends_when_nothing_of_it_is_drawn(self):
+        # The program itself, in which no drawing is ever told of (as macOS did after hours).
+        code = ("import runpy, sys; made = runpy.run_path(sys.argv[1]); made['BusyWindow']._was_drawn = lambda *_: None; "
+                "start = made['BusyWindow'].__init__\n"
+                "def init(self, *args):\n    start(self, *args)\n    self.checks = True\n"
+                "made['BusyWindow'].__init__ = init; made['main']()")
+        process = subprocess.Popen([sys.executable, "-I", "-c", code, busy_window.__file__], stdin=subprocess.PIPE)
+        self.addCleanup(process.kill)
+        self.addCleanup(process.stdin.close)
+        order = {"do": "show", "over": [-4000, -4000, 300, 200], "text": "Refresh", "dark": True}
+        process.stdin.write((json.dumps(order) + "\n").encode())
+        process.stdin.flush()
+        self.assertEqual(process.wait(timeout=30), busy_window.NOTHING_DRAWN)
+
+    def wheel(self, alpha=0.0):
         root = tk.Tk()
         self.addCleanup(root.destroy)
-        window = busy_window.BusyWindow(root)
-        window.window.attributes("-alpha", 0.0)
+        return root, busy_window.BusyWindow(root, alpha)
+
+    @staticmethod
+    def turn(root, until, limit=10):  # a slow computer: as long as it takes
+        end = time.monotonic() + limit
+        while not until() and time.monotonic() < end:
+            root.update()
+            time.sleep(0.01)
+        return until()
+
+    @unittest.skipUnless(has_screen(), "no screen")
+    def test_it_is_not_seen_while_nothing_of_it_is_drawn_and_gives_up(self):
+        root, window = self.wheel(alpha=0.01)
+        window.checks, given_up = True, []
+        window.title.unbind("<Expose>")  # as if macOS drew nothing
+        window.give_up = lambda: given_up.append(float(window.window.attributes("-alpha")))
+        window.show([0, 0, 400, 300], "Refresh")
+        self.assertTrue(self.turn(root, lambda: given_up))
+        self.assertEqual(given_up[0], 0.0)
+        window.hide()
+        self.assertTrue(self.turn(root, lambda: not window.window.winfo_viewable()))
+
+    @unittest.skipUnless(has_screen() and sys.platform == "darwin", "the others draw it at once")
+    def test_it_is_seen_once_its_words_are_drawn_each_time_it_is_shown(self):
+        root, window = self.wheel(alpha=0.01)
+        window.give_up = lambda: self.fail("it was drawn")
+        for _ in range(2):
+            window.show([0, 0, 400, 300], "Refresh")
+            self.assertEqual((window.drawn, float(window.window.attributes("-alpha"))), (False, 0.0))
+            self.assertTrue(self.turn(root, lambda: window.drawn and float(window.window.attributes("-alpha")) > 0))
+            window.hide()
+            self.assertTrue(self.turn(root, lambda: not window.window.winfo_viewable()))
+
+    @unittest.skipUnless(has_screen(), "no screen")
+    def test_the_wheel_turns_while_it_is_shown(self):
+        root, window = self.wheel()
         window.show([0, 0, 400, 300], "Refresh")
         colours = set()
-        end = time.monotonic() + 10  # a slow computer: as long as it takes
-        while len(colours) < 3 and time.monotonic() < end:
-            root.update()
+
+        def turned():
             colours.add(window.wheel.itemcget(window.dots[0], "fill"))
-            time.sleep(0.01)
-        self.assertGreater(len(colours), 2)
+            return len(colours) > 2
+        self.assertTrue(self.turn(root, turned))
         self.assertEqual((window.name.cget("text"), window.title.cget("text")), ("MoukhlijMatExtract (MME)", "Refresh"))
         self.assertIn("Please wait", window.line.cget("text"))
         self.assertEqual(len(window.mark.find_all()), 5)  # the program's mark
@@ -69,11 +119,7 @@ class WheelTests(unittest.TestCase):
         self.assertGreaterEqual(window.window.winfo_height(), window.window.winfo_reqheight())  # nothing is cut
         self.assertGreaterEqual(window.window.winfo_width(), busy_window.WIDTH)
         window.hide()
-        end = time.monotonic() + 10
-        while window.window.winfo_viewable() and time.monotonic() < end:
-            root.update()
-            time.sleep(0.01)
-        self.assertFalse(window.window.winfo_viewable())
+        self.assertTrue(self.turn(root, lambda: not window.window.winfo_viewable()))
 
 
 @unittest.skipUnless(has_screen(), "no screen")
@@ -201,7 +247,70 @@ class WatcherTests(unittest.TestCase):
         self.assertEqual(busy._stack, [])
 
 
+class Process:
+    """In place of the wheel's process: keeps what it was told, and ends when the test says so."""
+
+    def __init__(self, returncode=None):
+        self.returncode, self.told = returncode, []
+        self.stdin = mock.Mock(write=lambda line: self.told.append(json.loads(line)["do"]))
+
+    def poll(self):
+        return self.returncode
+
+    def wait(self, timeout=None):
+        return self.returncode
+
+
 class HelperTests(unittest.TestCase):
+    def helper(self, *codes):
+        """A helper whose processes end at once with these codes (None: it stays)."""
+        self.made = [Process(code) for code in codes]
+        patch = mock.patch.object(busy.subprocess, "Popen", side_effect=self.made)
+        self.popen = patch.start()
+        self.addCleanup(patch.stop)
+        return busy.Helper()
+
+    def watcher(self, helper):
+        watcher = busy.Watcher(mock.Mock(), helper)
+        watcher.wanted = lambda now: "Reading"
+        return watcher
+
+    def test_a_wheel_of_which_nothing_was_drawn_is_replaced_and_told_again(self):
+        watcher = self.watcher(self.helper(busy_window.NOTHING_DRAWN, None))
+        for _ in range(4):
+            watcher.look()
+        self.assertEqual([process.told for process in self.made], [["show"], ["show"]])
+        watcher.wanted = lambda now: None
+        watcher.look()
+        self.assertEqual(self.made[1].told, ["show", "hide"])
+
+    def test_it_is_replaced_a_few_times_at_most_for_one_showing_then_again_at_the_next(self):
+        helper = self.helper(*[busy_window.NOTHING_DRAWN] * 20)
+        watcher = self.watcher(helper)
+        for _ in range(10):
+            watcher.look()
+        self.assertEqual(self.popen.call_count, 1 + helper.AGAIN)
+        watcher.wanted = lambda now: None
+        watcher.look()
+        watcher.wanted = lambda now: "Reading"
+        watcher.look()
+        self.assertGreater(self.popen.call_count, 1 + helper.AGAIN)
+
+    def test_one_that_stops_as_soon_as_it_starts_is_not_started_again(self):
+        watcher = self.watcher(self.helper(1, None))
+        for _ in range(3):
+            watcher.look()
+        self.assertEqual(self.popen.call_count, 1)
+        self.assertTrue(watcher.helper.failed)
+
+    def test_one_that_was_stopped_after_a_while_is_replaced_at_the_next_showing(self):
+        helper = self.helper(None, None)
+        helper.start()
+        self.made[0].returncode = -9
+        helper._started -= 60
+        helper.send(do="show", over=[0, 0, 1, 1])
+        self.assertEqual((self.popen.call_count, self.made[1].told), (2, ["show"]))
+
     def test_a_wheel_that_cannot_start_changes_nothing(self):
         helper = busy.Helper()
         with mock.patch.object(busy.subprocess, "Popen", side_effect=OSError("no")):
