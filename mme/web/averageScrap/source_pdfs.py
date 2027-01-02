@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
 from mme.extraction import runcontrol
-from mme.extraction.safefile import put_in_place
+from mme.extraction.safefile import put_in_place, rows_of
 
 from .fetch import DOWNLOADED, Outcome
 from .ledger import Candidate, _from_row
@@ -46,17 +46,11 @@ class NoList(ValueError):
     """The list cannot be used: what is wrong with it, for the person who gave it."""
 
 
-def _rows(path: Path) -> List[Dict[str, str]]:
-    csv.field_size_limit(1 << 30)
-    with open(path, encoding="utf-8-sig", newline="") as f:
-        return list(csv.DictReader(f))
-
-
 def wanted(path: Path, top: Optional[int] = None) -> Dict[str, Dict[str, str]]:
     """paper_id → its best rank and its materials, in the order of the list; with `top`, only the papers of the
     materials ranked so high."""
     try:
-        rows = _rows(path)
+        rows = rows_of(path)
     except OSError as error:
         raise NoList(f"{path} cannot be read: {error.strerror or error}") from None
     if not rows or "paper_id" not in rows[0]:
@@ -118,7 +112,7 @@ def collect(listed: Dict[str, Dict[str, str]], database: Path, papers_folder: Pa
     the end, stopped or not: the next run goes on. `fetch` downloads one into `out`; `progress(done, of)` after each."""
     with open(database / "papers.csv", encoding="utf-8-sig", newline="") as f:  # row by row: it can hold 30,000 papers
         known = {row["paper_id"]: row for row in csv.DictReader(f) if row.get("paper_id") in listed}
-    before = {row["paper_id"]: row for row in _rows(out / REPORT)} if (out / REPORT).is_file() else {}
+    before = {row["paper_id"]: row for row in rows_of(out / REPORT)} if (out / REPORT).is_file() else {}
     out.mkdir(parents=True, exist_ok=True)
     finished: Dict[str, Dict[str, str]] = {}
     counting = threading.Lock()  # two that end together: each is told its own number

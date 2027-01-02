@@ -4,7 +4,6 @@
 Every stage is resumable because every step is recorded in the ledger (WebScraping/papers/ledger.sqlite):
 run it again after a crash, a Ctrl-C or a review and it carries on, never fetching a paper twice."""
 
-import csv
 import json
 from collections import Counter
 import logging
@@ -18,7 +17,7 @@ from typing import Callable, Dict, Iterable, Iterator, List, Optional, Tuple
 import requests
 
 from mme.extraction.exporter import read_table
-from mme.extraction import livesettings, runcontrol
+from mme.extraction import crashlog, livesettings, runcontrol, safefile
 from mme.web.averageScrap import screening
 from mme.web.averageScrap import abstracts, by_hand, download_log, fulltext_xml, learn, openalex_files, retry, sources
 from mme.web.averageScrap.elsevier import Elsevier
@@ -424,8 +423,13 @@ class Harvest:
         if not path:
             return
         openalex, arxiv = OpenAlex(self.client, self.job.email()), ArXiv(self.client)
-        with open(path, encoding="utf-8") as f:
-            lines = [line.strip() for line in f if line.strip() and not line.lstrip().startswith("#")]
+        try:
+            text = safefile.text_of(path)
+        except OSError as error:  # not there, or not to be read: the keywords are searched all the same
+            logging.warning(f"The job's list of papers (ids_file) cannot be read: {path} — {error.strerror or error}. "
+                            "The search goes on without it.")
+            return
+        lines = [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
         for line in lines:
             doi, identifier = normalize_doi(line), arxiv_id(line)
             known = candidate_key(doi, identifier)
@@ -452,14 +456,12 @@ class Harvest:
         it. A DOI the ledger knows already is left as it is. Returns (DOIs in the list, new candidates)."""
         rows: List[Dict[str, str]] = []
         try:
-            with open(csv_path, newline="", encoding="utf-8-sig") as f:
-                rows = [row for row in csv.DictReader(f) if (row.get("doi") or "").strip()]
+            rows = [row for row in safefile.rows_of(csv_path) if (row.get("doi") or "").strip()]
         except OSError:
             pass
         if not rows and txt_path:
             try:
-                with open(txt_path, encoding="utf-8") as f:
-                    rows = [{"doi": line.strip()} for line in f if line.strip()]
+                rows = [{"doi": line.strip()} for line in safefile.text_of(txt_path).splitlines() if line.strip()]
             except OSError:
                 pass
         def known(value: Optional[str]) -> str:  # "not listed by OpenAlex or Crossref" and the like: unknown
@@ -793,7 +795,6 @@ class Harvest:
         """Each full-text search of the job asked of OpenAlex, every match taken (up to search.fulltext_max). A paper
         the ledger knew already, turned down only because its title and abstract lacked the property words, is scored
         again: its full text holds them. Returns how many papers were new."""
-        from .sources.openalex import FULLTEXT
         s = self.job.search
         source = OpenAlex(self.client, self.job.email())
         added = 0
@@ -1414,6 +1415,7 @@ class Harvest:
         `retry_failed`: whether the papers missed earlier (failed, or without a copy) are tried again, or a function read
         as each paper starts (the window's box, ticked or unticked during the download)."""
         self._retry_failed = retry_failed if callable(retry_failed) else lambda: retry_failed
+        safefile.try_writing(self.pdfs)  # before the first paper is asked for: none could be saved
         self.watcher.start(DOWNLOAD)
         self.run_id = datetime.now().strftime("%Y-%m-%d %H:%M:%S")  # the run each line of download_log.csv belongs to
         decided = self.ledger.apply_decisions(self.review_path)
@@ -1888,6 +1890,8 @@ class Harvest:
             except runcontrol.StepStopped:  # stopped while it was under way: tried again next run
                 raise
             except Exception as error:  # one bad paper must not stop a long run
+                if crashlog.disk_full(error):  # every other paper would fail the same way: said once, none is given up
+                    raise
                 return Outcome(candidate.key, FAILED, error=f"{type(error).__name__}: {error}")
 
         stopped = lambda: stop_event is not None and stop_event.is_set()  # noqa: E731

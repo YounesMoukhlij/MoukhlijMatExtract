@@ -15,7 +15,7 @@ from tkinter import messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple
 
 from mme.home import JOB_FOLDERS
-from mme.extraction import outputs, runcontrol, safefile
+from mme.extraction import crashlog, outputs, runcontrol, safefile
 from mme.extraction.outputs import Group
 from mme.extraction.gui.delete_outputs import delete_outputs_button
 from mme.extraction.gui.dialogs import DetailsDialog
@@ -25,7 +25,7 @@ from mme.extraction.gui.outcomes import extraction_outcome, snapshot
 from mme.extraction.gui.result_card import BAD, FAILED as CARD_FAILED, GOOD, GREY, NOTHING, WARNING, Outcome as Card, ResultCard, Stat, number
 from mme.extraction.gui.results import ResultsLine, pending_pdfs
 from mme.extraction.gui.summary import Tally, final_line, final_summary, paper_line, summarize_paper
-from mme.extraction.gui import busy, theme
+from mme.extraction.gui import busy, layout, theme
 from mme.extraction.gui.progress import (Tracker, details_button, show_fraction, show_stop_note, still, stop_note, turn,
                                          style_running)
 from mme.extraction.gui.progress_text import Pace
@@ -216,6 +216,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.options_button = ttk.Button(steps, style=theme.MUST_SEE, command=self.toggle_options)
         self.options_button.pack(side="right")
         self._steps_row = steps
+        layout.wraps(steps)  # on a screen too narrow for the window this row asks for (app.py)
         # Which options are on, while they are folded away: a slow one (the articles filter) is never out of sight.
         self.options_note = tk.StringVar()
         self._options_line = WrapLabel(host, textvariable=self.options_note, foreground=_QUIET)
@@ -1051,9 +1052,9 @@ class WebPanel(Pausable, ttk.LabelFrame):
                 self.app.post(self.activity.write, "Stopped — what was finished is kept.")
             except Exception as error:  # the window must survive a failed step
                 self._step_failed = True
-                logging.getLogger(__name__).exception("A step of the web scraping failed")
-                self.app.post(self.activity.write, f"This step failed: {type(error).__name__}: {error}")
-                self.app.post(self.card.show, Card(f"{self._step_name()} failed", CARD_FAILED, f"{type(error).__name__}: {error}",
+                said = crashlog.step_failed("This step of the web scraping", error)
+                self.app.post(self.activity.write, f"This step failed: {said}")
+                self.app.post(self.card.show, Card(f"{self._step_name()} failed", CARD_FAILED, said,
                                                    self._progress_stats(), self._pipeline_lines(),
                                                    [("Show the log", lambda: self.book.select(self.activity))],
                                                    self._started, step=self._step_name()))

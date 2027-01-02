@@ -2,7 +2,6 @@
 """The classification by property: one table per family ▸ property ▸ mobile ion ▸ type ▸ origin, the quality defaults of the ML
 datasets applied, a branch no value reaches not written, and the tree of branches in the window."""
 
-import csv
 import tempfile
 import unittest
 from pathlib import Path

@@ -340,9 +340,9 @@ def build(root):
     ttk.Button(top, text="Good to know", command=lambda: _once(
         "cautions", "“Good to know”", root, lambda: cautions.open_window(root))).pack(side="right", padx=(0, 8))
 
-    ttk.Label(frame, style="Muted.TLabel",
+    WrapLabel(frame, style="Muted.TLabel", wraplength=860,
               text="Pick a step. Each opens in its own window; the pipeline runs left to right — "
-                   "1 or 2 build the database, 3 classifies it, 4 and 5 use its classes.").pack(anchor="w", pady=(4, 10))
+                   "1 or 2 build the database, 3 classifies it, 4 and 5 use its classes.").pack(fill="x", pady=(4, 10))
     folder = folder_button(frame, root)
     folder.pack(fill="x", pady=(0, 12))
 
@@ -400,11 +400,11 @@ def build(root):
         except tk.TclError:  # the window is closing
             pass
 
-    def resized(event) -> None:
-        if event.widget is root and event.height not in (sized["by_us"], 1):
+    def resized(width: int, height: int) -> None:
+        if height != sized["by_us"]:
             sized["by_hand"] = True  # a person chose its size: left as it is
 
-    root.bind("<Configure>", resized, add="+")
+    layout.resized(root, resized)
     for label in wrapping:
         label.bind("<Configure>", lambda event: root.after_idle(fit_height), add="+")
 

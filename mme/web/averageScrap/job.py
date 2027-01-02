@@ -340,8 +340,7 @@ def _env_file() -> str:
         return ENV_PATH
     if os.path.isdir(os.path.dirname(ENV_PATH)):
         try:
-            with open(OLD_ENV_PATH, encoding="utf-8") as f:
-                text = f.read()
+            text = safefile.text_of(OLD_ENV_PATH)
             with open(os.open(ENV_PATH, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
                 f.write(text)
             return ENV_PATH
@@ -359,17 +358,11 @@ def load_env(path: Optional[str] = None) -> int:
     if not os.path.exists(path):
         return 0
     count = 0
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            name, _, value = line.partition("=")
-            name, value = name.strip(), value.strip().strip("\"'")
-            name = _FORMER_NAMES.get(name, name)
-            if name and value and name not in os.environ:
-                os.environ[name] = value
-                count += 1
+    for name, value in read_env(path).items():
+        name = _FORMER_NAMES.get(name, name)
+        if value and name not in os.environ:
+            os.environ[name] = value
+            count += 1
     return count
 
 
@@ -378,11 +371,11 @@ def read_env(path: Optional[str] = None) -> Dict[str, str]:
     path = path or _env_file()
     values: Dict[str, str] = {}
     if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            for line in f:
-                name, found, value = line.strip().partition("=")
-                if found and name.strip() and not name.lstrip().startswith("#"):
-                    values[name.strip()] = value.strip().strip("\"'")
+        for line in safefile.text_of(path).splitlines():
+            name, found, value = line.strip().partition("=")
+            name, value = name.strip(), value.strip().strip("\"'")
+            if found and name and not name.startswith("#") and "\0" not in name + value:  # a damaged line names nothing
+                values[name] = value
     return values
 
 
@@ -435,8 +428,7 @@ def save_env(values: Dict[str, str], path: Optional[str] = None) -> None:
         _env_file()
     lines = ["# Keys and contact address of MoukhlijMatExtract. Readable by you alone: keep it to yourself."]
     if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            lines = f.read().splitlines()
+        lines = safefile.text_of(path).splitlines()
     left = {name: value.strip() for name, value in values.items()}
     for index, line in enumerate(lines):
         name = line.partition("=")[0].strip()
@@ -534,8 +526,7 @@ def read_comments(path: str) -> Tuple[Dict[str, List[str]], Dict[str, List[str]]
     headings: Dict[str, List[str]] = {}
     notes: Dict[str, List[str]] = {}
     try:
-        with open(path, encoding="utf-8") as f:
-            lines = f.read().splitlines()
+        lines = safefile.text_of(path).splitlines()
     except OSError:
         return headings, notes
     section, current, pending = "", "", []
@@ -599,9 +590,29 @@ def _words(value: Any, where: str) -> List[str]:
     return [v.strip() for v in value if v.strip()]
 
 
+def yaml_of(path: safefile.PathLike) -> Any:
+    """What a YAML file holds. ValueError, with the line to look at, when it cannot be read (a bracket or a quote left
+    open, a tab, a word out of line)."""
+    try:
+        return yaml.safe_load(safefile.text_of(path)) or {}
+    except yaml.YAMLError as error:
+        mark = getattr(error, "problem_mark", None)
+        where = f"line {mark.line + 1}, column {mark.column + 1}: " if mark is not None else ""
+        what = getattr(error, "problem", None) or str(error).splitlines()[0]
+        raise ValueError(f"this job file cannot be read. {where}{what}. Look at that line and the one above it (a bracket "
+                         "or a quote left open, a tab, a word out of line), or make the file again from the window") from None
+
+
+def why_unread(path: str, error: Exception) -> str:
+    """Why a job file could not be used, with its name once."""
+    if isinstance(error, FileNotFoundError):
+        return f"There is no job file {path}."
+    said = str(error)
+    return said if said.startswith(str(path)) else f"{path}: {said}"
+
+
 def load_job(path: str) -> Job:
-    with open(path, encoding="utf-8") as f:
-        raw = yaml.safe_load(f) or {}
+    raw = yaml_of(path)
     if not isinstance(raw, dict):
         raise ValueError(f"{path}: a job file is a mapping of settings")
 

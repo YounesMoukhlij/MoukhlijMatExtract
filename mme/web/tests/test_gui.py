@@ -1436,7 +1436,7 @@ class SmallestWindowTests(WindowTest):
         self.assertGreaterEqual(panel.options_button.winfo_width(), panel.options_button.winfo_reqwidth())
         self.assertGreater(panel.options_button.winfo_rootx(),
                            panel.stop_button.winfo_rootx() + panel.stop_button.winfo_width())
-        row = panel._steps_row.pack_slaves()
+        row = [button for button in panel._steps_row.pack_slaves() if button.winfo_class() == "TButton"]
         for button in row:  # the steps, Evaluate…, Stop, Pause and the Options: none cut, none over another
             self.assertGreaterEqual(button.winfo_width(), button.winfo_reqwidth(), button.cget("text"))
         ends = sorted((b.winfo_rootx(), b.winfo_rootx() + b.winfo_width()) for b in row)
@@ -1477,12 +1477,13 @@ class LargerTextTests(WindowTest):
     def test_the_smallest_window_is_wide_enough_for_its_row_of_buttons(self):
         self.pump(0.5)
         row = self.app.panel._steps_row
-        self.assertGreater(row.winfo_reqwidth(), 960)  # wider than the smallest window asked for
+        wide = row.one_line()  # on the screen of this computer, too narrow for it, the row may be on two lines
+        self.assertGreater(wide, 960)  # wider than the smallest window asked for
         width, height = self.root.minsize()
         self.assertEqual(height, 760)  # its height is left as it was
         around = self.root.winfo_width() - row.winfo_width()  # once drawn and settled
-        self.assertGreaterEqual(width, row.winfo_reqwidth() + around)
-        self.assertLess(width, row.winfo_reqwidth() + around + 30)  # and no wider than it takes
+        self.assertGreaterEqual(width, wide + around)
+        self.assertLess(width, wide + around + 30)  # and no wider than it takes
 
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")
@@ -1505,7 +1506,9 @@ class SmallScreenTests(SmallestWindowTests):
                        panel.stop_button, panel.options_button, panel._options_line, panel._dois_label):
             self.assertTrue(seen(widget), widget)
         folded = panel.stack.upper.winfo_height()
-        self.assertLessEqual(panel.stack.host.winfo_reqheight() - folded, 30)  # a line hidden at the most
+        # a line hidden at the most, and another where the text is so wide (Linux) that the steps take two lines
+        second = panel._steps_row.winfo_reqheight() - panel.search_button.winfo_reqheight()
+        self.assertLessEqual(panel.stack.host.winfo_reqheight() - folded, 30 + second)
         panel.options_button.invoke()
         self.pump(0.5)
         self.assertGreater(panel.stack.upper.winfo_height(), 1.5 * folded)

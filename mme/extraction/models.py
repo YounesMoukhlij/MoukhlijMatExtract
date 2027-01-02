@@ -104,23 +104,6 @@ class ExtractedField:
     def is_empty(self) -> bool:
         return self.raw_value == "NONE"
 
-    def to_flat_dict(self, prefix: str) -> Dict[str, Any]:
-        """Flattens this field into prefixed columns for the legacy flat summary export."""
-        optional = {
-            "Type": self.transport_component, "Source": self.source_label, "Material": self.material_formula,
-            "Temperature": self.temperature, "Pressure": self.pressure, "Origin": self.data_origin,
-        }
-        return {
-            f"{prefix}_Raw": self.raw_value,
-            f"{prefix}_Value": self.normalized_value,
-            f"{prefix}_Unit": self.unit,
-            f"{prefix}_Confidence": round(self.confidence, 3) if self.confidence else 0.0,
-            f"{prefix}_Page": self.source_page,
-            f"{prefix}_Section": self.source_section,
-            f"{prefix}_SourceType": self.source_type,
-            **{f"{prefix}_{name}": value for name, value in optional.items() if value != "NONE"},
-        }
-
 
 @dataclass
 class Relation:

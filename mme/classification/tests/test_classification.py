@@ -20,8 +20,9 @@ from pathlib import Path
 
 from mme.classification import cli
 from mme.classification.about import UNCLASSIFIED
-from mme.classification.classify import NO_FAMILY, Material, chemical_family, material_key, structure_labels, type_from_composition
+from mme.classification.classify import Material, chemical_family, structure_labels, type_from_composition
 from mme.classification.database import classify, read, write
+from mme.extraction.identity import material_key
 
 MATERIAL_COLUMNS = ["paper_id", "material_id", "raw_formula", "normalized_formula", "elements", "structure",
                     "structure_basis"]

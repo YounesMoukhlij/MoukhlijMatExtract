@@ -567,7 +567,7 @@ window:
 - **What it is for:** facts on each ranked material, in a file beside the ranking. It is optional: the ranking never uses
   them, and no rank changes with them.
 - **The key:** press **Materials Project key…**, type your own key (hidden; tick **Show the keys** to read it back) and press
-  **Save**. It is kept with your other keys, in `~/MoukhlijMatExtract/.env`, which is never shared. A red badge on the
+  **Save**. It is kept with your other keys, in `~/MoukhlijMatExtract/.env`, which is never shared. A red badge beside the
   button says that Materials Project refused it.
 - **No key yet:** **Get a free key**, in that window, opens the page where one is had.
 - **The entries:** tick **write each material's entry** before **Rank**.

@@ -1,6 +1,7 @@
 """A saved file is on the disk before it takes the old one's place."""
 
 import contextlib
+import errno
 import os
 import tempfile
 import threading
@@ -32,6 +33,15 @@ class SafeFile(unittest.TestCase):
         self.assertEqual(done, ["content", "name"])
         self.assertEqual(self.path.read_text(encoding="utf-8"), "new")
         self.assertFalse(self.part.exists())
+
+    def test_a_folder_is_tried_before_the_work_and_nothing_stays_in_it(self):
+        folder = self.path.parent / "new" / "results"
+        safefile.try_writing(folder)
+        self.assertEqual(list(folder.iterdir()), [])
+        refused = PermissionError(errno.EACCES, "Permission denied", "the file tried")
+        with mock.patch("builtins.open", side_effect=refused), self.assertRaises(PermissionError) as said:
+            safefile.try_writing(folder)
+        self.assertEqual((said.exception.errno, said.exception.filename), (errno.EACCES, str(folder)))
 
     def test_a_folder_that_cannot_be_asked_still_saves(self):
         self.part.write_text("new", encoding="utf-8")
@@ -67,6 +77,30 @@ def open_in_excel(path):
     with mock.patch.object(safefile, "WINDOWS", True), mock.patch("os.replace", refused(replace)), \
             mock.patch("os.rename", refused(rename)):
         yield
+
+
+class TextOfAnyProgram(unittest.TestCase):
+    """A job file, the keys or a list of DOIs is read whatever program saved it."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "list.csv"
+
+    def test_notepad_powershell_and_the_others(self):
+        text = "nom: clé d’été\nautre: 2\n"
+        for encoding in ("utf-8", "utf-8-sig", "utf-16", "cp1252"):
+            self.path.write_bytes(text.replace("\n", "\r\n").encode(encoding))
+            self.assertEqual(safefile.text_of(self.path), text, encoding)
+        self.path.write_bytes(b"\xff\x81 damaged")  # no text at all: read as far as it goes, never an error
+        self.assertIn("damaged", safefile.text_of(self.path))
+
+    def test_a_list_saved_from_a_spreadsheet_in_another_language(self):
+        rows = [{"doi": "10.1000/a", "title": "Conductivité, mesurée"}, {"doi": "10.1000/b", "title": ""}]
+        for mark, encoding in ((",", "utf-8"), (";", "cp1252"), ("\t", "utf-16")):
+            lines = ["doi" + mark + "title", f'10.1000/a{mark}"Conductivité, mesurée"', f"10.1000/b{mark}"]
+            self.path.write_bytes("\r\n".join(lines).encode(encoding))
+            self.assertEqual(safefile.rows_of(self.path), rows, encoding)
 
 
 class OpenInExcel(unittest.TestCase):

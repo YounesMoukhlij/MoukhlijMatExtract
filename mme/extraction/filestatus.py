@@ -177,6 +177,9 @@ class ExtractionStatus:
         """Records a PDF that could not be read: damaged (the file's fault) or failed (anything else)."""
         result = DAMAGED if error is not None and is_damage(error) else FAILED
         why = str(error) if error is not None else "no paper came out of it"
+        if isinstance(error, OSError) and error.strerror:  # the file is there, and this computer does not give it now
+            why = (f"the file could not be opened ({error.strerror}): another program holds it, it is in a cloud folder and "
+                   "not downloaded, or you have no right to read it")
         from .parser import DamagedPDF
         if result == DAMAGED and not isinstance(error, DamagedPDF):  # PyMuPDF's own words: said as a damaged file
             why = f"the file cannot be read ({why}) — damaged or incomplete"

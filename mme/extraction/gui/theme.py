@@ -76,7 +76,7 @@ def apply(root: tk.Misc) -> None:
     if _ELEMENT in style.element_names():
         return  # this interpreter's buttons are styled already
     from . import tkthreads
-    tkthreads.install(root)  # Tk variables freed by a worker thread are released on the main thread
+    tkthreads.install(root)  # the window and the threads that work beside it
     from .design import app_icon
     app_icon(root)  # the program's icon in the Dock / taskbar, once for this Tk and every window it opens
     for part in ("fill", "padding", "label"):

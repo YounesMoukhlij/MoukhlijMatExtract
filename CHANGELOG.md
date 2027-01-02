@@ -37,6 +37,33 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   them, a little better.
 - **Fixed, Classification:** “Show the crystal structures” and “Show the structure families”, on the card of the result, opened the tab before the one
   they name.
+- **One PDF that cannot be opened no longer stops the others.** A PDF held by another program, or in a cloud folder and not downloaded,
+  or a folder whose name ends in “.pdf”, ended the whole extraction with an error. The PDF is now recorded as failed, with the reason,
+  and tried again next time.
+- **Posters and other large scanned pages** are read at a size the memory holds: an A0 page took gigabytes and minutes.
+- **A damaged PDF no longer fills the terminal** with the PDF reader's own error lines. What is wrong with the file is said in one line.
+- **The first command of a new user said nothing** of what it did, in a terminal: neither its progress nor what went wrong. Nor did the
+  first one after an update.
+- **A PDF cut short, or protected by a password, is said as such.** One cut after its first pages can still list them all: it entered
+  the database as a paper read in full, without the values of its other pages. One with a password failed with “'NoneType' object has no
+  attribute 'get'”. Both are now listed as damaged, with what to do.
+- **A folder without a PDF** is said to have none, also when it holds a folder whose name ends in “.pdf”.
+- **Small screens.** On a laptop whose text is enlarged to 150 %, or a screen of 1024 × 768, some buttons and fields were cut, or not
+  shown at all: “PDFs read at once”, “Summary…”, “Find a material”, the verdicts of the Verify tab; and the lists of Classification
+  showed no row. What does not fit beside now goes on a line under it, and every list keeps some rows.
+- **A full disk, or a folder that may not be written, is said in one sentence** with what to do, in the terminal and in every window, in
+  place of a Python error. It is found before the first paper is read or downloaded: papers were read for nothing, and a download on a
+  full disk asked for every paper of its list, and each one lost a try.
+- **A job file mistyped is said with its line,** and one that is missing in plain words, in place of a Python error. The keys (`.env`),
+  the job files and the lists of DOIs are read whatever program saved them: Notepad and PowerShell on Windows, or Excel in French or
+  German, with semicolons between the columns (a list of DOIs saved so lost the details of its papers). A damaged line in `.env` is
+  passed over: it stopped every command.
+- **Pages without a full stop** (raw data, long lists, a table in the text) are read in pieces: a few of them could keep the reading
+  busy for hours.
+- **The windows answer at once while a large database is read.** Local extraction opened on a database of 30,000 papers stayed still for
+  5 seconds (longer on a slow computer): each of its thousands of small layout steps waited for the thread that reads the files. It now
+  takes about 1 second, and Web scraping opens in half the time. A font released by a working thread could also make that thread and the
+  window wait for each other.
 
 ## [1.0.0] — 2027-01-01
 

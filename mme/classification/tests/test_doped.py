@@ -2,7 +2,8 @@
 import json
 import unittest
 
-from mme.classification.classify import Material, composition, material_key, type_from_composition
+from mme.classification.classify import Material, type_from_composition
+from mme.extraction.identity import composition, material_key
 from mme.ranking import loader
 
 LLZO = {"Li": 7.0, "La": 3.0, "Zr": 2.0, "O": 12.0}

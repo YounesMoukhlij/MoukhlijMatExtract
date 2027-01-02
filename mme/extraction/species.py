@@ -16,6 +16,7 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
+from functools import lru_cache
 from typing import Iterable, List, Optional, Tuple
 
 from .chemistry import _amounts
@@ -90,7 +91,11 @@ _ELECTRON = re.compile(r"\belectrons?\b(?![- ](?:microscop|diffraction|beam|ener
 def stated_species(sentence: str) -> List[Tuple[str, str]]:
     """Every species the sentence says moves, as (species, the words), in this order: an element said to
     move that is no conducting ion ("Co diffusion"), the conducting ions, the electron."""
-    text = sentence or ""
+    return list(_stated_species(sentence or ""))
+
+
+@lru_cache(maxsize=256)  # each value of a sentence asks it again
+def _stated_species(text: str) -> Tuple[Tuple[str, str], ...]:
     found: List[Tuple[str, str]] = []
     for match in _FOREIGN_MOVES.finditer(text):
         symbol = match.group(1) or _BY_NAME[match.group(2).lower()]
@@ -102,7 +107,7 @@ def stated_species(sentence: str) -> List[Tuple[str, str]]:
     match = _ELECTRON.search(text)
     if match:
         found.append((ELECTRON, match.group(0)))
-    return found
+    return tuple(found)
 
 
 def carriers_of(formula: str) -> List[str]:

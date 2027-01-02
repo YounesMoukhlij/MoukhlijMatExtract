@@ -10,6 +10,7 @@ import pdfplumber
 from .config import SchemaConfig
 from .normalizer import mend_cell_decimal_comma, normalize_scientific_text, repair_hyphenation
 from .ocr import run_ocr
+from .pdflib import PASSWORD, damage
 from .pdflib import pymupdf as fitz
 from .tables import caption_tables
 from . import pagereader, runcontrol
@@ -94,12 +95,11 @@ class DocumentParser:
         except Exception:  # not a PDF at all (an HTML page saved as .pdf, a file cut short at its start)
             raise DamagedPDF("it does not open as a PDF — the file is damaged or is not a PDF; download it "
                              "again") from None
-        if not doc.is_pdf:  # PyMuPDF also opens a web page or a text file saved under .pdf, as a document of its own
+        wrong = damage(doc)
+        if wrong:  # kept out of the database: it would enter it empty, or as a paper with half its values
             doc.close()
-            raise DamagedPDF("it is not a PDF (a web page or another file saved under .pdf) — download it again")
-        if doc.page_count == 0:
-            # A download that stopped part-way: kept out of the database (it would enter it empty).
-            raise DamagedPDF("no page of it can be read — the file is damaged or incomplete; download it again")
+            raise DamagedPDF(f"{wrong} — " + ("open it with its password and save a copy without one" if wrong == PASSWORD
+                                              else "download it again"))
 
         metadata = self._extract_advanced_metadata(doc)
 

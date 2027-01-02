@@ -10,10 +10,11 @@ import shutil
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 from mme.extraction.pdflib import pymupdf
 
-from mme.extraction import filestatus
+from mme.extraction import filestatus, safefile
 from mme.extraction.parser import DamagedPDF
 from mme.extraction.pipeline import NaLiXPipeline
 from mme.extraction.tests.test_append import make_pdf
@@ -41,6 +42,14 @@ class ExtractionStatusTests(unittest.TestCase):
 
     def rows(self):
         return filestatus.read(self.out)
+
+    def test_no_pdf_is_read_for_a_folder_that_cannot_be_written(self):
+        make_pdf(os.path.join(self.pdfs, "good.pdf"), "Lithium argyrodite conduction")
+        pipeline = NaLiXPipeline(self.pdfs, self.out)
+        with mock.patch.object(safefile, "try_writing", side_effect=PermissionError(13, "Permission denied", self.out)), \
+                mock.patch.object(pipeline, "_execute") as read, self.assertRaises(PermissionError):
+            pipeline.execute()
+        read.assert_not_called()
 
     def test_every_pdf_gets_its_line_and_the_damaged_come_first(self):
         make_pdf(os.path.join(self.pdfs, "good.pdf"), "Lithium argyrodite conduction")
@@ -100,6 +109,45 @@ class ExtractionStatusTests(unittest.TestCase):
         os.utime(filestatus.path_of(self.out), (1_000_000_000, 1_000_000_000))
         self.run_pipeline()
         self.assertEqual(os.stat(filestatus.path_of(self.out)).st_mtime, 1_000_000_000)
+
+    def test_a_file_the_computer_does_not_open_stops_nothing(self):
+        """Once: one PDF held by another program, or a folder named like a PDF, and no paper of the folder was read."""
+        for name, title in (("good.pdf", "Lithium argyrodite conduction"), ("held.pdf", "Sodium ion transport in a glass")):
+            make_pdf(os.path.join(self.pdfs, name), title)
+        os.makedirs(os.path.join(self.pdfs, "a folder.pdf"))
+        real = open
+
+        def refused(path, *args, **kwargs):
+            if str(path).endswith("held.pdf"):
+                raise PermissionError(13, "Permission denied", str(path))
+            return real(path, *args, **kwargs)
+        with mock.patch("builtins.open", refused):
+            self.assertEqual(self.run_pipeline(), 1)
+        held = {row["file"]: row for row in self.rows()}["held.pdf"]
+        self.assertEqual(held["result"], filestatus.FAILED)  # not damaged: the web part deletes those
+        self.assertIn("could not be opened (Permission denied)", held["why"])
+        self.assertEqual(len(self.rows()), 2)  # the folder is no PDF
+        self.assertEqual(self.run_pipeline(), 1)  # free again: read
+        with mock.patch("builtins.open", refused):
+            self.assertEqual(self.run_pipeline(), 0)  # held again: its values are in the database, it is not failed
+        self.assertIn("Already extracted: held.pdf (the file cannot be opened now: Permission denied)", self.said)
+        self.assertEqual({row["result"] for row in self.rows()}, {filestatus.EXTRACTED})
+
+    def test_a_pdf_that_asks_for_a_password_says_so(self):
+        """It was a failure of the program: “'NoneType' object has no attribute 'get'”."""
+        make_pdf(os.path.join(self.root, "open.pdf"), "Lithium argyrodite conduction")
+        with pymupdf.open(os.path.join(self.root, "open.pdf")) as document:
+            document.save(os.path.join(self.pdfs, "locked.pdf"), encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="a", owner_pw="b")
+        self.assertEqual(self.run_pipeline(), 0)
+        self.assertEqual([(row["result"], row["why"]) for row in self.rows()],
+                         [(filestatus.DAMAGED, "it is protected by a password — open it with its password and save a copy without one")])
+        self.assertIn("No data extracted from locked.pdf (the file cannot be read)", self.said)
+
+    def test_a_folder_without_a_pdf_says_so(self):
+        """A folder named like a PDF is none: “All 0 PDF(s) in the folder are already extracted” was said of it."""
+        os.makedirs(os.path.join(self.pdfs, "a folder.pdf"))
+        self.assertEqual(self.run_pipeline(), 0)
+        self.assertIn(f"No PDFs found in {self.pdfs}", self.said)
 
     def test_damage_is_told_from_a_failure_of_the_program(self):
         self.assertTrue(filestatus.is_damage(DamagedPDF("cut short")))

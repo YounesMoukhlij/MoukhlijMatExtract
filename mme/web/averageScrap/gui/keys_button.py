@@ -125,7 +125,8 @@ def _background(widget) -> str:
 
 
 def add_keys_button(parent, checker: KeyChecker, open_keys: Callable[[], object], text: str = "API keys…"):
-    """The “API keys…” button with its badge, in a frame of its own (the badge sits over the button's corner).
+    """The “API keys…” button with its badge beside it, in a frame of its own (over the button's corner, the badge made
+    the whole row of buttons taller).
     `open_keys` opens the API keys window: what a click does. The frame carries `.button`, `.checker` and
     `.badge_count()` (the number shown, 0 when hidden)."""
     import tkinter as tk
@@ -133,7 +134,7 @@ def add_keys_button(parent, checker: KeyChecker, open_keys: Callable[[], object]
 
     holder = ttk.Frame(parent)
     button = ttk.Button(holder, text=text, command=open_keys)
-    button.pack(padx=(0, 10), pady=6)  # room for the badge over the top-right corner
+    button.pack(side="left")
     badge = tk.Canvas(holder, height=20, width=20, background=_background(parent), highlightthickness=0, bd=0,
                       cursor="hand2")
     badge.bind("<ButtonRelease-1>", lambda event: button.invoke())
@@ -143,7 +144,7 @@ def add_keys_button(parent, checker: KeyChecker, open_keys: Callable[[], object]
         shown["count"] = count
         badge.delete("all")
         if not count:
-            badge.place_forget()
+            badge.pack_forget()
             return
         label = str(count)
         width = 20 if len(label) == 1 else 12 + 7 * len(label)
@@ -153,8 +154,7 @@ def add_keys_button(parent, checker: KeyChecker, open_keys: Callable[[], object]
         else:
             _pill(badge, width)
         badge.create_text(width / 2, 10, text=label, fill="white", font=("TkDefaultFont", 10, "bold"))
-        badge.place(relx=1.0, y=0, anchor="ne")
-        tk.Misc.tkraise(badge)  # the widget: a Canvas's own lift() raises what is drawn on it
+        badge.pack(side="left", padx=(4, 0))
 
     unlisten = checker.listen(lambda: draw(len(checker.refused)))
     holder.bind("<Destroy>", lambda event: event.widget is holder and unlisten(), add="+")

@@ -71,6 +71,19 @@ class WithoutTesseractTests(unittest.TestCase):
         self.assertIn("activation energy is 0.31 eV from the slope of the line", text)
         self.assertLess(text.index("0.45"), text.index("0.31"))
 
+    def test_a_poster_is_read_at_a_size_the_memory_holds(self):
+        sizes = []
+        for paper in ("a4", "a3", "a0"):
+            width, height = pymupdf.paper_size(paper)
+            document = pymupdf.open()
+            page = document.new_page(width=width, height=height)
+            with mock.patch.object(ocr.ImagePreprocessor, "process", side_effect=lambda pix: sizes.append((pix.width, pix.height))):
+                with mock.patch.object(ocr, "_recognised", return_value=""):
+                    self.assertEqual(ocr.run_ocr(page), "NONE")
+        self.assertEqual(sizes[0][0], round(pymupdf.paper_size("a4")[0] / 72 * 400))  # as before, up to A3
+        self.assertGreater(sizes[1][0], 4600)
+        self.assertLess(sizes[2][0] * sizes[2][1], 33e6)
+
     def test_its_data_missing_offline_leaves_the_page_without_text(self):
         page = pymupdf.open().new_page(width=200, height=200)
         with mock.patch.object(extras, "ocr_data", return_value=None), \

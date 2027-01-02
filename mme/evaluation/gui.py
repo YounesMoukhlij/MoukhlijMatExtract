@@ -28,8 +28,9 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Callable, Dict, Optional, Sequence
 
+from mme.extraction import crashlog
 from mme.extraction.about import PROJECT_HOME
-from mme.extraction.gui import logline, theme
+from mme.extraction.gui import layout, logline, theme
 from mme.extraction.runcontrol import RunControl, StepStopped, bound
 from mme.extraction.gui.dialogs import Dialog
 from mme.extraction.gui.logpane import Activity
@@ -133,6 +134,7 @@ class EvaluationDialog(Dialog):
 
     def __init__(self, parent: tk.Misc, source: str, part: str, title: str):
         super().__init__(parent, f"Evaluate — {title}", fit_to_screen(parent, "1080x1000"))
+        layout.minimum(self, 760, 560)
         theme.apply(self)
         self.source, self.part = Path(source), part
         self._key = f"{part}:{os.path.abspath(source)}"
@@ -247,7 +249,7 @@ class EvaluationDialog(Dialog):
             "score": RerunOnChange(self, lambda: self._busy and self._step == "score", self.score, say=self.status.set)}
         self.live["make"].watch(self.draw_from, self.seed, self.count)
         self.live["score"].watch(self.draw_from, self.seed, self.rescore)
-        ttk.Checkbutton(three, text="Score the values now in the folder drawn from (after the program changed and the "
+        ttk.Checkbutton(three, text="Score the values now in the folder drawn from\n(after the program changed and the "
                                     "papers were extracted again)", variable=self.rescore).pack(anchor="w", pady=(6, 0))
 
         # 4 · Agreement of two annotators (mme-eval agree)
@@ -442,8 +444,10 @@ class EvaluationDialog(Dialog):
                 self._result(f"{what}: stopped", "The PDFs already downloaded are kept: the next time starts from there.",
                              "Excel file", status=WARNING)
             elif "error" in box:
-                self.activity.end(f"{what}: not done", str(box["error"]), logline.ERROR)
-                messagebox.showerror("Evaluate", str(box["error"]), parent=self)
+                error = box["error"]
+                said = crashlog.plainly(error) if crashlog.refusal(error) else str(error)
+                self.activity.end(f"{what}: not done", said, logline.ERROR)
+                messagebox.showerror("Evaluate", said, parent=self)
             else:
                 done(box["result"])
             self._refresh()

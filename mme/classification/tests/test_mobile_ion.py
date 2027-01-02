@@ -3,7 +3,6 @@
 most values first); each class folder has one folder per ion (garnet/Li/, garnet/Na/, components inside); and the
 classification by property has a branch per ion — a Li+ garnet and a Na+ one apart."""
 
-import json
 import tempfile
 import unittest
 from pathlib import Path

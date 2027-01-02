@@ -41,7 +41,7 @@ from ..compare import Comparison, Place
 from ..conditions import condition, shown
 from ..verification import (CORRECT, CORRECTED, ELECTRONIC, ENERGY, IONIC, PROPERTIES, WRONG, Property, Verifications,
                             is_clean, pair, pairs, row_id)
-from . import busy, theme
+from . import busy, layout, theme
 from .remember import Remembered
 from .widgets import Table, WrapLabel, open_path
 
@@ -258,7 +258,9 @@ class VerifyView(ttk.Frame):
         self.buttons[-1].pack(side="left", padx=(4, 0))
         self.compare_button = ttk.Button(more, text="Compare papers…", command=self.compare)
         self.compare_button.pack(side="left", padx=(4, 0))
-        ttk.Label(more, text="keys: c, w, e, u · arrows to move", foreground=colours["muted"]).pack(side="left", padx=10)
+        ttk.Label(more, text="↑ ↓ to move", foreground=colours["muted"]).pack(side="left", padx=(10, 0))
+        for line in (buttons, more):
+            layout.wraps(line)
         page = ttk.Frame(lower)
         page.grid(row=2, column=0, sticky="nsew")
         dragged = {"by_hand": False}
@@ -272,7 +274,7 @@ class VerifyView(ttk.Frame):
             # the buttons, always whole: their two rows, the rows' padding (6 + 6, then 6) and the divider's thickness
             rows = buttons.winfo_reqheight() + more.winfo_reqheight() + 18 + 10
             page_room = 80 if height - rows - 60 >= 80 else 0  # some of the page under them, when there is room
-            wanted = max(40, min(about.winfo_reqheight(), height - rows - page_room))
+            wanted = max(min(40, height - rows), min(about.winfo_reqheight(), height - rows - page_room), 0)
             if abs(stack.sashpos(0) - wanted) > 1:
                 stack.sashpos(0, wanted)
         stack.bind("<Configure>", place_line, add="+")

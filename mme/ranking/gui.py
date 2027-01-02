@@ -9,7 +9,6 @@ It reads the results folders and writes into its own results/ (which "Delete out
 from __future__ import annotations
 
 import argparse
-import logging
 import os
 import re
 import threading
@@ -19,7 +18,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from mme.extraction.gui import logline, theme
+from mme.extraction import crashlog
+from mme.extraction.gui import layout, logline, theme
 from mme.extraction.gui.delete_outputs import delete_outputs_button
 from mme.extraction.gui.logpane import Activity
 from mme.extraction.gui.result_card import FAILED, NOTHING, Outcome, ResultCard, Stat, number
@@ -97,7 +97,6 @@ class App:
         out_dir = out_dir or results_folder(quantity)
         theme.apply(root)  # buttons that light up under the mouse
         root.title(f"MoukhlijMatExtract (MME) · {NAME} · Ranking the materials")
-        from mme.extraction.gui import layout
         # Fitted to the screen it opens on and centred; at least the settings, the Materials Project line and a table
         # of a few rows (as far as the screen allows: the settings then scroll).
         # As wide as the settings need (two frames side by side, measured: about 1,270 px); a smaller screen gets
@@ -199,10 +198,13 @@ class App:
             ttk.Radiobutton(by, text=text, value=key, variable=self.rank_by_var,
                             command=self._rank_by_changed).pack(side="left", padx=(10, 0))
         # Each conducting ion is ranked apart (a Li+ conductor is never compared with a Na+ one): the tabs show one.
-        self.ion_box = ttk.Combobox(by, textvariable=self.ion_var, values=(), state="readonly", width=7)
-        self.ion_box.pack(side="right")
+        ion = ttk.Frame(by)
+        ion.pack(side="right")
+        ttk.Label(ion, text="Show the rankings of the mobile ion").pack(side="left", padx=(0, 6))
+        self.ion_box = ttk.Combobox(ion, textvariable=self.ion_var, values=(), state="readonly", width=7)
+        self.ion_box.pack(side="left")
         self.ion_box.bind("<<ComboboxSelected>>", lambda event: self._ion_changed())
-        ttk.Label(by, text="Show the rankings of the mobile ion").pack(side="right", padx=(0, 6))
+        layout.wraps(by)
         # The two columns side by side, with a line to drag between them: widen the one you are reading.
         columns = ttk.PanedWindow(settings, orient="horizontal")
         columns.pack(fill="x")
@@ -219,7 +221,7 @@ class App:
             row=999, column=0, sticky="w", pady=(6, 0))
 
         # Which values take part, and how one stands for a material
-        options = ttk.LabelFrame(columns, text=" Which values, and which one stands for a material ", padding=8)
+        options = ttk.LabelFrame(settings, text=" Which values, and which one stands for a material ", padding=8)
         columns.add(options, weight=1)
         self.policy_var = tk.StringVar()
         self.origin_var = tk.StringVar(value=_ANY)
@@ -237,8 +239,8 @@ class App:
         self.verified_var = tk.BooleanVar(value=False)
 
         ttk.Checkbutton(options, variable=self.strict_var,
-                        text="Strict (advised): materials that hold the ion, 3 values or more from 2 papers, one kind of Ea, "
-                             "stated temperature").grid(row=12, column=0, columnspan=5, sticky="w", pady=(6, 0))
+                        text="Strict (advised): materials that hold the ion, 3 values or more\n"
+                             "from 2 papers, one kind of Ea, stated temperature").grid(row=12, column=0, columnspan=5, sticky="w", pady=(6, 0))
         self.policy_label = tk.StringVar(value="Ea of a material")
         ttk.Label(options, textvariable=self.policy_label).grid(row=0, column=0, sticky="w")
         policy = ttk.Combobox(options, values=tuple(POLICIES), textvariable=self.policy_var, state="readonly", width=13)
@@ -311,6 +313,17 @@ class App:
         ttk.Checkbutton(options, text="Only definite compositions (no doped sample without its amount, no series without its x)",
                         variable=self.definite_var).grid(row=11, column=0, columnspan=5, sticky="w", pady=(2, 0))
 
+        def side_by_side(event) -> None:  # a window too narrow for both: one under the other, nothing cut
+            room = options.winfo_reqwidth() + min(sources.winfo_reqwidth(), 560) <= event.width
+            if room != (str(options) in map(str, columns.panes())):
+                if room:
+                    options.pack_forget()
+                    columns.add(options, weight=1)
+                else:
+                    columns.forget(options)
+                    options.pack(in_=settings, fill="x", pady=(6, 0))
+        settings.bind("<Configure>", side_by_side)
+
         # Rank, where the ranking is written, and what is going on: right above the tables, outside the part that
         # scrolls. Nothing is ranked until Rank is pressed: it is never out of sight.
         lower = ttk.Frame(split)
@@ -354,6 +367,8 @@ class App:
         self.open_folder_button, self.browse_button = results_buttons(files, "4 · Ranking",
                                                                       lambda: self.out_var.get(),
                                                                       statistics=self._statistics)
+        for row in (actions, files):
+            layout.wraps(row)
 
         self.summary = tk.StringVar(value="")
         from mme.extraction.gui.widgets import WrapLabel  # wraps at the window's width, whatever it is
@@ -404,7 +419,7 @@ class App:
         self.mp_key_button = add_keys_button(row, self.key_checker, self.open_mp_key, text="Materials Project key…")
         self.mp_key_button.pack(side="left")
         self.mp_status = tk.StringVar()
-        ttk.Label(row, textvariable=self.mp_status, foreground="#8c8c8c").pack(side="left", padx=(2, 0))
+        ttk.Label(row, textvariable=self.mp_status, foreground="#8c8c8c").pack(side="left", padx=(8, 0))
         self.mp_var = tk.BooleanVar(value=False)
         ttk.Checkbutton(row, text="write each material's entry", variable=self.mp_var).pack(side="left", padx=(14, 0))
         ttk.Label(row, text="(optional: stability, band gap, space group; the ranks do not depend on it)",
@@ -754,7 +769,7 @@ class App:
                         written_by = write_rankings(selections, out_dir, FORMATS, top)
                         record_ranking(out_dir, ranking_stamp(folders, settings), run, selections, written_by)
                     except OSError as error:
-                        problem = f"The files could not be written:\n{error}"
+                        problem = f"The files could not be written:\n{crashlog.plainly(error)}"
                     if mp_key and not problem:  # beside the ranking, not part of it
                         from . import materials_project
                         entries = materials_project.link(
@@ -762,8 +777,7 @@ class App:
                             progress=lambda done, total, name: steps.append(("mp", done, total, name)))
                 done.append((selections, written_by, problem, entries))
             except Exception as error:  # said in the window, never lost on the thread
-                logging.getLogger(__name__).exception("The ranking failed")
-                done.append((None, {}, f"The ranking failed: {type(error).__name__}: {error}", None))
+                done.append((None, {}, f"The ranking failed: {crashlog.step_failed('The ranking', error)}", None))
 
         def finish() -> None:
             if not done:
@@ -1037,7 +1051,6 @@ class App:
         window = tk.Toplevel(self.root)
         q = self.selection.quantity if self.selection else QUANTITIES["activation_energy"]
         window.title(f"{m.material}: {q.text(m.energy_eV)} ({m.energy_class.name})")
-        from mme.extraction.gui import layout
         layout.place(window, (820, 560), (520, 320), parent=self.root)
         window.transient(self.root)
         window.bind("<Escape>", lambda event: window.destroy())

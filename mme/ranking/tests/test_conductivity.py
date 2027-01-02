@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from mme.ranking import Criteria, CriteriaError, Filters, cli, exporters, html_report, select
+from mme.ranking import Criteria, CriteriaError, Filters, cli, exporters, select
 from mme.ranking.about import results_folder
 from mme.ranking.criteria import CONDUCTIVITY_CRITERIA, IONIC_CONDUCTIVITY
 from mme.ranking.selection import representative, select_from, select_from_each

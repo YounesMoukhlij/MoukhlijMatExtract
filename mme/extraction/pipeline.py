@@ -11,16 +11,17 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, Iterable, Iterator, List, Optional, Set
+from typing import Callable, Dict, Iterable, Iterator, List, Optional
 
 import pandas as pd
 
-from . import filestatus, folderlock, fulltext, livesettings, metadata, readers, runcontrol, waiting
+from . import filestatus, folderlock, fulltext, livesettings, metadata, readers, runcontrol, safefile, waiting
 from .duplicates import is_a_copy
 from .exporter import CATEGORY_FIELDS, StrictExporter, read_table
 from .extractor import require_language_model
 from .models import ExtractedField, PaperData
 from .provenance import Run
+from .totals import pdfs_in
 
 # Papers are saved in batches of this many, so a crash or a Ctrl-C part-way through a long run loses at most one
 # batch instead of everything: beside the database first, merged into it when enough of them wait (waiting.py).
@@ -159,11 +160,6 @@ class NaLiXPipeline:
         path = os.path.join(self.output_dir, "papers.csv")
         return read_table(path) if os.path.exists(path) else pd.DataFrame()
 
-    def get_processed_files(self) -> Set[str]:
-        """The file names already in the database."""
-        known = self.known_papers()
-        return set(known["filename"]) if "filename" in known.columns else set()
-
     def plan(self, known: pd.DataFrame, rebuilt_from: Optional[List[str]] = None) -> List[_Work]:
         """What to extract: the PDFs of the input folder the database does not hold yet — and, while
         a rebuild is under way, the papers of the archived database whose PDF is elsewhere on this
@@ -171,7 +167,9 @@ class NaLiXPipeline:
           - a name the database has, with the same file (checksum): done already;
           - a name the database has, with another file: extracted; it replaces that paper if it turns
             out to be the same paper (the same DOI or title), else it is a paper of its own;
-          - the same file as a paper already there, under another name (a copy): skipped."""
+          - the same file as a paper already there, under another name (a copy): skipped.
+        A PDF the computer does not let be read now (open in another program, in a cloud folder and not downloaded) is
+        tried with the others, which says so; one whose name the database has is taken to be that paper."""
         rows = known.to_dict("records") if len(known) else []
         by_name: Dict[str, List[Dict[str, str]]] = {}
         by_content: Dict[str, str] = {}
@@ -188,24 +186,30 @@ class NaLiXPipeline:
         sha_before = {paper_id: sha for sha, paper_id in id_before.items()}
         work: List[_Work] = []
         self.skipped = 0  # PDFs of the folder already extracted: each one is said and passed over
-        pdfs = sorted(f for f in os.listdir(self.input_dir) if f.lower().endswith(".pdf"))
+        pdfs = sorted(pdfs_in(self.input_dir))
         checked = fulltext.checked_by_hand(self.output_dir)
         xmls = fulltext.to_read(self.input_dir, rows, checked, archived)
         for filename in pdfs:
             path = os.path.join(self.input_dir, filename)
             namesakes = by_name.get(filename, [])
             xml = xmls.pop(filename, "")
-            if xml and namesakes:  # read from its PDF before: read again from its XML, under the same id
+            if namesakes and not xml and not any(re.fullmatch(r"[0-9a-f]{64}", n.get("file_sha256", "") or "") for n in namesakes):
+                self._already(filename)  # recorded before checksums were: taken to be this file
+                continue
+            try:
                 sha = file_sha256(path)
+            except OSError as error:
+                if namesakes:
+                    self._already(filename, f"the file cannot be opened now: {error.strerror or error}")
+                else:
+                    work.append(_Work(filename, path, filename, xml=xml))
+                continue
+            if xml and namesakes:  # read from its PDF before: read again from its XML, under the same id
                 same = next((n for n in namesakes if n.get("file_sha256") == sha), None)
                 by_content.setdefault(sha, filename)
                 work.append(_Work(filename, path, (same or {}).get("paper_id") or f"{filename}#{sha[:8]}",
                                   [] if same else namesakes, xml))
                 continue
-            if namesakes and not any(re.fullmatch(r"[0-9a-f]{64}", n.get("file_sha256", "") or "") for n in namesakes):
-                self._already(filename)  # recorded before checksums were: taken to be this file
-                continue
-            sha = file_sha256(path)
             if sha in by_content:
                 why = "" if namesakes or by_content[sha] == filename else f"{filestatus.SAME_FILE}{by_content[sha]}"
                 self._already(filename, why)
@@ -229,7 +233,10 @@ class NaLiXPipeline:
             paper_id = row.get("paper_id") or row.get("filename", "")
             if paper_id in planned or paper_id in {r.get("paper_id") for r in rows} or not path:
                 continue
-            sha = file_sha256(path)
+            try:
+                sha = file_sha256(path)
+            except OSError:  # not to be read now: its values are carried over
+                continue
             recorded = row.get("file_sha256", "")
             if sha in by_content or (re.fullmatch(r"[0-9a-f]{64}", recorded or "") and recorded != sha):
                 continue  # being extracted already, or another file now sits where it was: carried over
@@ -316,6 +323,9 @@ class NaLiXPipeline:
     def _document(self, reader: "readers.Here | readers.Reader", filename: str, path: Optional[str], xml: str) -> PaperData:
         filepath = path or os.path.join(self.input_dir, filename)
         pdf = filepath if not xml or os.path.isfile(filepath) else None
+        if pdf and not xml:
+            with open(pdf, "rb") as file:  # one the computer does not let be read is not damaged: said as it is
+                file.read(1)
         reading = reader.open(pdf, xml)
         filepath = pdf or xml
         raw_meta, references, read_from = reading.raw_meta, reading.references, reading.read_from
@@ -440,6 +450,7 @@ class NaLiXPipeline:
         """See _execute. The computer is kept from going to sleep while it runs (runcontrol.stay_awake), and the results
         folder is held: another extraction into it, from any window or command, waits for this one (folderlock.py)."""
         began = False
+        safefile.try_writing(self.output_dir)  # before hours of reading that could not be saved
         with runcontrol.stay_awake("MoukhlijMatExtract is extracting papers"):
             try:
                 with folderlock.hold(self.output_dir, check=lambda: runcontrol.check(stop_event)):
@@ -492,7 +503,7 @@ class NaLiXPipeline:
                 self._workbook()
             if rebuilt_from:
                 self._bring_back(rebuilt_from)
-            elif not any(f.lower().endswith((".pdf", ".xml")) for f in os.listdir(self.input_dir)):
+            elif not pdfs_in(self.input_dir) and not any(f.lower().endswith(".xml") for f in os.listdir(self.input_dir)):
                 logging.info(f"No PDFs found in {self.input_dir}. Add some and re-run.")
             else:
                 logging.info(f"All {self.skipped} PDF(s) in the folder are already extracted — nothing to do. "
@@ -583,7 +594,7 @@ class NaLiXPipeline:
                         pending.append(r)
                     else:
                         result = status.failed(filename, item.path, self.errors.pop(filename, None))
-                        logging.warning(f"No data extracted from {filename} ({'the file is damaged' if result == filestatus.DAMAGED else 'parse/extraction failed'}).")
+                        logging.warning(f"No data extracted from {filename} ({'the file cannot be read' if result == filestatus.DAMAGED else 'parse/extraction failed'}).")
                     if progress_callback is not None:
                         try:
                             progress_callback(filename, r)

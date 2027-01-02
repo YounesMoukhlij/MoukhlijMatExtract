@@ -5,13 +5,18 @@
 
 It holds the version, the command, the Python, Tk and system it ran on, and the traceback — never a key or the
 contents of .env. Every command installs it (about.enter_project_home), and every window passes its own errors to
-it (watch)."""
+it (watch).
+
+A file the computer does not let the program write (a full disk, a folder without the right to write) is no failure of
+the program: one sentence says what to do about it (refusal), and the traceback stays in the file."""
 
 from __future__ import annotations
 
+import errno
 import logging
 import os
 import platform
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -53,6 +58,61 @@ def report(exc_type, exc, tb, where: str = "") -> Optional[Path]:
         return None
 
 
+_FULL = (errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC))
+_NO_RIGHT = (errno.EACCES, errno.EPERM)
+_SQLITE = {sqlite3.SQLITE_FULL: errno.ENOSPC, sqlite3.SQLITE_READONLY: errno.EACCES, sqlite3.SQLITE_CANTOPEN: errno.EACCES}
+
+
+def _refused(error: BaseException) -> Optional[int]:
+    """The errno of a file the computer refused, also when it was the list of papers (SQLite has its own errors)."""
+    if isinstance(error, sqlite3.Error):
+        return _SQLITE.get((getattr(error, "sqlite_errorcode", None) or 0) & 0xFF)
+    return error.errno if isinstance(error, OSError) else None
+
+
+def disk_full(error: BaseException) -> bool:
+    """Whether nothing more can be written: the next file would fail as this one did."""
+    return _refused(error) in (*_FULL, errno.EROFS)
+
+
+def refusal(error: BaseException) -> str:
+    """One sentence for a file the computer refuses — the disk full or read-only, no right to use the folder —, with
+    what to do; "" for any other error."""
+    if isinstance(error, PermissionError) and error.errno is None:  # said already where it happened (safefile)
+        return str(error)
+    code = _refused(error)
+    if code not in (*_FULL, *_NO_RIGHT, errno.EROFS):
+        return ""
+    name = ("the list of papers of this job" if isinstance(error, sqlite3.Error) else
+            str(error.filename2 or error.filename or ""))
+    if code in _FULL:
+        return (f"the disk is full: {name or 'a file'} could not be written. Free some space, then start again: what "
+                "was saved before is kept.")
+    if code == errno.EROFS:
+        return f"{name or 'the folder'} is on a disk that can only be read. Choose a folder on another disk."
+    privacy = (" On a Mac, also look at System Settings → Privacy & Security → Files and Folders."
+               if sys.platform == "darwin" and code == errno.EPERM else "")
+    return (f"this computer does not let the program use {name or 'a file'}. Choose another folder, or give yourself "
+            f"the right to read and write in this one.{privacy}")
+
+
+def plainly(error: BaseException) -> str:
+    """An error as a window says it: the sentence of `refusal`, or its kind and its message."""
+    said = refusal(error)
+    return said[:1].upper() + said[1:] if said else f"{type(error).__name__}: {error}"
+
+
+def step_failed(what: str, error: BaseException) -> str:
+    """A step of a window that failed, in the log: with its traceback, or the sentence alone when the computer refused
+    a file. Returns what the window says. Called where the error is caught."""
+    said = plainly(error)
+    if refusal(error):
+        logging.error(f"{what} stopped. {said}")
+    else:
+        logging.getLogger(__name__).exception(f"{what} failed")
+    return said
+
+
 def _said(path: Optional[Path]) -> str:
     return (f"The details are in {path} — please send that file with your report." if path
             else "The details could not be written to a file.")
@@ -68,7 +128,12 @@ def install(where: str = "") -> None:
 
         def hook(exc_type, exc, tb):
             if not issubclass(exc_type, (KeyboardInterrupt, SystemExit)):
-                print(f"\n{_said(report(exc_type, exc, tb))}", file=sys.stderr)
+                path, refused = report(exc_type, exc, tb), refusal(exc)
+                if refused:  # nothing to read in a traceback: what to do is in the sentence
+                    print(f"\nMoukhlijMatExtract stopped: {refused}" + (f"\n(The details: {path})" if path else ""),
+                          file=sys.stderr)
+                    return
+                print(f"\n{_said(path)}", file=sys.stderr)
             previous(exc_type, exc, tb)
 
         hook._mme_crashlog = True
@@ -79,7 +144,11 @@ def install(where: str = "") -> None:
 
         def thread_hook(args):
             if args.exc_type is not None and not issubclass(args.exc_type, (KeyboardInterrupt, SystemExit)):
-                logging.error(_said(report(args.exc_type, args.exc_value, args.exc_traceback)))
+                path = report(args.exc_type, args.exc_value, args.exc_traceback)
+                if args.exc_value is not None and refusal(args.exc_value):
+                    logging.error(plainly(args.exc_value))
+                    return
+                logging.error(_said(path))
             previous_thread(args)
 
         thread_hook._mme_crashlog = True
@@ -92,13 +161,15 @@ def watch(root) -> None:
     busy.install()  # the actions of the windows built from here on are seen by the “Working …” window
 
     def failed(exc_type, exc, tb):
-        path = report(exc_type, exc, tb)
-        traceback.print_exception(exc_type, exc, tb)
+        path, refused = report(exc_type, exc, tb), refusal(exc)
+        if not refused:
+            traceback.print_exception(exc_type, exc, tb)
         try:
             from tkinter import messagebox
             from .keysafe import hide_keys
-            messagebox.showerror("MoukhlijMatExtract", f"Something went wrong: {exc_type.__name__}: {hide_keys(exc)}\n\n"
-                                                       f"{_said(path)}", parent=root)
+            messagebox.showerror("MoukhlijMatExtract", plainly(exc) if refused else
+                                 f"Something went wrong: {exc_type.__name__}: {hide_keys(exc)}\n\n{_said(path)}",
+                                 parent=root)
         except Exception:
             pass
     root.report_callback_exception = failed

@@ -25,6 +25,9 @@ CONFIGS, DOCS = "configs", "docs"
 SUFFIX = {CONFIGS: ".yaml", DOCS: ".md"}
 JOB_FOLDERS = ("electrolyte", "cathode", "anode")  # the folders of configs/
 _HERE = Path(__file__).resolve().parent
+# Not logging.debug(…): called before a command has set the log up, that one sets it up itself, for warnings only, and
+# the first command of a new user said nothing of what it did.
+_log = logging.getLogger(__name__)
 _SOURCE = _HERE.parents[1]  # the repository, when the code runs from a checkout
 _IN_SOURCE = {"configs": _SOURCE / "resources" / "configs", "docs": _SOURCE / "docs"}  # where each kind is there
 
@@ -62,7 +65,7 @@ def copy(kind: str, name: str, target: Path, replace: bool = False) -> bool:
         safefile.replace(temporary, target)
         return True
     except OSError as error:
-        logging.debug(f"Could not write {target}: {error}")
+        _log.debug(f"Could not write {target}: {error}")
         return False
 
 
@@ -86,10 +89,10 @@ def sort_job_files(configs: Path) -> List[Path]:
                 old.rename(new)
                 moved.append(new)
         except OSError as error:
-            logging.debug(f"Could not move {old} to {new}: {error}")
+            _log.debug(f"Could not move {old} to {new}: {error}")
     if moved:
-        logging.info(f"Moved {len(moved)} job file(s) of {configs} into its folders electrolyte/, cathode/ and anode/ "
-                     "(your changes are kept).")
+        _log.info(f"Moved {len(moved)} job file(s) of {configs} into its folders electrolyte/, cathode/ and anode/ "
+                  "(your changes are kept).")
     return moved
 
 
@@ -101,7 +104,7 @@ def populate(home: Path) -> List[Path]:
     written = [home / CONFIGS / name for name in shipped(CONFIGS) if copy(CONFIGS, name, home / CONFIGS / name)]
     written += [home / DOCS / name for name in shipped(DOCS) if copy(DOCS, name, home / DOCS / name, replace=True)]
     if written:
-        logging.debug(f"Wrote {len(written)} file(s) of configs/ and docs/ into {home}")
+        _log.debug(f"Wrote {len(written)} file(s) of configs/ and docs/ into {home}")
     return written
 
 

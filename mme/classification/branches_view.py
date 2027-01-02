@@ -21,6 +21,7 @@ INFO = (f"{theme.INFO}  One click on “▶ Classify everything” sorts every f
         "mobile ion (Li+, Na+, …; electron for the electronic conductivity), by type (bulk, grain boundary, total) and by origin (experimental, simulation). Each "
         "branch is one table, never two quantities nor two ions mixed: open a branch to see its materials. Quality: the papers' own results, flagged values "
         "left out, Arrhenius Ea only, conductivities and diffusion at room temperature, hand checks applied.")
+_INFO_FROM = 380  # the height of the tab that has room for it
 _WORDS = {"bulk": "Bulk", "grain_boundary": "Grain boundary", "total": "Total", "experimental": "Experimental",
           "simulation": "Simulation"}
 
@@ -32,9 +33,16 @@ class BranchesView(ttk.Frame):
         super().__init__(parent, padding=(0, 6, 0, 0))
         self.out_dir = out_dir
         self.leaves: Dict[str, Dict[str, str]] = {}
-        WrapLabel(self, text=INFO, foreground="#6b7280", justify="left").pack(fill="x", pady=(0, 6))
+        info = WrapLabel(self, text=INFO, foreground="#6b7280", justify="left")
+        info.pack(fill="x", pady=(0, 6))
         self.headline = tk.StringVar()
-        ttk.Label(self, textvariable=self.headline, font=("TkDefaultFont", 12, "bold")).pack(anchor="w", pady=(0, 4))
+        headline = ttk.Label(self, textvariable=self.headline, font=("TkDefaultFont", 12, "bold"))
+        headline.pack(anchor="w", pady=(0, 4))
+
+        def room(event: tk.Event) -> None:  # a short tab: the two lists keep it, the explanation goes (and comes back)
+            if event.widget is self and (event.height >= _INFO_FROM) != bool(info.winfo_manager()):
+                info.pack_forget() if info.winfo_manager() else info.pack(fill="x", pady=(0, 6), before=headline)
+        self.bind("<Configure>", room, add="+")
         panes = ttk.Panedwindow(self, orient="vertical")
         panes.pack(fill="both", expand=True)
         upper = ttk.Frame(panes)

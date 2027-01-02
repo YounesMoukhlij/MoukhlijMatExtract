@@ -46,7 +46,6 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 from mme.extraction.chemistry import _VARIABLES, ChemistryEngine, _evaluate, _nominal
-from mme.extraction.identity import composition, material_key
 from mme.extraction.species import ion_position
 
 from .about import UNCLASSIFIED

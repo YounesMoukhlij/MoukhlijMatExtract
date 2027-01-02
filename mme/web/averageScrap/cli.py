@@ -160,13 +160,13 @@ def run_web(args: argparse.Namespace) -> int:
     from .doctor import check
     from .harvest import Harvest
     from .http import PoliteClient
-    from .job import load_job
+    from .job import load_job, why_unread
 
     args.job = starter_job(args.job)  # a fresh folder: the shipped job files (sse.yaml, the families, …) made first
     try:
         job = load_job(args.job)
     except (OSError, ValueError) as error:
-        logging.error(f"{args.job}: {error}")
+        logging.error(why_unread(args.job, error))
         return 2
     if getattr(args, "snowball", False):
         job.search.snowball = True

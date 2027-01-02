@@ -604,7 +604,7 @@ def add_flow_button(window, title: str):
     when the window is resized — until it is dragged: then it stays where it was put. Returns it."""
     import tkinter as tk
 
-    from mme.extraction.gui import theme
+    from mme.extraction.gui import layout, theme
     colours = theme.palette(window)
     rest, lit = colours["accent"], colours["garnet"]
     button = tk.Label(window, text="⇄  Flow", cursor="hand2", font=("TkDefaultFont", 11, "bold"),
@@ -629,11 +629,8 @@ def add_flow_button(window, title: str):
             return
         put()
 
-    def resized(event) -> None:
-        if event.widget is not window:
-            return
+    def resized(*size: int) -> None:
         button.lift()
-        size = (event.width, event.height)
         if size == state["size"] or state["dragged"]:
             return
         state["size"] = size
@@ -674,7 +671,7 @@ def add_flow_button(window, title: str):
     button.settle = settle
     window.after_idle(put)
     window.after(600, settle)
-    window.bind("<Configure>", resized, add="+")
+    layout.resized(window, resized)
 
     def tab_changed(event) -> None:  # another tab, other controls in the corner: looked at again
         if state["dragged"]:

@@ -1,5 +1,6 @@
 # mme/extraction/safefile.py
-"""A file that takes the place of another only once it is on the disk, on every system.
+"""A file that takes the place of another only once it is on the disk, on every system; and the text of a file a person
+wrote, whatever program saved it (text_of, rows_of).
 
 Renaming the new file over the old one is not enough when the power goes: the computer may have written the new name
 before the content, which leaves an empty file. So the content is sent to the disk first.
@@ -10,16 +11,45 @@ a database, which are replaced together or not at all (`until_free`). What holds
 
 from __future__ import annotations
 
+import codecs
+import csv
+import io
 import logging
 import os
 import shutil
 import time
 from pathlib import Path
-from typing import Iterable, List, Union
+from typing import Dict, Iterable, List, Union
 
 PathLike = Union[str, "os.PathLike[str]"]
 
 WINDOWS = os.name == "nt"
+
+
+def text_of(path: PathLike) -> str:
+    """The text of a file a person wrote — a job file, the keys, a list of DOIs — whatever program saved it: UTF-8, or
+    what Notepad and PowerShell write on Windows (UTF-16, a mark at the start, Windows-1252)."""
+    with open(path, "rb") as file:
+        data = file.read()
+    if data[:2] in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE):
+        text = data.decode("utf-16", errors="replace")
+    else:
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = data.decode("cp1252", errors="replace")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def rows_of(path: PathLike) -> List[Dict[str, str]]:
+    """The rows of a list a person may have saved from a spreadsheet: a semicolon (Excel in French, German, …) or a tab
+    between the columns, in any encoding of `text_of`."""
+    csv.field_size_limit(1 << 30)
+    text = text_of(path)
+    header = text.split("\n", 1)[0]
+    return list(csv.DictReader(io.StringIO(text), delimiter=max((",", ";", "\t"), key=header.count)))
+
+
 MOMENT = 5.0      # seconds: an antivirus, the search index
 UNATTENDED = 600.0  # seconds: a person has to see the message and close the file
 
@@ -74,6 +104,23 @@ def replace(part: PathLike, path: PathLike, wait: float = MOMENT) -> None:
             if wait > MOMENT and held(path):
                 until_free([path], max(0.0, end - time.monotonic()))  # says what is waited for
         time.sleep(0.25)
+
+
+def try_writing(folder: PathLike) -> None:
+    """Raises the error of the computer (no right to write there, a full or read-only disk) before work is done that
+    could not be saved. Leaves nothing behind."""
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, f".mme-write-{os.getpid()}")
+    try:
+        with open(path, "wb") as file:
+            file.write(b"\0" * 65536)
+    except OSError as error:
+        raise type(error)(error.errno, error.strerror, str(folder)) from None  # the folder is what a person looks at
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
 
 
 def put_in_place(part: PathLike, path: PathLike, wait: float = MOMENT) -> None:

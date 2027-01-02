@@ -1,10 +1,15 @@
 # mme/extraction/tests/test_layout.py
 """Windows that fit the screen they open on, and areas a person resizes by dragging the line between them."""
 
+import subprocess
+import sys
+import time
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from mme.extraction.tests.test_gui import has_screen, tk
+from mme.extraction.tests.whole import not_whole
 from tkinter import ttk
 
 
@@ -140,6 +145,156 @@ def seen(widget) -> bool:
     y = widget.winfo_rooty() + widget.winfo_height() // 2
     found = widget.winfo_containing(x, y)
     return found is not None and str(found).startswith(str(widget))
+
+
+@unittest.skipUnless(has_screen(), "the window needs a screen")
+class RowTests(unittest.TestCase):
+    """layout.wraps and layout.shares: what does not fit side by side goes on a line under it, and two lists share a height."""
+
+    def setUp(self):
+        self.root = tk.Tk()
+        self.root.attributes("-alpha", 0.0)
+        self.addCleanup(self.root.destroy)
+
+    def at(self, size: str) -> None:
+        self.root.geometry(size)
+        end = time.time() + 0.3
+        while time.time() < end:
+            self.root.update()
+            time.sleep(0.01)
+
+    def test_the_buttons_a_row_is_too_narrow_for_go_under_it_and_come_back(self):
+        from mme.extraction.gui import layout
+        row = ttk.Frame(self.root, padding=(12, 8))
+        row.pack(fill="x")
+        buttons = [ttk.Button(row, text=text) for text in ("About & methods", "API keys…", "Coverage…", "Statistics…", "Tracking…", "Summary…")]
+        for index, button in enumerate(buttons):
+            button.pack(side="right" if index else "left", padx=(6, 0))
+        layout.wraps(row)
+
+        def lines() -> int:
+            self.assertEqual(not_whole(self.root), [])
+            return len({button.winfo_rooty() for button in buttons if button.winfo_ismapped()})
+        wide = sum(button.winfo_reqwidth() + 6 for button in buttons) + 24
+        self.at(f"{wide + 20}x300")
+        self.assertEqual(lines(), 1)
+        self.assertGreater(buttons[1].winfo_rootx(), buttons[2].winfo_rootx())  # still packed from the right
+        self.at(f"{wide - 40}x300")
+        self.assertEqual(lines(), 2)
+        self.at(f"{wide // 3}x300")
+        self.assertGreaterEqual(lines(), 3)
+        self.at(f"{wide - 40}x300")
+        buttons[3].pack_forget()  # one the window hides: the others fit again
+        self.at(f"{wide - 40}x301")
+        self.assertEqual(lines(), 1)
+        self.assertFalse(buttons[3].winfo_ismapped())
+        buttons[1].configure(text="API keys… (2 refused, look at them)")  # one that grew
+        self.at(f"{wide - 40}x300")
+        self.assertEqual(lines(), 2)
+
+    def test_the_smallest_window_is_wide_enough_for_a_row_that_is_on_two_lines_already(self):
+        from mme.extraction.gui import layout
+        row = ttk.Frame(self.root)
+        row.pack(fill="x")
+        for number in range(5):
+            ttk.Button(row, text=f"Button {number}").pack(side="left", padx=(6, 0))
+        layout.wraps(row)
+        self.at("900x200")
+        wide = row.one_line()
+        self.assertAlmostEqual(wide, sum(button.winfo_reqwidth() + 6 for button in row.winfo_children()
+                                         if button.winfo_class() == "TButton"), delta=1)
+        self.at(f"{wide - 50}x200")
+        self.assertLess(row.winfo_reqwidth(), wide)  # two lines
+        with mock.patch.object(layout, "usable", return_value=(1500, 900)):
+            layout.holds(self.root, row, around=30)
+        self.assertEqual(self.root.minsize()[0], wide + 30)
+
+    def test_a_row_is_looked_at_once_for_all_its_buttons(self):
+        """Each look asks Tk some twenty things: made for each event of each button, they kept the window from answering
+        for seconds while a thread read a large database."""
+        from mme.extraction.gui import layout
+        row = ttk.Frame(self.root)
+        row.pack(fill="x")
+        for number in range(12):
+            ttk.Button(row, text=f"Button {number}").pack(side="left")
+        layout.wraps(row)
+        looks = []
+        inner = row.pack_slaves
+        row.pack_slaves = lambda: looks.append(1) or inner()
+        self.at("2000x300")
+        self.assertLessEqual(len(looks), 4)
+        self.assertGreaterEqual(len(looks), 1)
+
+    def test_a_row_in_a_window_as_large_as_what_it_holds_settles(self):
+        """The result of a second step, in the window that shows the first: two lines of buttons made it narrower and one
+        line wider, each calling for the other without end. The program froze, and macOS closed it. In a process of its
+        own, which it would take with it."""
+        script = (
+            "import sys, time, tkinter as tk\n"
+            "from tkinter import ttk\n"
+            "from mme.extraction.gui import layout\n"
+            "root = tk.Tk(); root.attributes('-alpha', 0.0)\n"
+            "def wait(seconds, sizes):\n"
+            "    end = time.time() + seconds\n"
+            "    while time.time() < end: root.update(); time.sleep(0.005)\n"
+            "for given in (0, 470):\n"
+            "    top = tk.Toplevel(root); top.attributes('-alpha', 0.0); top.resizable(False, False); sizes = []\n"
+            "    def seen(event, top=top, sizes=sizes):\n"
+            "        if event.widget is top: sizes.append(event.width)\n"
+            "        if len(sizes) > 200: print('without end', sizes[:8], flush=True); import os; os._exit(7)\n"
+            "    top.bind('<Configure>', seen)\n"
+            "    tk.Frame(top, width=500, height=1).pack()\n"
+            "    book = ttk.Notebook(top); book.pack(fill='both', expand=True)\n"
+            "    book.add(ttk.Label(book, text='the first result'), text='1'); wait(0.3, sizes)\n"
+            "    card = ttk.Frame(book); row = ttk.Frame(card); row.pack(fill='x')\n"
+            "    for n in range(6): ttk.Button(row, text=f'Button number {n}').pack(side='left', padx=(0, 6))\n"
+            "    layout.wraps(row, given)\n"
+            "    book.add(card, text='2'); book.select(card); top.deiconify(); top.lift(); wait(0.6, sizes)\n"
+            "    buttons = [b for b in row.winfo_children() if b.winfo_class() == 'TButton']\n"
+            "    right = max(b.winfo_rootx() + b.winfo_width() for b in buttons) - top.winfo_rootx()\n"
+            "    print(given, len({b.winfo_rooty() for b in buttons}), right <= top.winfo_width(), top.winfo_width(), flush=True)\n")
+        root = Path(__file__).resolve().parents[3]
+        done = subprocess.run([sys.executable, "-c", script], cwd=root, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, (done.stdout + done.stderr)[-800:])
+        followed, given = (line.split() for line in done.stdout.splitlines()[:2])
+        self.assertEqual((followed[2], given[2]), ("True", "True"), done.stdout)  # no button is cut
+        self.assertGreaterEqual(int(given[1]), 2)
+        self.assertLess(int(given[3]), 540)  # placed for the width given: the window did not grow
+
+    def test_a_window_says_its_own_size_only(self):
+        """Not that of each widget in it: a thousand calls while a window is laid out."""
+        from mme.extraction.gui import layout
+        sizes = []
+        layout.resized(self.root, lambda *size: sizes.append(size))
+        for number in range(30):
+            ttk.Label(self.root, text=f"line {number}").pack(fill="x")
+        self.at("500x600")
+        self.assertEqual(sizes[-1], (500, 600))
+        self.assertLess(len(sizes), 6)
+        window = tk.Toplevel(self.root)
+        window.attributes("-alpha", 0.0)
+        layout.resized(window, lambda *size: sizes.append(size))
+        window.geometry("321x234")
+        self.at("500x600")
+        self.assertEqual(sizes[-1], (321, 234))
+        window.destroy()
+        self.at("510x610")
+        self.assertEqual(sizes[-1], (510, 610))
+
+    def test_two_lists_share_a_short_window_until_the_line_is_dragged(self):
+        from mme.extraction.gui import layout
+        split = ttk.PanedWindow(self.root, orient="vertical")
+        split.pack(fill="both", expand=True)
+        for weight in (3, 2):
+            split.add(ttk.Treeview(split, height=12), weight=weight)
+        layout.shares(split, 0.5)
+        for height in (200, 600):
+            self.at(f"400x{height}")
+            self.assertAlmostEqual(split.sashpos(0), height / 2, delta=3)
+        split.sashpos(0, 100)
+        split.event_generate("<ButtonRelease-1>", x=5, y=100)
+        self.at("400x500")
+        self.assertLess(split.sashpos(0), 200)
 
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")

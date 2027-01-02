@@ -25,8 +25,8 @@ from tkinter import filedialog, messagebox, ttk
 
 import pandas as pd
 
-from mme.extraction import outputs
-from mme.extraction.gui import logline, theme
+from mme.extraction import crashlog, outputs
+from mme.extraction.gui import layout, logline, theme
 from mme.extraction.gui.delete_outputs import delete_outputs_button
 from mme.extraction.gui.logpane import Activity
 from mme.extraction.gui.result_card import FAILED, NOTHING, Outcome, ResultCard, Stat, number
@@ -222,7 +222,6 @@ class App:
         self._keep_sources = not sources  # databases named on the command line hold for this opening only
         theme.apply(root)  # buttons that light up under the mouse and show the step that runs
         root.title(TITLE)
-        from mme.extraction.gui import layout
         layout.place(root, (1400, 940), (980, 640))  # fitted to the screen it opens on, centred
         self.result = Result()
         self._queue: queue.Queue = queue.Queue()
@@ -267,7 +266,7 @@ class App:
         design.footer(self.root, about=lambda: open_about(self.root)).pack(side="bottom", fill="x")
         # The settings above (they scroll when short), the classes below, a line to drag between them.
         from mme.extraction.gui.layout import Stack
-        self.stack = Stack(self.root, keep=0.5)
+        self.stack = Stack(self.root, keep=0.5, short=660)
         host = self.stack.host
         top = ttk.Frame(host, padding=(10, 8, 10, 0))
         top.pack(fill="x")
@@ -296,6 +295,7 @@ class App:
         results_buttons(buttons, "3 · Classification", lambda: str(_folder(self.out.get())))
         self.delete_button = delete_outputs_button(buttons, "classify", after=self._outputs_deleted)
         self.delete_button.pack(side="right")
+        layout.wraps(buttons)
         # The views of the classes on a line of their own (the line above is full at the window's smallest):
         # how “Classify everything” works, drawn (family ▸ property ▸ mobile ion ▸ type ▸ origin ▸ one table per branch), and the
         # statistics of the classes.
@@ -318,6 +318,7 @@ class App:
                                                         for name, _ in group.fields])
         self.keys_button = add_keys_button(views, self.key_checker, self.open_keys)
         self.keys_button.pack(side="left", padx=(6, 0))
+        layout.wraps(views)
         self.key_checker.check_and_watch()
         outputs.register("classify", self.busy, "a classification is running")
 
@@ -330,6 +331,7 @@ class App:
         self.remember.follow("write_files", self.write_files, given=write_files is not None)
         ttk.Checkbutton(line, text="write the class folders when classifying (as the command does)",
                         variable=self.write_files).pack(side="left", padx=8)
+        layout.wraps(line)
 
         filters = ttk.LabelFrame(host, text="Which activation energies count", padding=(10, 4))
         filters.pack(fill="x", padx=10, pady=(8, 0))
@@ -344,10 +346,12 @@ class App:
         self.remember.follow("stated", self.stated)
         ttk.Checkbutton(filters, text="only where the paper states bulk / grain boundary / total",
                         variable=self.stated, command=self.refresh).pack(side="left", padx=10)
-        ttk.Label(filters, text="Find a material:").pack(side="left", padx=(16, 4))
+        finding = ttk.Frame(filters)
+        finding.pack(side="left", padx=(16, 0))
+        ttk.Label(finding, text="Find a material:").pack(side="left", padx=(0, 4))
         self.find = tk.StringVar(value="")
-        entry = ttk.Entry(filters, textvariable=self.find, width=16)
-        entry.pack(side="left")
+        ttk.Entry(finding, textvariable=self.find, width=16).pack(side="left")
+        layout.wraps(filters)
         self.origin.trace_add("write", lambda *_: self.refresh())
         self.find.trace_add("write", lambda *_: self._fill_materials_all())
 
@@ -360,6 +364,7 @@ class App:
         self.view.trace_add("write", lambda *_: self._show_view())
         ttk.Button(line, text="Open every class", command=lambda: self._expand(True)).pack(side="left", padx=(12, 4))
         ttk.Button(line, text="Close every class", command=lambda: self._expand(False)).pack(side="left")
+        layout.wraps(line)
 
         status_row = ttk.Frame(host)
         status_row.pack(fill="x", padx=12, pady=(6, 2))
@@ -387,8 +392,8 @@ class App:
             self.pages[axis] = pane
             self.book.add(pane, text=f"  {word}s  " if axis == CRYSTAL_STRUCTURE else "  Structure families  ")
             upper = ttk.Frame(pane, padding=(0, 6, 0, 0))
-            headline = ttk.Label(upper, text="", foreground="#8c8c8c")
-            headline.pack(anchor="w")
+            headline = WrapLabel(upper, text="", foreground="#8c8c8c", wraplength=900)
+            headline.pack(fill="x")
             self.headlines[axis] = headline
             columns = [("class", word, 180), ("kind", "kind", 120), ("n_materials", "materials", 66),
                        ("n_papers", "papers", 54), ("n_Ea", "Ea values", 64)]
@@ -408,8 +413,8 @@ class App:
             tree.tree.bind("<<TreeviewSelect>>", lambda event, a=axis: self._fill_materials(a))
             pane.add(upper, weight=3)
             lower = ttk.Frame(pane, padding=(0, 6, 0, 0))
-            caption = ttk.Label(lower, text="", foreground="#8c8c8c")
-            caption.pack(anchor="w")
+            caption = WrapLabel(lower, text="", foreground="#8c8c8c", wraplength=900)
+            caption.pack(fill="x")
             materials = Table(lower, [
                 ("material", "material", 190), ("crystal_structure", "crystal structure", 130),
                 ("structure_family", "family", 90), ("mobile_ions", "mobile ions", 90),
@@ -418,10 +423,11 @@ class App:
                 ("total", "total Ea min", 90), ("Ea_min", "lowest Ea", 80), ("sigma", "σ max (S/cm)", 100)],
                 on_open=self.details, stretch="basis", height=12)
             materials.pack(fill="both", expand=True, pady=(2, 0))
-            ttk.Label(lower, text=f"{NO_VALUE} no activation energy of that component is reported for it (with the "
+            WrapLabel(lower, text=f"{NO_VALUE} no activation energy of that component is reported for it (with the "
                                   "filters above). Double-click a material for all of its activation energies.",
-                      foreground="#8c8c8c").pack(anchor="w", pady=(2, 0))
+                      foreground="#8c8c8c", wraplength=900).pack(fill="x", pady=(2, 0))
             pane.add(lower, weight=2)
+            layout.shares(pane, 0.55)
             self.classes[axis], self.trees[axis], self.materials[axis], self.captions[axis] = table, tree, materials, caption
         # The classification by property (family ▸ property ▸ mobile ion ▸ type ▸ origin), first: what “Classify everything” makes.
         from .branches_view import BranchesView
@@ -697,7 +703,7 @@ class App:
             try:
                 self._queue.put(run(folders, out_dir, progress=lambda *said: steps.put(said), check_dir=check_dir))
             except Exception as error:  # the window must survive a failed run
-                self._queue.put(Result(error=f"The classification failed: {type(error).__name__}: {error}"))
+                self._queue.put(Result(error=f"The classification failed: {crashlog.step_failed('The classification', error)}"))
 
         threading.Thread(target=work, daemon=True).start()
         self.root.after(100, self._poll)
@@ -956,7 +962,6 @@ class App:
         material, row = self.result.classified.materials[key], self._rows[key]
         window = tk.Toplevel(self.root)
         window.title(f"{material.name} — {row['crystal_structure']}, {row['structure_family']}")
-        from mme.extraction.gui import layout
         layout.place(window, (1180, 560), (640, 320), parent=self.root)
         window.bind("<Escape>", lambda event: window.destroy())
         body = ttk.Frame(window, padding=10)

@@ -10,7 +10,7 @@ import sys
 from typing import Optional, Sequence
 
 from . import export
-from .export import ANY, ATTRIBUTIONS, COMPONENT_CHOICES, ORIGINS, PROPERTIES, Settings
+from .export import ANY, COMPONENT_CHOICES, ORIGINS, PROPERTIES, Settings
 
 TARGET_WORDS = {"ea": "Ea", "activation_energy": "Ea", "sigma": "sigma", "ionic_conductivity": "sigma", "conductivity": "sigma",
                 "sigma_e": "sigma_e", "electronic_conductivity": "sigma_e", "d": "D", "diffusion": "D",

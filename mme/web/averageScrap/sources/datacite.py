@@ -100,13 +100,6 @@ class DataCite(Source):
                 return
             number += 1
 
-    def copies_of(self, doi: str) -> List[Dict[str, Any]]:
-        """The repository records that say they are another form of this DOI (a journal article)."""
-        data = self.client.get_json(API, params={"query": f'relatedIdentifiers.relatedIdentifier:"{doi}"',
-                                                 "page[size]": 10})
-        return [r for r in data.get("data") or [] if doi in same_work(r.get("attributes") or {})
-                and ((r.get("attributes") or {}).get("types") or {}).get("resourceTypeGeneral") != "Dataset"]
-
     def abstract(self, candidate: Candidate) -> str:
         data = self.client.get_json(f"{API}/{candidate.doi}")
         attributes = (data.get("data") or {}).get("attributes") or {}

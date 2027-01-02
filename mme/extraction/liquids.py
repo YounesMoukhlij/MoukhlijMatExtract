@@ -4,6 +4,7 @@ A liquid electrolyte is a mixture (salts, solvents, their amounts), so no formul
 those without a formula, under its name ("no formula: 1 M LiPF6 in EC/DMC"), and is neither ranked nor classified. This is the
 same in an electrolyte, a cathode and an anode database. A salt or a solvent in a polymer or a gel is no liquid."""
 import re
+from functools import lru_cache
 from typing import Any, Dict, List, Sequence, Set, Tuple
 
 Span = Tuple[int, int]
@@ -96,8 +97,13 @@ def _clause(sentence: str, span: Span) -> Span:
             min((m.start() for m in _ENDS.finditer(sentence, span[1])), default=len(sentence)))
 
 
+@lru_cache(maxsize=256)  # each value of a sentence asks it again
+def _liquids(sentence: str) -> Tuple["re.Match[str]", ...]:
+    return tuple(_NAME.finditer(sentence))
+
+
 def _named(sentence: str) -> List["re.Match[str]"]:
-    found = list(_NAME.finditer(sentence))
+    found = list(_liquids(sentence))
     if _DISSOLVED.search(sentence):
         found += [m for m in _ALONE.finditer(sentence) if not any(f.start() < m.end() and m.start() < f.end() for f in found)]
     return sorted(found, key=lambda m: m.start())
@@ -106,7 +112,7 @@ def _named(sentence: str) -> List["re.Match[str]"]:
 def parts(sentence: str, mentions: Sequence[Dict[str, Any]]) -> Set[int]:
     """The mentions (by index) that are a part of a liquid electrolyte the sentence describes: the ZnSO4 of "2 M ZnSO4", the
     AlCl3 of "AlCl3/[EMIM]Cl". What is measured is the liquid."""
-    spans = [m.span() for m in _NAME.finditer(sentence) if not m.group("kind")] if mentions else []
+    spans = [m.span() for m in _liquids(sentence) if not m.group("kind")] if mentions else []
     return {j for j, m in enumerate(mentions) if any(a <= m["start"] and m["end"] <= b for a, b in spans)}
 
 

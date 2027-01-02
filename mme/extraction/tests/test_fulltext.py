@@ -2,7 +2,6 @@
 """Reading a paper from its publisher's XML: what the XML states is kept, and a paper is read from it once."""
 
 import csv
-import os
 import tempfile
 import unittest
 from pathlib import Path

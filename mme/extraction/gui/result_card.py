@@ -25,6 +25,7 @@ from tkinter import font as tkfont
 from tkinter import ttk
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
+from . import layout
 from .widgets import WrapLabel
 
 DONE, WARNING, FAILED, NOTHING = "done", "warning", "failed", "nothing"
@@ -34,7 +35,6 @@ _LOOK: Dict[str, Tuple[str, str]] = {  # status → (sign, colour)
 ACCENT = "#4a90d9"
 GOOD, BAD, GREY = "#2e9e5b", "#d0453f", "#8c8c8c"
 _TILE_WIDTH = 190
-_ACTIONS_PER_ROW = 4
 
 
 @dataclass
@@ -91,6 +91,7 @@ class ResultCard(ttk.Frame):
                  fixed: bool = False, tracker: Optional[Callable[[], object]] = None, **pack_options):
         super().__init__(parent, padding=(self.PADDING, 8), relief="solid" if closable else "flat", borderwidth=1 if closable else 0)
         self._closable, self._width, self._tile_width, self._fixed = closable, width, tile_width, fixed
+        self._room = width - 2 * self.PADDING - 4  # inside a card of this width; 4: its borders and those of its tab
         self._pack = {"fill": "x", "pady": (4, 8), **pack_options}
         self._tracker = tracker
         self.outcome: Optional[Outcome] = None
@@ -127,7 +128,7 @@ class ResultCard(ttk.Frame):
             self._needed = self._tile_width
             self._tiles = [self._tile(self._tile_area, stat) for stat in outcome.stats]
             if self._fixed:
-                self._arrange(self._width - 2 * self.PADDING - 4)  # 4: the borders of the card and of its tab
+                self._arrange(self._room)
             else:
                 self._tile_area.bind("<Configure>", lambda e: self._arrange(e.width))
                 self._arrange(self.winfo_width() if self.winfo_width() > 1 else self._width)
@@ -141,10 +142,9 @@ class ResultCard(ttk.Frame):
         if outcome.actions:
             buttons = ttk.Frame(self)
             buttons.pack(fill="x", pady=(8, 0))
-            for index, (label, action) in enumerate(outcome.actions):  # rows of _ACTIONS_PER_ROW: none runs off
-                ttk.Button(buttons, text=label, command=action).grid(
-                    row=index // _ACTIONS_PER_ROW, column=index % _ACTIONS_PER_ROW, sticky="w",
-                    padx=(0 if index % _ACTIONS_PER_ROW == 0 else 6, 0), pady=(0, 4))
+            for label, action in outcome.actions:
+                ttk.Button(buttons, text=label, command=action).pack(side="left", padx=(0, 6))
+            layout.wraps(buttons, self._room if self._fixed else 0)
 
         if pack and not self.winfo_ismapped():
             self.pack(**self._pack)
