@@ -1,6 +1,7 @@
 # mme/extraction/ocr.py
 
 import logging
+import math
 import os
 import sys
 from typing import List, Tuple
@@ -17,6 +18,9 @@ from .pdflib import pymupdf as fitz
 # 400 DPI (up from 300) gives small sub/superscript glyphs (e.g. "10−3", "Li+") enough pixel
 # height for Tesseract's LSTM engine to resolve, at the cost of slower rendering.
 _OCR_DPI = 400
+# The points of the largest picture read, those of an A3 page at _OCR_DPI. A poster (A0) would take 250 million of them,
+# gigabytes of memory and minutes: a larger page is read at fewer points an inch.
+_MOST_POINTS = 32e6
 
 
 def _configure_tesseract_cmd() -> None:
@@ -162,7 +166,8 @@ def run_ocr(fitz_page: fitz.Page) -> str:
     which this pipeline does not assume is present.
     """
     try:
-        mat = fitz.Matrix(_OCR_DPI / 72, _OCR_DPI / 72)
+        scale = min(_OCR_DPI / 72, math.sqrt(_MOST_POINTS / max(1.0, fitz_page.rect.width * fitz_page.rect.height)))
+        mat = fitz.Matrix(scale, scale)
         pix = fitz_page.get_pixmap(matrix=mat, alpha=False)
 
         # Apply OpenCV preprocessing pipeline

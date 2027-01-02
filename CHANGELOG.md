@@ -40,6 +40,7 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
 - **One PDF that cannot be opened no longer stops the others.** A PDF held by another program, or in a cloud folder and not downloaded,
   or a folder whose name ends in “.pdf”, ended the whole extraction with an error. The PDF is now recorded as failed, with the reason,
   and tried again next time.
+- **Posters and other large scanned pages** are read at a size the memory holds: an A0 page took gigabytes and minutes.
 
 ## [1.0.0] — 2027-01-01
 
