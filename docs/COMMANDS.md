@@ -583,7 +583,8 @@ usage: mme-eval sheet [-h] [--source DIR [DIR ...]] [--papers N] [--seed SEED] [
 Draws papers at random from the databases — with and without extracted values, so recall is
 measured honestly — and writes a workbook with every value extracted from them, to mark correct /
 partly / wrong, and a sheet for the values missed. The same databases and seed give the same
-papers.
+papers. A paper listed in papers_already_read.txt, beside the workbook (a file name or a DOI a
+line), is never drawn: put there those the extraction rules were written or checked with.
 
 options:
   -h, --help            show this help message and exit

@@ -96,14 +96,13 @@ py -m venv .venv
 
 ```bash
 git clone https://github.com/YounesMoukhlij/MoukhlijMatExtract.git && cd MoukhlijMatExtract
-make install            # .venv/, requirements.txt, the project
-make install-locked     # instead: the exact versions of requirements.lock, if a newer package breaks something
+make install            # .venv/, with the project and everything it needs
 ```
 
 Windows has no `make`. In the project folder, with the environment active:
 
 ```bash
-pip install -r requirements.txt -e .
+pip install -e ".[dev]"
 ```
 
 Then use the installed commands (`mme-gui`, `mme-local` …) wherever this manual writes `make …`.
@@ -725,6 +724,9 @@ mme-eval gold                           # the annotated papers as a public datas
 - **Sampling:** papers are drawn with a fixed seed (`--seed`), so the same draw can be repeated.
 - **Intervals:** they resample whole papers.
 - **Default draw:** only papers with a recorded legal copy (and your own PDFs) are drawn, unless `--all-papers`.
+- **Papers already read:** those listed in `Evaluation/papers_already_read.txt`, a file name or a DOI on each line, are
+  never drawn. List there the papers the extraction rules were written or checked with: measured on them, the
+  extraction would look better than it is.
 
 **For a publication:**
 - Annotate the papers the results rest on, with two people on part of them.
@@ -794,7 +796,7 @@ next (`--offline` turns it off), and an open-access copy can appear or go.
 | `mme-classify` | sort by crystal-structure type and family | `make classify`, `classify-gui` |
 | `mme-ml-export` | a dataset for machine learning, into `Ready for ML/` | `make ml-export`, `ml-gui` |
 | `mme-eval` | `sheet`, `score`, `agree`, `benchmark`, `gold`, `reference` | `make eval-sheet`, `eval-score`, `eval-agree`, `eval-reference` |
-| (source folder) | install, tests, docs | `make install`, `install-locked`, `lock`, `test`, `demo`, `dictionary`, `commands`, `clean`, `version` |
+| (source folder) | install, tests, docs | `make install`, `test`, `demo`, `dictionary`, `commands`, `clean`, `version` |
 
 Every option of each: [COMMANDS.md](COMMANDS.md).
 

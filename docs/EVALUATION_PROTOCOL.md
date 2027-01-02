@@ -44,17 +44,15 @@ check's 41 % (95 % interval 31–52 %, held-out round G of 2026-11-11, all solid
 
 ## 3 · Held-out papers
 
-Papers used before to develop or check the rules are left out of the draw. The lists of those used before this
-protocol was written are no longer available (§ 8). For every list that exists (a text file of paper ids, one per
-line, or a CSV with a `paper_id` column), `scripts/audit/heldout_source.py <database> Evaluation/heldout_source
-<lists…>` writes a copy of the database without those papers, with `left_out.csv`, and the draw reads that copy.
-Without any list, the draw reads the database itself, and the article says that some of the papers drawn may have
-been used to develop the rules, which can make the scores optimistic.
+Papers used before to develop or check the rules are left out of the draw: they are listed in
+`Evaluation/papers_already_read.txt`, beside the workbook, a file name or a DOI on each line. The draw never takes
+them, and the About sheet of the workbook says how many there were. The lists of those used before this protocol was
+written are no longer available (§ 8): the article says that some of the papers drawn may have been used to develop
+the rules, which can make the scores optimistic.
 
 ## 4 · Draw and sample size
 
-- **Draw:** `mme-eval sheet --source <database or Evaluation/heldout_source, § 3> --papers 60 --seed 20261114
-  --out Evaluation/annotation_A.xlsx`.
+- **Draw:** `mme-eval sheet --source <database> --papers 60 --seed 20261114 --out Evaluation/annotation_A.xlsx`.
   - The draw takes papers with and without extracted values alike, so that recall counts the values the tool
     missed.
   - Only the scientific articles about batteries are drawn (`mme/evaluation/subject.py`; by title, abstract and kind of

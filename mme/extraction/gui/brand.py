@@ -1,5 +1,6 @@
 # mme/extraction/gui/brand.py
-"""The program's mark, as in brand/mme-mark.svg and brand/mme-mark-on-dark.svg: drawn on a canvas, sharp at any size.
+"""The program's mark, as in its logo (brand/mme-logo.svg and, on a dark background, brand/mme-logo-on-dark.svg): drawn on a
+canvas, sharp at any size.
 
 It imports nothing: the “Working …” window runs alone (python -I) and reads this file by its path."""
 

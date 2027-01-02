@@ -22,7 +22,7 @@ STAGES = (
      "#1baf7a", "#199e70"),
     ("measure", "4 · Measure the accuracy", "How right is the extraction? From your database: annotate, score, compare.",
      "#6250d6", "#9085e9"),
-    ("share", "5 · Share and publish", "From your database: the dataset for Zenodo, every figure of the article.",
+    ("share", "5 · Share and publish", "From your database: the papers you annotated, as a dataset for Zenodo.",
      "#e34948", "#e66767"),
     ("care", "Look after the project", "Documentation, versions, tidying, each command's own help.",
      "#6b7280", "#9ba3ad"),
@@ -113,21 +113,13 @@ def _help(target: str, of: str) -> MakeCommand:
 
 COMMANDS: Tuple[MakeCommand, ...] = (
     # 1 · Set up
-    MakeCommand("install", "setup", "Creates the virtual environment .venv/, installs the requirements and the program. "
+    MakeCommand("install", "setup", "Creates the virtual environment .venv/, installs the program with everything it needs. "
                 "The first extraction downloads the English language model (spaCy) by itself.",
                 "The first command on a new computer: every other command runs inside .venv/, apart from the rest of "
                 "your Python.", "make install"),
-    MakeCommand("install-locked", "setup", "The same as make install, with the exact package versions of "
-                "requirements.lock.",
-                "When a newer package breaks something: these are the versions the program was developed with.",
-                "make install-locked"),
     MakeCommand("test", "setup", "Runs every test of the project (about 2,300).",
                 "After installing or after an update: a failing test tells you something is broken "
                 "before your data does.", "make test FAST=1", "K=<words> TESTS=<files> VERBOSE=1 FAST=1 ARGS=…"),
-    MakeCommand("hooks", "setup", "Turns on the git hook of .githooks/: every git push first runs every test, and "
-                "stops if one fails (git push --no-verify skips it).",
-                "Once per clone, for whoever changes the code: a change that breaks a test never reaches GitHub.",
-                "make hooks"),
     MakeCommand("demo", "setup", "Runs the worked example: two open-access papers through every step, into "
                 "resources/examples/output/.",
                 "To see the whole pipeline work in a minute, and to check your installation gives the expected "
@@ -245,22 +237,16 @@ COMMANDS: Tuple[MakeCommand, ...] = (
                 "A method paper must show it beats simpler methods and existing tools, on the same data.",
                 "make eval-benchmark TOOL='ChemDataExtractor=cde.csv'",
                 "GOLD= TOOL='NAME=file.csv …' NO_BASELINE=1 SOURCE= OUT= SEED="),
-    MakeCommand("eval-gold", "measure", "Packages the annotated papers as a public gold-standard dataset: the values, "
-                "the papers, the guide, the agreement, a datasheet, .zenodo.json.",
-                "Others can score their tools on your reference set — a citable contribution of its own.",
-                "make eval-gold SECOND=b.xlsx", "GOLD= SECOND= NAME= OUT="),
     MakeCommand("eval-reference", "measure", "Recall against curated databases (OBELiX, Liverpool), on their own "
                 "papers.",
                 "A second, independent accuracy figure that needs no annotation by hand.", "make eval-reference",
                 "AGAINST= DB= NO_FETCH=1 LIMIT= REFRESH=1 WORKERS= PREDICTIONS="),
     # 5 · Share and publish
-    MakeCommand("paper", "share", "Makes every table and figure of the article again from the data, with the "
-                "environment recorded (environment.json) and RESULTS.md, into paper/.",
-                "One command makes them all from your own data. Run it again when the data change.",
-                "make paper", "DATA= GOLD= TOOL= OUT="),
+    MakeCommand("eval-gold", "share", "Packages the annotated papers as a public gold-standard dataset: the values, "
+                "the papers, the guide, the agreement, a datasheet, .zenodo.json.",
+                "Others can score their tools on your reference set — a citable contribution of its own.",
+                "make eval-gold SECOND=b.xlsx", "GOLD= SECOND= NAME= OUT="),
     # Look after the project
-    MakeCommand("lock", "care", "Writes requirements.lock: the exact package versions of this environment.",
-                "After updating the packages: it records the versions that work.", "make lock"),
     MakeCommand("commands", "care", "Rewrites docs/COMMANDS.md: every command with all of its options.",
                 "After changing an option: the documentation stays exact.", "make commands"),
     MakeCommand("manual", "care", "Prints every command at a glance, with the typical runs (= mme help).",

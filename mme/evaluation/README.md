@@ -58,6 +58,10 @@ the values extracted, so the recall stays honest; the scores are those of batter
 Only papers with a recorded legal copy, and your own PDFs (part 1), are drawn, so the scores never rest on a copy
 of unknown origin (`legal.py`). `--all-papers` draws from every paper.
 
+The papers listed in **`papers_already_read.txt`**, beside the workbook, a file name or a DOI on each line, are never
+drawn: those the extraction rules were written or checked with, on which the extraction would look better than it is.
+The About sheet says how many there were.
+
 ## 2 · Annotate
 
 Open the workbook; its **Guide** sheet says how. In short, paper by paper:

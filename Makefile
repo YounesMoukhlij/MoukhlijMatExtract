@@ -85,8 +85,6 @@ EVAL_GOLD_OPTS = $(call opt,GOLD,--gold) $(call opt,SECOND,--second) $(call opt,
 EVAL_REF_OPTS = $(call list,DB,--db) $(call switch,NO_FETCH,--no-fetch) $(call opt,LIMIT,--limit) \
               $(call switch,REFRESH,--refresh) $(call opt,WORKERS,--workers) $(call list,PREDICTIONS,--predictions) \
               $(call opt,AGAINST,--against)
-PAPER_OPTS  = $(call list,DATA,--data) $(call opt,GOLD,--gold) $(foreach t,$(TOOL),--tool $(call quote,$(t))) \
-              $(call opt,OUT,--out)
 TEST_OPTS   = $(if $(call given,K),-k $(call quote,$(K))) $(call switch,VERBOSE,-v) $(call switch,FAST,-x) \
               $(if $(call given,TESTS),$(TESTS)) $(if $(call given,ARGS),$(ARGS))
 
@@ -94,13 +92,10 @@ help:
 	@echo "MoukhlijMatExtract — make <target> [NAME=value ...]     (python here: $(PYTHON))"
 	@echo ""
 	@echo "Set up and look after"
-	@echo "  make install        create .venv/, install requirements.txt and the project"
-	@echo "  make install-locked the same, with the exact versions of requirements.lock (if a newer package breaks something)"
-	@echo "  make lock           write requirements.lock: the exact versions of this venv"
+	@echo "  make install        create .venv/, install the project with everything it needs, and what runs its tests"
 	@echo "  make dictionary     rewrite docs/DATA_DICTIONARY.md (every column of the database) from mme/extraction/schema.py"
 	@echo "  make demo           the worked example: two open-access papers through every step -> resources/examples/output/"
 	@echo "  make test          every test        K=<words> (-k)  TESTS=<files or folders>  VERBOSE=1  FAST=1 (-x)  ARGS=<more pytest options>"
-	@echo "  make hooks         turn on the git hook that runs every test before each git push (git push --no-verify skips it)"
 	@echo "  make clean          remove every __pycache__ folder"
 	@echo "  make version        the version of MoukhlijMatExtract"
 	@echo "  make commands       rewrite docs/COMMANDS.md: every command with all of its options (from each one's --help)"
@@ -182,10 +177,6 @@ help:
 	@echo "                      DB='obelix liverpool' NO_FETCH=1 LIMIT=<papers> REFRESH=1 WORKERS=<n>"
 	@echo "                      PREDICTIONS='<other_tool.csv> ...' (other tools scored the same way, side by side)"
 	@echo ""
-	@echo "The article — every table and figure made again from the data (scripts/reproduce_paper.py)"
-	@echo "  make paper          tables, figures, ranking, classification, scores, benchmark + environment -> paper/"
-	@echo "                      DATA='<folder> ...' GOLD=<annotated.xlsx> TOOL='NAME=file.csv ...' OUT=<folder>"
-	@echo ""
 	@echo "Each command's own help: make gui-help, local-help, local-gui-help, web-help, web-gui-help, doi-help,"
 	@echo "rank-help, rank-gui-help, classify-help, classify-gui-help, eval-help, mme-help"
 	@echo "Installed without this folder: the same commands as mme <part> …  (mme help, mme commands)"
@@ -193,24 +184,9 @@ help:
 # ---- Set up and look after ------------------------------------------------------------------------
 install:
 	@test -d .venv || { echo "Creating the venv .venv/..."; python3 -m venv .venv; }
-	@echo "Installing requirements.txt into .venv/..."
-	@.venv/bin/python -m pip install -r requirements.txt
-	@.venv/bin/python -m pip install -e .   # the mme-* commands run the code of this folder
+	@echo "Installing the project, with everything it needs, into .venv/..."
+	@.venv/bin/python -m pip install -e ".[dev]"   # the mme-* commands run the code of this folder; dev: pytest
 	@echo "Done. Enter the venv in each new terminal with: source .venv/bin/activate"
-
-install-locked:
-	@test -d .venv || { echo "Creating the venv .venv/..."; python3 -m venv .venv; }
-	@echo "Installing the exact versions of requirements.lock into .venv/..."
-	@.venv/bin/python -m pip install -r requirements.lock
-	@.venv/bin/python -m pip install --no-deps -e .
-	@echo "Done. Enter the venv in each new terminal with: source .venv/bin/activate"
-
-lock:
-	@{ echo "# The exact environment MoukhlijMatExtract was run with. Install it with: make install-locked"; \
-	   echo "# Python $$($(PYTHON) -c 'import sys; print(sys.version.split()[0])') on $$(uname -sm), written $$(date -u +%Y-%m-%d)."; \
-	   echo "# requirements.txt keeps the ranges the program works with; this file, the versions it was run with."; \
-	   $(PYTHON) -m pip freeze --exclude-editable; } > requirements.lock
-	@echo "Wrote requirements.lock ($$(grep -vc '^#' requirements.lock) packages)"
 
 dictionary:
 	@$(PYTHON) -m mme.extraction.schema
@@ -223,11 +199,6 @@ demo:
 
 test:
 	$(PYTHON) -m pytest $(TEST_OPTS)
-
-# The hooks of .githooks/ (pre-push: every test before git push), for this clone only.
-hooks:
-	@git config core.hooksPath .githooks && chmod +x .githooks/* && \
-	echo "Git hooks on: git push now runs every test first (git push --no-verify skips them)."
 
 clean:
 	@echo "Removing every __pycache__ folder under $(CURDIR)..."
@@ -351,10 +322,6 @@ eval-agree:
 	@test -n "$(FIRST)" -a -n "$(SECOND)" || { echo "make eval-agree FIRST=<a.xlsx> SECOND=<b.xlsx>"; exit 2; }
 	$(PYTHON) -m mme.evaluation agree $(call quote,$(FIRST)) $(call quote,$(SECOND))
 
-# ---- The article ------------------------------------------------------------------------------------
-paper:
-	$(PYTHON) scripts/reproduce_paper.py $(PAPER_OPTS)
-
 # ---- Each command's own help ------------------------------------------------------------------------
 gui-help:
 	@$(PYTHON) -m mme.app --help
@@ -384,15 +351,15 @@ eval-help:
 mme-help:
 	@$(PYTHON) -m mme.app.commands --help
 
-.PHONY: demo reread help ml-export ml-gui app install install-locked lock dictionary commands manual test hooks clean version gui local local-rebuild local-gui \
+.PHONY: demo reread help ml-export ml-gui app install dictionary commands manual test clean version gui local local-rebuild local-gui \
         local-cathode local-anode web-cathode web-anode rank-cathode rank-anode mme-help \
         doi web web-check web-fetch web-extract \
         web-dois web-gui coverage source-pdfs update rank rank-gui classify classify-gui gui-help local-help local-gui-help web-help \
         web-gui-help doi-help rank-help rank-gui-help classify-help classify-gui-help eval-sheet eval-score \
-        eval-agree eval-benchmark eval-gold eval-reference eval-help paper
+        eval-agree eval-benchmark eval-gold eval-reference eval-help
 
 # Every target that runs the program first makes sure .venv knows the package as it is now ($(STAMP)).
-test demo reread dictionary commands manual gui local local-rebuild local-gui local-cathode local-anode doi web web-check web-fetch web-extract web-dois web-gui coverage source-pdfs update web-cathode web-anode rank rank-gui rank-cathode rank-anode classify classify-gui eval-sheet eval-score eval-reference eval-agree eval-benchmark eval-gold paper: | $(STAMP)
+test demo reread dictionary commands manual gui local local-rebuild local-gui local-cathode local-anode doi web web-check web-fetch web-extract web-dois web-gui coverage source-pdfs update web-cathode web-anode rank rank-gui rank-cathode rank-anode classify classify-gui eval-sheet eval-score eval-reference eval-agree eval-benchmark eval-gold: | $(STAMP)
 
 # ---- 5 · ML datasets ----------------------------------------------------------------------------------
 ml-export:  ## a dataset for machine learning: make ml-export FAMILY=garnet TARGET=Ea COMPONENT=bulk ORIGIN=experimental

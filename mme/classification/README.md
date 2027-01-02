@@ -28,7 +28,7 @@ make install                 # .venv/, the packages and the project
 source .venv/bin/activate    # in every new terminal (Windows: .venv\Scripts\activate)
 ```
 
-Without `make`: `pip install -r requirements.txt` and `pip install -e .`, inside a virtual environment.
+Without `make`: `pip install -e .`, inside a virtual environment.
 
 ## Run it
 

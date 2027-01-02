@@ -207,8 +207,7 @@ this repository** button on GitHub.
 terms of [`NOTICE`](https://github.com/YounesMoukhlij/MoukhlijMatExtract/blob/main/NOTICE) that its section 7
 permits. It comes WITHOUT ANY WARRANTY.
 
-- Only the author changes the official version (this repository); no outside change is
-  accepted ([`CONTRIBUTING.md`](https://github.com/YounesMoukhlij/MoukhlijMatExtract/blob/main/CONTRIBUTING.md)).
+- Only the author changes the official version (this repository); no outside change is accepted.
 - Every copy keeps `NOTICE`, the copyright notice, the author's name and `CITATION.cff`.
 - A modified copy must say so, with who changed it and when. It is never presented as the original or as endorsed
   by the author, and it may not be called MoukhlijMatExtract or MME.

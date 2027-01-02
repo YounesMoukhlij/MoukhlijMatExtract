@@ -4,5 +4,5 @@ include NOTICE
 include CITATION.cff
 recursive-include resources/configs *.yaml
 include docs/*.md
-# The program's icon, drawn by scripts/make_icon.py.
+# The program's icon.
 recursive-include mme/extraction/gui/assets *.png
