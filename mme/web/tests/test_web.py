@@ -1064,6 +1064,11 @@ class PdfCheckTests(unittest.TestCase):
         self.assertFalse(check.ok)
         self.assertIn("page 7 of 9 is missing", check.reason)
 
+    def test_a_pdf_that_asks_for_a_password(self):
+        with pymupdf.open(stream=make_pdf(), filetype="pdf") as document:
+            locked = document.tobytes(encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="a", owner_pw="b")
+        self.assertEqual(check_pdf(locked, "").reason, "the PDF is protected by a password")
+
     def test_another_document(self):
         check = check_pdf(make_pdf(title="Lithium plating on graphite anodes in fast charging"),
                           "Ionic conductivity of the argyrodite Li6PS5Cl solid electrolyte")

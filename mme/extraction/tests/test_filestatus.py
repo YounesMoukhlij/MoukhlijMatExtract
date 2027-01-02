@@ -125,6 +125,16 @@ class ExtractionStatusTests(unittest.TestCase):
         self.assertIn("Already extracted: held.pdf (the file cannot be opened now: Permission denied)", self.said)
         self.assertEqual({row["result"] for row in self.rows()}, {filestatus.EXTRACTED})
 
+    def test_a_pdf_that_asks_for_a_password_says_so(self):
+        """It was a failure of the program: “'NoneType' object has no attribute 'get'”."""
+        make_pdf(os.path.join(self.root, "open.pdf"), "Lithium argyrodite conduction")
+        with pymupdf.open(os.path.join(self.root, "open.pdf")) as document:
+            document.save(os.path.join(self.pdfs, "locked.pdf"), encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="a", owner_pw="b")
+        self.assertEqual(self.run_pipeline(), 0)
+        self.assertEqual([(row["result"], row["why"]) for row in self.rows()],
+                         [(filestatus.DAMAGED, "it is protected by a password — open it with its password and save a copy without one")])
+        self.assertIn("No data extracted from locked.pdf (the file cannot be read)", self.said)
+
     def test_damage_is_told_from_a_failure_of_the_program(self):
         self.assertTrue(filestatus.is_damage(DamagedPDF("cut short")))
         self.assertFalse(filestatus.is_damage(KeyError("a bug")))

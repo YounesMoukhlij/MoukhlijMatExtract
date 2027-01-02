@@ -33,16 +33,44 @@ def _load():
 pymupdf = _load()
 
 
+PASSWORD = "it is protected by a password"
+
+
+def _is_there(document, page) -> bool:
+    """Whether the file holds what the page shows: one part of it at least (a blank page shows nothing)."""
+    parts = page.get_contents()
+    for part in parts:
+        try:
+            if document.xref_object(part) != "null":
+                return True
+        except RuntimeError:  # a part numbered after the last one of the file
+            continue
+    return not parts
+
+
 def missing_page(document) -> str:
-    """Why a PDF that opens is damaged all the same: a page of it cannot be loaded (a download cut short keeps its first
-    pages, and PyMuPDF still counts them all). "" when every page is there."""
+    """Why a PDF that opens is damaged all the same: a page of it cannot be loaded, or what it shows is not in the file
+    (one cut short keeps its first pages, and PyMuPDF counts the others, blank). "" when every page is there."""
     pages = document.page_count  # as the file says it: PyMuPDF corrects it once a page is not found
     for number in range(pages):
         try:
-            document.load_page(number)
+            there = _is_there(document, document.load_page(number))
         except Exception:
+            there = False
+        if not there:
             return f"page {number + 1} of {pages} is missing: the file is cut short"
     return ""
+
+
+def damage(document) -> str:
+    """Why an opened document is no PDF to read; "" when it is one."""
+    if not document.is_pdf:  # PyMuPDF also opens a web page or a text file saved under .pdf, as a document of its own
+        return "it is not a PDF (a web page or another file saved under .pdf)"
+    if document.needs_pass:
+        return PASSWORD
+    if document.page_count == 0:
+        return "no page of it can be read: the file is damaged or incomplete"
+    return missing_page(document)
 
 
 def damage_of(path: str) -> str:
@@ -52,9 +80,7 @@ def damage_of(path: str) -> str:
     except Exception:
         return "it does not open as a PDF"
     try:
-        if not document.is_pdf:
-            return "it is not a PDF"
-        return missing_page(document) if document.page_count else "it has no page"
+        return damage(document)
     except Exception as error:
         return f"it cannot be read ({type(error).__name__})"
     finally:

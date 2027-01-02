@@ -598,7 +598,7 @@ class NaLiXPipeline:
                         pending.append(r)
                     else:
                         result = status.failed(filename, item.path, self.errors.pop(filename, None))
-                        logging.warning(f"No data extracted from {filename} ({'the file is damaged' if result == filestatus.DAMAGED else 'parse/extraction failed'}).")
+                        logging.warning(f"No data extracted from {filename} ({'the file cannot be read' if result == filestatus.DAMAGED else 'parse/extraction failed'}).")
                     if progress_callback is not None:
                         try:
                             progress_callback(filename, r)

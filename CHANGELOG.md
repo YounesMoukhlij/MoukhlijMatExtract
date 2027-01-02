@@ -44,6 +44,9 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
 - **A damaged PDF no longer fills the terminal** with the PDF reader's own error lines. What is wrong with the file is said in one line.
 - **The first command of a new user said nothing** of what it did, in a terminal: neither its progress nor what went wrong. Nor did the
   first one after an update.
+- **A PDF cut short, or protected by a password, is said as such.** One cut after its first pages can still list them all: it entered
+  the database as a paper read in full, without the values of its other pages. One with a password failed with “'NoneType' object has no
+  attribute 'get'”. Both are now listed as damaged, with what to do.
 
 ## [1.0.0] — 2027-01-01
 
