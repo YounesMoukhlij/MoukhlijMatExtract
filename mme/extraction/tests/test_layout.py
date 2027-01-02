@@ -37,7 +37,9 @@ class CompleteTests(unittest.TestCase):
             self.root.update()
             self.assertEqual(window.state(), "withdrawn")
         self.assertEqual(window.state(), "normal")
-        self.assertGreater(label.winfo_width(), 1)  # it has its place already
+        self.assertGreater(window.winfo_reqwidth(), 1)  # as large as what it holds, from the moment it is shown
+        self.root.update()
+        self.assertEqual(label.winfo_width(), label.winfo_reqwidth())
 
     def test_one_that_could_not_be_built_is_not_left_out_of_sight(self):
         from mme.extraction.gui import layout

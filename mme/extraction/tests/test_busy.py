@@ -80,13 +80,13 @@ class WheelTests(unittest.TestCase):
 
     @unittest.skipUnless(has_screen(), "no screen")
     def test_it_is_not_seen_while_nothing_of_it_is_drawn_and_gives_up(self):
-        root, window = self.wheel(alpha=0.01)
+        root, window = self.wheel(alpha=0.05)  # once it is drawn; less before (conftest.py: never 0 on Windows)
         window.checks, given_up = True, []
         window.title.unbind("<Expose>")  # as if macOS drew nothing
         window.give_up = lambda: given_up.append(float(window.window.attributes("-alpha")))
         window.show([0, 0, 400, 300], "Refresh")
         self.assertTrue(self.turn(root, lambda: given_up))
-        self.assertEqual(given_up[0], 0.0)
+        self.assertLess(given_up[0], 0.05)
         window.hide()
         self.assertTrue(self.turn(root, lambda: not window.window.winfo_viewable()))
 
@@ -95,8 +95,10 @@ class WheelTests(unittest.TestCase):
         root, window = self.wheel(alpha=0.01)
         window.give_up = lambda: self.fail("it was drawn")
         for _ in range(2):
+            window.drawn = None
             window.show([0, 0, 400, 300], "Refresh")
-            self.assertEqual((window.drawn, float(window.window.attributes("-alpha"))), (False, 0.0))
+            self.assertIsNotNone(window.drawn)  # asked again each time (some macOS draw it before show() ends)
+            self.assertEqual(float(window.window.attributes("-alpha")), 0.0)
             self.assertTrue(self.turn(root, lambda: window.drawn and float(window.window.attributes("-alpha")) > 0))
             window.hide()
             self.assertTrue(self.turn(root, lambda: not window.window.winfo_viewable()))
