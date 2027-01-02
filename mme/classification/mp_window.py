@@ -56,6 +56,7 @@ class MaterialsProjectWindow(Dialog):
     def __init__(self, parent: tk.Misc, folder: Callable[[], Path], start: Callable[[], bool],
                  busy: Callable[[], bool], checker=None):
         super().__init__(parent, f"MoukhlijMatExtract (MME) · {TITLE}", "980x640")
+        layout.minimum(self, 820, 480)
         self._folder, self._start, self._busy, self._checker = folder, start, busy, checker
         self.running = False
         self._urls: dict[str, str] = {}
@@ -102,6 +103,7 @@ class MaterialsProjectWindow(Dialog):
         self.table = Table(last, COLUMNS, on_open=self._open_row, stretch="mp_check", height=8)
         self.table.tree.column("mp_check", minwidth=210)  # what the check said is read whole: the others scroll
         self.table.pack(fill="both", expand=True)
+        layout.holds(self, buttons, around=2 * layout.MARGIN)
         self.refresh()
 
     # ------------------------------------------------------------------ what was found before

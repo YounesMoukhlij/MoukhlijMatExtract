@@ -29,7 +29,6 @@ class DeleteOutputsDialog(tk.Toplevel):
         self.transient(parent.winfo_toplevel())
         from . import layout
         layout.over(self, parent)
-        self.resizable(False, False)
 
         body = ttk.Frame(self, padding=layout.MARGIN)
         body.pack(fill="both", expand=True)

@@ -361,7 +361,6 @@ class OptionsTip(Dialog):
                  on_never: Optional[Callable[[], None]] = None):
         super().__init__(parent, "Web scraping · the options", keep_awake=False)
         from mme.extraction.gui import theme
-        self.resizable(False, False)
         self._on_open, self._on_never = on_open, on_never
         ttk.Label(self.body, text="Look at the Options first", font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
         ttk.Label(self.body, wraplength=540, justify="left",
@@ -421,7 +420,6 @@ class RetryDialog(Dialog):
     def __init__(self, parent: tk.Misc, counts: Dict[str, int], on_yes: Callable[[List[str], bool], None]):
         from mme.extraction.gui import theme
         super().__init__(parent, "Test papers again", keep_awake=False)
-        self.resizable(False, False)
         self._on_yes = on_yes
         grey = "#8c8c8c"
         ttk.Label(self.body, text="Which papers to test again?", font=("TkDefaultFont", 14, "bold")).pack(anchor="w")

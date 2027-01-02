@@ -199,22 +199,29 @@ class RoomTests(Windows):
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")
 class SecondWindowTests(Windows):
-    """Whole as it opens, and at the smallest size it can be given."""
+    """Whole as it opens, and at the smallest size a person can give it. `as_it_is`: it is as large as what it holds, and
+    stays so. Any other has a smallest size of its own (the one Windows gives to every window is 120 × 1 pixels)."""
 
-    def check(self, make, texts_only: bool = False) -> None:
+    def check(self, make, as_it_is: bool = False) -> None:
+        given, minsize = set(), tk.Wm.minsize
+
+        def noted(window, *size):
+            if size:
+                given.add(str(window))
+            return minsize(window, *size)
         root = tk.Tk()
         root.attributes("-alpha", 0.0)
         try:
-            window = make(root)
-            self.draw(root, 0.8)
+            with mock.patch.object(tk.Wm, "minsize", noted):
+                window = make(root)
+                self.draw(root, 0.8)
             self.assertEqual(not_whole(window), [], "as it opens")
-            if texts_only:  # as tall as they are: no empty strip under them
-                self.assertLessEqual(window.winfo_height() - window.winfo_reqheight(), 2)
-            plain = tk.Toplevel(root)
-            least, none = window.minsize(), plain.minsize()  # (Windows gives one to every window: 120 × 1 pixels)
-            plain.destroy()
-            if least != none:
-                window.geometry("{}x{}".format(*least))
+            self.assertEqual(any(window.resizable()), not as_it_is)
+            if as_it_is:
+                self.assertLessEqual(window.winfo_height() - window.winfo_reqheight(), 2)  # no empty strip under its texts
+            else:
+                self.assertIn(str(window), given)
+                window.geometry("{}x{}".format(*window.minsize()))
                 self.draw(root, 0.5)
                 self.assertEqual(not_whole(window), [], "at its smallest")
         finally:
@@ -237,11 +244,30 @@ class SecondWindowTests(Windows):
 
     def test_the_webscraping_settings(self):
         from mme.web.averageScrap.gui.webscraping_settings import open_webscraping_settings
-        self.check(lambda root: open_webscraping_settings(root, self.job(), lambda path: None), texts_only=True)
+        self.check(lambda root: open_webscraping_settings(root, self.job(), lambda path: None), as_it_is=True)
 
     def test_the_api_keys(self):
         from mme.web.averageScrap.gui.dialogs import SettingsDialog
         self.check(lambda root: SettingsDialog(root, path=str(self.folder / ".env")))
+
+    def test_before_the_web_scraping(self):
+        from mme.web.averageScrap.gui.dialogs import StartDialog
+        self.check(lambda root: StartDialog(root, lambda: None, lambda: None, str(self.folder / ".env")), as_it_is=True)
+
+    def test_the_check_of_the_setup(self):
+        from mme.web.averageScrap.gui.check_dialog import CheckDialog
+        from mme.web.averageScrap.job import Job
+        self.check(lambda root: CheckDialog(root, Job(), str(self.database), lambda: None, lambda job, folder: iter(())))
+
+    def test_all_that_is_known_of_a_paper(self):
+        from mme.extraction.gui.dialogs import DetailsDialog
+        actions = [(name, lambda: None) for name in ("Open its page", "✓ Yes", "✗ No")]
+        self.check(lambda root: DetailsDialog(root, "A paper", [("Title", "Ionic conductivity of a garnet " * 9)] * 5, actions))
+
+    def test_the_correction_of_a_value(self):
+        from mme.extraction.gui.verify import CorrectionDialog
+        from mme.extraction.verification import ENERGY
+        self.check(lambda root: CorrectionDialog(root, {}, ENERGY, lambda fields, note: True), as_it_is=True)
 
     def test_the_arrhenius_plots(self):
         from mme.extraction.gui.digitize import DigitizeWindow
@@ -252,7 +278,7 @@ class SecondWindowTests(Windows):
         from mme.extraction.opinion import Computer, Unavailable
         none = mock.Mock(**{"version.side_effect": Unavailable("Ollama is not running on this computer.")})
         self.check(lambda root: OpinionWindow(root, lambda: None, lambda tag: "", self.folder, none, Computer(8.59, 14)),
-                   texts_only=True)
+                   as_it_is=True)
 
     def test_the_materials_project_check(self):
         from mme.classification.mp_window import MaterialsProjectWindow

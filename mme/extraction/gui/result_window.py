@@ -23,7 +23,6 @@ WIDTH, TILE_WIDTH = 780, 250
 class ResultWindow(Dialog):
     def __init__(self, parent: tk.Misc):
         super().__init__(parent, "Result", keep_awake=False)
-        self.resizable(False, False)
         self._over = parent
         self._width = min(WIDTH, self.winfo_screenwidth() - 80)
         tk.Frame(self.body, width=self._width, height=1).pack()  # as wide with a short result as with a long one

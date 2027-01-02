@@ -193,7 +193,6 @@ def open_window(root, home: Optional[Path] = None, platform: str = sys.platform)
 
     home = Path(home or about.PROJECT_HOME)
     window = Dialog(root, f"Good to know on {system(platform)}", keep_awake=False)
-    window.resizable(False, False)
     ttk.Label(window.body, text=f"Good to know on {system(platform)}", font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
     red = theme._MUST_SEE[0] if not theme.is_dark(window) else "#e57373"
     _keys_section(window, root, red)

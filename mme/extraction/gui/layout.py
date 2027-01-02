@@ -5,7 +5,7 @@
     place(window, size, minsize)   the size asked for, fitted to the screen (a little larger on a large one, never
                                    larger than what the menu bar and the dock or taskbar leave), centred — a dialog
                                    over the window it belongs to
-    over(window, parent)           a dialog as large as what it holds, over the window it belongs to
+    over(window, parent)           a dialog as large as what it holds, always, over the window it belongs to
     as_tall_as(window, body, needs)  a window that stays as tall as what it holds, until a person resizes it
     minimum(window, width, height) a smallest size the screen can hold
     holds(window, row, around)     that smallest size made wide enough for a row of buttons, whatever the text
@@ -264,9 +264,11 @@ def wide(body: tk.Misc, width: int) -> None:
 
 
 def over(window: tk.Toplevel, parent: tk.Misc) -> None:
-    """A dialog as large as what it holds, over the window it belongs to and whole on the screen (Windows opens it in a
-    corner). Placed as soon as what it holds is there and that window is drawn (a question asked at the start comes
-    before it): call it when the dialog is made."""
+    """A dialog as large as what it holds, and always so (smaller, its buttons would go out of it), over the window it
+    belongs to and whole on the screen (Windows opens it in a corner). Placed as soon as what it holds is there and that
+    window is drawn (a question asked at the start comes before it): call it when the dialog is made."""
+    window.resizable(False, False)
+
     def settle(tries: int = 60) -> None:
         try:
             window.update_idletasks()
