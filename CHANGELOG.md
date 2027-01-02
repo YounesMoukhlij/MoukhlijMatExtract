@@ -54,6 +54,10 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
 - **A full disk, or a folder that may not be written, is said in one sentence** with what to do, in the terminal and in every window, in
   place of a Python error. It is found before the first paper is read or downloaded: papers were read for nothing, and a download on a
   full disk asked for every paper of its list, and each one lost a try.
+- **A job file mistyped is said with its line,** and one that is missing in plain words, in place of a Python error. The keys (`.env`),
+  the job files and the lists of DOIs are read whatever program saved them: Notepad and PowerShell on Windows, or Excel in French or
+  German, with semicolons between the columns (a list of DOIs saved so lost the details of its papers). A damaged line in `.env` is
+  passed over: it stopped every command.
 
 ## [1.0.0] — 2027-01-01
 

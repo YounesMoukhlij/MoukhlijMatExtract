@@ -237,6 +237,25 @@ class FileTests(unittest.TestCase):
         loaded = gd.load(self.csv, unlooked)
         self.assertEqual((loaded["10.1234/bare"]["title"], unlooked), ("", {"10.1234/bare"}))
 
+    def test_a_list_saved_again_from_excel_in_french_keeps_its_details(self):
+        """Semicolons and Windows-1252: no row was recognised, and every detail was looked up again."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "dois.csv"
+            path.write_bytes("doi;title;year\r\n10.1000/a;Conductivité ionique;2023\r\n".encode("cp1252"))
+            unlooked = set()
+            rows = gd.load(path, unlooked)
+        self.assertEqual([(doi, row["title"], row["year"]) for doi, row in rows.items()],
+                         [("10.1000/a", "Conductivité ionique", "2023")])
+        self.assertEqual(unlooked, set())
+
+    def test_a_job_file_that_cannot_be_read_is_said_in_one_line(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "job.yaml"
+            path.write_text("search:\n  queries: [a\n  years: [2015, 2026]\n", encoding="utf-8")
+            with self.assertRaises(ValueError) as said:
+                gd.load_job(path)
+        self.assertIn("line 3, column 8", str(said.exception))
+
     def test_a_detail_looked_up_and_not_found_says_not_listed(self):
         rows = {}
         gd.add_all(rows, [paper("bare", details=False)], "Stand-in", "k")

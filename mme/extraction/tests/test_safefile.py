@@ -79,6 +79,30 @@ def open_in_excel(path):
         yield
 
 
+class TextOfAnyProgram(unittest.TestCase):
+    """A job file, the keys or a list of DOIs is read whatever program saved it."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "list.csv"
+
+    def test_notepad_powershell_and_the_others(self):
+        text = "nom: clé d’été\nautre: 2\n"
+        for encoding in ("utf-8", "utf-8-sig", "utf-16", "cp1252"):
+            self.path.write_bytes(text.replace("\n", "\r\n").encode(encoding))
+            self.assertEqual(safefile.text_of(self.path), text, encoding)
+        self.path.write_bytes(b"\xff\x81 damaged")  # no text at all: read as far as it goes, never an error
+        self.assertIn("damaged", safefile.text_of(self.path))
+
+    def test_a_list_saved_from_a_spreadsheet_in_another_language(self):
+        rows = [{"doi": "10.1000/a", "title": "Conductivité, mesurée"}, {"doi": "10.1000/b", "title": ""}]
+        for mark, encoding in ((",", "utf-8"), (";", "cp1252"), ("\t", "utf-16")):
+            lines = ["doi" + mark + "title", f'10.1000/a{mark}"Conductivité, mesurée"', f"10.1000/b{mark}"]
+            self.path.write_bytes("\r\n".join(lines).encode(encoding))
+            self.assertEqual(safefile.rows_of(self.path), rows, encoding)
+
+
 class OpenInExcel(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

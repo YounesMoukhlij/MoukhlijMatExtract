@@ -4,7 +4,6 @@
 Every stage is resumable because every step is recorded in the ledger (WebScraping/papers/ledger.sqlite):
 run it again after a crash, a Ctrl-C or a review and it carries on, never fetching a paper twice."""
 
-import csv
 import json
 from collections import Counter
 import logging
@@ -424,8 +423,13 @@ class Harvest:
         if not path:
             return
         openalex, arxiv = OpenAlex(self.client, self.job.email()), ArXiv(self.client)
-        with open(path, encoding="utf-8") as f:
-            lines = [line.strip() for line in f if line.strip() and not line.lstrip().startswith("#")]
+        try:
+            text = safefile.text_of(path)
+        except OSError as error:  # not there, or not to be read: the keywords are searched all the same
+            logging.warning(f"The job's list of papers (ids_file) cannot be read: {path} — {error.strerror or error}. "
+                            "The search goes on without it.")
+            return
+        lines = [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
         for line in lines:
             doi, identifier = normalize_doi(line), arxiv_id(line)
             known = candidate_key(doi, identifier)
@@ -452,14 +456,12 @@ class Harvest:
         it. A DOI the ledger knows already is left as it is. Returns (DOIs in the list, new candidates)."""
         rows: List[Dict[str, str]] = []
         try:
-            with open(csv_path, newline="", encoding="utf-8-sig") as f:
-                rows = [row for row in csv.DictReader(f) if (row.get("doi") or "").strip()]
+            rows = [row for row in safefile.rows_of(csv_path) if (row.get("doi") or "").strip()]
         except OSError:
             pass
         if not rows and txt_path:
             try:
-                with open(txt_path, encoding="utf-8") as f:
-                    rows = [{"doi": line.strip()} for line in f if line.strip()]
+                rows = [{"doi": line.strip()} for line in safefile.text_of(txt_path).splitlines() if line.strip()]
             except OSError:
                 pass
         def known(value: Optional[str]) -> str:  # "not listed by OpenAlex or Crossref" and the like: unknown

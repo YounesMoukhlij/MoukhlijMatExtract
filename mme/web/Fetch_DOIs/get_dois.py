@@ -56,7 +56,6 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
 import requests
-import yaml
 
 if not __package__:  # run as a script (python mme/web/Fetch_DOIs/get_dois.py): make the package importable
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
@@ -65,6 +64,7 @@ from mme.extraction import runcontrol, safefile  # noqa: E402
 from mme.extraction.keysafe import without_keys  # noqa: E402
 from mme.extraction.livesettings import FileWatch  # noqa: E402
 from mme.web.averageScrap import ratelimit  # noqa: E402  (a host's pace shared by every process of the program)
+from mme.web.averageScrap.job import KeysWatch, load_env, why_unread, yaml_of  # noqa: E402
 from mme.web.averageScrap.sources.common import mentions_most  # noqa: E402
 from mme.extraction.about import PROJECT_HOME, command_name, enter_project_home, found_here, version_text  # noqa: E402
 
@@ -124,22 +124,14 @@ ARXIV = "{http://arxiv.org/schemas/atom}"
 
 # ---------------- setup ----------------
 
-def load_env(path):
-    """Put the KEY=value lines of path in os.environ (the shell's values win)."""
-    if not path.exists():
-        return
-    for line in path.read_text(encoding="utf-8").splitlines():
-        name, sep, value = line.partition("=")
-        if sep and not line.lstrip().startswith("#"):
-            os.environ.setdefault(name.strip(), value.strip().strip("\"'"))
-
-
 def load_job(path):
     """What get_dois.py uses of a job file: its queries, years, max_per_query, sources, contact_email,
     and the topic and property words of its screening (to make more keywords when needed)."""
     if not path.exists():
         return {}
-    job = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    job = yaml_of(path)
+    if not isinstance(job, dict):
+        raise ValueError("a job file is a mapping of settings")
     search, screen = job.get("search") or {}, job.get("screen") or {}
 
     def words(values):
@@ -156,9 +148,8 @@ def load_job(path):
     }
 
 
-from mme.web.averageScrap.job import KeysWatch, load_env as _load_main_env  # noqa: E402
-_load_main_env()
-load_env(ENV_FILE)
+load_env()
+load_env(str(ENV_FILE))
 EMAIL = ""
 
 SESSION = requests.Session()
@@ -586,30 +577,29 @@ def load(path, unlooked=None):
     looked up again (unless --refresh)."""
     rows = {}
     if path.exists():
-        with path.open(newline="", encoding="utf-8-sig") as file:
-            for line in csv.DictReader(file):
-                row = {column: line.get(column) or "" for column in COLUMNS}
-                row["doi"] = clean_doi(row["doi"]) or row["doi"].strip().lower()
-                if not row["doi"]:
-                    continue
+        for line in safefile.rows_of(path):  # also after it was saved from a spreadsheet
+            row = {column: line.get(column) or "" for column in COLUMNS}
+            row["doi"] = clean_doi(row["doi"]) or row["doi"].strip().lower()
+            if not row["doi"]:
+                continue
+            for column in SETS:
+                row[column] = set(filter(None, row[column].split("; ")))
+            for field in DETAILS:
+                if row[field] == NOT_LOOKED_UP and unlooked is not None:
+                    unlooked.add(row["doi"])
+                if row[field] in (NOT_LISTED, NOT_LOOKED_UP):
+                    row[field] = ""  # filled if a source gives it; looked up again only if never looked up
+            if row["doi"] in rows:  # the same DOI twice (another case): one row with what both say
+                kept = rows[row["doi"]]
                 for column in SETS:
-                    row[column] = set(filter(None, row[column].split("; ")))
+                    kept[column] |= row[column]
                 for field in DETAILS:
-                    if row[field] == NOT_LOOKED_UP and unlooked is not None:
-                        unlooked.add(row["doi"])
-                    if row[field] in (NOT_LISTED, NOT_LOOKED_UP):
-                        row[field] = ""  # filled if a source gives it; looked up again only if never looked up
-                if row["doi"] in rows:  # the same DOI twice (another case): one row with what both say
-                    kept = rows[row["doi"]]
-                    for column in SETS:
-                        kept[column] |= row[column]
-                    for field in DETAILS:
-                        kept[field] = kept[field] or row[field]
-                else:
-                    rows[row["doi"]] = row
+                    kept[field] = kept[field] or row[field]
+            else:
+                rows[row["doi"]] = row
     text = path.with_suffix(".txt")
     if text.exists():
-        for line in text.read_text(encoding="utf-8-sig").splitlines():
+        for line in safefile.text_of(text).splitlines():
             doi = clean_doi(line)
             if doi and doi not in rows:
                 rows[doi] = new_row(doi)
@@ -1521,7 +1511,10 @@ def main(argv=None):
         args.job = Path(starter_job(str(args.job)))
     if not args.job.exists() and args.job != JOB_FILE:
         sys.exit(f"There is no job file {args.job}")
-    run = RunSettings(args)
+    try:
+        run = RunSettings(args)
+    except (OSError, ValueError) as error:
+        sys.exit(why_unread(str(args.job), error))
     args.out = list_of(run.job, args.out)
     set_contact(os.environ.get("MME_EMAIL") or run.job.get("email", ""))
     if not isinstance(runcontrol.current(), runcontrol.RunControl):  # run as a command (the window checked at its start)

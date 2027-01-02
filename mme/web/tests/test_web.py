@@ -35,7 +35,7 @@ from mme.web.averageScrap.http import Disallowed, HttpError, PoliteClient, Robot
 from mme.web.averageScrap.doctor import check as check_setup
 from mme.web.averageScrap.ids import aps_doi, arxiv_id, candidate_key, file_stem, normalize_doi
 from mme.web.averageScrap.job import (SOURCES, ExtractConfig, FetchConfig, Job, ScreenConfig, SearchConfig, dump_job, load_job, read_env,
-                     save_env)
+                     save_env, why_unread)
 from mme.web.averageScrap.ledger import (APPROVED, CLOSED, DOWNLOADED, FAILED, REJECTED, SCREENED, Candidate, Ledger)
 from mme.web.averageScrap.resolve import FetchOption, Resolver
 from mme.extraction import about
@@ -272,6 +272,31 @@ class JobTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {}, clear=True):
             self.assertEqual(load_env(path), 1)
             self.assertEqual(os.environ.get("MME_EMAIL"), "me@example.org")
+
+    def test_the_keys_saved_by_notepad_or_damaged_are_still_read(self):
+        from mme.web.averageScrap.job import load_env
+        path = os.path.join(tempfile.mkdtemp(), ".env")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path), True)
+        text = "# clés de l’université\r\nCORE_API_KEY=abc\r\nWILEY_TDM_TOKEN='d e'\r\n"
+        for encoding in ("utf-8-sig", "utf-16", "cp1252"):
+            with open(path, "wb") as f:
+                f.write(text.encode(encoding))
+            self.assertEqual(read_env(path), {"CORE_API_KEY": "abc", "WILEY_TDM_TOKEN": "d e"}, encoding)
+        with open(path, "wb") as f:  # cut by a power cut, zeros where a line was
+            f.write(b"\xff\xfa\0\0\0=\0\0\nCORE_API_KEY=abc\nno value here\n=x\n")
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(load_env(path), 1)
+            self.assertEqual(os.environ["CORE_API_KEY"], "abc")
+
+    def test_a_job_file_mistyped_says_the_line(self):
+        path = self.write("name: x\nsearch:\n  queries: [solid electrolyte\n  years: [2015, 2026]\n")
+        with self.assertRaises(ValueError) as said:
+            load_job(path)
+        self.assertRegex(why_unread(path, said.exception), r"job\.yaml: this job file cannot be read\. line 4, column 8: ")
+        self.assertEqual(why_unread("gone.yaml", FileNotFoundError(2, "No such file", "gone.yaml")), "There is no job file gone.yaml.")
+        with self.assertRaises(ValueError) as said:  # its name is in the message already: once is enough
+            load_job(self.write("- a\n- b\n"))
+        self.assertEqual(why_unread(str(said.exception).split(": ")[0], said.exception).count("job.yaml"), 1)
 
     def test_email_comes_from_the_job_or_the_environment_and_nowhere_else(self):
         with mock.patch.dict(os.environ, {"MME_EMAIL": "env@example.org"}):
@@ -2671,6 +2696,22 @@ class DoiListTests(unittest.TestCase):
                          ("Garnet conductors", 2022, "Solid State Ionics", ["A. B", "C. D"], "", NEW, ["doi list"]))
         self.assertEqual((b.title, b.year), ("", 0))  # "not listed": unknown, not a title
         self.assertEqual(harvest.add_dois(listed), (2, 0))  # a second time: nothing twice
+        with open(listed, "wb") as f:  # saved again from Excel in French: semicolons, Windows-1252
+            f.write("doi;title;year\r\n10.1000/c;Conductivité;2023\r\n".encode("cp1252"))
+        self.assertEqual(harvest.add_dois(listed), (1, 1))
+        self.assertEqual((harvest.ledger.get("10.1000/c").title, harvest.ledger.get("10.1000/c").year), ("Conductivité", 2023))
+
+    def test_a_list_of_papers_that_is_gone_does_not_stop_the_search(self):
+        from mme.web.averageScrap.harvest import Harvest
+        from mme.web.averageScrap.job import FetchConfig, Job, SearchConfig
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        harvest = Harvest(Job(search=SearchConfig(ids_file=os.path.join(folder, "gone.txt")), fetch=FetchConfig(folder=folder)),
+                          os.path.join(folder, "out"))
+        self.addCleanup(harvest.ledger.close)
+        with self.assertLogs(level="WARNING") as said:
+            self.assertEqual(list(harvest._ids()), [])
+        self.assertIn("gone.txt", said.output[0])
 
     def test_the_search_takes_the_doi_list_in_and_checks_it_like_the_keyword_results(self):
         """The job's doi_list is taken in by the search; each DOI gets its OpenAlex record (abstract, open
