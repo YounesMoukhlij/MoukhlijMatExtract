@@ -26,12 +26,13 @@ from pathlib import Path
 import pandas as pd
 
 from mme.extraction.exporter import COLUMNS, article_title
+from mme.extraction.identity import composition, material_key
 from mme.extraction.safefile import put_folder_in_place
 from mme.extraction.species import conducting_ion, ion_position, recorded_ion
 
 from .about import ALL_VALUES, CRYSTAL_STRUCTURE, RESULTS, STRUCTURE_FAMILIES, UNCLASSIFIED
 from .classify import (BY_COMPOSITION_TYPE, BY_FEW_PAPERS, COMPONENT_WORDS, COMPONENTS, NO_FAMILY, Material, classify_the_rest,
-                       composition, material_key, number)
+                       number)
 
 MATERIALS, ENERGIES, PROPERTIES, PAPERS = "materials", "activation_energy", "properties", "papers"
 # The tables of values copied into each class folder: every value of its materials.

@@ -16,7 +16,7 @@ import statistics
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from .duplicates import is_a_copy
 
@@ -226,19 +226,6 @@ def database_charts(folder: Path, what: str = "") -> List[Chart]:
                             "bar", labels, values, unit="papers", accent=accent, hue="green",
                             note=f"From {where} (papers.csv, publication_year)"))
     return charts
-
-
-def note_of(charts: Iterable[Chart]) -> str:
-    """One line: how many charts, for a window's status line."""
-    n = len(list(charts))
-    return f"{n} chart{'s' if n != 1 else ''}"
-
-
-def series_total(chart: Chart) -> float:
-    """Every number of a chart added up (a funnel's first stage; a grouped chart's every value)."""
-    if chart.kind == "grouped":
-        return float(sum(sum(v) for v in chart.series.values()))
-    return float(chart.values[0]) if chart.kind == "funnel" and chart.values else float(sum(chart.values))
 
 
 def labelled(values: Sequence[float], labels: Sequence[str]) -> List[Tuple[str, float]]:

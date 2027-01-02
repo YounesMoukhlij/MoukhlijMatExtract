@@ -5,7 +5,6 @@ window. Offline, in a folder made here."""
 import shutil
 import sys
 import tempfile
-import time
 import tkinter as tk
 import types
 import unittest

@@ -1,7 +1,6 @@
 # mme/extraction/tests/test_appname.py
 """The program's own name on macOS — the Dock, the app switcher, the menu bar — in place of “python”."""
 
-import os
 import subprocess
 import sys
 import unittest

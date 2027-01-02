@@ -795,7 +795,6 @@ class Harvest:
         """Each full-text search of the job asked of OpenAlex, every match taken (up to search.fulltext_max). A paper
         the ledger knew already, turned down only because its title and abstract lacked the property words, is scored
         again: its full text holds them. Returns how many papers were new."""
-        from .sources.openalex import FULLTEXT
         s = self.job.search
         source = OpenAlex(self.client, self.job.email())
         added = 0

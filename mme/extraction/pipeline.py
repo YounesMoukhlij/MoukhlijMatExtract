@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, Iterable, Iterator, List, Optional, Set
+from typing import Callable, Dict, Iterable, Iterator, List, Optional
 
 import pandas as pd
 
@@ -159,11 +159,6 @@ class NaLiXPipeline:
         read: taking every PDF for new then would add every paper a second time."""
         path = os.path.join(self.output_dir, "papers.csv")
         return read_table(path) if os.path.exists(path) else pd.DataFrame()
-
-    def get_processed_files(self) -> Set[str]:
-        """The file names already in the database."""
-        known = self.known_papers()
-        return set(known["filename"]) if "filename" in known.columns else set()
 
     def plan(self, known: pd.DataFrame, rebuilt_from: Optional[List[str]] = None) -> List[_Work]:
         """What to extract: the PDFs of the input folder the database does not hold yet — and, while

@@ -460,9 +460,6 @@ class ExtractorEngine:
     # ------------------------------------------------------------------
     # Materials (delegated to chemistry.py — schema section 2)
     # ------------------------------------------------------------------
-    @staticmethod
-    def extract_materials(text: str) -> List[Dict[str, Any]]:
-        return ChemistryEngine.find_materials(text)
 
     # ------------------------------------------------------------------
     # Dependency-parse relation linking (schema section 7)

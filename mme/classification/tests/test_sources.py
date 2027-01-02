@@ -144,7 +144,7 @@ class NamingTests(unittest.TestCase):
 
 class NatureTests(unittest.TestCase):
     def material(self, formula, structure="", amounts=None, observed=""):
-        from mme.classification.classify import Material, composition
+        from mme.classification.classify import Material
         from mme.classification.about import UNCLASSIFIED
         m = Material(formula, amounts if amounts is not None else {"Li": 1.0, "O": 1.0})
         m.add("db", "p.pdf", formula, structure)
