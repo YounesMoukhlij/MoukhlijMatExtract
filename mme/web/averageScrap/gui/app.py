@@ -27,9 +27,9 @@ class App(Window):
         super().__init__(root, "MoukhlijMatExtract (MME) · Web scraping",
                          "search the literature, download the legal copies, extract them", workers,
                          size="1400x940", minsize=(960, 760))  # at 600 high the tabs had no room left
-        # The steps, Evaluate…, Stop, Pause and the Options: none cut. Beside them: the margins and borders of the
-        # window and of the panel, and the scroll bar of the controls.
-        layout.holds(root, self.panel._steps_row, around=44 + self.panel.stack.upper.bar.winfo_reqwidth())
+        # The steps, Evaluate…, Stop, Pause and the Options: none cut. Beside them: the margins of the panel, and the
+        # scroll bar of the controls.
+        layout.holds(root, self.panel._steps_row, around=2 * layout.EDGE + 4 + self.panel.stack.upper.bar.winfo_reqwidth())
 
     def header_buttons(self, bar: ttk.Frame) -> None:
         from mme.extraction.gui.csv_browser import results_buttons
@@ -39,7 +39,7 @@ class App(Window):
         self.keys_button = add_keys_button(bar, self.key_checker, self._settings)
         self.keys_button.pack(side="right")
         self.key_checker.check_and_watch()
-        ttk.Button(bar, text="Coverage…", command=self._coverage).pack(side="right", padx=(0, 6))
+        ttk.Button(bar, text="Coverage…", command=self._coverage).pack(side="right", padx=6)
         results_buttons(bar, "2 · Web scraping", lambda: self.panel.output.get(), extra=lambda: self.panel.results_extra(),
                         statistics=self._statistics, tracking=self._tracking, summary=self._summary)
 
@@ -95,6 +95,7 @@ def main(job_path: Optional[str] = None, output_dir: str = "", workers: Optional
     root = tk.Tk()
     from mme.extraction.crashlog import watch
     watch(root)  # a window's own errors: written to a crash file, and said
-    App(root, job_path, output_dir, workers)
+    with layout.complete(root):
+        App(root, job_path, output_dir, workers)
     from mme.extraction.crashlog import run
     run(root)  # the loop, then the window closed cleanly

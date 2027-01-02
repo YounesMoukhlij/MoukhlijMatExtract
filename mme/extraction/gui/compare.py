@@ -38,7 +38,7 @@ class CompareWindow(tk.Toplevel):
         self.colours = theme.palette(self)
         self.bind("<Escape>", lambda event: self.destroy())
         panes = ttk.PanedWindow(self, orient="horizontal")
-        panes.pack(fill="both", expand=True, padx=10, pady=10)
+        panes.pack(fill="both", expand=True, padx=layout.EDGE, pady=layout.EDGE)
 
         left = ttk.Frame(panes)
         panes.add(left, weight=2)
@@ -57,10 +57,10 @@ class CompareWindow(tk.Toplevel):
         self.materials.pack(fill="both", expand=True)
         self.materials.tree.bind("<<TreeviewSelect>>", lambda event: self._chosen())
 
-        right = ttk.Frame(panes, padding=(10, 0, 0, 0))
+        right = ttk.Frame(panes, padding=(4, 0, 0, 0))
         panes.add(right, weight=3)
         foot = ttk.Frame(right)
-        foot.pack(side="bottom", fill="x", pady=(6, 0))
+        foot.pack(side="bottom", fill="x", pady=(4, 0))
         self.check_button = ttk.Button(foot, text="Check it", command=self.check, state="disabled")
         self.check_button.pack(side="left")
         ttk.Label(foot, text="selects the value in the Verify tab, beside its page (or double-click it)",
@@ -75,7 +75,7 @@ class CompareWindow(tk.Toplevel):
         self.canvas.bind("<Button-1>", self._dot_clicked)
         self.values = Table(right, _COLUMNS, on_open=lambda key: self.check(), stretch="title")
         self.values.tag("far", foreground=_FAR)
-        self.values.pack(fill="both", expand=True, pady=(6, 0))
+        self.values.pack(fill="both", expand=True, pady=(4, 0))
         self.values.tree.bind("<<TreeviewSelect>>", lambda event: self._value_chosen())
         self.refresh()
 

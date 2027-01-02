@@ -37,9 +37,9 @@ if TYPE_CHECKING:
     from .window import Window
 
 
-class LocalPanel(Pausable, ttk.LabelFrame):
+class LocalPanel(Pausable, ttk.Frame):
     def __init__(self, parent: tk.Misc, app: "Window", input_dir: str, output_dir: str):
-        super().__init__(parent, text=" Local articles — the PDFs on this computer ", padding=10)
+        super().__init__(parent, padding=(layout.EDGE, 2, layout.EDGE, 2))
         # The controls above (they scroll when short), the tabs below, a line to drag between them.
         from mme.extraction.gui.layout import Stack
         self.stack = Stack(self)
@@ -98,7 +98,7 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         from .verify import verify_tab  # a person checks each value against its page
         self.verify = verify_tab(self.book, lambda: self.output_dir, lambda: [self.input_dir],
                                  window="verify-local")
-        self.activity = LogPane(self.book, height=14, clearable=True, also_clear=lambda: self.app.log.clear())
+        self.activity = LogPane(self.book, height=14)
         self.book.add(self.activity, text="Activity")
 
     def running(self) -> bool:
@@ -217,7 +217,7 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         if code == 0 and self._total:
             self.activity.write(final_summary(self._papers), short=final_line(self._papers))
         else:
-            self.activity.write("Nothing new to read." if code == 0 else "The extraction did not run: see the log below.")
+            self.activity.write("Nothing new to read." if code == 0 else "The extraction did not run: the lines above say why.")
 
     def _outputs_deleted(self, deleted: bool) -> None:
         if deleted:

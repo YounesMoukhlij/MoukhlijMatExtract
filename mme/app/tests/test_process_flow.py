@@ -1,8 +1,7 @@
 # mme/app/tests/test_process_flow.py
-"""The process flow and its floating “⇄ Flow” button: every step drawn once and joined by known arrows, inside its
-lane; the window it is opened from marked “You are here”; a click on a step says where to click, and opens the part
-when it is one; the button in every window with a header band, never over a control, opening the flow on a click and
-moving on a drag.
+"""The process flow and its “⇄ Flow” button: every step drawn once and joined by known arrows, inside its lane; the
+window it is opened from marked “You are here”; a click on a step says where to click, and opens the part when it is
+one; the button in the header band of every window, whole however narrow the window is, opening the flow on a click.
 
 The window tests need a screen; without one they are skipped."""
 
@@ -53,12 +52,6 @@ class ContentTests(unittest.TestCase):
                 self.assertIn(key, flow.BY_KEY, title)
         self.assertEqual(flow.here_of("Web scraping"), ("job", "dois", "search", "review", "download", "extract"))
         self.assertEqual(flow.here_of("A window it does not know"), ())
-
-    def test_a_spot_is_the_first_that_covers_no_control(self):
-        rect = flow._rectangle(flow.SPOTS[0], 1000, 800, 80, 30)  # bottom right, 18 px in, 40 px up
-        self.assertEqual(rect, (902, 730, 80, 30))
-        self.assertEqual(flow._rectangle(("sw", 0.0, 1.0, 18, -40), 1000, 800, 80, 30), (18, 730, 80, 30))
-        self.assertEqual(flow._rectangle(("s", 0.5, 1.0, 0, -40), 1000, 800, 80, 30), (460, 730, 80, 30))
 
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")
@@ -130,78 +123,38 @@ class WindowTests(unittest.TestCase):
         said = [str(w.cget("text")) for row in view.commands.winfo_children() for w in row.winfo_children()]
         self.assertEqual([t for t in said if t != "Copy"], ["mme web gui"])
 
-    def test_every_window_with_a_header_has_the_button_and_the_flow_window_none(self):
+    def band(self, title="ML datasets", subtitle="", width=700):
+        """The header band of a window of its own, drawn."""
         import tkinter as tk
         from mme.extraction.gui import design
         top = tk.Toplevel(self.root)
         top.attributes("-alpha", 0.0)
-        band = design.header(top, "Classification", "the materials")
-        self.assertIsNotNone(band.flow)
-        self.assertIs(top._mme_flow_button, band.flow)
+        top.geometry(f"{width}x400")
+        band = design.header(top, title, subtitle)
+        self.pump(0.3)
+        return band
+
+    def test_every_window_with_a_header_has_the_button_and_the_flow_window_none(self):
+        self.assertIsNotNone(self.band("Classification", "the materials").flow)
         win = flow.open_flow(self.root)
         win.attributes("-alpha", 0.0)
-        self.assertFalse(hasattr(win, "_mme_flow_button"))
+        bands = [child for child in win.winfo_children() if hasattr(child, "title_text")]
+        self.assertEqual([band.title_text for band in bands], ["Process flow"])
+        self.assertFalse(hasattr(bands[0], "flow"))
 
-    def test_the_button_never_covers_a_control(self):
-        import tkinter as tk
-        from tkinter import ttk
-        from mme.extraction.gui import design
-        top = tk.Toplevel(self.root)
-        top.attributes("-alpha", 0.0)
-        top.geometry("700x500")
-        design.header(top, "Classification", "the materials")
-        corner = ttk.Button(top, text="A button in the corner")
-        corner.place(relx=1.0, rely=1.0, x=-10, y=-30, anchor="se")  # where the button would go first
-        self.pump()
-        top._mme_flow_button.settle()
-        self.pump(0.3)
-        b, c = top._mme_flow_button, corner
-        overlap = (b.winfo_rootx() < c.winfo_rootx() + c.winfo_width() and c.winfo_rootx() < b.winfo_rootx() + b.winfo_width()
-                   and b.winfo_rooty() < c.winfo_rooty() + c.winfo_height() and c.winfo_rooty() < b.winfo_rooty() + b.winfo_height())
-        self.assertFalse(overlap)
-        self.assertTrue(b.winfo_ismapped())
+    def test_the_button_is_whole_in_a_narrow_window(self):
+        band = self.band("Ranking the materials", "a long line that says what the window is for, and is the part cut", width=480)
+        button = band.flow
+        self.assertGreaterEqual(button.winfo_width(), button.winfo_reqwidth())
+        self.assertLess(button.winfo_x() + button.winfo_width(), band.winfo_width())
 
-    def test_another_tab_moves_the_button_off_its_controls(self):
-        import tkinter as tk
-        from tkinter import ttk
-        from mme.extraction.gui import design
-        top = tk.Toplevel(self.root)
-        top.attributes("-alpha", 0.0)
-        top.geometry("700x500")
-        design.header(top, "Web scraping", "")
-        book = ttk.Notebook(top)
-        book.pack(fill="both", expand=True)
-        empty, busy = ttk.Frame(book), ttk.Frame(book)
-        book.add(empty, text="Empty")
-        book.add(busy, text="With a button")
-        corner = ttk.Button(busy, text="In the corner of this tab")
-        corner.place(relx=1.0, rely=1.0, x=-10, y=-30, anchor="se")  # on the first spot
-        self.pump()  # on the empty tab: the first spot
-        book.select(busy)
-        self.pump(0.8)  # the tab changed: the spot is looked at again
-        b, c = top._mme_flow_button, corner
-        overlap = (b.winfo_rootx() < c.winfo_rootx() + c.winfo_width() and c.winfo_rootx() < b.winfo_rootx() + b.winfo_width()
-                   and b.winfo_rooty() < c.winfo_rooty() + c.winfo_height() and c.winfo_rooty() < b.winfo_rooty() + b.winfo_height())
-        self.assertFalse(overlap)
-
-    def test_a_click_opens_the_flow_and_a_drag_moves_the_button(self):
-        import tkinter as tk
-        from mme.extraction.gui import design
-        top = tk.Toplevel(self.root)
-        top.attributes("-alpha", 0.0)
-        top.geometry("700x500")
-        design.header(top, "ML datasets", "")
-        self.pump()
-        button = top._mme_flow_button
+    def test_a_click_opens_the_flow_with_the_steps_of_its_window(self):
+        button = self.band("ML datasets").flow
         with mock.patch.object(flow, "open_flow") as opened:
-            button.event_generate("<ButtonPress-1>", x=5, y=5, rootx=100, rooty=100)
-            button.event_generate("<ButtonRelease-1>", x=5, y=5, rootx=100, rooty=100)
-            self.assertEqual(opened.call_args[0][1], "ML datasets")  # a click: the flow, its steps marked
+            button.event_generate("<ButtonPress-1>", x=5, y=5)
+            button.event_generate("<ButtonRelease-1>", x=5, y=5)
+            self.assertEqual(opened.call_args[0][1], "ML datasets")
             opened.reset_mock()
-            before = button.winfo_x()
-            button.event_generate("<ButtonPress-1>", x=5, y=5, rootx=300, rooty=300)
-            button.event_generate("<B1-Motion>", x=5, y=5, rootx=200, rooty=280)
-            button.event_generate("<ButtonRelease-1>", x=5, y=5, rootx=200, rooty=280)
-            self.pump(0.2)
-            opened.assert_not_called()  # a drag moves it, opens nothing
-            self.assertLess(button.winfo_x(), before)
+            button.event_generate("<ButtonPress-1>", x=5, y=5)
+            button.event_generate("<ButtonRelease-1>", x=-60, y=5)  # let go elsewhere: nothing, as a real button
+            opened.assert_not_called()

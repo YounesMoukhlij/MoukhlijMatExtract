@@ -160,9 +160,9 @@ class _LinesTo:
         pass
 
 
-class WebPanel(Pausable, ttk.LabelFrame):
+class WebPanel(Pausable, ttk.Frame):
     def __init__(self, parent: tk.Misc, app: "Window", job_path: str, output_dir: str):
-        super().__init__(parent, text=" Web articles — search, download and extract ", padding=10)
+        super().__init__(parent, padding=(layout.EDGE, 2, layout.EDGE, 2))
         # The controls above (they scroll when short), the tabs below, a line to drag between them.
         from mme.extraction.gui.layout import Stack
         # The tabs (the papers, the values to check) keep half of the height at the least: on a short screen
@@ -180,6 +180,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         # A step is under way: set by _run, cleared by _finished on the window's thread — after everything the step posted
         # before it (its card, its table) is shown, so that "not running" means its results are on the screen.
         self._working = False
+        self._built = False  # until all of it is there: the window reads the results once it is drawn
         self._candidates: Dict[str, Listed] = {}  # every paper of the job, without what only its details show
         self._papers = Tally()  # the papers of the run, counted for its summary (not kept: they are in the database)
         self._done = self._total = 0
@@ -325,10 +326,11 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.verify = verify_tab(self.book, self.output.get,
                                  lambda: [pdf_folder(self.job.fetch.folder)] if self.job is not None else [],
                                  window="verify-web")
-        self.activity = LogPane(self.book, height=14, clearable=True, also_clear=lambda: self.app.log.clear())
+        self.activity = LogPane(self.book, height=14)
         self.book.add(self.activity, text="Activity")
 
         self.load_job()
+        self._built = True
 
     # ------------------------------------------------------------------
     # The options: folded away until they are asked for
@@ -609,7 +611,8 @@ class WebPanel(Pausable, ttk.LabelFrame):
         wanted = output_for(self.job)
         if self._output_follows_job and os.path.normpath(self.output.get()) != os.path.normpath(wanted):
             self.output.set(wanted)
-            self.show_results()
+            if self._built:  # as it opens, the window asks for them itself: a large folder was read twice at once
+                self.show_results()
 
     def _output_chosen(self) -> None:
         """A results folder chosen by hand: kept whatever job is chosen next, and the next times the window opens.

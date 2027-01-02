@@ -67,8 +67,8 @@ class BrowserHelperDialog(Dialog):
         WrapLabel(self.body, foreground=grey, justify="left", text=(
             "These sites refuse programs, but not you. The pages open in your own browser, a few at a time; you save "
             "each PDF; the program does the rest: it moves the PDFs that arrive in your Downloads folder into the "
-            "by_hand folder and takes them in — DOI read from the PDF, title checked, source recorded.")).pack(fill="x", pady=(2, 8))
-        steps = ttk.LabelFrame(self.body, text="  How  ", padding=(10, 6))
+            "by_hand folder and takes them in — DOI read from the PDF, title checked, source recorded.")).pack(fill="x", pady=(2, 4))
+        steps = ttk.LabelFrame(self.body, text="  How  ", padding=layout.BOX)
         steps.pack(fill="x")
         for n, text in enumerate((
                 "Press “Open the next papers”: their pages open in your browser.",
@@ -79,24 +79,24 @@ class BrowserHelperDialog(Dialog):
             WrapLabel(steps, justify="left", text=f"{n}.  {text}").pack(fill="x", anchor="w", pady=1)
         # The setting that makes it one click per paper: said where it cannot be missed.
         tip = ttk.Frame(self.body)
-        tip.pack(fill="x", pady=(8, 0))
+        tip.pack(fill="x", pady=(4, 0))
         ttk.Label(tip, text="💡", font=("TkDefaultFont", 14)).pack(side="left", anchor="n", padx=(2, 8))
         self.tip = WrapLabel(tip, justify="left", foreground="#d97706", font=("TkDefaultFont", 12, "bold"), text=TIP)
         self.tip.pack(side="left", fill="x", expand=True)
 
         settings = ttk.Frame(self.body)
-        settings.pack(fill="x", pady=(10, 4))
+        settings.pack(fill="x", pady=(4, 2))
         ttk.Label(settings, text="PDFs arrive in:").pack(side="left")
         ttk.Label(settings, textvariable=self.downloads, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(6, 6))
         ttk.Button(settings, text="Change…", command=self._choose_downloads).pack(side="left")
         pace = ttk.Frame(self.body)  # a line of its own: a long folder name never pushes it out of the window
-        pace.pack(fill="x", pady=(0, 4))
+        pace.pack(fill="x", pady=(0, 2))
         ttk.Label(pace, text="Papers per batch:").pack(side="left")
         ttk.Spinbox(pace, from_=1, to=30, width=4, textvariable=self.batch).pack(side="left", padx=(4, 0))
         ttk.Checkbutton(pace, text="open the next batch by itself", variable=self.auto_next,
                         command=self._maybe_next).pack(side="left", padx=(16, 0))
 
-        ttk.Label(self.body, textvariable=self.status, font=("TkDefaultFont", 12, "bold")).pack(anchor="w", pady=(6, 4))
+        ttk.Label(self.body, textvariable=self.status, font=("TkDefaultFont", 12, "bold")).pack(anchor="w", pady=(4, 2))
 
         self.table = Table(self.body, [("state", "State", 120), ("title", "Title", 430), ("journal", "Journal", 170),
                                        ("reason", "Reason", 170)], on_open=self._open_one, stretch="title", height=12)
@@ -105,7 +105,7 @@ class BrowserHelperDialog(Dialog):
         self.table.fill([self._line(key) for key in self.by_key])
 
         buttons = ttk.Frame(self.body)
-        buttons.pack(side="bottom", fill="x", pady=(10, 0))
+        buttons.pack(side="bottom", fill="x", pady=(4, 0))
         skipped = len(rows) - len(self.rows)
         note = WrapLabel(self.body, foreground=grey, justify="left", text=(
             "Double-click a paper to open just that one · select papers and press Skip for those you will not get."

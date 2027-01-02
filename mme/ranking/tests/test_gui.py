@@ -85,6 +85,15 @@ class WindowTests(unittest.TestCase):
         app._wait_for_rank()
         self.assertIn("Tick at least one", app.summary.get())
 
+    def test_the_policy_is_shown_before_rank_is_pressed(self):
+        app = self.open_again(sources=[self.database], out_dir=self.out)
+        self.assertEqual(app.policy_var.get(), app.criteria().policy)
+        app.policy_var.set("")
+        app.rank_by_var.set("ionic_conductivity")
+        app._rank_by_changed()
+        self.assertEqual(app.policy_var.get(), app.criteria().policy)
+        self.assertEqual(self.asked, [])
+
     def test_evaluate_opens_the_evaluation_of_the_database_ticked(self):
         from mme.evaluation import gui as evaluation
         with mock.patch.object(evaluation, "EvaluationDialog") as dialog, \

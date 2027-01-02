@@ -4,6 +4,7 @@
     busy.install()                      # before the windows are built (crashlog.watch does it)
     busy.start(root) … busy.stop()      # around the window's loop (crashlog.run does it)
     busy.during(widget, still, text)    # work on another thread: shown while still() is true
+    busy.Pace()                         # how often a window may read again by itself
 
 Nothing has to be said for an action that freezes the window: every action of Tk runs through tkinter.CallWrapper, so
 it is known when one runs, and a beat in the window's loop says when that loop last turned. An action under way and no
@@ -27,6 +28,7 @@ from tkinter import commondialog, ttk
 from typing import Callable, List, Optional, Tuple
 
 from ..about import NO_CONSOLE
+from .busy_window import NOTHING_DRAWN
 
 DELAY_S = 0.4      # quicker than this, nothing is shown
 _BEAT_MS = 100
@@ -91,46 +93,75 @@ def install() -> None:
 
 
 class Helper:
-    """The process that draws the wheel. One that cannot start, or that ended, is not started again."""
+    """The process that draws the wheel. One that ended is replaced — it ends by itself when nothing of it was drawn
+    (busy_window.NOTHING_DRAWN) — except one that could not start, or that stopped as soon as it did."""
+
+    AGAIN = 3    # other ones started for one showing, at most
+    SOON_S = 5.0
 
     def __init__(self) -> None:
         self.process: Optional[subprocess.Popen] = None
         self.failed = False
+        self.again = 0
+        self._started = 0.0
 
     def start(self) -> None:
+        if self._ended():
+            code, process = self.process.returncode, self.process
+            self.process = None
+            _close(process.stdin)
+            self.failed = code != NOTHING_DRAWN and time.monotonic() - self._started < self.SOON_S
+            logging.getLogger(__name__).debug("The “Working” window ended (%s)", code)
         if self.process is not None or self.failed:
             return
         options = NO_CONSOLE or {"start_new_session": True}
         try:
+            self._started = time.monotonic()
             self.process = subprocess.Popen([sys.executable, "-I", str(_HELPER)], stdin=subprocess.PIPE,
                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **options)
         except (OSError, ValueError):
             logging.getLogger(__name__).debug("The “Working” window could not start", exc_info=True)
             self.failed = True
 
+    def _ended(self) -> bool:
+        return self.process is not None and self.process.poll() is not None
+
+    def gone(self) -> bool:
+        """Whether the process that was told to show the wheel has ended: it is to be told again, to another one."""
+        if self.failed or self.again >= self.AGAIN or not self._ended():
+            return False
+        self.again += 1
+        return True
+
     def send(self, **order) -> None:
+        if order["do"] == "hide":
+            self.again = 0
         self.start()
         if self.failed:
             return
         try:
             self.process.stdin.write((json.dumps(order) + "\n").encode())
             self.process.stdin.flush()
-        except (OSError, ValueError):
-            self.failed = True
+        except (OSError, ValueError):  # it is ending: seen at the next look
+            pass
 
     def close(self) -> None:
         process, self.process, self.failed = self.process, None, True
         if process is None:
             return
-        try:
-            process.stdin.close()  # it ends by itself then
-        except OSError:
-            pass
+        _close(process.stdin)  # it ends by itself then
         try:
             process.wait(timeout=1)
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait()
+
+
+def _close(pipe) -> None:
+    try:
+        pipe.close()
+    except OSError:  # what was last written to it was not read
+        pass
 
 
 class Watcher:
@@ -232,7 +263,7 @@ class Watcher:
 
     def look(self) -> None:
         text = self.wanted(time.monotonic()) or ""
-        if text == self.shown:
+        if text == self.shown and not (text and self.helper.gone()):
             return
         if text:
             self.helper.send(do="show", over=list(self.over), text=text, dark=self.dark)
@@ -277,6 +308,25 @@ def during(widget: tk.Misc, still: Callable[[], bool], text: str = "", behind: b
     while none of the program's windows has the keyboard (asked from the terminal, which has it)."""
     if _watcher is not None:
         _watcher.during(widget, still, text, behind)
+
+
+class Pace:
+    """A window that reads its records again by itself, every few seconds, rests between two readings ten times what the last
+    one took: a job of 290,000 papers takes 7 seconds to count, and kept the computer busy for as long as its window was open."""
+    REST = 10
+
+    def __init__(self) -> None:
+        self._began = self._until = 0.0
+
+    def begin(self) -> None:
+        self._began = time.monotonic()
+
+    def end(self) -> None:
+        now = time.monotonic()
+        self._until = now + self.REST * (now - self._began)
+
+    def rested(self) -> bool:
+        return time.monotonic() >= self._until
 
 
 STOPPING = "Stopping — saving the work"

@@ -5,6 +5,7 @@ The window tests need a screen; without one they are skipped."""
 
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -52,18 +53,26 @@ class WindowTests(unittest.TestCase):
 
     def test_at_its_smallest_each_part_says_what_it_does_whole(self):
         """The line under each part's name wraps to the room it has, rather than being cut at the card's edge."""
-        hub.build(self.root)
-        width, height = self.root.minsize()
-        self.root.geometry(f"{width}x{height}")
-        for _ in range(10):
-            self.root.update()
+        from mme.extraction.gui import layout
+        with mock.patch.object(layout, "ANSWER", 0.0):  # as a person does, some time after it opened
+            hub.build(self.root)
+            for _ in range(10):
+                self.root.update()
+            body = next(w for w in _widgets(self.root) if hasattr(w, "scrolls"))
+            width, height = self.root.minsize()
+            self.root.geometry(f"{width}x{height}")
+            end = time.monotonic() + 5
+            while time.monotonic() < end and not body.scrolls():
+                self.root.update()
+                time.sleep(0.01)
+            for _ in range(10):
+                self.root.update()
         descriptions = {d for _, d, _, _ in hub.PARTS}
         labels = [w for w in _widgets(self.root) if w.winfo_class() == "TLabel" and str(w.cget("text")) in descriptions]
         self.assertEqual(len(labels), len(descriptions))
         for label in labels:
             self.assertLessEqual(label.winfo_reqwidth(), label.winfo_width() + 2, label.cget("text"))
         # Smaller than all it holds: the rest is a scroll away, never cut off.
-        body = next(w for w in _widgets(self.root) if hasattr(w, "scrolls"))
         self.assertTrue(body.scrolls())
 
     def test_it_opens_tall_enough_for_all_it_holds_as_far_as_the_screen_allows(self):
@@ -76,6 +85,17 @@ class WindowTests(unittest.TestCase):
         if content + 200 < layout.usable(self.root)[1]:  # a screen tall enough: everything in view, no bar
             self.assertFalse(body.scrolls())
         self.assertLessEqual(self.root.winfo_height(), layout.usable(self.root)[1] + 2)
+
+    def test_the_window_of_a_part_is_seen_once_it_is_built(self):
+        seen = []
+
+        def build(window):
+            self.root.update()
+            seen.append(window.state())
+        window = hub._on_new_window(self.root, build)
+        window.attributes("-alpha", 0.0)
+        self.assertEqual((seen, window.state()), (["withdrawn"], "normal"))
+
 
 if __name__ == "__main__":
     unittest.main()

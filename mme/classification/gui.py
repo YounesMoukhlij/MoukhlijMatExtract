@@ -259,8 +259,7 @@ class App:
     def _build(self, folders: list[Path], out_dir: Path | None, write_files: bool | None, chosen: bool) -> None:
         from mme.extraction.gui import design
         from mme.extraction.gui.about_window import open_about
-        design.header(self.root, "Classification", "the materials by crystal-structure type and structure family",
-                      compact=True)
+        design.header(self.root, "Classification", "the materials by crystal-structure type and structure family")
         # “‹ Back” while the classes are being written (seconds, all files in one go): it goes back once they are.
         self.root._mme_busy, self.root._mme_finish_first = (lambda: self._busy), True
         design.footer(self.root, about=lambda: open_about(self.root)).pack(side="bottom", fill="x")
@@ -268,7 +267,7 @@ class App:
         from mme.extraction.gui.layout import Stack
         self.stack = Stack(self.root, keep=0.5, short=660)
         host = self.stack.host
-        top = ttk.Frame(host, padding=(10, 8, 10, 0))
+        top = ttk.Frame(host, padding=(layout.EDGE, 2, layout.EDGE, 0))
         top.pack(fill="x")
         line = ttk.Frame(top)
         line.pack(fill="x")
@@ -281,7 +280,7 @@ class App:
                                                             and Path(folder) not in self._other_jobs))
         # The buttons on a line of their own: a database per job file wraps onto more lines above them.
         buttons = ttk.Frame(top)
-        buttons.pack(fill="x", pady=(4, 0))
+        buttons.pack(fill="x", pady=(2, 0))
         ttk.Button(buttons, text="Add a database…", command=self._pick_source).pack(side="left")
         self.classify_button = ttk.Button(buttons, text=CLASSIFY_ALL, command=self.classify, style=theme.MAIN)
         self.classify_button.pack(side="right")
@@ -289,7 +288,7 @@ class App:
         from mme.evaluation.gui import evaluate_databases_button
         self.evaluate_button = evaluate_databases_button(
             buttons, lambda: [folder for folder, var in self.sources.items() if var.get()], _shown)
-        self.evaluate_button.pack(side="right", padx=(0, 6))
+        self.evaluate_button.pack(side="right", padx=6)
         self._buttons_row = buttons
         from mme.extraction.gui.csv_browser import results_buttons
         results_buttons(buttons, "3 · Classification", lambda: str(_folder(self.out.get())))
@@ -300,7 +299,7 @@ class App:
         # how “Classify everything” works, drawn (family ▸ property ▸ mobile ion ▸ type ▸ origin ▸ one table per branch), and the
         # statistics of the classes.
         views = ttk.Frame(top)
-        views.pack(fill="x", pady=(4, 0))
+        views.pack(fill="x", pady=(2, 0))
         ttk.Button(views, text="Classification flow…", command=self.show_flow).pack(side="left")
         from mme.extraction.gui.statistics import statistics_button
         statistics_button(views, "3 · Classification", self._statistics, side="left")
@@ -323,7 +322,7 @@ class App:
         outputs.register("classify", self.busy, "a classification is running")
 
         line = ttk.Frame(top)
-        line.pack(fill="x", pady=(6, 0))
+        line.pack(fill="x", pady=(2, 0))
         self.out = FolderRow(line, "Classes written into:", _shown(out_dir or DEFAULT_OUT), label_width=20)
         self.remember.follow("out", self.out.var, given=out_dir is not None, valid=lambda text: bool(text.strip()))
         self.out.pack(side="left", fill="x", expand=True)
@@ -333,8 +332,8 @@ class App:
                         variable=self.write_files).pack(side="left", padx=8)
         layout.wraps(line)
 
-        filters = ttk.LabelFrame(host, text="Which activation energies count", padding=(10, 4))
-        filters.pack(fill="x", padx=10, pady=(8, 0))
+        filters = ttk.LabelFrame(host, text="Which activation energies count", padding=layout.BOX)
+        filters.pack(fill="x", padx=layout.EDGE, pady=(2, 0))
         self.origin = tk.StringVar(value="measured and computed")
         self.remember.follow("origin", self.origin, among=list(ORIGINS))
         ttk.Combobox(filters, textvariable=self.origin, values=list(ORIGINS), state="readonly", width=22).pack(side="left")
@@ -355,7 +354,7 @@ class App:
         self.origin.trace_add("write", lambda *_: self.refresh())
         self.find.trace_add("write", lambda *_: self._fill_materials_all())
 
-        line = ttk.Frame(host, padding=(10, 6, 10, 0))
+        line = ttk.Frame(host, padding=(layout.EDGE, 2, layout.EDGE, 0))
         line.pack(fill="x")
         ttk.Label(line, text="Classes:").pack(side="left")
         self.view = tk.StringVar(value=TREE)
@@ -367,7 +366,7 @@ class App:
         layout.wraps(line)
 
         status_row = ttk.Frame(host)
-        status_row.pack(fill="x", padx=12, pady=(6, 2))
+        status_row.pack(fill="x", padx=layout.EDGE, pady=2)
         # How far a classification is: shown while it runs, beside what it is doing.
         self.progress = ttk.Progressbar(status_row, mode="determinate", maximum=1000, length=180)
         self.status = WrapLabel(status_row, text="", foreground="#8c8c8c", wraplength=1200)
@@ -377,8 +376,8 @@ class App:
         self.status.pack(side="left", fill="x", expand=True)
         self._steps: queue.Queue = queue.Queue()
 
-        self.book = ttk.Notebook(self.root)
-        self.card = ResultCard(host, tracker=lambda: self.tracker, padx=10)  # what the last classification found
+        self.book = ttk.Notebook(self.root, padding=layout.BOOK)
+        self.card = ResultCard(host, tracker=lambda: self.tracker, padx=layout.EDGE)  # what the last classification found
         self.stack.below(self.book, cards=[self.card])
         self.classes: dict[str, Table] = {}
         self.trees: dict[str, ClassTree] = {}
@@ -391,7 +390,7 @@ class App:
             pane = ttk.Panedwindow(self.book, orient="vertical")
             self.pages[axis] = pane
             self.book.add(pane, text=f"  {word}s  " if axis == CRYSTAL_STRUCTURE else "  Structure families  ")
-            upper = ttk.Frame(pane, padding=(0, 6, 0, 0))
+            upper = ttk.Frame(pane, padding=(0, 2, 0, 0))
             headline = WrapLabel(upper, text="", foreground="#8c8c8c", wraplength=900)
             headline.pack(fill="x")
             self.headlines[axis] = headline
@@ -412,7 +411,7 @@ class App:
                 height=11)
             tree.tree.bind("<<TreeviewSelect>>", lambda event, a=axis: self._fill_materials(a))
             pane.add(upper, weight=3)
-            lower = ttk.Frame(pane, padding=(0, 6, 0, 0))
+            lower = ttk.Frame(pane, padding=(0, 2, 0, 0))
             caption = WrapLabel(lower, text="", foreground="#8c8c8c", wraplength=900)
             caption.pack(fill="x")
             materials = Table(lower, [
@@ -964,7 +963,7 @@ class App:
         window.title(f"{material.name} — {row['crystal_structure']}, {row['structure_family']}")
         layout.place(window, (1180, 560), (640, 320), parent=self.root)
         window.bind("<Escape>", lambda event: window.destroy())
-        body = ttk.Frame(window, padding=10)
+        body = ttk.Frame(window, padding=layout.EDGE)
         body.pack(fill="both", expand=True)
         from mme.extraction.gui.design import website_line
         website_line(window)
@@ -978,7 +977,7 @@ class App:
                              ("counted", "counted", 64), ("origin", "origin", 92), ("attribution", "result of", 76),
                              ("reported_as", "the paper calls it", 140), ("where", "read from", 110),
                              ("paper", "paper", 180), ("sentence", "sentence", 420)], stretch="sentence", height=16)
-        table.pack(fill="both", expand=True, pady=(8, 0))
+        table.pack(fill="both", expand=True, pady=(4, 0))
         order = {c: i for i, c in enumerate(COMPONENTS)}
         energies = energies.assign(_order=energies["component"].map(order).fillna(len(order))).sort_values(["_order", "Ea_eV"])
         rows = []
@@ -1024,8 +1023,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     root = tk.Tk()
     from mme.extraction.crashlog import watch
     watch(root)  # a window's own errors: written to a crash file, and said
-    App(root, [_folder(s) for s in args.source] if args.source else None, 
-        _folder(args.out) if args.out else None, False if args.no_write else None)
+    from mme.extraction.gui.layout import complete
+    with complete(root):
+        App(root, [_folder(s) for s in args.source] if args.source else None,
+            _folder(args.out) if args.out else None, False if args.no_write else None)
     from mme.extraction.crashlog import run
     run(root)  # the loop, then the window closed cleanly
     return 0

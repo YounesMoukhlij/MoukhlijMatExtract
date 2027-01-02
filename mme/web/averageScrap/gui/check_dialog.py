@@ -89,7 +89,7 @@ class CheckDialog(Dialog):
 
         self._banner()
         tools = ttk.Frame(self.body)
-        tools.pack(fill="x", pady=(10, 4))
+        tools.pack(fill="x", pady=(4, 2))
         self.only = tk.BooleanVar(value=False)
         from mme.extraction.gui.remember import Remembered
         Remembered("check-setup").follow("only_problems", self.only)
@@ -99,7 +99,7 @@ class CheckDialog(Dialog):
 
         # The buttons first, at the bottom: they stay in view when the window is short.
         buttons = ttk.Frame(self.body)
-        buttons.pack(side="bottom", fill="x", pady=(10, 0))
+        buttons.pack(side="bottom", fill="x", pady=(4, 0))
         self.again = ttk.Button(buttons, text="Check again", command=self.start)
         self.again.pack(side="left")
         if open_keys is not None:

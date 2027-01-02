@@ -31,8 +31,9 @@ def open_web(parent=None, job_path=None, output_dir=None, workers=None):
     job = starter_job(job_path) if job_path else ensure_default_job()  # a fresh folder: the shipped job files
     if not job_path:
         job = _last_job() or job
-    win = _window(parent)
-    app = App(win, job if os.path.exists(job) else "", output_dir or "", workers)  # "": the job's own folder
+    from mme.extraction.gui.layout import complete
+    with complete(_window(parent)) as win:
+        app = App(win, job if os.path.exists(job) else "", output_dir or "", workers)  # "": the job's own folder
     win.app = app  # a hook for the tests
     ask_before_start(win, app)
     return win

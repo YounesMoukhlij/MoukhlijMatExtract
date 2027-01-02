@@ -15,12 +15,11 @@ import tkinter as tk
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import brand, theme
+from . import brand, layout, theme
 
 # The program's icon: the mark of brand.py on a tile.
 ICON = Path(__file__).resolve().parent / "assets" / "mme_icon.png"
 
-KICKER = "MoukhlijMatExtract (MME)"
 # What the program commits to, in the footer of every window: each claim is what the code does (legal sources
 # only, the sentence and page of each value, a record of each run).
 PROMISE = "legal sources only · each value traced to its sentence and page · each run recorded"
@@ -145,7 +144,7 @@ def go_back_later(window: tk.Misc) -> None:
         pass
 
 
-def _released_over(widget: tk.Misc, event: "tk.Event") -> bool:
+def released_over(widget: tk.Misc, event: "tk.Event") -> bool:
     """Whether the mouse was let go over `widget` (pressed on it, then moved off: nothing, as a real button)."""
     try:
         return 0 <= event.x < widget.winfo_width() and 0 <= event.y < widget.winfo_height()
@@ -173,7 +172,7 @@ def _back_pill(band: tk.Frame, window: tk.Misc, colours: dict, compact: bool) ->
     pill.bind("<Leave>", lambda event: pill.configure(background=rest))
     # On release over the pill, as a real button, and after the event (go_back_later): closing the window while
     # the mouse is still pressed on the pill crashed Tk on macOS.
-    pill.bind("<ButtonRelease-1>", lambda event: go_back_later(window) if _released_over(pill, event) else None)
+    pill.bind("<ButtonRelease-1>", lambda event: go_back_later(window) if released_over(pill, event) else None)
     for sequence in ("<Return>", "<space>"):
         pill.bind(sequence, lambda event: go_back_later(window))
     window.bind(BACK_KEY, lambda event: go_back_later(window))
@@ -182,25 +181,34 @@ def _back_pill(band: tk.Frame, window: tk.Misc, colours: dict, compact: bool) ->
     return pill
 
 
-def header(parent: tk.Misc, title: str, subtitle: str = "", kicker: str = KICKER,
-           version: Optional[str] = None, compact: bool = False, back: bool = True, flow: bool = True) -> tk.Frame:
-    """The band at the top of a window. Packed here (top, full width); returns the band. `version` None: the
-    installed version. `compact`: one line, for a window whose tables need the height. `back`: a window opened from
-    another one gets “‹ Back” at the band's left (“‹ Back to the main window” when opened from it). `flow`: the
-    floating “⇄ Flow” button at the window's bottom right, which opens the process flow from scratch."""
-    colours = theme.palette(parent)
+def header(parent: tk.Misc, title: str, subtitle: str = "", kicker: str = "",
+           version: Optional[str] = None, back: bool = True, flow: bool = True) -> tk.Frame:
+    """The band at the top of a window. Packed here (top, full width); returns the band: one line, so that what the
+    window holds has the height; three with a `kicker`, the words above the title (the main window). `version` None:
+    the installed version. `back`: a window opened from another one gets “‹ Back” at the band's left (“‹ Back to the
+    main window” when opened from it). `flow`: “⇄ Flow” at its right, which opens the process flow."""
+    colours, compact = theme.palette(parent), not kicker
     if version is None:
         from ..about import version as installed
         version = installed()
-    band = tk.Frame(parent, background=colours["band"], padx=14 if compact else 16, pady=5 if compact else 10)
+    band = tk.Frame(parent, background=colours["band"], padx=layout.MARGIN, pady=3 if compact else 7)
     band.pack(side="top", fill="x")
     if back and opener_of(parent) is not None:
         band.back = _back_pill(band, parent.winfo_toplevel(), colours, compact)
-        band.back.pack(side="left", padx=(0, 14 if compact else 16))
-    emblem(band, colours["band"], size=30 if compact else 42).pack(side="left", padx=(0, 12 if compact else 14))
+        band.back.pack(side="left", padx=(0, 10))
+    emblem(band, colours["band"], size=26 if compact else 42).pack(side="left", padx=(0, 10 if compact else 14))
+    # Its right-hand items before the words: in a narrow window, the words are what is cut.
+    if version:
+        tk.Label(band, text=f"v{version}", background=colours["chip"], foreground=colours["band_text"],
+                 font=("TkDefaultFont", 10, "bold"), padx=8, pady=2).pack(side="right", anchor="center" if compact else "n")
+    band.title_text = title  # what the tests and the hub read back
+    if flow:
+        from mme.app.process_flow import flow_button
+        band.flow = flow_button(band, title)
+        band.flow.pack(side="right", anchor="center" if compact else "n", padx=8)
     texts = tk.Frame(band, background=colours["band"])
     texts.pack(side="left", fill="x", expand=True)
-    if kicker and not compact:
+    if kicker:
         tk.Label(texts, text=kicker.upper(), background=colours["band"], foreground=colours["band_muted"],
                  font=("TkDefaultFont", 9, "bold")).pack(anchor="w")
     title_label = tk.Label(texts, text=title, background=colours["band"], foreground=colours["band_text"],
@@ -210,17 +218,7 @@ def header(parent: tk.Misc, title: str, subtitle: str = "", kicker: str = KICKER
         tk.Label(texts, text=subtitle, background=colours["band"], foreground=colours["band_muted"],
                  font=("TkDefaultFont", 11), justify="left", anchor="w").pack(
             side="left" if compact else "top", anchor="w", fill="x", padx=(12, 0) if compact else 0)
-    if version:
-        tk.Label(band, text=f"v{version}", background=colours["chip"], foreground=colours["band_text"],
-                 font=("TkDefaultFont", 10, "bold"), padx=8, pady=2).pack(side="right", anchor="n")
-    tk.Frame(parent, background=colours["garnet"], height=3).pack(side="top", fill="x")
-    band.title_text = title  # what the tests and the hub read back
-    if flow:
-        try:
-            from mme.app.process_flow import add_flow_button
-            band.flow = add_flow_button(parent.winfo_toplevel(), title)
-        except Exception:  # a button is never worth a window that does not open
-            band.flow = None
+    tk.Frame(parent, background=colours["garnet"], height=2).pack(side="top", fill="x")
     return band
 
 
@@ -232,7 +230,7 @@ def footer(parent: tk.Misc, about: Optional[Callable[[], None]] = None) -> tk.Fr
     colours = theme.palette(parent)
     bar = tk.Frame(parent)
     tk.Frame(bar, background=colours["line"], height=1).pack(side="top", fill="x")
-    line = tk.Frame(bar, padx=12, pady=4)
+    line = tk.Frame(bar, padx=layout.MARGIN, pady=1)
     line.pack(fill="x")
     # The right-hand items first: when the window narrows, the sentence is what gets cut.
     if about is not None:
@@ -335,7 +333,7 @@ def website_line(window: tk.Misc, keep_awake: bool = True) -> tk.Frame:
     colours = theme.palette(window)
     bar = tk.Frame(window)
     tk.Frame(bar, background=colours["line"], height=1).pack(side="top", fill="x")
-    line = tk.Frame(bar, padx=12, pady=4)
+    line = tk.Frame(bar, padx=layout.MARGIN, pady=1)
     line.pack(fill="x")
     if keep_awake:
         keep_awake_switch(line).pack(side="right", padx=(12, 0))

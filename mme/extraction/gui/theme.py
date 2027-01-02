@@ -116,11 +116,16 @@ def apply(root: tk.Misc) -> None:
     style.configure("Treeview", rowheight=max(25, line + 7))  # a larger text (Linux, a scaled screen) is not cut
     style.configure("Treeview.Heading", font=("TkDefaultFont", 11, "bold"), padding=(6, 4))
     style.map("Treeview", background=[("selected", colours["accent"])], foreground=[("selected", "white")])
-    style.configure("TNotebook.Tab", padding=(14, 5))
+    style.configure("TNotebook.Tab", padding=(14, 4))
+    if root.tk.call("tk", "windowingsystem") == "aqua":
+        # macOS draws a box round what the tabs hold, 27 pixels in from each side: left out, they have the whole width.
+        style.element_create("Mme.Notebook.client", "from", "default")
+        style.layout("TNotebook", [("Mme.Notebook.client", {"sticky": "nswe"})])
+        style.configure("TNotebook", padding=(0, 4, 0, 0), borderwidth=0, tabmargins=(0, 2, 0, 0))
     # A bar neither empty nor full shimmers on macOS: ten pictures a second of its whole window, a third of a core for as
     # long as a step runs. Its length says how far the step is (a bar that has to move: progress.turn).
     style.configure("TProgressbar", period=0, maxphase=0)
-    style.configure("Sash", sashthickness=8, gripcount=12)  # the lines between areas: easy to catch and drag
+    style.configure("Sash", sashthickness=6, gripcount=12)  # the lines between areas: thin, and easy to catch
     style.configure("TLabelframe.Label", font=("TkDefaultFont", 11, "bold"), foreground=colours["accent"])
     style.configure("Muted.TLabel", foreground=colours["muted"])
     style.configure("Section.TLabel", font=("TkDefaultFont", 13, "bold"), foreground=colours["accent"])

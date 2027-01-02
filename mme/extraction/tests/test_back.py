@@ -29,7 +29,7 @@ class BackTests(unittest.TestCase):
 
     def window(self):
         window = tk.Toplevel(self.root)
-        design.header(window, "A part", "what it does", compact=True)
+        design.header(window, "A part", "what it does")
         self.root.update()
         return window
 

@@ -27,11 +27,10 @@ class DeleteOutputsDialog(tk.Toplevel):
         self.deleted = False
         self.title(f"Delete outputs — {name}")
         self.transient(parent.winfo_toplevel())
-        from .layout import over
-        over(self, parent)
-        self.resizable(False, False)
+        from . import layout
+        layout.over(self, parent)
 
-        body = ttk.Frame(self, padding=16)
+        body = ttk.Frame(self, padding=layout.MARGIN)
         body.pack(fill="both", expand=True)
         from .design import website_line
         website_line(self)
@@ -40,7 +39,7 @@ class DeleteOutputsDialog(tk.Toplevel):
                  "There is no Trash to move them to here: they are deleted for good.")
         ttk.Label(body, wraplength=520, justify="left",
                   text=f"Tick what to delete. {where} Your own PDFs, the job file and the API keys are never "
-                       "touched.").pack(anchor="w", pady=(4, 12))
+                       "touched.").pack(anchor="w", pady=(4, 8))
 
         self.ticks: Dict[str, tk.BooleanVar] = {}
         for group in groups:
@@ -64,7 +63,7 @@ class DeleteOutputsDialog(tk.Toplevel):
                       wraplength=520, justify="left").pack(anchor="w")
 
         buttons = ttk.Frame(body)
-        buttons.pack(fill="x", pady=(14, 0))
+        buttons.pack(fill="x", pady=(8, 0))
         self.delete_button = ttk.Button(buttons, text="Delete", command=self.delete, state="disabled")
         self.delete_button.pack(side="right")
         ttk.Button(buttons, text="Cancel", command=self.close).pack(side="right", padx=6)

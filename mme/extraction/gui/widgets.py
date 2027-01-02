@@ -496,9 +496,13 @@ class FolderRow(ttk.Frame):
 
 class Scrolled(ttk.Frame):
     """A frame whose content (`inner`) scrolls up and down, with the bar or the mouse wheel. The bar shows only when
-    the content is taller than the frame: on a large screen nothing changes; on a small one nothing is cut off."""
+    the content is taller than the frame: on a large screen nothing changes; on a small one nothing is cut off.
 
-    def __init__(self, parent: tk.Misc):
+    `width`: how wide it is taken to be until its window is shown. With none, the content was as wide as its texts asked,
+    and they wrap to its width: two of them could call for each other without end, and the program stood still as the
+    window opened (a Mac lays out a window that is not shown yet)."""
+
+    def __init__(self, parent: tk.Misc, width: int = 640):
         super().__init__(parent)
         # Its size comes from its window or its pane, never from what it holds: else the bar, shown when the content
         # is taller, asked for height, the window grew, the bar went, the window shrank — a loop that never settled.
@@ -512,7 +516,8 @@ class Scrolled(ttk.Frame):
         self.gap = ttk.Frame(self, width=self.bar.winfo_reqwidth())
         self.gap.pack(side="right", fill="y")
         self.inner = ttk.Frame(self.canvas)
-        self._window = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
+        self._window = self.canvas.create_window((0, 0), window=self.inner, anchor="nw",
+                                                 width=width - self.bar.winfo_reqwidth())
         self._pending, self._flush_job = 0, None  # turns of the wheel not shown yet (_scroll)
         self.inner.bind("<Configure>", lambda event: self._resized())
         self.canvas.bind("<Configure>", self._canvas_resized)

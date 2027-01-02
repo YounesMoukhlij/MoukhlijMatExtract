@@ -49,9 +49,9 @@ class StatisticsWindow(tk.Toplevel):
         layout.place(self, (900, 820), (720, 520), parent=parent)
         theme.apply(self)
         self.dark = theme.is_dark(self)
-        design.header(self, "Statistics", part, compact=True, flow=False)
+        design.header(self, "Statistics", part, flow=False)
         # The buttons first, at the bottom: a short window shrinks the charts' area, never cuts them off.
-        buttons = ttk.Frame(self, padding=(16, 6, 16, 10))
+        buttons = ttk.Frame(self, padding=(layout.EDGE, 4))
         buttons.pack(side="bottom", fill="x")
         self.refresh_button = ttk.Button(buttons, text="Refresh", command=self.refresh)
         self.refresh_button.pack(side="left")
@@ -62,9 +62,9 @@ class StatisticsWindow(tk.Toplevel):
         self.folder_button.pack(side="left", padx=(6, 0))
         ttk.Button(buttons, text="Close", command=self.destroy).pack(side="right")
         self.status = tk.StringVar(value="Reading the results …")
-        WrapLabel(self, textvariable=self.status, padding=(16, 8, 16, 4)).pack(side="top", fill="x")
+        WrapLabel(self, textvariable=self.status, padding=(layout.EDGE, 4, layout.EDGE, 2)).pack(side="top", fill="x")
         self.area = Scrolled(self)
-        self.area.pack(side="top", fill="both", expand=True, padx=(16, 4))
+        self.area.pack(side="top", fill="both", expand=True, padx=(layout.EDGE, 0))
         self.charts: List[Chart] = []
         self.name = ""
         self._images: List[tk.PhotoImage] = []  # the charts as pictures (kept: Tk shows an image only while held)

@@ -81,7 +81,7 @@ class LogPaneTests(unittest.TestCase):
         from mme.extraction.gui.logpane import LogPane
         self.root = tk.Tk()
         self.addCleanup(self.root.destroy)
-        self.log = LogPane(self.root, clearable=True)
+        self.log = LogPane(self.root)
         self.log.pack()
 
     def lines(self):
@@ -145,7 +145,7 @@ class LogPaneTests(unittest.TestCase):
         handler = _ToWindow(lambda function, *arguments: function(*arguments), lambda *given: got.append(given))
         for name, level in (("pdfminer.pdffont", logging.WARNING), ("pdfminer.pdffont", logging.ERROR), ("root", logging.WARNING)):
             handler.emit(logging.LogRecord(name, level, "f.py", 1, "said", None, None))
-        self.assertEqual(got, [("said", logline.PDF_DEFECT, False), ("said", "ERROR", False), ("said", "WARNING", False)])
+        self.assertEqual(got, [("said", logline.PDF_DEFECT), ("said", "ERROR"), ("said", "WARNING")])
 
 
 if __name__ == "__main__":

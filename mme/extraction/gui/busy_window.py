@@ -8,9 +8,13 @@ one runs beside it and only reads orders, one JSON object per line on its standa
     {"do": "hide"}
 
 It ends when its input closes, so it never outlives the window it serves. It needs nothing but Python and Tk (it is
-started with `python -I`), takes neither the keyboard nor the focus, and has no icon in the Dock or the taskbar."""
+started with `python -I`), takes neither the keyboard nor the focus, and has no icon in the Dock or the taskbar.
+
+macOS can stop drawing the windows of a program that has been open for hours: this one was then an empty box. It is
+seen only once its words are drawn, and ends with NOTHING_DRAWN when they are not: busy.py starts another one."""
 
 import json
+import os
 import queue
 import runpy
 import signal
@@ -26,6 +30,8 @@ WIDTH, HEIGHT = 420, 150  # at least: larger where the letters are
 DOTS, TURN_MS = 12, 70
 AT_LEAST_S = 0.4   # once shown it stays this long: no flash
 SECONDS_AFTER = 3  # from then on it says for how long
+NOTHING_DRAWN = 3  # how its program ends when none of it was drawn
+TURNS_TO_DRAW = 8  # turns of the wheel it is given to be drawn (a busy computer turns it slower, and draws it slower)
 LIGHT = {"back": "#ffffff", "ink": "#1f2328", "muted": "#6b7280", "line": "#b9c2ce", "wheel": "#1f4e79"}
 DARK = {"back": "#2a2e35", "ink": "#eef0f2", "muted": "#9ba3ad", "line": "#4a515c", "wheel": "#7fa8e0"}
 
@@ -72,7 +78,8 @@ def stay_in_the_background() -> None:
 
 
 class BusyWindow:
-    def __init__(self, root: tk.Tk):
+    def __init__(self, root: tk.Tk, alpha: float = 1.0):
+        """`alpha`: how opaque it is once drawn (the tests leave it out of sight)."""
         self.root = root
         root.withdraw()
         self.window = window = tk.Toplevel(root)
@@ -107,6 +114,11 @@ class BusyWindow:
             self.dots.append(self.wheel.create_oval(x - 3, y - 3, x + 3, y + 3, outline=""))
         self.colours, self.turn, self.shown_at, self.text = LIGHT, 0, None, ""
         self._turning = self._hiding = None
+        # macOS sends <Expose> as it draws a window, and only then: whether this one was is checked there.
+        self.checks = root.tk.call("tk", "windowingsystem") == "aqua"
+        self.alpha = alpha
+        self.drawn, self._turns = True, 0  # since it was shown last
+        self.title.bind("<Expose>", self._was_drawn)
 
     def show(self, over, text: str = "", dark: bool = False) -> None:
         if self._hiding is not None:
@@ -128,6 +140,8 @@ class BusyWindow:
         self.window.geometry(place(over, max(WIDTH, self.window.winfo_reqwidth()), max(HEIGHT, self.window.winfo_reqheight())))
         if self.shown_at is None:
             self.shown_at = time.monotonic()
+            self.drawn, self._turns = not self.checks, 0
+            self.window.attributes("-alpha", self.alpha if self.drawn else 0.0)
             self.window.deiconify()
         self.window.lift()
         self.window.attributes("-topmost", False)  # macOS forgets it for a window that was hidden: said again
@@ -135,7 +149,18 @@ class BusyWindow:
         if self._turning is None:
             self._turn()
 
+    def _was_drawn(self, event: "tk.Event") -> None:
+        if not self.drawn and self.shown_at is not None:
+            self.drawn = True
+            self.root.after(1, lambda: self.window.attributes("-alpha", self.alpha))  # the drawing ends first
+
+    def give_up(self) -> None:
+        os._exit(NOTHING_DRAWN)  # at once: nothing is left to close, and a loop that draws nothing may not end
+
     def _turn(self) -> None:
+        self._turns += 1
+        if not self.drawn and self._turns > TURNS_TO_DRAW:
+            self.give_up()
         for i, dot in enumerate(self.dots):
             behind = (self.turn - i) % DOTS  # 0: the head of the wheel, then fading
             self.wheel.itemconfigure(dot, fill=mix(self.colours["back"], self.colours["wheel"],

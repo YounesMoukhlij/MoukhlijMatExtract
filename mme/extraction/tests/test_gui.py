@@ -11,6 +11,7 @@ MME_NO_WINDOW_TESTS=1 to skip them anyway.
 
 import os
 import json
+import logging
 import shutil
 import sys
 import tempfile
@@ -270,17 +271,60 @@ class WindowTests(WindowTest):
         self.assertEqual(after, ["new"])
         self.assertIn("1 article read, 2 activation energies", line.count.get())
 
-    def test_clear_the_log_empties_the_activity_and_the_log_strip(self):
-        panel = self.app.panel
-        panel.activity.write("a line of the step")
-        self.app.log.write("a line of the engine")
-        self.pump(0.2)
-        panel.activity.clear_button.invoke()
-        self.pump(0.2)
-        self.assertEqual((panel.activity.contents().strip(), self.app.log.contents().strip()), ("", ""))
-        panel.activity.write("after")  # what comes next is shown as before
-        self.pump(0.2)
-        self.assertIn("after", panel.activity.contents())
+    def test_clear_the_log_empties_the_activity(self):
+        activity = self.app.panel.activity
+        activity.write("a line of the step")
+        self.pump(0.3)
+        activity.clear_button.invoke()
+        self.pump(0.3)
+        self.assertEqual((activity.contents(), activity.shown()), ("", ""))
+        activity.write("after")  # what comes next is shown as before
+        self.pump(0.3)
+        self.assertIn("after", activity.shown())
+
+    def test_the_log_is_in_the_activity_tab_only(self):
+        from mme.extraction.gui.logpane import LogPane
+        logs, waiting = [], [self.root]
+        while waiting:
+            widget = waiting.pop()
+            waiting.extend(widget.winfo_children())
+            if isinstance(widget, LogPane):
+                logs.append(widget)
+        self.assertEqual(logs, [self.app.panel.activity])
+
+    def test_the_activity_tab_holds_the_lines_of_this_window_not_those_of_another(self):
+        from mme.extraction import runcontrol
+        activity, control = self.app.panel.activity, self.app.panel.stop_event
+
+        def logged(message, part="extraction"):
+            logging.getLogger().handle(logging.LogRecord("root", logging.INFO, f"/x/mme/{part}/f.py", 1, message, None, None))
+        logged("no step runs")
+        logged("the ranking's own", "ranking")
+        logged("a click in Web scraping", "web")
+        other = runcontrol.RunControl()
+        self.addCleanup(runcontrol.register_step(lambda: True, lambda: None))  # a step of another window from here on
+        logged("from no one in particular, while another window works")
+        with runcontrol.bound(other):
+            logged("the other window's step")
+        with runcontrol.bound(control):
+            logged("this window's step")
+        self.app._say("what this window did")
+        self.pump(0.3)
+        self.assertEqual([line[10:] for line in activity.contents().splitlines()],
+                         ["no step runs", "this window's step", "what this window did"])
+
+    def test_its_results_are_read_once_it_is_drawn(self):
+        """Read on their thread while the window was being drawn, they made it three times longer to open."""
+        from mme.extraction.gui.app import App
+        window = tk.Toplevel(self.root)
+        window.attributes("-alpha", 0.0)
+        with mock.patch.object(App, "database_changed") as read:
+            app = App(window, self.root_folder, self.output)
+            self.addCleanup(app.close)
+            window.update_idletasks()  # its places are worked out
+            read.assert_not_called()
+            self.pump(0.1)
+            read.assert_called_once_with()
 
     def test_the_window_shows_its_folder_of_results(self):
         self.assertIn("local_output: 1 article read, 2 activation energies from 1 of them",

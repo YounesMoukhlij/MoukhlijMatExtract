@@ -14,8 +14,8 @@ from tkinter import messagebox, ttk
 from typing import Dict, List, Optional
 
 from mme.extraction import crashlog
-from mme.extraction.gui import design, logline, theme
-from mme.extraction.gui.logpane import Activity, keep_strip
+from mme.extraction.gui import design, layout, logline, theme
+from mme.extraction.gui.logpane import Activity
 from mme.extraction.gui.remember import Remembered
 from mme.extraction.gui.widgets import Scrolled, WrapLabel, open_path, short_path
 
@@ -38,27 +38,25 @@ class MLWindow:
         self.root, self.home = root, Path(home or export.home())
         root.title("MoukhlijMatExtract (MME) · ML datasets")
         theme.apply(root)
-        from mme.extraction.gui import layout
         layout.place(root, (1120, 940), (760, 600))
         design.header(root, "ML datasets", "filter the extracted data and prepare datasets for machine learning")
         design.footer(root).pack(side="bottom", fill="x")
         style = ttk.Style(root)
-        style.configure("Big.Main.TButton", font=("TkDefaultFont", 16, "bold"), padding=(28, 14))
-        # The steps above; below, what was written, line by line, as in the other windows (a line to drag between them).
-        split = ttk.PanedWindow(root, orient="vertical")
-        split.pack(fill="both", expand=True)
-        body = Scrolled(split)
-        split.add(body, weight=1)
-        self.activity = Activity(split, ("datasets",), height=4, empty="Nothing yet: each dataset written is said here.")
-        split.add(self.activity, weight=0)
-        keep_strip(split, tall=170, short=110, least=110)  # the row of its buttons too
-        self.frame = ttk.Frame(body.inner, padding=(24, 14, 24, 18))
+        style.configure("Big.Main.TButton", font=("TkDefaultFont", 16, "bold"), padding=(28, 10))
+        # The steps, and in a tab of its own what was written, line by line, as in the other windows.
+        self.book = ttk.Notebook(root, padding=layout.BOOK)
+        self.book.pack(fill="both", expand=True)
+        body = Scrolled(self.book)
+        self.book.add(body, text="Dataset")
+        self.activity = Activity(self.book, ("datasets",), empty="Nothing yet: each dataset written is said here.")
+        self.book.add(self.activity, text="Activity")
+        self.frame = ttk.Frame(body.inner, padding=(2, 4, 0, 4))
         self.frame.pack(fill="both", expand=True)
         WrapLabel(self.frame, foreground=_QUIET, justify="left", text=(
             f"{theme.INFO}  Choose step by step what the dataset holds; each choice shows how many values it keeps. The dataset is "
             "written into ~/MoukhlijMatExtract/Ready for ML/ with one row per material, every value with its sentence "
             "and page, what was left out and why, and a datasheet. The families are the classes of 3 · Classification "
-            "(run it again after new extractions), and the databases themselves.")).pack(fill="x", pady=(0, 10))
+            "(run it again after new extractions), and the databases themselves.")).pack(fill="x", pady=(0, 4))
 
         self.families = export.families(self.home)
         self.family: Optional[export.Family] = None
@@ -101,8 +99,8 @@ class MLWindow:
         for frame in self.steps[number:]:
             frame.destroy()
         del self.steps[number:]
-        frame = ttk.LabelFrame(self.frame, text=f"  {_STEP[number]}  {title}  ", padding=(12, 8))
-        frame.pack(fill="x", pady=(0, 10))
+        frame = ttk.LabelFrame(self.frame, text=f"  {_STEP[number]}  {title}  ", padding=layout.BOX)
+        frame.pack(fill="x", pady=(0, 4))
         self.steps.append(frame)
         return frame
 
@@ -290,7 +288,7 @@ class MLWindow:
         ttk.Entry(grid, textvariable=v["name"], width=50).grid(row=line, column=1, columnspan=2, sticky="w")
         grid.columnconfigure(2, weight=1)
         self._keep_filters(target)
-        ttk.Label(step, textvariable=self.preview, font=("TkDefaultFont", 12, "bold")).pack(anchor="w", pady=(10, 0))
+        ttk.Label(step, textvariable=self.preview, font=("TkDefaultFont", 12, "bold")).pack(anchor="w", pady=(6, 0))
         for name in ("attribution", "energy_kind", "temperature", "t_low", "t_high", "mobile_ion", "value_min", "value_max",
                      "plausible_only", "no_needs_check", "verified_only", "keep_duplicates", "min_confidence", "min_values",
                      "per_material"):
@@ -341,7 +339,7 @@ class MLWindow:
         step = self._new_step(5, "Generate")
         self.generate_button = ttk.Button(step, text="Generate the dataset for ML", style="Big.Main.TButton",
                                           command=self.generate)
-        self.generate_button.pack(fill="x", pady=(4, 6))
+        self.generate_button.pack(fill="x", pady=(2, 4))
         ttk.Label(step, foreground=_QUIET, text=f"Saved in {self.home / export.READY}/<dataset name>/").pack(anchor="w")
         WrapLabel(step, textvariable=self.result, justify="left").pack(fill="x", pady=(6, 0))
         self.open_row = ttk.Frame(step)
@@ -473,7 +471,9 @@ def main(argv=None) -> int:
     root = tk.Tk()
     from mme.extraction.crashlog import watch
     watch(root)  # a window's own errors: written to a crash file, and said
-    MLWindow(root)
+    from mme.extraction.gui.layout import complete
+    with complete(root):
+        MLWindow(root)
     from mme.extraction.crashlog import run
     run(root)  # the loop, then the window closed cleanly
     return 0

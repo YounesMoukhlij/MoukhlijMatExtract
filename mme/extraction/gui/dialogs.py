@@ -9,20 +9,23 @@ from typing import Callable, Optional, Sequence, Tuple
 
 
 class Dialog(tk.Toplevel):
-    """A window that belongs to the main one and closes with Escape. `keep_awake`: whether its bottom line has the
-    “Keep the computer awake” switch."""
+    """A window that belongs to the main one and closes with Escape: of the size given, or as large as what it holds.
+    `keep_awake`: whether its bottom line has the “Keep the computer awake” switch."""
+
+    LEAST = (600, 320)  # it cannot be made smaller: its buttons would go out of it (one that needs more says so itself)
 
     def __init__(self, parent: tk.Misc, title: str, size: str = "", keep_awake: bool = True):
         super().__init__(parent)
         self.title(title)
         from . import layout
         if size:  # fitted to the screen, over the window it belongs to
-            layout.place(self, size, parent=parent)
+            least = int(self.LEAST[0] * layout.text_factor(self)), self.LEAST[1]
+            layout.place(self, size, least, parent=parent)
         else:
             layout.over(self, parent)
         self.transient(parent.winfo_toplevel())
         self.bind("<Escape>", lambda event: self.destroy())
-        self.body = ttk.Frame(self, padding=12)
+        self.body = ttk.Frame(self, padding=layout.MARGIN)
         self.body.pack(fill="both", expand=True)
         from .design import website_line
         website_line(self, keep_awake)  # the website, at the bottom of every dialog
@@ -45,7 +48,7 @@ class DetailsDialog(Dialog):
         text.grid(row=0, column=0, sticky="nsew")
         bar.grid(row=0, column=1, sticky="ns")
         buttons = ttk.Frame(self.body)
-        buttons.grid(row=1, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        buttons.grid(row=1, column=0, columnspan=2, sticky="e", pady=(6, 0))
         for label, action in actions:
             ttk.Button(buttons, text=label, command=lambda act=action: (act(), self.destroy())).pack(side="left", padx=4)
         ttk.Button(buttons, text="Close", command=self.destroy).pack(side="left", padx=4)
@@ -59,7 +62,6 @@ def ask_choice(parent: tk.Misc, title: str, message: str,
     `choices`: (key, button text, what it does). Returns the key chosen; None for Cancel, Escape or
     the window closed. It waits for the answer (the main window stays drawn meanwhile)."""
     dialog = Dialog(parent, title)
-    dialog.resizable(False, False)
     chosen: list = [None]
 
     def choose(key: str) -> None:

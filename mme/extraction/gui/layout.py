@@ -1,23 +1,26 @@
 # mme/extraction/gui/layout.py
 """Windows that fit the screen they open on, and areas a person resizes by dragging the line between them.
 
+    complete(window)               `with complete(window): …` what builds it: seen once all of it is there
     place(window, size, minsize)   the size asked for, fitted to the screen (a little larger on a large one, never
                                    larger than what the menu bar and the dock or taskbar leave), centred — a dialog
                                    over the window it belongs to
-    over(window, parent)           a dialog as large as what it holds, over the window it belongs to
+    over(window, parent)           a dialog as large as what it holds, always, over the window it belongs to
+    as_tall_as(window, body, needs)  a window that stays as tall as what it holds, until a person resizes it
     minimum(window, width, height) a smallest size the screen can hold
     holds(window, row, around)     that smallest size made wide enough for a row of buttons, whatever the text
     wraps(row)                     a row of buttons whose last ones go on a line under it where it is too narrow for all
     shares(split, part)            the line between two lists, so that both show some rows in a short window
-    resized(window, then)          what to do when the window itself, and not something in it, changes size
     Stack(parent)                  controls above (built in `.host`, scrolling when short), tabs below (`.below`),
                                    a line to drag between them"""
 
 from __future__ import annotations
 
+import time
 import tkinter as tk
+from contextlib import contextmanager
 from tkinter import ttk
-from typing import Callable, Iterable, Optional, Sequence, Tuple, Union
+from typing import Callable, Iterable, Iterator, Optional, Sequence, Tuple, Union
 
 Size = Union[str, Sequence[int]]
 _LARGE = (1600, 1000)   # a screen beyond this gets windows up to GROW times larger than asked
@@ -26,6 +29,11 @@ GROW = 1.3
 # pixels a letter): the windows are made wider by as much, so that no button is cut.
 _SAMPLE, _SAMPLE_WIDTH, WIDER = "Open the results folder", 140, 1.35
 STILL = 60              # milliseconds a row of buttons must stay wide before it goes back on fewer lines
+ANSWER = 1.0            # seconds after a size was given: one the window has by then is the system's answer, not a person's
+EDGE = 6                # pixels between the edge of a window and what it holds: thin, the content takes the room
+MARGIN = EDGE + 2       # around what is read rather than worked in: the title band, the footer, the dialogs
+BOX = (6, 2, 6, 4)      # inside a titled box (ttk.LabelFrame), whose title has a line of its own above
+BOOK = (EDGE, 4, EDGE, 2)  # around tabs that fill a window from one edge to the other
 
 
 def _pair(size: Size) -> Tuple[int, int]:
@@ -33,6 +41,18 @@ def _pair(size: Size) -> Tuple[int, int]:
         width, height = (int(n) for n in size.lower().split("x"))
         return width, height
     return int(size[0]), int(size[1])
+
+
+@contextmanager
+def complete(window: tk.Misc) -> Iterator[tk.Misc]:
+    """Keeps a window out of sight while it is built: Tk shows it as soon as it can, an empty box for a second or more on
+    a slow computer."""
+    window.withdraw()
+    try:
+        yield window
+        window.update_idletasks()  # everything has its place
+    finally:
+        window.deiconify()
 
 
 def usable(widget: tk.Misc) -> Tuple[int, int]:
@@ -80,14 +100,6 @@ def holds(window: tk.Misc, row: tk.Misc, around: int) -> None:
     needed = min(asked + around, usable(window)[0])
     if needed > low_w:
         window.minsize(needed, low_h)
-
-
-def resized(window: tk.Misc, then: Callable[[int, int], None]) -> None:
-    """`then(width, height)` each time `window` itself changes size. What is bound to a window is called for everything in
-    it too, a thousand times while it is laid out, and each call of Python waits for its turn when a thread reads a
-    database: Tk looks first whose size it is (one pixel: a window not drawn yet)."""
-    call = window.register(lambda width, height: then(int(width), int(height)))
-    window.tk.call("bind", str(window), "<Configure>", f'+if {{"%W" eq "{window}" && %h > 1}} {{{call} %w %h}}')
 
 
 def wraps(row: tk.Misc, width: int = 0) -> None:
@@ -194,9 +206,13 @@ def shares(split: ttk.PanedWindow, part: float) -> None:
     split.bind("<ButtonRelease-1>", lambda event: line.update(by_hand=True), add="+")
 
 
-def place(window: tk.Misc, size: Size, minsize: Optional[Size] = None, parent: Optional[tk.Misc] = None) -> None:
-    """Sizes `window` for the screen and centres it: on the screen, or over `parent` (a dialog)."""
-    width, height = fitted(window, size)
+def place(window: tk.Misc, size: Size, minsize: Optional[Size] = None, parent: Optional[tk.Misc] = None,
+          exact: bool = False) -> Tuple[int, int]:
+    """Sizes `window` for the screen and centres it: on the screen, or over `parent` (a dialog). `exact`: the size is that
+    of what it holds, and only cut to what the screen can show. Returns the size it will have (Tk does not say it of a
+    window not seen yet)."""
+    room_w, room_h = usable(window)
+    width, height = (min(_pair(size)[0], room_w), min(_pair(size)[1], room_h)) if exact else fitted(window, size)
     if minsize is not None:
         low_w, low_h = minimum(window, *_pair(minsize))
         width, height = max(width, low_w), max(height, low_h)
@@ -210,12 +226,49 @@ def place(window: tk.Misc, size: Size, minsize: Optional[Size] = None, parent: O
     x = min(max(x, 0), max(screen_w - width, 0))
     y = min(max(y, 0), max(screen_h - height, 0))
     window.geometry(f"{width}x{height}+{x}+{y}")
+    return width, height
+
+
+def as_tall_as(window: tk.Misc, body: tk.Misc, needs: Callable[[], int]) -> None:
+    """Keeps `window` as tall as `needs()`, what it holds, as far as the screen allows: the texts of `body` wrap once it is
+    shown, and one may change later. Until a person resizes it: it then stays as they left it. A size it has soon after one
+    was given here is not theirs: Linux says each late, and a system may give another than the one it is asked."""
+    ours: set = set()           # the sizes that are not a person's
+    asked, answered = None, 0.0  # the last one given here, and when the system has answered to it
+
+    def fit() -> None:
+        nonlocal asked, answered
+        try:
+            if not window.winfo_ismapped():
+                return
+            size = window.winfo_width(), window.winfo_height()
+            if asked is None or time.monotonic() < answered:
+                ours.add(size)
+            wanted = size[0], min(needs(), usable(window)[1])
+            if size not in ours or wanted == asked:  # a person's; or asked already, and the system gave what it could
+                return
+            if asked is None or abs(size[1] - wanted[1]) > 1:
+                asked, answered = wanted, time.monotonic() + ANSWER
+                ours.add(wanted)
+                window.geometry("{}x{}".format(*wanted))
+        except tk.TclError:  # the window is closing
+            pass
+    # `body` takes its new height last, once everything in it has its place: told by one of its texts, it was too soon.
+    body.bind("<Configure>", lambda event: window.after_idle(fit), add="+")
+
+
+def wide(body: tk.Misc, width: int) -> None:
+    """Call it first: what `body` will hold is at least this wide, in the text of this system. A window of texts is then as
+    tall as they are (`over`), rather than of a height chosen for it, with an empty strip under them."""
+    ttk.Frame(body, width=int(width * text_factor(body)), height=1).pack()
 
 
 def over(window: tk.Toplevel, parent: tk.Misc) -> None:
-    """A dialog as large as what it holds, over the window it belongs to and whole on the screen (Windows opens it in a
-    corner). Placed as soon as what it holds is there and that window is drawn (a question asked at the start comes
-    before it): call it when the dialog is made."""
+    """A dialog as large as what it holds, and always so (smaller, its buttons would go out of it), over the window it
+    belongs to and whole on the screen (Windows opens it in a corner). Placed as soon as what it holds is there and that
+    window is drawn (a question asked at the start comes before it): call it when the dialog is made."""
+    window.resizable(False, False)
+
     def settle(tries: int = 60) -> None:
         try:
             window.update_idletasks()

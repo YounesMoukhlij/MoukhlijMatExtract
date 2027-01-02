@@ -125,13 +125,13 @@ class ResultsBrowser(tk.Toplevel):
         layout.place(self, (1240, 800), (720, 460), parent=parent)  # fitted to the screen, centred
         self.bind("<Escape>", lambda e: self.destroy())
 
-        body = ttk.Frame(self, padding=12)
+        body = ttk.Frame(self, padding=layout.EDGE)
         body.pack(fill="both", expand=True)
         from .design import website_line
         website_line(self)
         ttk.Label(body, text=title, font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
         self.headline = tk.StringVar()
-        WrapLabel(body, textvariable=self.headline, foreground="#8c8c8c", justify="left").pack(fill="x", pady=(2, 8))
+        WrapLabel(body, textvariable=self.headline, foreground="#8c8c8c", justify="left").pack(fill="x", pady=(0, 4))
 
         bar = ttk.Frame(body)
         bar.pack(fill="x")
@@ -144,7 +144,7 @@ class ResultsBrowser(tk.Toplevel):
         ttk.Label(bar, textvariable=self.shown, foreground="#8c8c8c").pack(side="left")
 
         panes = ttk.PanedWindow(body, orient="vertical")
-        panes.pack(fill="both", expand=True, pady=(8, 0))
+        panes.pack(fill="both", expand=True, pady=(4, 0))
         sides = ttk.PanedWindow(panes, orient="horizontal")
         panes.add(sides, weight=5)
         # The tables, on the left: their names and how many rows each holds — however many there are.
@@ -170,7 +170,7 @@ class ResultsBrowser(tk.Toplevel):
         bar2.pack(side="right", fill="y")
 
         buttons = ttk.Frame(body)
-        buttons.pack(fill="x", pady=(8, 0))
+        buttons.pack(fill="x", pady=(4, 0))
         ttk.Button(buttons, text="Open this table", command=self._open_table).pack(side="left")
         self.doi_button = ttk.Button(buttons, text="Open the paper at doi.org", command=self._open_doi)
         self.doi_button.pack(side="left", padx=6)
@@ -239,7 +239,7 @@ class ResultsBrowser(tk.Toplevel):
     def _show_tables(self, read: List[Tuple[str, Path, pd.DataFrame, str]]) -> None:
         rows = 0
         for label, path, frame, problem in read:
-            box = ttk.Frame(self.content, padding=(8, 0, 0, 0))
+            box = ttk.Frame(self.content, padding=(4, 0, 0, 0))
             self.menu.insert("", "end", iid=str(len(self.tabs)), text=label, values=(f"{len(frame):,}",),
                              tags=() if len(frame) else ("empty",))
             self.tabs.append({"frame": box, "label": label, "path": path, "data": frame,

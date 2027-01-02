@@ -177,12 +177,12 @@ def open_flow(parent: tk.Misc, out_dir: Optional[Path] = None) -> tk.Toplevel:
     window.title("MoukhlijMatExtract · Classification flow")
     layout.place(window, (1040, 900), (760, 560), parent=parent)
     theme.apply(window)
-    design.header(window, "Classification flow", "what “▶ Classify everything” does, step by step", compact=True)
+    design.header(window, "Classification flow", "what “▶ Classify everything” does, step by step")
     found = numbers(out_dir) if out_dir is not None else {}
     from mme.extraction.gui.widgets import Scrolled
     area = Scrolled(window)
     area.pack(fill="both", expand=True)
-    holder = ttk.Frame(area.inner, padding=(20, 14, 20, 14))
+    holder = ttk.Frame(area.inner, padding=(layout.EDGE, 4))
     holder.pack(fill="both", expand=True)
     window.diagram = FlowDiagram(holder, found)
     window.diagram.pack(anchor="n")
