@@ -37,6 +37,9 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   them, a little better.
 - **Fixed, Classification:** “Show the crystal structures” and “Show the structure families”, on the card of the result, opened the tab before the one
   they name.
+- **One PDF that cannot be opened no longer stops the others.** A PDF held by another program, or in a cloud folder and not downloaded,
+  or a folder whose name ends in “.pdf”, ended the whole extraction with an error. The PDF is now recorded as failed, with the reason,
+  and tried again next time.
 
 ## [1.0.0] — 2027-01-01
 

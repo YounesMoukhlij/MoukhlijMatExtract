@@ -10,6 +10,7 @@ import shutil
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 from mme.extraction.pdflib import pymupdf
 
@@ -100,6 +101,29 @@ class ExtractionStatusTests(unittest.TestCase):
         os.utime(filestatus.path_of(self.out), (1_000_000_000, 1_000_000_000))
         self.run_pipeline()
         self.assertEqual(os.stat(filestatus.path_of(self.out)).st_mtime, 1_000_000_000)
+
+    def test_a_file_the_computer_does_not_open_stops_nothing(self):
+        """Once: one PDF held by another program, or a folder named like a PDF, and no paper of the folder was read."""
+        for name, title in (("good.pdf", "Lithium argyrodite conduction"), ("held.pdf", "Sodium ion transport in a glass")):
+            make_pdf(os.path.join(self.pdfs, name), title)
+        os.makedirs(os.path.join(self.pdfs, "a folder.pdf"))
+        real = open
+
+        def refused(path, *args, **kwargs):
+            if str(path).endswith("held.pdf"):
+                raise PermissionError(13, "Permission denied", str(path))
+            return real(path, *args, **kwargs)
+        with mock.patch("builtins.open", refused):
+            self.assertEqual(self.run_pipeline(), 1)
+        held = {row["file"]: row for row in self.rows()}["held.pdf"]
+        self.assertEqual(held["result"], filestatus.FAILED)  # not damaged: the web part deletes those
+        self.assertIn("could not be opened (Permission denied)", held["why"])
+        self.assertEqual(len(self.rows()), 2)  # the folder is no PDF
+        self.assertEqual(self.run_pipeline(), 1)  # free again: read
+        with mock.patch("builtins.open", refused):
+            self.assertEqual(self.run_pipeline(), 0)  # held again: its values are in the database, it is not failed
+        self.assertIn("Already extracted: held.pdf (the file cannot be opened now: Permission denied)", self.said)
+        self.assertEqual({row["result"] for row in self.rows()}, {filestatus.EXTRACTED})
 
     def test_damage_is_told_from_a_failure_of_the_program(self):
         self.assertTrue(filestatus.is_damage(DamagedPDF("cut short")))

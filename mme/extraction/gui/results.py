@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Callable, Optional
 
 from .. import database, filestatus
 from ..exporter import StrictExporter
+from ..totals import pdfs_in
 from . import busy
 from .widgets import WrapLabel, open_path
 
@@ -21,10 +22,7 @@ if TYPE_CHECKING:
 def pending_pdfs(folder: str, output_dir: str) -> int:
     """How many papers of a folder an extraction will read: the PDFs the database does not have yet, and those whose
     publisher's XML came since."""
-    try:
-        pdfs = {name for name in os.listdir(folder) if name.lower().endswith(".pdf")}
-    except OSError:
-        return 0
+    pdfs = pdfs_in(folder)
     papers = database.table(output_dir, "papers")
     new = pdfs - set(papers["filename"]) if "filename" in papers else pdfs
     if new and "filename" in papers:  # a copy of a paper of the database, under another name, is not read again

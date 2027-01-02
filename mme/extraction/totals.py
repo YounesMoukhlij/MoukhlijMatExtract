@@ -67,10 +67,11 @@ EXTRACTED, NO_DATA, DAMAGED, FAILED, COPIES, NOT_READ = ("Extracted", "No data",
 
 
 def pdfs_in(folder: str) -> Set[str]:
-    """The PDFs of a folder, as the extraction lists them (its own files, not those of its subfolders)."""
+    """The PDFs of a folder, as the extraction lists them: its own files, not those of its subfolders, nor a folder whose
+    name ends in .pdf."""
     try:
-        return {name for name in os.listdir(folder) if name.lower().endswith(".pdf")
-                and os.path.isfile(os.path.join(folder, name))}
+        with os.scandir(folder) as entries:
+            return {entry.name for entry in entries if entry.name.lower().endswith(".pdf") and entry.is_file()}
     except OSError:
         return set()
 
