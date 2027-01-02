@@ -54,7 +54,7 @@ if TYPE_CHECKING:
 
 _QUIET, _NOW, _DONE = "#8c8c8c", "#0a66c2", "#1a7f37"  # a step to come, under way, done
 _EMPTY = "#b3261e"  # no DOI saved yet
-_TABS_KEEP, _TABS_KEEP_OPTIONS = 0.5, 0.28  # of the height, for the tabs: less while the options are open
+_TABS_KEEP, _TABS_KEEP_OPTIONS = 0.5, 0.25  # of the height, for the tabs: less while the options are open
 # The steps "2 · Search" shows: Fetch DOIs is its own button, "1 · Fetch DOIs", in the window.
 _GUI_STEPS = tuple(step for step in SEARCH_STEPS if step[0] != "dois")
 _NORMAL_FONT, _BOLD_FONT = ("TkDefaultFont", 11), ("TkDefaultFont", 11, "bold")

@@ -17,12 +17,12 @@ jobs:
         # Every supported Python on Linux; the newest on Windows and macOS. Linux is pinned to 24.04: the
         # ubuntu-latest image moved to 26.04 (November 2026), whose package mirrors were often unreachable.
         os: [ubuntu-24.04]
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         include:
           - os: windows-latest
-            python-version: "3.13"
+            python-version: "3.15"
           - os: macos-latest
-            python-version: "3.13"
+            python-version: "3.15"
 
     steps:
       - uses: actions/checkout@v4
@@ -103,7 +103,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.15"  # the one python.org gives
 
       - name: Build the wheel and the source archive
         run: |

@@ -204,7 +204,7 @@ them says so, or sets its own in a copy of the file (`--criteria`).
 
 ## 6 · Platforms
 
-Used daily on macOS (Python 3.13). On Ubuntu (Python 3.11–3.13), Windows and macOS (Python 3.13), the whole test suite,
+Used daily on macOS (Python 3.13). On Ubuntu (Python 3.11 to 3.15), Windows and macOS (Python 3.15), the whole test suite,
 windows included, runs at each change (continuous integration). The windows need Tk; on Linux, `python3-tk`.
 
 Not tried by hand: other Linux distributions, and Windows screens scaled above 100 %. There the text is drawn by Windows at the size of the screen

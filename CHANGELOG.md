@@ -27,6 +27,8 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   subscription, a licence or a registration.
 - **A refused API key:** the message says first that a new key may not be active yet. IEEE, for one, reviews each request.
 - **The `mme` command works without Tk**, as on a new Ubuntu: it stopped with an error. Only the windows need Tk.
+- **Python 3.14 and 3.15.** python.org gives 3.15 and Ubuntu 26.04 gives 3.14: the install command was refused on both, as MME took 3.11
+  to 3.13 only. The README also has the commands of Windows, which are not those of macOS and Linux.
 - **One command installs everything.** The English language model is not on pip, and had to be installed by a second command: without it no
   extraction started. The first extraction now downloads it by itself (13 MB, once), checked against its fingerprint. A computer without
   internet takes the file put in `~/.moukhlijmatextract/extras`.
