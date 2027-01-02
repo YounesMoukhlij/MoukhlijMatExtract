@@ -87,6 +87,9 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   last lines of the search settings in a narrow window, and “Delete selected” under the Arrhenius plot. The texts of the API keys use
   the whole width.
 - **Ranking** shows the policy it will use as soon as its window opens: the box stayed empty until Rank was pressed.
+- **Summary… and Tracking… no longer keep the computer busy** while their window is open on a large job. Each count of a job of 290,000
+  papers takes 7 seconds, and began again 5 seconds later; it now waits ten times as long as it took. “⟳ Refresh” still counts at once,
+  and a small job is followed every few seconds as before.
 
 ## [1.0.0] — 2027-01-01
 

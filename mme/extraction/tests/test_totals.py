@@ -102,6 +102,29 @@ class WindowTests(Folder):
             self.assertIs(window_of.open_totals(self.tk_root, "1 · Local extraction", source), window)
         window.destroy()
 
+    def test_a_job_long_to_count_is_not_counted_without_end(self):
+        from mme.extraction.gui.totals import TotalsWindow
+        counted = []
+
+        def count():
+            counted.append(1)
+            time.sleep(0.5)  # a large job
+            return totals.local_sections(self.pdfs, self.out)
+        window = TotalsWindow(self.tk_root, "1 · Local extraction", lambda: ("local", count), live=False)
+        window.attributes("-alpha", 0.0)
+        self.settle(window)
+        window._tick()  # by itself, five seconds later: too soon
+        self.settle(window)
+        self.assertEqual(len(counted), 1)
+        window.refresh(asked=True)  # asked by the person: at once
+        self.settle(window)
+        self.assertEqual(len(counted), 2)
+        window._pace = type(window._pace)()  # later
+        window._tick()
+        self.settle(window)
+        self.assertEqual(len(counted), 3)
+        window.destroy()
+
     def test_the_button_sits_in_the_window_of_the_part(self):
         from mme.extraction.gui.app import App
         from mme.extraction.gui.totals import BUTTON_TEXT

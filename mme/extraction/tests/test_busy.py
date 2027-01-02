@@ -124,6 +124,21 @@ class WheelTests(unittest.TestCase):
         self.assertTrue(self.turn(root, lambda: not window.window.winfo_viewable()))
 
 
+class PaceTests(unittest.TestCase):
+    def test_a_window_rests_ten_times_what_its_last_reading_took(self):
+        with mock.patch.object(busy.time, "monotonic") as now:
+            now.return_value = 100.0
+            pace = busy.Pace()
+            self.assertTrue(pace.rested())  # nothing read yet
+            pace.begin()
+            now.return_value = 107.0
+            pace.end()
+            now.return_value = 176.0
+            self.assertFalse(pace.rested())
+            now.return_value = 177.0
+            self.assertTrue(pace.rested())
+
+
 @unittest.skipUnless(has_screen(), "no screen")
 class WatcherTests(unittest.TestCase):
     def setUp(self):

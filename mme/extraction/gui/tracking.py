@@ -202,7 +202,7 @@ class TrackingWindow(tk.Toplevel):
         self.has_downloads = False
         self.filter: Dict[str, int] = {}  # the card chosen in each tab (0: All)
         self._signature: tuple = ()
-        self._busy = False
+        self._busy, self._pace = False, busy.Pace()
         self._result: Optional[Tuple[str, object]] = None
         self._updated = ""
 
@@ -275,7 +275,7 @@ class TrackingWindow(tk.Toplevel):
     def _tick(self) -> None:
         if self._closed:
             return
-        if self.live.get():
+        if self.live.get() and self._pace.rested():
             self.refresh()
         self.after(LIVE_MS, self._tick)
 
@@ -292,6 +292,7 @@ class TrackingWindow(tk.Toplevel):
         if not force and mark == self._signature:
             return
         self._signature, self._busy = mark, True
+        self._pace.begin()
         read = self.source.read
 
         def run() -> None:
@@ -313,6 +314,7 @@ class TrackingWindow(tk.Toplevel):
             return
         kind, value = self._result
         self._result, self._busy = None, False
+        self._pace.end()
         if kind == "error":
             self.status.set(f"The records could not be read: {value}")
             return

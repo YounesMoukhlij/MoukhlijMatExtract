@@ -9,7 +9,7 @@ item a slice of its share in its own colour — 3 · Classification: the share o
     totals_button(bar, part, source)   source() → (name, function giving the sections)
 
 The counts are read on a working thread, again every few seconds while the window is open (a running download or
-extraction is followed as it goes). “Copy the summary” puts it on the clipboard as text. Nothing the part wrote is
+extraction is followed as it goes), less often where counting takes long (busy.Pace). “Copy the summary” puts it on the clipboard as text. Nothing the part wrote is
 changed. One window per part: asked again, the open one comes to the front."""
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ class TotalsWindow(tk.Toplevel):
         self.name = ""
         self._label_width = 0
         self._shown = ""  # the text of what is shown: drawn again only when it changes
-        self._busy = False
+        self._busy, self._pace = False, busy.Pace()
         self._result: Optional[Tuple[str, object]] = None
         self._closed = False
         self.bind("<Destroy>", lambda event: setattr(self, "_closed", True) if event.widget is self else None, add="+")
@@ -92,7 +92,8 @@ class TotalsWindow(tk.Toplevel):
     def _tick(self) -> None:
         if self._closed:
             return
-        self.refresh()
+        if self._pace.rested():
+            self.refresh()
         self.after(LIVE_MS, self._tick)
 
     def refresh(self, asked: bool = False) -> None:
@@ -106,6 +107,7 @@ class TotalsWindow(tk.Toplevel):
             self.status.set(f"Nothing to show: {error}")
             return
         self._busy = True
+        self._pace.begin()
 
         def run() -> None:
             try:
@@ -126,6 +128,7 @@ class TotalsWindow(tk.Toplevel):
             return
         kind, value = self._result
         self._result, self._busy = None, False
+        self._pace.end()
         if kind == "error":
             self.status.set(f"The records could not be read: {value}")
             return

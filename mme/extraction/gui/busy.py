@@ -4,6 +4,7 @@
     busy.install()                      # before the windows are built (crashlog.watch does it)
     busy.start(root) … busy.stop()      # around the window's loop (crashlog.run does it)
     busy.during(widget, still, text)    # work on another thread: shown while still() is true
+    busy.Pace()                         # how often a window may read again by itself
 
 Nothing has to be said for an action that freezes the window: every action of Tk runs through tkinter.CallWrapper, so
 it is known when one runs, and a beat in the window's loop says when that loop last turned. An action under way and no
@@ -307,6 +308,25 @@ def during(widget: tk.Misc, still: Callable[[], bool], text: str = "", behind: b
     while none of the program's windows has the keyboard (asked from the terminal, which has it)."""
     if _watcher is not None:
         _watcher.during(widget, still, text, behind)
+
+
+class Pace:
+    """A window that reads its records again by itself, every few seconds, rests between two readings ten times what the last
+    one took: a job of 290,000 papers takes 7 seconds to count, and kept the computer busy for as long as its window was open."""
+    REST = 10
+
+    def __init__(self) -> None:
+        self._began = self._until = 0.0
+
+    def begin(self) -> None:
+        self._began = time.monotonic()
+
+    def end(self) -> None:
+        now = time.monotonic()
+        self._until = now + self.REST * (now - self._began)
+
+    def rested(self) -> bool:
+        return time.monotonic() >= self._until
 
 
 STOPPING = "Stopping — saving the work"
