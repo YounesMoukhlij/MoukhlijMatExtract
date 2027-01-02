@@ -153,7 +153,8 @@ def of_none(sent: str, mentions: List[Dict[str, Any]], span: Span, before: Optio
     if any(m["formula"] in SALTS and not _SOLID.match(sent, m["end"]) and m["end"] <= span[0]
            and _OF_THE_SOLUTION.fullmatch(sent, m["end"], span[0]) for m in mentions):
         return "a solution of a salt"
-    if liquids.subject(sent, span, [m for j, m in enumerate(mentions) if j not in liquids.parts(sent, mentions)]):
+    in_a_liquid = liquids.parts(sent, mentions)
+    if liquids.subject(sent, span, [m for j, m in enumerate(mentions) if j not in in_a_liquid]):
         return LIQUID
     subject = None
     for subject in _CLASS_SUBJECT.finditer(text, 0, max(0, span[0] - start)):
@@ -193,9 +194,15 @@ def other_side(sent: str, mentions: List[Dict[str, Any]], before: Span, span: Sp
     return (named[0], bool(_AGREES.match(sent, since))) if len(named) == 1 else (None, False)
 
 
+def _before(sent: str, mention: Dict[str, Any]) -> str:
+    """The words before a mention: what the patterns that end at it look at, and no more. (The whole of a long text, for
+    each mention and each value, took minutes.)"""
+    return sent[max(0, mention["start"] - 400):mention["start"]]
+
+
 def _in_passing(sent: str, mention: Dict[str, Any], span: Span) -> bool:
     """Whether a material is named as what a sample does not hold, holds a trace of, or resembles."""
-    left = sent[:mention["start"]]
+    left = _before(sent, mention)
     if _ABSENT.search(left) or _LIKENED.search(left):
         return True
     after = _IMPURITY_AFTER.match(sent, mention["end"])
@@ -212,7 +219,7 @@ def bystanders(sent: str, mentions: List[Dict[str, Any]], span: Span) -> Set[int
         found |= {j for j, m in enumerate(mentions) if m.get("in_words") and any(a <= m["start"] < b for a, b in others)}
     examples = False
     for j, mention in enumerate(mentions):
-        left = sent[:mention["start"]]
+        left = _before(sent, mention)
         between = sent[mentions[j - 1]["end"]:mention["start"]] if j else ""
         # "160 mAh g−1 LFP": the mass a capacity is given for.
         if _PER_MASS_OF.search(left) or (mention["start"] >= span[1] and _NEXT_SENTENCE.search(

@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 import warnings
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
@@ -373,6 +374,30 @@ class ValueFirstTests(unittest.TestCase):
                 "0.040 mS cm−1 at 25 °C and 0.066 mS cm−1 at 20 °C, respectively (vs. 0.018 mS cm−1 of Na2ZrCl6 at 30 °C).")
         self.assertEqual(values(extract(text), "Ionic_Conductivity"),
                          [("4e-05 S/cm", "Na3-xEr1-xZrxCl6"), ("6.6e-05 S/cm", "Na3-xY1-xZrxCl6"), ("1.8e-05 S/cm", "Na2ZrCl6")])
+
+
+class EndlessSentenceTests(unittest.TestCase):
+    """Pages without a full stop (raw data, a table in the text) kept the reading busy for minutes, or hours."""
+
+    def test_it_is_read_in_pieces_cut_between_words(self):
+        from mme.extraction import extractor
+        text = "Li6PS5Cl 1.2 mS/cm " * 2000
+        pieces = list(extractor._in_pieces(text))
+        self.assertEqual("".join(pieces), text)
+        self.assertGreater(len(pieces), 5)
+        self.assertTrue(all(0 < len(p) <= extractor._LONGEST_SENTENCE for p in pieces))
+        self.assertTrue(all(p.startswith(" ") for p in pieces[1:]))
+        self.assertEqual(list(extractor._in_pieces("A sentence.")), ["A sentence."])
+        self.assertEqual("".join(extractor._in_pieces("1" * 9001)), "1" * 9001)  # no word to cut between
+
+    def test_no_piece_is_longer_than_a_page_of_words(self):
+        from mme.extraction import extractor
+        seen = []
+        line = "the ionic conductivity of Li6PS5Cl is 1.2 mS/cm and that of Li3YCl6 is 0.5 mS/cm, "
+        with mock.patch.object(extractor.ExtractorEngine, "_process_sentence", side_effect=lambda sent, *a, **k: seen.append(sent) or []):
+            extractor.ExtractorEngine.extract_all([{"type": "Text", "page": 1, "section": "Results", "text": line * 150}])
+        self.assertGreater(len(seen), 2)
+        self.assertLessEqual(max(map(len, seen)), extractor._LONGEST_SENTENCE)
 
 
 class FormulaTests(unittest.TestCase):

@@ -58,6 +58,8 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   the job files and the lists of DOIs are read whatever program saved them: Notepad and PowerShell on Windows, or Excel in French or
   German, with semicolons between the columns (a list of DOIs saved so lost the details of its papers). A damaged line in `.env` is
   passed over: it stopped every command.
+- **Pages without a full stop** (raw data, long lists, a table in the text) are read in pieces: a few of them could keep the reading
+  busy for hours.
 
 ## [1.0.0] — 2027-01-01
 

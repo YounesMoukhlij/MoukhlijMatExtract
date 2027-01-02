@@ -5,7 +5,7 @@ import math
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field as dataclass_field
-from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, Iterator, List, NamedTuple, Optional, Sequence, Tuple
 
 import spacy
 
@@ -227,6 +227,22 @@ _MISSED_BREAK = re.compile(r'(?<=[A-Za-z)\]%])\.(?:\d{1,3}|\[\d{1,3})(?:\s?[,–
                            r'|(?<=[−-]\d)\.\d{1,3}(?:\s?[,–-]\s?\d{1,3})*\s+(?=[A-Z][a-z]+\s)'
                            # ... or by a unit that reads like an abbreviation: "... of 0.37 eV. Bond-valence ..."
                            r'|(?:(?<=eV)|(?<=°C)|(?<=\dK)|(?<=\sK)|(?<=cm−1)|(?<=cm-1)|(?<=/cm)|(?<=Pa)|(?<=%))\.\s+(?=[A-Z][a-z])')
+# A "sentence" longer than this is no sentence, but pages without a full stop: raw data, a list, a table in the text. It is
+# read in pieces: the work on one grows with the square of its length, and a few pages took minutes. (The longest of
+# 19,000 sentences of 49 articles, a table, has 2,844 characters.)
+_LONGEST_SENTENCE = 4000
+
+
+def _in_pieces(text: str) -> Iterator[str]:
+    """The text whole, or cut between two words every _LONGEST_SENTENCE characters."""
+    while len(text) > _LONGEST_SENTENCE:
+        cut = text.rfind(" ", _LONGEST_SENTENCE // 2, _LONGEST_SENTENCE)
+        cut = cut if cut > 0 else _LONGEST_SENTENCE
+        yield text[:cut]
+        text = text[cut:]
+    yield text
+
+
 # An activation energy of something other than an ion's hop: the rotation of an anion group.
 _ROTATION = re.compile(r'(?i)\b(?:re)?orientation(?:al|s)?\b|\brotation(?:al|s)?\b|\brotat(?:e|es|ing)\b')
 _REACTION = (r'(?:nucleation|crystalli[sz]ation|decomposition|grain[\s-]growth|sintering|densification|desorption'
@@ -627,7 +643,8 @@ class ExtractorEngine:
             results["figures"].append(cls._build_figure(block, results["abbreviations"]))
 
         if block["type"] in ("Text", "Caption"):
-            parts = [part for s in nlp(block["text"]).sents for part in _MISSED_BREAK.split(s.text)]
+            parts = [piece for s in nlp(block["text"]).sents for part in _MISSED_BREAK.split(s.text)
+                     for piece in _in_pieces(part)]
         else:
             parts = [block["text"]]
         sentences: List[str] = []
