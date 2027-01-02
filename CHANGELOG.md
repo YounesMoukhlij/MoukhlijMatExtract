@@ -42,6 +42,8 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   and tried again next time.
 - **Posters and other large scanned pages** are read at a size the memory holds: an A0 page took gigabytes and minutes.
 - **A damaged PDF no longer fills the terminal** with the PDF reader's own error lines. What is wrong with the file is said in one line.
+- **The first command of a new user said nothing** of what it did, in a terminal: neither its progress nor what went wrong. Nor did the
+  first one after an update.
 
 ## [1.0.0] — 2027-01-01
 

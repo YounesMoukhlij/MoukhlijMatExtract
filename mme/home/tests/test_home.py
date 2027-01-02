@@ -2,6 +2,7 @@
 """What a user's ~/MoukhlijMatExtract gets from the package: configs/ (every job file, made when missing, never written
 over) and docs/ (every document, kept up to date)."""
 
+import logging
 import shutil
 import tempfile
 import unittest
@@ -44,6 +45,14 @@ class HomeTests(unittest.TestCase):
         mme.home.populate(self.home)
         self.assertEqual((configs / "garnet.yaml").read_text(encoding="utf-8"), "name: another\n")
         self.assertEqual((configs / "electrolyte" / "garnet.yaml").read_text(encoding="utf-8"), "name: edited garnet.yaml\n")
+
+    def test_a_first_start_leaves_the_log_for_the_command_to_set_up(self):
+        """Once it did not, and the first command of a new user said nothing: neither its progress nor what went wrong."""
+        (self.home / "configs").mkdir(parents=True)
+        (self.home / "configs" / "garnet.yaml").write_text("name: edited\n", encoding="utf-8")  # one to move, and to say
+        with mock.patch.object(logging.getLogger(), "handlers", []) as handlers:
+            self.assertTrue(mme.home.populate(self.home))
+        self.assertEqual(handlers, [])
 
     @needs_docs
     def test_a_fresh_home_gets_every_document(self):

@@ -5,7 +5,7 @@ alone, with an empty folder as the home folder:
     <environment>/bin/python .github/as_a_new_user.py <empty folder>
 
 - every command answers, with Tk and without it, and makes no folder;
-- the example papers give their expected values: the language model came by itself;
+- the example papers give their expected values, and the first extraction says what it does: the language model came by itself;
 - a scanned page is read on a computer that has no Tesseract: what reads it came by itself too."""
 
 import csv
@@ -23,18 +23,19 @@ COLUMNS = {"activation_energy": "activation_energy_eV", "ionic_conductivity": "i
            "electronic_conductivity": "electronic_conductivity_S_cm", "diffusion_coefficient": "diffusion_coefficient_cm2_s"}
 
 
-def run(*command: object) -> str:
+def run(*command: object) -> subprocess.CompletedProcess:
     done = subprocess.run([str(part) for part in command], cwd=HOME, capture_output=True, text=True, encoding="utf-8", errors="replace",
                           env={**os.environ, "HOME": str(HOME), "USERPROFILE": str(HOME), "PYTHONUTF8": "1",
                                "TESSERACT_CMD": str(HOME / "no-tesseract-here")})
     if done.returncode:
         sys.exit(f"{' '.join(map(str, command))[:300]}\nended with {done.returncode}:\n{done.stdout[-3000:]}\n{done.stderr[-6000:]}")
-    return done.stdout
+    return done
 
 
 def values(papers: Path, results: Path) -> list:
     """What the extraction reads in a folder of PDFs, as resources/examples/expected_values.csv writes it."""
-    run(SCRIPTS / "mme-local", "extract", "-i", papers, "-o", results, "--offline")
+    said = run(SCRIPTS / "mme-local", "extract", "-i", papers, "-o", results, "--offline").stderr
+    assert "Successfully added" in said, f"the extraction did not say what it did:\n{said[-2000:]}"
     found = []
     for name, column in COLUMNS.items():
         if (results / f"{name}.csv").is_file():
@@ -46,13 +47,13 @@ def values(papers: Path, results: Path) -> list:
 def commands() -> None:
     of_mme = [entry for entry in distribution("MoukhlijMatExtract").entry_points if entry.group in ("console_scripts", "gui_scripts")]
     for entry in of_mme:
-        said = run(SCRIPTS / entry.name, "--version").strip()
+        said = run(SCRIPTS / entry.name, "--version").stdout.strip()
         run(SCRIPTS / entry.name, "--help")
         module, function = entry.value.split(":")
         run(sys.executable, "-c", f"import sys; sys.modules['_tkinter'] = None; sys.argv = [{entry.name!r}, '--help']\n"
                                   f"from {module} import {function} as main; sys.exit(main())")
         print(f"{entry.name:14} {said}")
-    print(len(run(SCRIPTS / "mme", "commands").splitlines()), "lines: every command with its options")
+    print(len(run(SCRIPTS / "mme", "commands").stdout.splitlines()), "lines: every command with its options")
     made = [path.name for path in HOME.iterdir() if not path.name.startswith(".") and path.name not in ("AppData", "Library")]
     assert len(of_mme) >= 9 and not made, (of_mme, made)  # asking for help makes no folder
 
