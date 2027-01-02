@@ -94,7 +94,7 @@ help:
 	@echo "MoukhlijMatExtract — make <target> [NAME=value ...]     (python here: $(PYTHON))"
 	@echo ""
 	@echo "Set up and look after"
-	@echo "  make install        create .venv/, install requirements.txt, the project and the language model"
+	@echo "  make install        create .venv/, install requirements.txt and the project"
 	@echo "  make install-locked the same, with the exact versions of requirements.lock (if a newer package breaks something)"
 	@echo "  make lock           write requirements.lock: the exact versions of this venv"
 	@echo "  make dictionary     rewrite docs/DATA_DICTIONARY.md (every column of the database) from mme/extraction/schema.py"
@@ -196,7 +196,6 @@ install:
 	@echo "Installing requirements.txt into .venv/..."
 	@.venv/bin/python -m pip install -r requirements.txt
 	@.venv/bin/python -m pip install -e .   # the mme-* commands run the code of this folder
-	@.venv/bin/python -m spacy download en_core_web_sm
 	@echo "Done. Enter the venv in each new terminal with: source .venv/bin/activate"
 
 install-locked:
