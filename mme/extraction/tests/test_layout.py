@@ -1,10 +1,12 @@
 # mme/extraction/tests/test_layout.py
 """Windows that fit the screen they open on, and areas a person resizes by dragging the line between them."""
 
+import time
 import unittest
 from unittest import mock
 
 from mme.extraction.tests.test_gui import has_screen, tk
+from mme.extraction.tests.whole import not_whole
 from tkinter import ttk
 
 
@@ -140,6 +142,67 @@ def seen(widget) -> bool:
     y = widget.winfo_rooty() + widget.winfo_height() // 2
     found = widget.winfo_containing(x, y)
     return found is not None and str(found).startswith(str(widget))
+
+
+@unittest.skipUnless(has_screen(), "the window needs a screen")
+class RowTests(unittest.TestCase):
+    """layout.wraps and layout.shares: what does not fit side by side goes on a line under it, and two lists share a height."""
+
+    def setUp(self):
+        self.root = tk.Tk()
+        self.root.attributes("-alpha", 0.0)
+        self.addCleanup(self.root.destroy)
+
+    def at(self, size: str) -> None:
+        self.root.geometry(size)
+        end = time.time() + 0.3
+        while time.time() < end:
+            self.root.update()
+            time.sleep(0.01)
+
+    def test_the_buttons_a_row_is_too_narrow_for_go_under_it_and_come_back(self):
+        from mme.extraction.gui import layout
+        row = ttk.Frame(self.root, padding=(12, 8))
+        row.pack(fill="x")
+        buttons = [ttk.Button(row, text=text) for text in ("About & methods", "API keys…", "Coverage…", "Statistics…", "Tracking…", "Summary…")]
+        for index, button in enumerate(buttons):
+            button.pack(side="right" if index else "left", padx=(6, 0))
+        layout.wraps(row)
+
+        def lines() -> int:
+            self.assertEqual(not_whole(self.root), [])
+            return len({button.winfo_rooty() for button in buttons if button.winfo_ismapped()})
+        wide = sum(button.winfo_reqwidth() + 6 for button in buttons) + 24
+        self.at(f"{wide + 20}x300")
+        self.assertEqual(lines(), 1)
+        self.assertGreater(buttons[1].winfo_rootx(), buttons[2].winfo_rootx())  # still packed from the right
+        self.at(f"{wide - 40}x300")
+        self.assertEqual(lines(), 2)
+        self.at(f"{wide // 3}x300")
+        self.assertGreaterEqual(lines(), 3)
+        self.at(f"{wide - 40}x300")
+        buttons[3].pack_forget()  # one the window hides: the others fit again
+        self.at(f"{wide - 40}x301")
+        self.assertEqual(lines(), 1)
+        self.assertFalse(buttons[3].winfo_ismapped())
+        buttons[1].configure(text="API keys… (2 refused, look at them)")  # one that grew
+        self.at(f"{wide - 40}x300")
+        self.assertEqual(lines(), 2)
+
+    def test_two_lists_share_a_short_window_until_the_line_is_dragged(self):
+        from mme.extraction.gui import layout
+        split = ttk.PanedWindow(self.root, orient="vertical")
+        split.pack(fill="both", expand=True)
+        for weight in (3, 2):
+            split.add(ttk.Treeview(split, height=12), weight=weight)
+        layout.shares(split, 0.5)
+        for height in (200, 600):
+            self.at(f"400x{height}")
+            self.assertAlmostEqual(split.sashpos(0), height / 2, delta=3)
+        split.sashpos(0, 100)
+        split.event_generate("<ButtonRelease-1>", x=5, y=100)
+        self.at("400x500")
+        self.assertLess(split.sashpos(0), 200)
 
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")

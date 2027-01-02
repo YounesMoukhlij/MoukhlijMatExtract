@@ -23,7 +23,7 @@ from .delete_pdfs import BUTTON_TEXT as DELETE_TEXT, offer_deletion
 from .result_card import DONE, FAILED, Outcome, ResultCard, Stat, number
 from .results import ResultsLine, pending_pdfs
 from .summary import Tally, final_line, final_summary, paper_line, summarize_paper
-from . import busy, theme
+from . import busy, layout, theme
 from .widgets import Pausable, Stopped, WrapLabel, open_path
 
 
@@ -86,6 +86,7 @@ class LocalPanel(Pausable, ttk.LabelFrame):
         self.status = tk.StringVar(value="Idle.")
         self.status_label = WrapLabel(buttons, textvariable=self.status, wraplength=220)  # dark yellow while it runs
         self.status_label.pack(side="left", fill="x", expand=True, padx=8)
+        layout.wraps(buttons)
         self._buttons_row = buttons
         self.stop_note = stop_note(host)  # while it extracts: what stopping now keeps
         self.results = ResultsLine(host, app, lambda: self.output_dir)  # what the results folder holds, and its files

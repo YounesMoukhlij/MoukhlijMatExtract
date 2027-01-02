@@ -7,6 +7,8 @@
     over(window, parent)           a dialog as large as what it holds, over the window it belongs to
     minimum(window, width, height) a smallest size the screen can hold
     holds(window, row, around)     that smallest size made wide enough for a row of buttons, whatever the text
+    wraps(row)                     a row of buttons whose last ones go on a line under it where it is too narrow for all
+    shares(split, part)            the line between two lists, so that both show some rows in a short window
     Stack(parent)                  controls above (built in `.host`, scrolling when short), tabs below (`.below`),
                                    a line to drag between them"""
 
@@ -76,6 +78,77 @@ def holds(window: tk.Misc, row: tk.Misc, around: int) -> None:
         window.minsize(needed, low_h)
 
 
+def wraps(row: tk.Misc) -> None:
+    """Call it once the buttons of `row` are packed (side by side, each at the size it asks for): those the row is too
+    narrow for go on a line under it, and come back when it is wide enough. Packed alone, the last ones were cut, then
+    not shown at all. One the window shows or hides later is followed too."""
+    ruler = ttk.Frame(row, height=1)  # as wide as the row: what its buttons are measured against
+    packed: dict = {}                 # each button, and how it was packed
+    lines: list = []                  # the lines under the first one
+
+    def where(child: tk.Misc) -> str:
+        return str(child.pack_info()["in"]) if child.winfo_manager() == "pack" else ""
+
+    def fit(event: Optional[tk.Event] = None) -> None:
+        try:
+            for child in row.pack_slaves():
+                if child is not ruler and child not in lines and child not in packed:
+                    packed[child] = {name: value for name, value in child.pack_info().items() if name != "in"}
+                    for sequence in ("<Configure>", "<Map>", "<Unmap>"):
+                        child.bind(sequence, fit, add="+")
+            room = ruler.winfo_width()
+            if room <= 1:  # not drawn yet
+                return
+            wanted: list = [[]]
+            taken = 0
+            for child in packed:
+                if not where(child):
+                    continue
+                beside = packed[child]["padx"]
+                width = child.winfo_reqwidth() + (sum(beside) if isinstance(beside, tuple) else 2 * int(beside))
+                if wanted[-1] and taken + width > room:
+                    wanted.append([])
+                    taken = 0
+                wanted[-1].append(child)
+                taken += width
+            now = [[child for child in packed if where(child) == str(host)] for host in (row, *lines)]
+            if [line for line in wanted if line] == [line for line in now if line]:
+                return
+            for child in packed:
+                if where(child):
+                    child.pack_forget()
+            for line in lines:
+                line.destroy()
+            lines[:] = [ttk.Frame(row) for _ in wanted[1:]]
+            for line in reversed(lines):
+                line.lower()  # under the buttons, which stay children of the row
+                line.pack(side="bottom", fill="x", pady=(4, 0))
+            for host, children in zip((row, *lines), wanted):
+                for child in children:
+                    child.pack(in_=host, **packed[child])
+        except tk.TclError:  # the window is closing
+            pass
+
+    first = row.pack_slaves()[:1]
+    ruler.pack(side="top", fill="x", **({"before": first[0]} if first else {}))
+    ruler.bind("<Configure>", fit, add="+")
+    fit()
+
+
+def shares(split: ttk.PanedWindow, part: float) -> None:
+    """The line between two lists one above the other: the upper one has `part` of the height. Left to their weights, a
+    short window showed the heading of one of them and no row. Once dragged, the line stays where it was put."""
+    line = {"by_hand": False, "height": 0}
+
+    def put(event: tk.Event) -> None:
+        height = split.winfo_height()
+        if height > 1 and height != line["height"] and not line["by_hand"]:
+            line["height"] = height
+            split.sashpos(0, int(height * part))
+    split.bind("<Configure>", put, add="+")
+    split.bind("<ButtonRelease-1>", lambda event: line.update(by_hand=True), add="+")
+
+
 def place(window: tk.Misc, size: Size, minsize: Optional[Size] = None, parent: Optional[tk.Misc] = None) -> None:
     """Sizes `window` for the screen and centres it: on the screen, or over `parent` (a dialog)."""
     width, height = fitted(window, size)
@@ -131,9 +204,10 @@ class Stack:
     # A short area (a window on a 1024 × 768 screen, a laptop at 150 %): the tabs keep more of it, the controls scroll.
     SHORT, SHORT_KEEP = 480, 0.62
 
-    def __init__(self, parent: tk.Misc, keep: float = 0.4):
+    def __init__(self, parent: tk.Misc, keep: float = 0.4, short: int = SHORT):
+        """`short`: the height under which the area is a short one (more for tabs that hold two lists)."""
         from .widgets import Scrolled
-        self.keep, self.short_keep = keep, self.SHORT_KEEP  # a window may ask for less while it shows more controls
+        self.keep, self.short_keep, self.short = keep, self.SHORT_KEEP, short  # less is kept while more controls show
         self.split = ttk.PanedWindow(parent, orient="vertical")
         self.split.pack(fill="both", expand=True)
         self.upper = Scrolled(self.split)
@@ -160,7 +234,7 @@ class Stack:
             if total <= 1:
                 return
             self._state.update(need=need, total=total)
-            keep = max(self.keep, self.short_keep) if total < self.SHORT else self.keep
+            keep = max(self.keep, self.short_keep) if total < self.short else self.keep
             wanted = max(min(need, int(total * (1 - keep))), 40)
             if abs(self.split.sashpos(0) - wanted) > 1:
                 self.split.sashpos(0, wanted)

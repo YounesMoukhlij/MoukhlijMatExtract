@@ -25,6 +25,7 @@ from tkinter import font as tkfont
 from tkinter import ttk
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
+from . import layout
 from .widgets import WrapLabel
 
 DONE, WARNING, FAILED, NOTHING = "done", "warning", "failed", "nothing"
@@ -34,7 +35,6 @@ _LOOK: Dict[str, Tuple[str, str]] = {  # status → (sign, colour)
 ACCENT = "#4a90d9"
 GOOD, BAD, GREY = "#2e9e5b", "#d0453f", "#8c8c8c"
 _TILE_WIDTH = 190
-_ACTIONS_PER_ROW = 4
 
 
 @dataclass
@@ -141,10 +141,9 @@ class ResultCard(ttk.Frame):
         if outcome.actions:
             buttons = ttk.Frame(self)
             buttons.pack(fill="x", pady=(8, 0))
-            for index, (label, action) in enumerate(outcome.actions):  # rows of _ACTIONS_PER_ROW: none runs off
-                ttk.Button(buttons, text=label, command=action).grid(
-                    row=index // _ACTIONS_PER_ROW, column=index % _ACTIONS_PER_ROW, sticky="w",
-                    padx=(0 if index % _ACTIONS_PER_ROW == 0 else 6, 0), pady=(0, 4))
+            for label, action in outcome.actions:
+                ttk.Button(buttons, text=label, command=action).pack(side="left", padx=(0, 6))
+            layout.wraps(buttons)
 
         if pack and not self.winfo_ismapped():
             self.pack(**self._pack)

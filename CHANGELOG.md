@@ -48,6 +48,9 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   the database as a paper read in full, without the values of its other pages. One with a password failed with “'NoneType' object has no
   attribute 'get'”. Both are now listed as damaged, with what to do.
 - **A folder without a PDF** is said to have none, also when it holds a folder whose name ends in “.pdf”.
+- **Small screens.** On a laptop whose text is enlarged to 150 %, or a screen of 1024 × 768, some buttons and fields were cut, or not
+  shown at all: “PDFs read at once”, “Summary…”, “Find a material”, the verdicts of the Verify tab; and the lists of Classification
+  showed no row. What does not fit beside now goes on a line under it, and every list keeps some rows.
 
 ## [1.0.0] — 2027-01-01
 

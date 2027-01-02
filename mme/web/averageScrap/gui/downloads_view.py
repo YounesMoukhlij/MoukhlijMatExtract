@@ -11,7 +11,7 @@ import webbrowser
 from tkinter import messagebox, ttk
 from typing import Callable, Dict, List, Optional
 
-from mme.extraction.gui import theme
+from mme.extraction.gui import layout, theme
 from mme.extraction.gui.widgets import Row
 
 from .. import download_log
@@ -69,6 +69,7 @@ class DownloadsView(ttk.Frame):
         ttk.Button(bar, text="Papers to get by hand…", command=missed).pack(side="right")
         ttk.Button(bar, text="Open the log (CSV)", command=self._open_log).pack(side="right", padx=(0, 6))
         ttk.Button(bar, text="Refresh", command=lambda: self.show(force=True)).pack(side="right", padx=(0, 6))
+        layout.wraps(bar)
         self.table = LongTable(self, _COLUMNS, on_open=self._open, stretch="title")
         self.table.tag(GOT, foreground="#1a7f37")
         self.table.tag(MISSED, foreground="#b3261e")

@@ -18,7 +18,7 @@ from typing import Any, Callable, Dict, Iterator, Optional
 
 from .. import folderlock, runcontrol
 from ..exporter import StrictExporter, UnreadableTable
-from . import design, dialogs, logline, theme
+from . import design, dialogs, layout, logline, theme
 from .logpane import LogPane, keep_strip
 from .remember import Remembered
 from .widgets import Stopped
@@ -74,7 +74,6 @@ class Window:
         self.remember = Remembered(self.NAME)
         theme.apply(root)  # buttons that light up under the mouse and show the step that runs
         root.title(title)
-        from . import layout
         layout.place(root, size, minsize)  # fitted to the screen it opens on, centred
         self._events: "queue.Queue" = queue.Queue()
         # One extraction at a time writes the files of a folder.
@@ -111,7 +110,6 @@ class Window:
         self.band = design.header(self.root, part or title, subtitle, kicker=kicker or design.KICKER, compact=True)
         top = ttk.Frame(self.root, padding=(12, 8, 12, 6))
         top.pack(fill="x")
-        # First: in a narrow window, the words “PDFs read at once” are cut, not this button.
         ttk.Button(top, text="About & methods", command=self.about).pack(side="left", padx=(0, 8))
         self.header_buttons(top)
         self.workers_var = tk.IntVar(value=workers or WORKERS)
@@ -119,8 +117,11 @@ class Window:
         # A plain copy for the steps' threads: a step reads it as each PDF starts, so a change holds during it.
         self._workers_now = max(1, int(self.workers_var.get()))
         self.workers_var.trace_add("write", lambda *_: self._workers_changed())
-        ttk.Spinbox(top, from_=1, to=32, textvariable=self.workers_var, width=4).pack(side="right", padx=(4, 16))
-        ttk.Label(top, text="PDFs read at once:").pack(side="right")
+        at_once = ttk.Frame(top)
+        ttk.Label(at_once, text="PDFs read at once:").pack(side="left", padx=(0, 4))
+        ttk.Spinbox(at_once, from_=1, to=32, textvariable=self.workers_var, width=4).pack(side="left")
+        at_once.pack(side="right", padx=(0, 16))
+        layout.wraps(top)
 
         design.footer(self.root, about=self.about).pack(side="bottom", fill="x")
         outer = ttk.PanedWindow(self.root, orient="vertical")
