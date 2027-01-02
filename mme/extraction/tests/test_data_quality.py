@@ -220,7 +220,7 @@ class FileTests(unittest.TestCase):
         from unittest import mock
 
         from mme.extraction import parser
-        empty = mock.MagicMock(page_count=0)
+        empty = mock.MagicMock(page_count=0, needs_pass=0)
         with mock.patch.object(parser.fitz, "open", return_value=empty):
             with self.assertRaisesRegex(ValueError, "damaged or incomplete"):
                 parser.DocumentParser("cut.pdf").parse()
