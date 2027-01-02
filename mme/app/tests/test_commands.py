@@ -7,7 +7,11 @@
 
 import io
 import re
+import subprocess
+import sys
+import tomllib
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout
 
 from mme.app import commands, manual
@@ -66,6 +70,31 @@ class MakeCoversEveryOptionTests(unittest.TestCase):
             with self.subTest(command=command.name):
                 missing = usage_options(command) - recipe_options(target)
                 self.assertEqual(missing, set(), f"make {target} cannot pass {sorted(missing)}")
+
+
+class WithoutTkTests(unittest.TestCase):
+    """Ubuntu and Homebrew leave Tk, which draws the windows, out of Python: a terminal needs none."""
+
+    _RUN = "import sys; sys.modules['_tkinter'] = None; sys.argv = {argv!r}\nfrom {module} import {function} as main; sys.exit(main())"
+
+    def _run(self, entry, *arguments):
+        module, function = entry[1].split(":")
+        code = self._RUN.format(argv=[entry[0], *arguments], module=module, function=function)
+        return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=ROOT)
+
+    def test_every_command_answers_in_a_terminal_without_tk(self):
+        scripts = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["scripts"]
+        asked = [(entry, "--help") for entry in scripts.items()] + [(("mme", scripts["mme"]), "help")]
+        with ThreadPoolExecutor(3) as pool:
+            for (entry, argument), done in zip(asked, pool.map(lambda one: self._run(*one), asked)):
+                with self.subTest(command=f"{entry[0]} {argument}"):
+                    self.assertEqual(done.returncode, 0, done.stderr[-1500:])
+                    self.assertIn("usage" if argument == "--help" else entry[0], done.stdout)
+
+    def test_a_window_asked_without_tk_says_how_to_install_it(self):
+        done = self._run(("mme-gui", "mme.app.hub:main"))
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("python3-tk", done.stdout + done.stderr)
 
 
 class ReferenceTests(unittest.TestCase):

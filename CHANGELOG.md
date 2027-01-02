@@ -26,6 +26,7 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
 - **API keys window:** the button of The Lens, BASE, MPDS and the ICSD says “How to get access ↗”, no longer “Get a free key ↗”: they take a
   subscription, a licence or a registration.
 - **A refused API key:** the message says first that a new key may not be active yet. IEEE, for one, reviews each request.
+- **The `mme` command works without Tk**, as on a new Ubuntu: it stopped with an error. Only the windows need Tk.
 - **Fixed, Classification:** “Show the crystal structures” and “Show the structure families”, on the card of the result, opened the tab before the one
   they name.
 
