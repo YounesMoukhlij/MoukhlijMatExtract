@@ -1088,6 +1088,21 @@ class WindowTests(WindowTest):
         self.assertEqual(web.output.get(), self.web_output)
         self.assertEqual(self.app.panel.output.get(), self.web_output)  # named when the window was opened: kept
 
+    def test_its_results_are_read_once_as_it_opens(self):
+        """Read by the job and again by the window, at the same time, a large folder took twice as long to show."""
+        from mme.extraction.gui import results
+        from mme.web.averageScrap.about import output_for
+        asked, count = [], results._count
+        with mock.patch.object(results, "_count", lambda folder: asked.append(folder) or count(folder)):
+            web = self.open_again()
+            self.assertTrue(web.results.wait_loaded())
+            self.assertEqual(asked, [output_for(self.job)])
+            self.assertEqual(web.results.count.get(), f"Nothing extracted into {output_for(self.job)} yet.")
+            web.output.set(self.web_output)
+            web.load_job()  # the folder of the job again: read at once, now that the window is there
+            self.assertTrue(web.results.wait_loaded())
+            self.assertEqual(asked, [output_for(self.job)] * 2)
+
     def open_again(self, **options):
         from mme.web.averageScrap.gui.app import App
         window = tk.Toplevel(self.root)

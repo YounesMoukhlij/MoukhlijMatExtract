@@ -74,7 +74,7 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   only once its text and its wheel are drawn; when they are not, it is closed and a new one takes its place within a second.
 - **A window is seen once all of it is there.** The main window, and each part, showed an empty box first, for a second on this Mac. And
   the results are read once the window is drawn, not while it is: on a database of 30,000 papers, Web scraping answers 0.7 seconds after
-  the click instead of 2.
+  the click instead of 2. It also read them twice at the same time: its line of results is there after 3 seconds instead of 5.
 - **No log at the bottom of the windows any more.** Web scraping, Local extraction and ML datasets had a small one under their tabs: the
   tabs take its place. Everything it said is in the Activity tab, which ML datasets now has too. With two windows at work, each Activity
   tab holds the lines of its own step only.

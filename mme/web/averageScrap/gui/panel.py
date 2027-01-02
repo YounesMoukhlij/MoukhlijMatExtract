@@ -180,6 +180,7 @@ class WebPanel(Pausable, ttk.Frame):
         # A step is under way: set by _run, cleared by _finished on the window's thread — after everything the step posted
         # before it (its card, its table) is shown, so that "not running" means its results are on the screen.
         self._working = False
+        self._built = False  # until all of it is there: the window reads the results once it is drawn
         self._candidates: Dict[str, Listed] = {}  # every paper of the job, without what only its details show
         self._papers = Tally()  # the papers of the run, counted for its summary (not kept: they are in the database)
         self._done = self._total = 0
@@ -329,6 +330,7 @@ class WebPanel(Pausable, ttk.Frame):
         self.book.add(self.activity, text="Activity")
 
         self.load_job()
+        self._built = True
 
     # ------------------------------------------------------------------
     # The options: folded away until they are asked for
@@ -609,7 +611,8 @@ class WebPanel(Pausable, ttk.Frame):
         wanted = output_for(self.job)
         if self._output_follows_job and os.path.normpath(self.output.get()) != os.path.normpath(wanted):
             self.output.set(wanted)
-            self.show_results()
+            if self._built:  # as it opens, the window asks for them itself: a large folder was read twice at once
+                self.show_results()
 
     def _output_chosen(self) -> None:
         """A results folder chosen by hand: kept whatever job is chosen next, and the next times the window opens.
