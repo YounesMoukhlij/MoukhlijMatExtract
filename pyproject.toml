@@ -29,7 +29,7 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 
-# Every package the program uses (same as requirements.txt). What pip cannot bring, the English language model and what
+# Every package the program uses. What pip cannot bring, the English language model and what
 # reads scanned pages, the program downloads itself (mme/extraction/extras.py).
 dependencies = [
     "PyMuPDF>=1.28",

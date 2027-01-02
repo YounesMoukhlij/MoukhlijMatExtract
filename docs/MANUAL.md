@@ -96,14 +96,13 @@ py -m venv .venv
 
 ```bash
 git clone https://github.com/YounesMoukhlij/MoukhlijMatExtract.git && cd MoukhlijMatExtract
-make install            # .venv/, requirements.txt, the project
-make install-locked     # instead: the exact versions of requirements.lock, if a newer package breaks something
+make install            # .venv/, with the project and everything it needs
 ```
 
 Windows has no `make`. In the project folder, with the environment active:
 
 ```bash
-pip install -r requirements.txt -e .
+pip install -e ".[dev]"
 ```
 
 Then use the installed commands (`mme-gui`, `mme-local` …) wherever this manual writes `make …`.
@@ -797,7 +796,7 @@ next (`--offline` turns it off), and an open-access copy can appear or go.
 | `mme-classify` | sort by crystal-structure type and family | `make classify`, `classify-gui` |
 | `mme-ml-export` | a dataset for machine learning, into `Ready for ML/` | `make ml-export`, `ml-gui` |
 | `mme-eval` | `sheet`, `score`, `agree`, `benchmark`, `gold`, `reference` | `make eval-sheet`, `eval-score`, `eval-agree`, `eval-reference` |
-| (source folder) | install, tests, docs | `make install`, `install-locked`, `lock`, `test`, `demo`, `dictionary`, `commands`, `clean`, `version` |
+| (source folder) | install, tests, docs | `make install`, `test`, `demo`, `dictionary`, `commands`, `clean`, `version` |
 
 Every option of each: [COMMANDS.md](COMMANDS.md).
 

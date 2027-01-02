@@ -92,9 +92,7 @@ help:
 	@echo "MoukhlijMatExtract — make <target> [NAME=value ...]     (python here: $(PYTHON))"
 	@echo ""
 	@echo "Set up and look after"
-	@echo "  make install        create .venv/, install requirements.txt and the project"
-	@echo "  make install-locked the same, with the exact versions of requirements.lock (if a newer package breaks something)"
-	@echo "  make lock           write requirements.lock: the exact versions of this venv"
+	@echo "  make install        create .venv/, install the project with everything it needs, and what runs its tests"
 	@echo "  make dictionary     rewrite docs/DATA_DICTIONARY.md (every column of the database) from mme/extraction/schema.py"
 	@echo "  make demo           the worked example: two open-access papers through every step -> resources/examples/output/"
 	@echo "  make test          every test        K=<words> (-k)  TESTS=<files or folders>  VERBOSE=1  FAST=1 (-x)  ARGS=<more pytest options>"
@@ -187,24 +185,9 @@ help:
 # ---- Set up and look after ------------------------------------------------------------------------
 install:
 	@test -d .venv || { echo "Creating the venv .venv/..."; python3 -m venv .venv; }
-	@echo "Installing requirements.txt into .venv/..."
-	@.venv/bin/python -m pip install -r requirements.txt
-	@.venv/bin/python -m pip install -e .   # the mme-* commands run the code of this folder
+	@echo "Installing the project, with everything it needs, into .venv/..."
+	@.venv/bin/python -m pip install -e ".[dev]"   # the mme-* commands run the code of this folder; dev: pytest
 	@echo "Done. Enter the venv in each new terminal with: source .venv/bin/activate"
-
-install-locked:
-	@test -d .venv || { echo "Creating the venv .venv/..."; python3 -m venv .venv; }
-	@echo "Installing the exact versions of requirements.lock into .venv/..."
-	@.venv/bin/python -m pip install -r requirements.lock
-	@.venv/bin/python -m pip install --no-deps -e .
-	@echo "Done. Enter the venv in each new terminal with: source .venv/bin/activate"
-
-lock:
-	@{ echo "# The exact environment MoukhlijMatExtract was run with. Install it with: make install-locked"; \
-	   echo "# Python $$($(PYTHON) -c 'import sys; print(sys.version.split()[0])') on $$(uname -sm), written $$(date -u +%Y-%m-%d)."; \
-	   echo "# requirements.txt keeps the ranges the program works with; this file, the versions it was run with."; \
-	   $(PYTHON) -m pip freeze --exclude-editable; } > requirements.lock
-	@echo "Wrote requirements.lock ($$(grep -vc '^#' requirements.lock) packages)"
 
 dictionary:
 	@$(PYTHON) -m mme.extraction.schema
@@ -374,7 +357,7 @@ eval-help:
 mme-help:
 	@$(PYTHON) -m mme.app.commands --help
 
-.PHONY: demo reread help ml-export ml-gui app install install-locked lock dictionary commands manual test hooks clean version gui local local-rebuild local-gui \
+.PHONY: demo reread help ml-export ml-gui app install dictionary commands manual test hooks clean version gui local local-rebuild local-gui \
         local-cathode local-anode web-cathode web-anode rank-cathode rank-anode mme-help \
         doi web web-check web-fetch web-extract \
         web-dois web-gui coverage source-pdfs update rank rank-gui classify classify-gui gui-help local-help local-gui-help web-help \
