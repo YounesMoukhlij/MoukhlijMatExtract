@@ -12,6 +12,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from mme.extraction.about import PROJECT_HOME, version
 from mme.extraction.provenance import Run
+from mme.extraction.safefile import text_of
 
 from .about import SEED
 
@@ -32,6 +33,14 @@ def keep_old(path: Path) -> Path:
 
 
 KEEP, DELETE = "keep", "delete"  # what becomes of a workbook already there: kept under a dated name, or deleted
+# Beside the workbooks: the papers the extraction rules were written or checked with, a file name or a DOI a line.
+ALREADY_READ = "papers_already_read.txt"
+
+
+def papers_already_read(folder: Path) -> List[str]:
+    """The papers of papers_already_read.txt: measured on them, the extraction would look better than it is."""
+    path = Path(folder) / ALREADY_READ
+    return text_of(path).splitlines() if path.is_file() else []
 
 
 class WorkbookExists(FileExistsError):
@@ -93,6 +102,7 @@ def make_sheet(sources: Sequence[Path], out: Path, papers: int = 60, seed: int =
     """Draws `papers` papers at random from the databases in `sources` and writes the workbook `out`.
     Only the papers with a legal copy recorded (or the user's own PDFs) are drawn unless `legal_only` is False.
     In the database of a job, only the scientific articles about batteries are (subject.py), unless `any_subject`.
+    The papers of papers_already_read.txt, beside `out`, are not.
     The PDFs deleted since the extraction are downloaded again into <workbook>_pdfs/ (_getter_for), and `say` is told how
     far that is; without `download`, only the papers whose PDF is still here are drawn.
 
@@ -115,7 +125,8 @@ def make_sheet(sources: Sequence[Path], out: Path, papers: int = 60, seed: int =
                                               log=EARLIER_LOG if legal_only else None,
                                               getter_for=_getter_for(pdfs_beside(out), job_database, say)
                                               if download else None,
-                                              subject_of=None if any_subject else _battery_articles(job_database)))
+                                              subject_of=None if any_subject else _battery_articles(job_database),
+                                              already_read=papers_already_read(out.parent)))
         kept = None
         if out.exists():
             if existing == KEEP:

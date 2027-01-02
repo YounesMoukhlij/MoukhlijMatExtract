@@ -513,7 +513,7 @@ class EvaluationDialog(Dialog):
     def make(self, again: bool = False) -> None:
         """`again`: made again because its settings changed while it ran — the file it just made is replaced without
         asking (what became of the one before was asked the first time)."""
-        from .steps import DELETE, KEEP, make_sheet, pdfs_beside
+        from .steps import ALREADY_READ, DELETE, KEEP, make_sheet, pdfs_beside
         try:
             count = int(self.count.get())
         except (tk.TclError, ValueError):
@@ -563,6 +563,8 @@ class EvaluationDialog(Dialog):
                              "count as missed).")
             if counts["papers"] < count:
                 lines.append(f"Only {counts['papers']} papers could be drawn.")
+            if counts.get("read_before"):
+                lines.append(f"{counts['read_before']} paper(s) read before, listed in {ALREADY_READ}, were not drawn.")
             if counts.get("left_out"):
                 lines.append(f"{counts['left_out']} paper(s) without a record of a legal copy were not drawn.")
             if counts.get("off_subject"):

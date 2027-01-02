@@ -321,6 +321,28 @@ class WorkbookAndScoreTests(unittest.TestCase):
         self.assertEqual(len(drawn), 2)
         self.assertTrue(all(paper_id.startswith(("p1", "p3")) for paper_id in drawn), drawn)
 
+    def test_the_papers_read_before_are_not_drawn(self):
+        """Those the extraction rules were written or checked with, listed beside the workbook by file name or by DOI:
+        measured on them, the extraction would look better than it is."""
+        from mme.evaluation import steps
+        papers = pd.read_csv(self.db / "papers.csv", dtype=str, keep_default_na=False)
+        papers.loc[papers["paper_id"] == "p3.pdf", "doi"] = "10.1002/ADFM.2023"
+        papers.to_csv(self.db / "papers.csv", index=False)
+        listed = self.base / steps.ALREADY_READ
+        listed.write_text("P1.pdf\n\n10.1002/adfm.2023\n10.9999_not_in_the_database.pdf\n", encoding="utf-16")  # as Notepad may save it
+        counts = steps.make_sheet([self.db], self.base / "second.xlsx", papers=10, legal_only=False, download=False)
+        book = openpyxl.load_workbook(self.base / "second.xlsx")
+        rows = list(book["Papers"].values)
+        self.assertEqual(sorted(row[rows[0].index("paper_id")] for row in rows[1:]), ["p2.pdf", "p4.pdf"])
+        self.assertEqual((counts["papers"], counts["read_before"]), (2, 2))
+        self.assertIn(("papers read before (not drawn)", "2"), [tuple(row[:2]) for row in book["About"].values])
+        head, *values = book["Values"].values
+        self.assertEqual({row[head.index("paper_id")] for row in values}, {"p2.pdf"})  # p4 has no value
+        listed.write_text("\n".join(f"p{n}.pdf" for n in range(1, 5)), encoding="utf-8")
+        with self.assertRaisesRegex(sheet.NoPaperToDraw, "all 4 are listed as read before"):
+            steps.make_sheet([self.db], self.base / "third.xlsx", papers=10, legal_only=False, download=False)
+        self.assertFalse((self.base / "third.xlsx").exists())
+
     def test_the_draw_is_the_same_for_the_same_seed(self):
         databases = [sheet.read_database(self.db)]
         first = sheet.sample_papers(databases, 2, seed=3)["paper_id"].tolist()

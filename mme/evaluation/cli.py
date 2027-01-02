@@ -45,7 +45,9 @@ def build_parser() -> argparse.ArgumentParser:
                                 description="Draws papers at random from the databases — with and without "
                                 "extracted values, so recall is measured honestly — and writes a workbook with every "
                                 "value extracted from them, to mark correct / partly / wrong, and a sheet for the "
-                                "values missed. The same databases and seed give the same papers.", epilog=EPILOG)
+                                "values missed. The same databases and seed give the same papers. A paper listed in "
+                                "papers_already_read.txt, beside the workbook (a file name or a DOI a line), is never "
+                                "drawn: put there those the extraction rules were written or checked with.", epilog=EPILOG)
     sheet.add_argument("--source", "-s", nargs="+", action="extend", metavar="DIR",
                        help="Results folder(s) to draw from, the most trusted first (default: "
                             "LocalExtraction/local_output and WebScraping/web_output, whichever exist)")
@@ -184,7 +186,7 @@ def _ask_what_of(out: Path) -> "str | None":
 
 def run_sheet(args) -> int:
     from .sheet import NoPaperToDraw
-    from .steps import DELETE, KEEP, NoDatabase, make_sheet, pdfs_beside
+    from .steps import ALREADY_READ, DELETE, KEEP, NoDatabase, make_sheet, pdfs_beside
     sources = [Path(s).expanduser() for s in args.source] if args.source else list(DEFAULT_SOURCES)
     if not any((s / "papers.csv").exists() for s in sources):
         print("There is no database to draw from: extract papers first (mme-local or mme-web).\nLooked in: "
@@ -209,6 +211,8 @@ def run_sheet(args) -> int:
     print(f"Wrote {out}\n  {counts['papers']} papers drawn (seed {args.seed}), {counts['without_values']} of them "
           f"without any extracted value; {counts['values']} extracted values to check.\n"
           f"  Next: open it, read its Guide sheet, annotate, then: {command_name('mme-eval', 'mme.evaluation')} score")
+    if counts.get("read_before"):
+        print(f"  {counts['read_before']} paper(s) listed in {ALREADY_READ} were not drawn.")
     if counts.get("left_out"):
         print(f"  {counts['left_out']} paper(s) with no record of a legal copy were not drawn (--all-papers draws them).")
     if counts.get("off_subject"):

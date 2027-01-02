@@ -479,21 +479,36 @@ def _as_number(text: str) -> Optional[float]:
     return int(number) if number.is_integer() and "." not in stripped and "e" not in stripped.lower() else number
 
 
+def _keep(database: Database, keep: pd.Series) -> int:
+    """Only the papers `keep` is true for stay in the database, with their values; returns how many were left out."""
+    database.papers = database.papers[keep].reset_index(drop=True)
+    if len(database.values):
+        database.values = database.values[
+            database.values["paper_id"].isin(set(database.papers["paper_id"]))].reset_index(drop=True)
+    return int((~keep).sum())
+
+
 def _legal_only(databases: Sequence[Database], log: Optional[Path] = None) -> int:
     """Keeps in each database only the papers with a legal copy recorded (or the user's own PDFs, part 1);
     returns how many were left out."""
     from .legal import origins_of
     origins = origins_of([db.folder for db in databases], log)
-    left_out = 0
-    for db in databases:
-        if db.papers.empty:
-            continue
-        keep = db.papers["paper_id"].map(lambda paper_id: origins.get(paper_id, (False, ""))[0])
-        left_out += int((~keep).sum())
-        db.papers = db.papers[keep].reset_index(drop=True)
-        if len(db.values):
-            db.values = db.values[db.values["paper_id"].isin(set(db.papers["paper_id"]))].reset_index(drop=True)
-    return left_out
+    return sum(_keep(db, db.papers["paper_id"].map(lambda paper_id: origins.get(paper_id, (False, ""))[0]))
+               for db in databases if not db.papers.empty)
+
+
+def _name(text: object) -> str:
+    """A paper as a list names it, its file or its DOI, written one way: 10.1002/ADFM.1 is 10.1002_adfm.1.pdf."""
+    name = str(text or "").strip().lower().replace("/", "_")
+    return name[:-4] if name.endswith(".pdf") else name
+
+
+def _not_read(databases: Sequence[Database], already_read: Iterable[str]) -> int:
+    """Takes out of each database the papers listed as read before; returns how many there were."""
+    listed = {_name(line) for line in already_read} - {""}
+    named_by = ["paper_id", "filename", "doi"]
+    return sum(_keep(db, ~db.papers.reindex(columns=named_by).map(_name).isin(listed).any(axis=1))
+               for db in databases if listed and not db.papers.empty)
 
 
 def _only_subject(databases: Sequence[Database],
@@ -502,25 +517,26 @@ def _only_subject(databases: Sequence[Database],
     left_out = 0
     for db in databases:
         chosen = subject_of(db.folder, db.papers.to_dict("records")) if not db.papers.empty else None
-        if chosen is None:
-            continue
-        keep = db.papers["paper_id"].isin(chosen)
-        left_out += int((~keep).sum())
-        db.papers = db.papers[keep].reset_index(drop=True)
-        if len(db.values):
-            db.values = db.values[db.values["paper_id"].isin(chosen)].reset_index(drop=True)
+        if chosen is not None:
+            left_out += _keep(db, db.papers["paper_id"].isin(chosen))
     return left_out
 
 
 def make(sources: Sequence[Path], out: Path, count: int, seed: int, version: str,
          legal_only: bool = False, log: Optional[Path] = None,
          getter_for: Optional[Callable[[Path], Optional[Getter]]] = None,
-         subject_of: Optional[Callable[[Path, List[Dict[str, str]]], Optional[Set[str]]]] = None) -> Dict[str, int]:
+         subject_of: Optional[Callable[[Path, List[Dict[str, str]]], Optional[Set[str]]]] = None,
+         already_read: Iterable[str] = ()) -> Dict[str, int]:
     """Draws the papers and writes the workbook. `getter_for(results folder)` gives what downloads its deleted PDFs
-    again, or None: only its papers whose PDF is still here are drawn then. `subject_of(results folder, its papers)` gives the papers of
-    the subject measured (subject.py), or None to draw from them all."""
+    again, or None: only its papers whose PDF is still here are drawn then. `subject_of(results folder, its papers)`
+    gives the papers of the subject measured (subject.py), or None to draw from them all. `already_read`: the papers
+    (file names, or DOIs) the rules were written or checked with, never drawn."""
     databases = [read_database(Path(s)) for s in sources if Path(s).is_dir()]
     papers_in_all = sum(len(db.papers) for db in databases)
+    read_before = _not_read(databases, already_read)
+    if read_before and not any(len(db.papers) for db in databases):
+        raise NoPaperToDraw(f"No paper can be drawn: all {read_before:,} are listed as read before, to write or check "
+                            "the extraction rules. The accuracy is measured on papers the rules have never seen.")
     left_out = _legal_only(databases, log) if legal_only else 0
     off_subject = _only_subject(databases, subject_of) if subject_of is not None else 0
     if off_subject and not any(len(db.papers) for db in databases):
@@ -547,7 +563,8 @@ def make(sources: Sequence[Path], out: Path, count: int, seed: int, version: str
         "databases fingerprint": fingerprint(databases),
         "papers in the databases": str(papers_in_all),
         "papers drawn from": ("only those with a legal copy recorded (or the authors' own): "
-                              f"{papers_in_all - left_out} of {papers_in_all}") if legal_only else "every paper",
+                              f"{papers_in_all - read_before - left_out} of {papers_in_all}") if legal_only else "every paper",
+        "papers read before (not drawn)": str(read_before),
         "subject": (f"only the scientific articles about batteries (mme/evaluation/subject.py): {off_subject} other papers "
                     "were not drawn") if subject_of is not None else "every paper",
         "papers without their PDF here (not drawn)": str(deleted),
@@ -562,4 +579,4 @@ def make(sources: Sequence[Path], out: Path, count: int, seed: int, version: str
     return {"papers": len(sheets["papers"]), "values": len(sheets["values"]),
             "without_values": int((sheets["papers"]["values_extracted"] == 0).sum()) if len(sheets["papers"]) else 0,
             "left_out": left_out, "deleted": deleted, "again": again, "lost": len(lost),
-            "off_subject": off_subject}
+            "off_subject": off_subject, "read_before": read_before}

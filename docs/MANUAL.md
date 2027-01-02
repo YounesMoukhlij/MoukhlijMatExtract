@@ -725,6 +725,9 @@ mme-eval gold                           # the annotated papers as a public datas
 - **Sampling:** papers are drawn with a fixed seed (`--seed`), so the same draw can be repeated.
 - **Intervals:** they resample whole papers.
 - **Default draw:** only papers with a recorded legal copy (and your own PDFs) are drawn, unless `--all-papers`.
+- **Papers already read:** those listed in `Evaluation/papers_already_read.txt`, a file name or a DOI on each line, are
+  never drawn. List there the papers the extraction rules were written or checked with: measured on them, the
+  extraction would look better than it is.
 
 **For a publication:**
 - Annotate the papers the results rest on, with two people on part of them.
