@@ -1,8 +1,11 @@
 # mme/extraction/tests/test_layout.py
 """Windows that fit the screen they open on, and areas a person resizes by dragging the line between them."""
 
+import subprocess
+import sys
 import time
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from mme.extraction.tests.test_gui import has_screen, tk
@@ -204,6 +207,42 @@ class RowTests(unittest.TestCase):
         self.at("2000x300")
         self.assertLessEqual(len(looks), 4)
         self.assertGreaterEqual(len(looks), 1)
+
+    def test_a_row_in_a_window_as_large_as_what_it_holds_settles(self):
+        """The result of a second step, in the window that shows the first: two lines of buttons made it narrower and one
+        line wider, each calling for the other without end. The program froze, and macOS closed it. In a process of its
+        own, which it would take with it."""
+        script = (
+            "import sys, time, tkinter as tk\n"
+            "from tkinter import ttk\n"
+            "from mme.extraction.gui import layout\n"
+            "root = tk.Tk(); root.attributes('-alpha', 0.0)\n"
+            "def wait(seconds, sizes):\n"
+            "    end = time.time() + seconds\n"
+            "    while time.time() < end: root.update(); time.sleep(0.005)\n"
+            "for given in (0, 470):\n"
+            "    top = tk.Toplevel(root); top.attributes('-alpha', 0.0); top.resizable(False, False); sizes = []\n"
+            "    def seen(event, top=top, sizes=sizes):\n"
+            "        if event.widget is top: sizes.append(event.width)\n"
+            "        if len(sizes) > 200: print('without end', sizes[:8], flush=True); import os; os._exit(7)\n"
+            "    top.bind('<Configure>', seen)\n"
+            "    tk.Frame(top, width=500, height=1).pack()\n"
+            "    book = ttk.Notebook(top); book.pack(fill='both', expand=True)\n"
+            "    book.add(ttk.Label(book, text='the first result'), text='1'); wait(0.3, sizes)\n"
+            "    card = ttk.Frame(book); row = ttk.Frame(card); row.pack(fill='x')\n"
+            "    for n in range(6): ttk.Button(row, text=f'Button number {n}').pack(side='left', padx=(0, 6))\n"
+            "    layout.wraps(row, given)\n"
+            "    book.add(card, text='2'); book.select(card); top.deiconify(); top.lift(); wait(0.6, sizes)\n"
+            "    buttons = [b for b in row.winfo_children() if b.winfo_class() == 'TButton']\n"
+            "    right = max(b.winfo_rootx() + b.winfo_width() for b in buttons) - top.winfo_rootx()\n"
+            "    print(given, len({b.winfo_rooty() for b in buttons}), right <= top.winfo_width(), top.winfo_width(), flush=True)\n")
+        root = Path(__file__).resolve().parents[3]
+        done = subprocess.run([sys.executable, "-c", script], cwd=root, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, (done.stdout + done.stderr)[-800:])
+        followed, given = (line.split() for line in done.stdout.splitlines()[:2])
+        self.assertEqual((followed[2], given[2]), ("True", "True"), done.stdout)  # no button is cut
+        self.assertGreaterEqual(int(given[1]), 2)
+        self.assertLess(int(given[3]), 540)  # placed for the width given: the window did not grow
 
     def test_a_window_says_its_own_size_only(self):
         """Not that of each widget in it: a thousand calls while a window is laid out."""

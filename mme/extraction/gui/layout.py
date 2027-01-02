@@ -25,6 +25,7 @@ GROW = 1.3
 # The text of the windows is wider on some systems (Ubuntu's) than on the one their sizes were chosen on (macOS: 6.1
 # pixels a letter): the windows are made wider by as much, so that no button is cut.
 _SAMPLE, _SAMPLE_WIDTH, WIDER = "Open the results folder", 140, 1.35
+STILL = 60              # milliseconds a row of buttons must stay wide before it goes back on fewer lines
 
 
 def _pair(size: Size) -> Tuple[int, int]:
@@ -87,14 +88,19 @@ def resized(window: tk.Misc, then: Callable[[int, int], None]) -> None:
     window.tk.call("bind", str(window), "<Configure>", f'+if {{"%W" eq "{window}" && %h > 1}} {{{call} %w %h}}')
 
 
-def wraps(row: tk.Misc) -> None:
+def wraps(row: tk.Misc, width: int = 0) -> None:
     """Call it once the buttons of `row` are packed (side by side, each at the size it asks for): those the row is too
     narrow for go on a line under it, and come back when it is wide enough. Packed alone, the last ones were cut, then
-    not shown at all. One the window shows or hides later is followed too."""
+    not shown at all. One the window shows or hides later is followed too.
+
+    `width`: how wide the row is, in a window as large as what it holds; its buttons are placed once, for it. Such a row
+    must not follow the width it has: two lines made the window narrower and one line wider, each calling for the other,
+    without end."""
     ruler = ttk.Frame(row, height=1)  # as wide as the row: what its buttons are measured against
     packed: dict = {}                 # each button, and how it was packed
     lines: list = []                  # the lines under the first one
-    asked = {"fit": False}
+    asked = {"fit": False, "fewer": False}
+    main = row.nametowidget(".")      # what waits is asked of it, not of the row: the row may be gone by then
 
     def where(child: tk.Misc) -> str:
         return str(child.pack_info()["in"]) if child.winfo_manager() == "pack" else ""
@@ -103,17 +109,22 @@ def wraps(row: tk.Misc) -> None:
         """Once for all of them: each button says when it is drawn, moved or hidden."""
         if not asked["fit"]:
             asked["fit"] = True
-            row.nametowidget(".").after_idle(fit)  # not of the row's own: it may be gone by then
+            main.after_idle(fit)
 
-    def fit(event: Optional[tk.Event] = None) -> None:
+    def later() -> None:
+        asked["fewer"] = False
+        fit(still_wide=True)
+
+    def fit(event: Optional[tk.Event] = None, still_wide: bool = False) -> None:
         asked["fit"] = False
         try:
             for child in row.pack_slaves():
                 if child is not ruler and child not in lines and child not in packed:
                     packed[child] = {name: value for name, value in child.pack_info().items() if name != "in"}
-                    for sequence in ("<Configure>", "<Map>", "<Unmap>"):
-                        child.bind(sequence, soon, add="+")
-            room = ruler.winfo_width()
+                    if not width:
+                        for sequence in ("<Configure>", "<Map>", "<Unmap>"):
+                            child.bind(sequence, soon, add="+")
+            room = width or ruler.winfo_width()
             if room <= 1:  # not drawn yet
                 return
             wanted: list = [[]]
@@ -122,14 +133,22 @@ def wraps(row: tk.Misc) -> None:
                 if not where(child):
                     continue
                 beside = packed[child]["padx"]
-                width = child.winfo_reqwidth() + (sum(beside) if isinstance(beside, tuple) else 2 * int(beside))
-                if wanted[-1] and taken + width > room:
+                takes = child.winfo_reqwidth() + (sum(beside) if isinstance(beside, tuple) else 2 * int(beside))
+                if wanted[-1] and taken + takes > room:
                     wanted.append([])
                     taken = 0
                 wanted[-1].append(child)
-                taken += width
+                taken += takes
             now = [[child for child in packed if where(child) == str(host)] for host in (row, *lines)]
-            if [line for line in wanted if line] == [line for line in now if line]:
+            wanted, now = [line for line in wanted if line], [line for line in now if line]
+            if wanted == now:
+                return
+            if len(wanted) < len(now) and not still_wide:
+                # Wide enough for fewer lines: only if it still is in a moment. A window that is taking its size is wide
+                # for an instant, and narrow again because of them.
+                if not asked["fewer"]:
+                    asked["fewer"] = True
+                    main.after(STILL, later)
                 return
             for child in packed:
                 if where(child):
@@ -146,9 +165,10 @@ def wraps(row: tk.Misc) -> None:
         except tk.TclError:  # the window is closing
             pass
 
-    first = row.pack_slaves()[:1]
-    ruler.pack(side="top", fill="x", **({"before": first[0]} if first else {}))
-    ruler.bind("<Configure>", fit, add="+")
+    if not width:
+        first = row.pack_slaves()[:1]
+        ruler.pack(side="top", fill="x", **({"before": first[0]} if first else {}))
+        ruler.bind("<Configure>", fit, add="+")
     fit()
 
 
