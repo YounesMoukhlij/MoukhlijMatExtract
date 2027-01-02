@@ -95,6 +95,7 @@ def main(job_path: Optional[str] = None, output_dir: str = "", workers: Optional
     root = tk.Tk()
     from mme.extraction.crashlog import watch
     watch(root)  # a window's own errors: written to a crash file, and said
-    App(root, job_path, output_dir, workers)
+    with layout.complete(root):
+        App(root, job_path, output_dir, workers)
     from mme.extraction.crashlog import run
     run(root)  # the loop, then the window closed cleanly

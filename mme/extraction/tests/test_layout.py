@@ -18,6 +18,35 @@ def screen(width, height):
 
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")
+class CompleteTests(unittest.TestCase):
+    """A window is seen once all of it is there: not as an empty box that fills up."""
+
+    def setUp(self):
+        self.root = tk.Tk()
+        self.root.attributes("-alpha", 0.0)
+        self.addCleanup(self.root.destroy)
+        self.window = tk.Toplevel(self.root)
+        self.window.attributes("-alpha", 0.0)
+
+    def test_it_is_out_of_sight_while_it_is_built(self):
+        from mme.extraction.gui import layout
+        with layout.complete(self.window) as window:
+            self.assertIs(window, self.window)
+            label = ttk.Label(window, text="all of it")
+            label.pack()
+            self.root.update()
+            self.assertEqual(window.state(), "withdrawn")
+        self.assertEqual(window.state(), "normal")
+        self.assertGreater(label.winfo_width(), 1)  # it has its place already
+
+    def test_one_that_could_not_be_built_is_not_left_out_of_sight(self):
+        from mme.extraction.gui import layout
+        with self.assertRaises(ValueError), layout.complete(self.window):
+            raise ValueError("the error is said, and the window can be closed")
+        self.assertEqual(self.window.state(), "normal")
+
+
+@unittest.skipUnless(has_screen(), "the window needs a screen")
 class PlaceTests(unittest.TestCase):
     def setUp(self):
         self.root = tk.Tk()

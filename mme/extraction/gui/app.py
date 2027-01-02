@@ -57,6 +57,8 @@ def main(input_dir: str = DEFAULT_INPUT, output_dir: str = DEFAULT_OUTPUT, worke
     root = tk.Tk()
     from mme.extraction.crashlog import watch
     watch(root)  # a window's own errors: written to a crash file, and said
-    App(root, input_dir, output_dir, workers, lookup, domain)
+    from .layout import complete
+    with complete(root):
+        App(root, input_dir, output_dir, workers, lookup, domain)
     from mme.extraction.crashlog import run
     run(root)  # the loop, then the window closed cleanly

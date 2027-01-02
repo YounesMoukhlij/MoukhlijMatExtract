@@ -1,6 +1,7 @@
 # mme/extraction/gui/layout.py
 """Windows that fit the screen they open on, and areas a person resizes by dragging the line between them.
 
+    complete(window)               `with complete(window): …` what builds it: seen once all of it is there
     place(window, size, minsize)   the size asked for, fitted to the screen (a little larger on a large one, never
                                    larger than what the menu bar and the dock or taskbar leave), centred — a dialog
                                    over the window it belongs to
@@ -16,8 +17,9 @@
 from __future__ import annotations
 
 import tkinter as tk
+from contextlib import contextmanager
 from tkinter import ttk
-from typing import Callable, Iterable, Optional, Sequence, Tuple, Union
+from typing import Callable, Iterable, Iterator, Optional, Sequence, Tuple, Union
 
 Size = Union[str, Sequence[int]]
 _LARGE = (1600, 1000)   # a screen beyond this gets windows up to GROW times larger than asked
@@ -33,6 +35,18 @@ def _pair(size: Size) -> Tuple[int, int]:
         width, height = (int(n) for n in size.lower().split("x"))
         return width, height
     return int(size[0]), int(size[1])
+
+
+@contextmanager
+def complete(window: tk.Misc) -> Iterator[tk.Misc]:
+    """Keeps a window out of sight while it is built: Tk shows it as soon as it can, an empty box for a second or more on
+    a slow computer."""
+    window.withdraw()
+    try:
+        yield window
+        window.update_idletasks()  # everything has its place
+    finally:
+        window.deiconify()
 
 
 def usable(widget: tk.Misc) -> Tuple[int, int]:

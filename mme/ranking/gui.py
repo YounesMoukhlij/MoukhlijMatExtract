@@ -1150,9 +1150,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     root = tk.Tk()
     from mme.extraction.crashlog import watch
     watch(root)  # a window's own errors: written to a crash file, and said
-    App(root, sources=[source_folder(name) for name in args.source] if args.source else None,
-        out_dir=Path(args.out).expanduser() if args.out else None, criteria_path=args.criteria,
-        quantity=RANK_BY[args.rank_by] if args.rank_by else None, strict=False if args.all_values else None)
+    from mme.extraction.gui.layout import complete
+    with complete(root):
+        App(root, sources=[source_folder(name) for name in args.source] if args.source else None,
+            out_dir=Path(args.out).expanduser() if args.out else None, criteria_path=args.criteria,
+            quantity=RANK_BY[args.rank_by] if args.rank_by else None, strict=False if args.all_values else None)
     from mme.extraction.crashlog import run
     run(root)  # the loop, then the window closed cleanly
     return 0

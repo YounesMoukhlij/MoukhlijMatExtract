@@ -73,6 +73,9 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   installs is the same: it never had them.
 - **The small “Please wait” window was an empty box** once MME had been open for hours on a Mac: macOS no longer drew it. It is now seen
   only once its text and its wheel are drawn; when they are not, it is closed and a new one takes its place within a second.
+- **A window is seen once all of it is there.** The main window, and each part, showed an empty box first, for a second on this Mac. And
+  the results are read once the window is drawn, not while it is: on a database of 30,000 papers, Web scraping answers 0.7 seconds after
+  the click instead of 2.
 
 ## [1.0.0] — 2027-01-01
 

@@ -77,6 +77,17 @@ class WindowTests(unittest.TestCase):
             self.assertFalse(body.scrolls())
         self.assertLessEqual(self.root.winfo_height(), layout.usable(self.root)[1] + 2)
 
+    def test_the_window_of_a_part_is_seen_once_it_is_built(self):
+        seen = []
+
+        def build(window):
+            self.root.update()
+            seen.append(window.state())
+        window = hub._on_new_window(self.root, build)
+        window.attributes("-alpha", 0.0)
+        self.assertEqual((seen, window.state()), (["withdrawn"], "normal"))
+
+
 if __name__ == "__main__":
     unittest.main()
 

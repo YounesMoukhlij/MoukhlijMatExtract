@@ -473,7 +473,9 @@ def main(argv=None) -> int:
     root = tk.Tk()
     from mme.extraction.crashlog import watch
     watch(root)  # a window's own errors: written to a crash file, and said
-    MLWindow(root)
+    from mme.extraction.gui.layout import complete
+    with complete(root):
+        MLWindow(root)
     from mme.extraction.crashlog import run
     run(root)  # the loop, then the window closed cleanly
     return 0

@@ -26,8 +26,9 @@ def _once(key: str, name: str, root, make):
 
 
 def _on_new_window(root, build) -> "object":
-    top = _toplevel(root)
-    build(top)
+    from mme.extraction.gui.layout import complete
+    with complete(_toplevel(root)) as top:
+        build(top)
     return top
 
 
@@ -698,7 +699,9 @@ def main(argv=None) -> None:
     from mme.extraction import crashlog
     crashlog.install("mme-gui")  # the hub does not enter the main folder: installed here
     crashlog.watch(root)  # every part opens on a Toplevel of this root: one place for their errors
-    build(root)
+    from mme.extraction.gui.layout import complete
+    with complete(root):
+        build(root)
     root.after(300, lambda: announce_website(root))  # the website, the commands without a window (15 s, or its ✕)
     root.after(600, lambda: warn_if_missing(root))  # the folder or its job files missing: said, and offered to be made
     from . import cautions

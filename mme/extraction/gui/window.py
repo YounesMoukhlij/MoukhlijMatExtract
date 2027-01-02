@@ -93,7 +93,8 @@ class Window:
         self._closing = False
         self._close_when_stopped = False  # closed while its step ran: closes once the step has saved and ended
         self._tick = root.after(_TICK_MS, self._drain)
-        self.database_changed()
+        # Once the window is drawn: read while it is, a large database made it three times longer to open.
+        root.after(1, self.database_changed)
 
     # ------------------------------------------------------------------
     # Layout

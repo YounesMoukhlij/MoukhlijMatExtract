@@ -44,7 +44,7 @@ class ResultsLine(ttk.Frame):
         self.summary: dict = {}  # what the last show counted: articles, energies, to look at, checked
         self._reading: object = None  # the reading under way: an older one, ended, is not shown
         self._loaded = threading.Event()
-        self.count = tk.StringVar(value="Nothing extracted yet.")
+        self.count = tk.StringVar(value="Reading the results …")
         self.files = ttk.Menubutton(self, text="Results")
         self.menu = menu = tk.Menu(self.files, tearoff=False)
         menu.add_command(label="Browse every table…", command=self.browse)

@@ -282,6 +282,19 @@ class WindowTests(WindowTest):
         self.pump(0.2)
         self.assertIn("after", panel.activity.contents())
 
+    def test_its_results_are_read_once_it_is_drawn(self):
+        """Read on their thread while the window was being drawn, they made it three times longer to open."""
+        from mme.extraction.gui.app import App
+        window = tk.Toplevel(self.root)
+        window.attributes("-alpha", 0.0)
+        with mock.patch.object(App, "database_changed") as read:
+            app = App(window, self.root_folder, self.output)
+            self.addCleanup(app.close)
+            window.update_idletasks()  # its places are worked out
+            read.assert_not_called()
+            self.pump(0.1)
+            read.assert_called_once_with()
+
     def test_the_window_shows_its_folder_of_results(self):
         self.assertIn("local_output: 1 article read, 2 activation energies from 1 of them",
                       self.app.panel.results.count.get())

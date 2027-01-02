@@ -1024,8 +1024,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     root = tk.Tk()
     from mme.extraction.crashlog import watch
     watch(root)  # a window's own errors: written to a crash file, and said
-    App(root, [_folder(s) for s in args.source] if args.source else None, 
-        _folder(args.out) if args.out else None, False if args.no_write else None)
+    from mme.extraction.gui.layout import complete
+    with complete(root):
+        App(root, [_folder(s) for s in args.source] if args.source else None,
+            _folder(args.out) if args.out else None, False if args.no_write else None)
     from mme.extraction.crashlog import run
     run(root)  # the loop, then the window closed cleanly
     return 0
