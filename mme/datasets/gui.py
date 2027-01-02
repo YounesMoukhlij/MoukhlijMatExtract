@@ -51,7 +51,7 @@ class MLWindow:
         split.add(body, weight=1)
         self.activity = Activity(split, ("datasets",), height=4, empty="Nothing yet: each dataset written is said here.")
         split.add(self.activity, weight=0)
-        keep_strip(split, tall=170, short=110)  # the row of its buttons too
+        keep_strip(split, tall=170, short=110, least=110)  # the row of its buttons too
         self.frame = ttk.Frame(body.inner, padding=(24, 14, 24, 18))
         self.frame.pack(fill="both", expand=True)
         WrapLabel(self.frame, foreground=_QUIET, justify="left", text=(

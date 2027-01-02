@@ -419,7 +419,7 @@ class App:
         self.mp_key_button = add_keys_button(row, self.key_checker, self.open_mp_key, text="Materials Project key…")
         self.mp_key_button.pack(side="left")
         self.mp_status = tk.StringVar()
-        ttk.Label(row, textvariable=self.mp_status, foreground="#8c8c8c").pack(side="left", padx=(2, 0))
+        ttk.Label(row, textvariable=self.mp_status, foreground="#8c8c8c").pack(side="left", padx=(8, 0))
         self.mp_var = tk.BooleanVar(value=False)
         ttk.Checkbutton(row, text="write each material's entry", variable=self.mp_var).pack(side="left", padx=(14, 0))
         ttk.Label(row, text="(optional: stability, band gap, space group; the ranks do not depend on it)",

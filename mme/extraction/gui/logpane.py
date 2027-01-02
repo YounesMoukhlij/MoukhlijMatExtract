@@ -331,14 +331,15 @@ class LogPane(ttk.Frame):
         self._count()
 
 
-def keep_strip(split: ttk.PanedWindow, tall: int = 112, short: int = 66) -> None:
+def keep_strip(split: ttk.PanedWindow, tall: int = 112, short: int = 66, least: int = 50) -> None:
     """The log under the line of `split` opens `tall` pixels high (five lines), `short` in a short window, where what is
-    above needs the room; the line can then be dragged."""
+    above needs the room, and `least` (two lines) in the smallest (a screen of 768 pixels); the line can then be
+    dragged."""
     def settle(event: "tk.Event") -> None:
         split.unbind("<Map>")
         split.winfo_toplevel().update_idletasks()
         height = split.winfo_height()
-        split.sashpos(0, max(height - (tall if height > 700 else short), 200))
+        split.sashpos(0, max(height - (tall if height > 700 else short if height > 560 else least), 200))
     split.bind("<Map>", settle)
 
 

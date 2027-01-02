@@ -192,6 +192,23 @@ class RowTests(unittest.TestCase):
         self.at(f"{wide - 40}x300")
         self.assertEqual(lines(), 2)
 
+    def test_the_smallest_window_is_wide_enough_for_a_row_that_is_on_two_lines_already(self):
+        from mme.extraction.gui import layout
+        row = ttk.Frame(self.root)
+        row.pack(fill="x")
+        for number in range(5):
+            ttk.Button(row, text=f"Button {number}").pack(side="left", padx=(6, 0))
+        layout.wraps(row)
+        self.at("900x200")
+        wide = row.one_line()
+        self.assertAlmostEqual(wide, sum(button.winfo_reqwidth() + 6 for button in row.winfo_children()
+                                         if button.winfo_class() == "TButton"), delta=1)
+        self.at(f"{wide - 50}x200")
+        self.assertLess(row.winfo_reqwidth(), wide)  # two lines
+        with mock.patch.object(layout, "usable", return_value=(1500, 900)):
+            layout.holds(self.root, row, around=30)
+        self.assertEqual(self.root.minsize()[0], wide + 30)
+
     def test_a_row_is_looked_at_once_for_all_its_buttons(self):
         """Each look asks Tk some twenty things: made for each event of each button, they kept the window from answering
         for seconds while a thread read a large database."""

@@ -75,7 +75,9 @@ def holds(window: tk.Misc, row: tk.Misc, around: int) -> None:
     allows. Computed from what the row asks for, not measured on the window drawn: it is still settling then."""
     window.update_idletasks()
     low_w, low_h = window.minsize()
-    needed = min(row.winfo_reqwidth() + around, usable(window)[0])
+    # a row that wraps may be on two lines already: what it takes on one
+    asked = max(row.winfo_reqwidth(), row.one_line() if hasattr(row, "one_line") else 0)
+    needed = min(asked + around, usable(window)[0])
     if needed > low_w:
         window.minsize(needed, low_h)
 
@@ -95,7 +97,9 @@ def wraps(row: tk.Misc, width: int = 0) -> None:
 
     `width`: how wide the row is, in a window as large as what it holds; its buttons are placed once, for it. Such a row
     must not follow the width it has: two lines made the window narrower and one line wider, each calling for the other,
-    without end."""
+    without end.
+
+    The row then says how wide it is with all its buttons side by side: `row.one_line()`."""
     ruler = ttk.Frame(row, height=1)  # as wide as the row: what its buttons are measured against
     packed: dict = {}                 # each button, and how it was packed
     lines: list = []                  # the lines under the first one
@@ -104,6 +108,10 @@ def wraps(row: tk.Misc, width: int = 0) -> None:
 
     def where(child: tk.Misc) -> str:
         return str(child.pack_info()["in"]) if child.winfo_manager() == "pack" else ""
+
+    def takes(child: tk.Misc) -> int:
+        beside = packed[child]["padx"]
+        return child.winfo_reqwidth() + (sum(beside) if isinstance(beside, tuple) else 2 * int(beside))
 
     def soon(event: tk.Event) -> None:
         """Once for all of them: each button says when it is drawn, moved or hidden."""
@@ -132,13 +140,11 @@ def wraps(row: tk.Misc, width: int = 0) -> None:
             for child in packed:
                 if not where(child):
                     continue
-                beside = packed[child]["padx"]
-                takes = child.winfo_reqwidth() + (sum(beside) if isinstance(beside, tuple) else 2 * int(beside))
-                if wanted[-1] and taken + takes > room:
+                if wanted[-1] and taken + takes(child) > room:
                     wanted.append([])
                     taken = 0
                 wanted[-1].append(child)
-                taken += takes
+                taken += takes(child)
             now = [[child for child in packed if where(child) == str(host)] for host in (row, *lines)]
             wanted, now = [line for line in wanted if line], [line for line in now if line]
             if wanted == now:
@@ -170,6 +176,7 @@ def wraps(row: tk.Misc, width: int = 0) -> None:
         ruler.pack(side="top", fill="x", **({"before": first[0]} if first else {}))
         ruler.bind("<Configure>", fit, add="+")
     fit()
+    row.one_line = lambda: sum(takes(child) for child in packed if where(child))
 
 
 def shares(split: ttk.PanedWindow, part: float) -> None:

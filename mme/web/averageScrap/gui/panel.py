@@ -25,7 +25,7 @@ from mme.extraction.gui.outcomes import extraction_outcome, snapshot
 from mme.extraction.gui.result_card import BAD, FAILED as CARD_FAILED, GOOD, GREY, NOTHING, WARNING, Outcome as Card, ResultCard, Stat, number
 from mme.extraction.gui.results import ResultsLine, pending_pdfs
 from mme.extraction.gui.summary import Tally, final_line, final_summary, paper_line, summarize_paper
-from mme.extraction.gui import busy, theme
+from mme.extraction.gui import busy, layout, theme
 from mme.extraction.gui.progress import (Tracker, details_button, show_fraction, show_stop_note, still, stop_note, turn,
                                          style_running)
 from mme.extraction.gui.progress_text import Pace
@@ -216,6 +216,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.options_button = ttk.Button(steps, style=theme.MUST_SEE, command=self.toggle_options)
         self.options_button.pack(side="right")
         self._steps_row = steps
+        layout.wraps(steps)  # on a screen too narrow for the window this row asks for (app.py)
         # Which options are on, while they are folded away: a slow one (the articles filter) is never out of sight.
         self.options_note = tk.StringVar()
         self._options_line = WrapLabel(host, textvariable=self.options_note, foreground=_QUIET)
