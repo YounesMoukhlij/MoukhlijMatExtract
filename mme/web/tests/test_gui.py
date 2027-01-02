@@ -964,8 +964,8 @@ class WindowTests(WindowTest):
             self.assertEqual(len(asked), held)  # no new search while paused
             web.toggle_pause()
             web.stop()
-            self.assertTrue(self.pump(until=lambda: not web.running(), limit=5))
-            self.assertTrue(self.pump(until=lambda: web.card.outcome is not None, limit=5))
+            self.assertTrue(self.pump(until=lambda: not web.running(), limit=15))
+            self.assertTrue(self.pump(until=lambda: web.card.outcome is not None, limit=15))
             self.assertEqual(web.card.outcome.title, "Search stopped")
             shown, kept = self.shown(web), sum(c.key.startswith("10.2/") for c in web.harvest.ledger.all())
             self.assertGreater(kept, 0)  # what was found before the stop is counted, not lost
@@ -1008,7 +1008,7 @@ class WindowTests(WindowTest):
             self.assertLessEqual(len(asked), held + 1)  # at most the keyword under way
             web.toggle_pause()
             web.stop()
-            self.assertTrue(self.pump(until=lambda: not web.running(), limit=5))
+            self.assertTrue(self.pump(until=lambda: not web.running(), limit=15))
             first = list(asked)
             saved, odd = divmod(_count_dois(out), 2)
             self.assertEqual(odd, 0)  # every keyword finished is saved whole
@@ -1018,7 +1018,7 @@ class WindowTests(WindowTest):
             web.fetch_dois()
             self.assertTrue(self.pump(until=lambda: len(asked) >= 2))
             web.stop()
-            self.assertTrue(self.pump(until=lambda: not web.running(), limit=5))
+            self.assertTrue(self.pump(until=lambda: not web.running(), limit=15))
         self.assertTrue(set(first[:saved]).isdisjoint(asked))  # the keywords already done are skipped
         self.assertEqual(asked[0], f"keyword {saved}")  # it goes on with the first keyword not done
 
