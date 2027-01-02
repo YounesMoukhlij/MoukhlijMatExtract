@@ -1477,12 +1477,13 @@ class LargerTextTests(WindowTest):
     def test_the_smallest_window_is_wide_enough_for_its_row_of_buttons(self):
         self.pump(0.5)
         row = self.app.panel._steps_row
-        self.assertGreater(row.winfo_reqwidth(), 960)  # wider than the smallest window asked for
+        wide = row.one_line()  # on the screen of this computer, too narrow for it, the row may be on two lines
+        self.assertGreater(wide, 960)  # wider than the smallest window asked for
         width, height = self.root.minsize()
         self.assertEqual(height, 760)  # its height is left as it was
         around = self.root.winfo_width() - row.winfo_width()  # once drawn and settled
-        self.assertGreaterEqual(width, row.winfo_reqwidth() + around)
-        self.assertLess(width, row.winfo_reqwidth() + around + 30)  # and no wider than it takes
+        self.assertGreaterEqual(width, wide + around)
+        self.assertLess(width, wide + around + 30)  # and no wider than it takes
 
 
 @unittest.skipUnless(has_screen(), "the window needs a screen")
