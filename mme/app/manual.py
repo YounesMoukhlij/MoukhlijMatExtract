@@ -235,6 +235,21 @@ $ mme commands                           every option of every command (docs/COM
 """
 
 
+def paragraphs(block: str) -> List[str]:
+    """The marked lines of a text, each whole: a line broken where it is written here goes back to the one it continues,
+    for the window to wrap it at its own width."""
+    whole: List[str] = []
+    for line in block.strip("\n").splitlines():
+        starts = not line.strip() or line.startswith(("§ ", "• ", "$ ", "    - "))
+        before = whole[-1] if whole else ""
+        plain = not line.startswith("  ")  # a paragraph goes on with a line of its own kind only
+        if starts or not before.strip() or before.startswith(("§ ", "$ ")) or plain and before.startswith(("• ", "    - ")):
+            whole.append(line)
+        else:
+            whole[-1] = f"{before} {line.strip()}"
+    return whole
+
+
 def overview() -> List[str]:
     """The "every command at a glance" table, as fixed-width lines."""
     rows = [("Command", "Same as", "make", "What it does")]
@@ -398,7 +413,7 @@ class TextTab:
         self.text.insert("end", words + "\n", tags)
 
     def write_marked(self, block: str) -> None:
-        for line in block.strip("\n").splitlines():
+        for line in paragraphs(block):
             if line.startswith("§ "):
                 self.heading(line[2:])
             elif line.startswith("$ "):
@@ -407,8 +422,6 @@ class TextTab:
                 self.write(line, "bullet")
             elif line.startswith("    - "):
                 self.write("– " + line[6:], "sub")
-            elif line.startswith("  ") and line.strip():
-                self.write(line.strip(), "cont")
             else:
                 self.write(line)
 

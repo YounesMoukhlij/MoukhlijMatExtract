@@ -82,6 +82,7 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   of the window to the other, one line for the title. In Web scraping the list had 28 % of the window; it has 52 %. “⇄ Flow” is in the
   title band, at its right, instead of over the content.
 - **The main window** is as tall as what it holds, with no empty strip at its bottom.
+- **Manual:** its texts use the whole width of the window.
 
 ## [1.0.0] — 2027-01-01
 

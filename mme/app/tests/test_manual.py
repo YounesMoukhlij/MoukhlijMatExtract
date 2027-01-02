@@ -96,6 +96,32 @@ class GuideTests(unittest.TestCase):
             self.assertIn(needed, manual.GUIDE, needed)
 
 
+class ParagraphTests(unittest.TestCase):
+    """The window wraps the texts at its own width: a line broken in the source is put back with the one it continues."""
+
+    def test_a_broken_line_goes_back_to_its_paragraph(self):
+        self.assertEqual(manual.paragraphs("""
+§ A title
+One sentence, broken
+here.
+• A point, broken
+  here.
+    - A sub-point, broken
+      here.
+Another paragraph.
+
+$ mme gui          a command
+• The last point.
+"""), ["§ A title", "One sentence, broken here.", "• A point, broken here.", "    - A sub-point, broken here.",
+       "Another paragraph.", "", "$ mme gui          a command", "• The last point."])
+
+    def test_no_word_of_the_texts_is_lost(self):
+        for block in (manual.GUIDE, manual.START):
+            whole = manual.paragraphs(block)
+            self.assertEqual(" ".join(whole).split(), block.split())
+            self.assertTrue(all(line.startswith(("§ ", "• ", "$ ", "    - ")) or not line.startswith(" ") for line in whole))
+
+
 class HelpMakesNoFolderTests(unittest.TestCase):
     """--help only prints: the main results folder is not made by asking a command for its options."""
 
