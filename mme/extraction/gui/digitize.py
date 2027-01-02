@@ -18,7 +18,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from .. import digitize
 from . import busy, layout, theme
-from .widgets import WrapLabel
+from .widgets import WrapLabel, short_path
 
 _TICKS = ("a first tick of the horizontal axis", "a second tick of the horizontal axis, far from the first",
           "a first tick of the vertical axis", "a second tick of the vertical axis, far from the first")
@@ -33,7 +33,7 @@ class DigitizeWindow(tk.Toplevel):
     def __init__(self, parent: tk.Misc, database: Path, pdf_folders: Callable[[], Sequence[str]],
                  on_change: Callable[[], None], home: Optional[Path] = None):
         super().__init__(parent)
-        self.title("Digitize an Arrhenius plot")
+        self.title("Arrhenius plot — read an activation energy from it")
         layout.place(self, "1280x820", minsize=(900, 560), parent=parent)
         self.database, self._on_change, self._home = Path(database), on_change, home
         self._folders = [Path(folder) for folder in pdf_folders() or ()]  # asked here: the reading is on another thread
@@ -46,6 +46,7 @@ class DigitizeWindow(tk.Toplevel):
         self._zoom = 1.5
         self._materials: List[Dict[str, str]] = []
         self._plots: List[Dict[str, str]] = []
+        self._without_pdf: List[str] = []  # the papers with such a plot whose PDF is not in the folder
         self._loaded = threading.Event()
         colours = theme.palette(self)
 
@@ -212,11 +213,15 @@ class DigitizeWindow(tk.Toplevel):
                 for index, plot in enumerate(self._plots):
                     self.list.insert("", "end", iid=str(index), text=plot["title"] or plot["paper_id"],
                                      values=(plot["figure_number"],))
-                missing = sum(1 for found in here.values() if not found)
+                self._without_pdf = [paper for paper, found in here.items() if not found]
+                missing = len(self._without_pdf)
                 self.waiting.set(f"Plots in papers without an activation energy: {len(self._plots):,}, papers: "
                                  f"{len(here) - missing:,}." + (f" Papers whose PDF is not in the folder: {missing:,}."
                                                                 if missing else ""))
             self._loaded.set()
+            if not self.paper and not self._plots:  # nothing to choose: why, and what to do
+                self._draw()
+                self._guide()
 
         thread = threading.Thread(target=run, name="plots-reader", daemon=True)
         thread.start()
@@ -298,9 +303,9 @@ class DigitizeWindow(tk.Toplevel):
         self._picture = None
         if self._path is None:
             self.where.set("")
-            if self.paper:
-                self.canvas.create_text(12, 12, anchor="nw", fill="#555555", width=400,
-                                        text="The PDF of this paper is not in its folder: its plots cannot be shown.")
+            self.canvas.create_text(12, 12, anchor="nw", fill="#555555", width=max(self.canvas.winfo_width() - 24, 400),
+                                    text=self._why_no_page())
+            self.canvas.configure(scrollregion=(0, 0, 1, 1))
             return
         try:
             from mme.extraction.pdflib import pymupdf as fitz
@@ -319,6 +324,23 @@ class DigitizeWindow(tk.Toplevel):
         self.canvas.create_image(0, 0, anchor="nw", image=self._picture)
         self.canvas.configure(scrollregion=(0, 0, self._picture.width(), self._picture.height()))
         self._marks()
+
+    def _why_no_page(self) -> str:
+        """What is said in the place of the page when there is none, with what to do."""
+        folder = short_path(str(self._folders[0])) if self._folders else "the folder of the PDFs"
+        if self.paper:
+            return ("The PDF of this paper is not in its folder: its plots cannot be shown.\n\n"
+                    f"To see them, put the PDF back in {folder}, named {self.paper}.")
+        if not self._loaded.is_set() or self._plots:
+            return ""
+        if self._without_pdf:
+            count = len(self._without_pdf)
+            return (f"{count:,} paper{'s have' if count != 1 else ' has'} an Arrhenius plot and no activation energy, but "
+                    f"no PDF of {'them' if count != 1 else 'it'} is in {folder}: there is no plot to show.\n\n"
+                    f"Put a PDF back in that folder, under its name in the database (such as {self._without_pdf[0]}), then "
+                    "open this window again.")
+        return ("No plot is waiting: no paper of this database has an Arrhenius plot and no activation energy.\n\n"
+                "For a plot of another paper, select one of its values in the Verify tab, then press “Arrhenius plot…”.")
 
     def _marks(self) -> None:
         self.canvas.delete("mark")
@@ -368,7 +390,7 @@ class DigitizeWindow(tk.Toplevel):
         self.found = None
         self.result.set("")
         if self._path is None:
-            self.say.set("Choose a plot on the left.")
+            self.say.set("Choose a plot on the left." if self._plots or not self._loaded.is_set() else "No plot to show here yet.")
         elif len(self.ticks) < 4:
             self.say.set(f"Click {_TICKS[len(self.ticks)]} ({_NAMES[len(self.ticks)]}).")
         elif not all(var.get().strip() for var in self.tick_values):

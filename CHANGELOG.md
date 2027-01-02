@@ -19,6 +19,9 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   of 7, to be read; the pointer on it still holds it, and ✕ closes it.
 - **Manual → Commands** begins with those commands, and says for each command where the same is done in the windows. So does
   `docs/COMMANDS.md`.
+- **Verify tab: “Arrhenius plot…”**, at its top right, opens the window that reads an activation energy from an Arrhenius plot. It was
+  “Digitize a plot…”, under the details, where nobody found it. When the PDFs are not in their folder, the window now says so, and
+  where to put them, instead of staying empty.
 - **Fixed, Classification:** “Show the crystal structures” and “Show the structure families”, on the card of the result, opened the tab before the one
   they name.
 

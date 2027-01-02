@@ -189,6 +189,37 @@ class Window(Folder):
         w = self.window
         w._clicked(types.SimpleNamespace(x=x * w._zoom - w.canvas.canvasx(0), y=y * w._zoom - w.canvas.canvasy(0)))
 
+    def test_its_button_says_arrhenius_and_is_in_view_in_the_smallest_window(self):
+        button = self.view.digitize_button
+        self.assertEqual(button.cget("text"), "Arrhenius plot…")
+        self.assertIn("Arrhenius plot", self.window.title())
+        for size in ("1200x800", "760x420"):
+            self.root.geometry(size)
+            self.root.update()
+            self.assertTrue(button.winfo_viewable(), size)
+            self.assertGreaterEqual(button.winfo_width(), button.winfo_reqwidth(), size)  # not cut
+            right = button.winfo_rootx() - self.root.winfo_rootx() + button.winfo_width()
+            self.assertLessEqual(right, self.root.winfo_width(), size)
+
+    def said_on_the_page(self):
+        canvas = self.window.canvas
+        return " ".join(canvas.itemcget(item, "text") for item in canvas.find_all() if canvas.type(item) == "text")
+
+    def test_without_the_pdfs_it_says_where_to_put_them(self):
+        self.window.close()
+        for pdf in (self.tmp / "pdfs").iterdir():
+            pdf.unlink()
+        self.view.digitize_button.invoke()
+        self.window = self.view._digitizer
+        self.assertTrue(self.window.wait_loaded())
+        said = self.said_on_the_page()
+        self.assertIn("1 paper has an Arrhenius plot and no activation energy", said)
+        self.assertIn("B.pdf", said)  # the name to give it
+        self.assertIn("pdfs", said)   # and the folder
+        self.assertEqual(self.window.say.get(), "No plot to show here yet.")
+        self.assertTrue(self.window.open("A.pdf", 3))
+        self.assertIn("named A.pdf", self.said_on_the_page())
+
     def test_from_the_first_click_to_the_value_in_the_list(self):
         w = self.window
         self.assertEqual((w.paper, w.page), ("A.pdf", 3))  # the paper of the value selected
