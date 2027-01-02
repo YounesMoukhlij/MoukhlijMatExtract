@@ -48,7 +48,7 @@ class PaneTests(unittest.TestCase):
         self.addCleanup(self.root.destroy)
 
     def pane(self, **options):
-        log = logpane.LogPane(self.root, clearable=True, **options)
+        log = logpane.LogPane(self.root, **options)
         log.pack(fill="both", expand=True)
         return log
 

@@ -170,12 +170,11 @@ command, and [COMMANDS.md](COMMANDS.md) holds the same.
   or taskbar leave. A dialog opens over the window it belongs to.
 - **Resizing areas:** wherever two areas share a window, the line between them can be dragged:
   - the controls and the tabs;
-  - the tabs and the Activity strip;
   - the ranking's two columns of settings, and its settings and its tables;
   - the Verify tab's list and page, and its details and page;
   - Classification's classes and materials.
 - **Dragged lines:** a line you dragged stays where you put it; otherwise it follows the window as it is resized.
-- **The activity log:** each window says what it does, line by line, in its Activity tab (ML datasets: at its bottom).
+- **The activity log:** each window says what it does, line by line, in its Activity tab.
   Every line has its time and a word in colour: **STEP** (a step begins), **PART**, **DONE**, **INFO**, **NOTE**,
   **WARNING** or **ERROR**. The buttons above show every line, the warnings or the errors only. “Copy the log” takes the
   full messages, to send with a question.

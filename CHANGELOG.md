@@ -12,8 +12,7 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
   colour at its left edge; a step is a band across the log, a warning or an error a tinted row. Three buttons above count the
   lines, the warnings and the errors, and show the warnings or the errors alone. Each text is readable on its row in the light and the dark
   appearance (contrast of 4.5 or more).
-- **Larger windows.** The five parts, the main window and Evaluate… open larger, as far as the screen allows; the log at the bottom of the
-  extraction windows shows five lines or more instead of three.
+- **Larger windows.** The five parts, the main window and Evaluate… open larger, as far as the screen allows.
 - **The first message of the main window** also lists the commands no window runs (`mme-web update`, `mme-web pdfs`, `mme-eval
   benchmark`, `gold` and `reference`), with a button to Manual → Commands, where every command is explained. It stays 15 seconds instead
   of 7, to be read; the pointer on it still holds it, and ✕ closes it.
@@ -76,6 +75,9 @@ The version stays 1.0.0. This is on GitHub's `main`, which the install command o
 - **A window is seen once all of it is there.** The main window, and each part, showed an empty box first, for a second on this Mac. And
   the results are read once the window is drawn, not while it is: on a database of 30,000 papers, Web scraping answers 0.7 seconds after
   the click instead of 2.
+- **No log at the bottom of the windows any more.** Web scraping, Local extraction and ML datasets had a small one under their tabs: the
+  tabs take its place. Everything it said is in the Activity tab, which ML datasets now has too. With two windows at work, each Activity
+  tab holds the lines of its own step only.
 
 ## [1.0.0] — 2027-01-01
 

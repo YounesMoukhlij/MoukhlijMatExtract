@@ -15,6 +15,7 @@ from .window import Window
 
 class App(Window):
     NAME = "local"
+    OTHERS = (*Window.OTHERS, "web")
 
     def __init__(self, root: tk.Tk, input_dir: str = DEFAULT_INPUT, output_dir: str = DEFAULT_OUTPUT,
                  workers: Optional[int] = None, lookup: bool = True, domain: str = "electrolyte"):

@@ -249,6 +249,7 @@ class WindowTests(ExportTests):
         folder = window.generate()
         self.assertTrue((folder / "dataset.csv").is_file())
         self.assertIn("Dataset written", window.result.get())
+        self.assertEqual([window.book.tab(tab, "text") for tab in window.book.tabs()], ["Dataset", "Activity"])
         window.activity._flush()
         said = [line.split("\t")[2:] for line in window.activity.shown().split("\n")]
         self.assertEqual([word for word, _ in said], ["STEP", "DONE", "DONE"])  # the same log as the other windows

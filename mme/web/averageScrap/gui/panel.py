@@ -325,7 +325,7 @@ class WebPanel(Pausable, ttk.LabelFrame):
         self.verify = verify_tab(self.book, self.output.get,
                                  lambda: [pdf_folder(self.job.fetch.folder)] if self.job is not None else [],
                                  window="verify-web")
-        self.activity = LogPane(self.book, height=14, clearable=True, also_clear=lambda: self.app.log.clear())
+        self.activity = LogPane(self.book, height=14)
         self.book.add(self.activity, text="Activity")
 
         self.load_job()

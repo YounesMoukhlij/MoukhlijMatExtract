@@ -1,7 +1,7 @@
 # mme/extraction/gui/window.py
 """The frame of a window of MoukhlijMatExtract: a title bar with how many PDFs are read at once, one
-panel, the log of the engine below it, and what a panel needs from its window — a way for working
-threads to touch the widgets, one extraction at a time per folder of results, and the rebuild of a
+panel, and what a panel needs from its window — a way for working threads to touch the widgets, what the
+engine logs in its Activity tab, one extraction at a time per folder of results, and the rebuild of a
 database of an earlier version. The window of Project 1 (gui/app.py) and that of Project 2
 (mme/web/averageScrap/gui/app.py) are this frame around their own panel."""
 
@@ -19,7 +19,6 @@ from typing import Any, Callable, Dict, Iterator, Optional
 from .. import folderlock, runcontrol
 from ..exporter import StrictExporter, UnreadableTable
 from . import design, dialogs, layout, logline, theme
-from .logpane import LogPane, keep_strip
 from .remember import Remembered
 from .widgets import Stopped
 
@@ -32,21 +31,19 @@ _DRAIN_SECONDS = 0.04  # the time the window gives to those messages at each tic
 
 class _ToWindow(logging.Handler):
     """Sends the log records of the engine — written from working threads — to the window's own
-    thread, the only one that may touch a Tkinter widget. `busy()` says whether a step of the window runs:
-    its lines then go to the Activity tab too (decided when the line is written, not when it is shown)."""
+    thread, the only one that may touch a Tkinter widget. `mine(record)` says whether they are for this
+    window (decided when the line is written, not when it is shown)."""
 
-    def __init__(self, post: Callable[..., None], write: Callable[[str, str, bool], None],
-                 busy: Callable[[], bool] = lambda: False):
+    def __init__(self, post: Callable[..., None], write: Callable[[str, str], None],
+                 mine: Callable[[logging.LogRecord], bool] = lambda record: True):
         super().__init__()
-        self._post, self._write, self._busy = post, write, busy
+        self._post, self._write, self._mine = post, write, mine
 
     def emit(self, record: logging.LogRecord) -> None:
-        try:
-            busy = bool(self._busy())
-        except Exception:
-            busy = False
+        if not self._mine(record):
+            return
         small = record.levelno < logging.ERROR and record.name.split(".")[0] in logline.PDF_LIBRARIES
-        self._post(self._write, self.format(record), logline.PDF_DEFECT if small else record.levelname, busy)
+        self._post(self._write, self.format(record), logline.PDF_DEFECT if small else record.levelname)
 
 
 def fit_to_screen(root: tk.Misc, size):
@@ -67,6 +64,7 @@ class Window:
     `workers` None: the number set in the window the last time."""
 
     NAME = "window"
+    OTHERS = ("ranking", "classification", "datasets", "evaluation", "app")  # the parts with a window of their own
 
     def __init__(self, root: tk.Tk, title: str, subtitle: str, workers: Optional[int] = None,
                  size: str = "1100x820", minsize: tuple = (900, 620)):
@@ -80,7 +78,7 @@ class Window:
         self._locks: Dict[str, threading.Lock] = {}
 
         self._build(title, subtitle, workers)
-        handler = _ToWindow(self.post, self._logged, self._step_running)
+        handler = _ToWindow(self.post, self._logged, self._mine)
         logging.getLogger().setLevel(logging.INFO)
         logging.getLogger().addHandler(handler)
         self._handler = handler
@@ -125,31 +123,37 @@ class Window:
         layout.wraps(top)
 
         design.footer(self.root, about=self.about).pack(side="bottom", fill="x")
-        outer = ttk.PanedWindow(self.root, orient="vertical")
-        outer.pack(fill="both", expand=True, padx=8, pady=(0, 2))
-        self.panel = self.build_panel(outer)
-        outer.add(self.panel, weight=6)
+        self.panel = self.build_panel(self.root)
+        self.panel.pack(fill="both", expand=True, padx=8, pady=(0, 2))
         # Ctrl-C in the terminal stops this window's step as Stop does, before the window closes (crashlog).
         self._forget_step = runcontrol.register_step(self.panel.running, self.panel.stop)
         # “‹ Back” (design.header): asks first while a step runs, then closes as the close button does.
         self.root._mme_busy, self.root._mme_close = self.panel.running, self.close
 
-        # What the engine itself logs: small by default, the divider above it can be dragged.
-        self.log = LogPane(outer, height=3, empty="What the program reports is written here.")
-        outer.add(self.log, weight=0)
-        keep_strip(outer)
-
     def _step_running(self) -> bool:
         running = getattr(self.panel, "running", None)
         return bool(running()) if running is not None else False
 
-    def _logged(self, message: str, level: str, busy: bool) -> None:
-        """A line of the engine: in the log strip, and — written while a step ran — in the panel's Activity tab, so
-        that the tab holds everything the step did (Fetch DOIs, the search, the download, the extraction)."""
-        self.log.write(message, level)
-        activity = getattr(self.panel, "activity", None)
-        if busy and activity is not None:
-            activity.write(message, level)
+    def _mine(self, record: logging.LogRecord) -> bool:
+        """Whether a line of the engine is for this window: one of its own step, not of a step another window runs at the
+        same time; and while none runs, one that no other part of the program wrote."""
+        step = runcontrol.current()  # the step it is written for, when the thread that writes it works for one
+        if step is not None:
+            return step is self.panel.stop_event
+        if self._step_running():
+            return True
+        path = record.pathname.replace("\\", "/")
+        return not runcontrol.busy_steps() and not any(f"/mme/{part}/" in path for part in self.OTHERS)
+
+    def _logged(self, message: str, level: str) -> None:
+        """A line of the engine, in the panel's Activity tab: it holds everything a step did (Fetch DOIs, the search,
+        the download, the extraction)."""
+        self.panel.activity.write(message, level)
+
+    def _say(self, message: str) -> None:
+        """A line of this window itself, whatever step another one runs."""
+        with runcontrol.bound(self.panel.stop_event):
+            logging.info(message)
 
     def about(self) -> None:
         """The “About & methods” window: the software, how to cite it, the method, the rules on sources, the
@@ -262,7 +266,7 @@ class Window:
                 messagebox.showerror("MoukhlijMatExtract", f"The database could not be brought up to date:\n{error}\n\n"
                                      "Choose “Start a new database” instead.", parent=self.root)
                 return False
-            logging.info(f"The database was brought up to date; its files as they were are in {kept}.")
+            self._say(f"The database was brought up to date; its files as they were are in {kept}.")
             self.database_changed()
             return True
         return False
@@ -303,7 +307,7 @@ class Window:
             messagebox.showerror("MoukhlijMatExtract", f"The database could not be moved aside:\n{error}", parent=self.root)
             return False
         if kept:
-            logging.info(f"The previous database was moved to {kept}.")
+            self._say(f"The previous database was moved to {kept}.")
         self.database_changed()
         return True
 

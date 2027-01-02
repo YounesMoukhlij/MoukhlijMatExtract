@@ -95,32 +95,26 @@ class LogPane(ttk.Frame):
     JOIN_SECONDS = 600  # a line joins an earlier one of the same key written within this time
     EMPTY = "Nothing yet: what the program does is written here, line by line, once a step runs."
 
-    def __init__(self, parent: tk.Misc, height: int = 8, clearable: bool = False,
-                 also_clear: Optional[Callable[[], None]] = None, empty: str = EMPTY):
-        """`clearable`: the row above the lines — every line, the warnings or the errors only, “Copy the log” and “Clear
-        the log”; without it the lines are a little smaller, for a strip at the bottom of a window. `also_clear`: what
-        else “Clear the log” empties (the window's own log strip). `empty`: what is said while there is no line."""
+    def __init__(self, parent: tk.Misc, height: int = 8, empty: str = EMPTY):
+        """Above the lines: every line, the warnings or the errors only, “Copy the log” and “Clear the log”. `empty`: what is
+        said while there is no line."""
         super().__init__(parent)
         from . import theme
-        self._also_clear = also_clear
         self._colours = COLOURS["dark" if theme.is_dark(self) else "light"]
         self._shown: Optional[str] = None  # the kind of line shown alone (WARNING or ERROR); None: every line
         self._counts: Dict[str, int] = dict.fromkeys(LABELS, 0)
         self._filters: Dict[Optional[str], _Filter] = {}
-        row = 0
-        if clearable:
-            self._tools().grid(row=0, column=0, columnspan=2, sticky="ew", pady=(4, 4))
-            row = 1
+        self._tools().grid(row=0, column=0, columnspan=2, sticky="ew", pady=(4, 4))
         self.text = tk.Text(self, height=height, wrap="word", state="disabled", relief="flat", borderwidth=0,
-                            highlightthickness=0, font=("TkDefaultFont", 12 if clearable else 11), padx=0, pady=0,
+                            highlightthickness=0, font=("TkDefaultFont", 12), padx=0, pady=0,
                             cursor="arrow", background=self._colours["paper"])
         bar = ttk.Scrollbar(self, orient="vertical", command=self.text.yview)
         self.text.configure(yscrollcommand=bar.set)
-        self.text.grid(row=row, column=0, sticky="nsew")
-        bar.grid(row=row, column=1, sticky="ns")
-        self.rowconfigure(row, weight=1)
+        self.text.grid(row=1, column=0, sticky="nsew")
+        bar.grid(row=1, column=1, sticky="ns")
+        self.rowconfigure(1, weight=1)
         self.columnconfigure(0, weight=1)
-        self._looks(roomy=clearable)
+        self._looks()
         self.empty = tk.Label(self.text, text=empty, background=self._colours["paper"],
                               foreground=self._colours[logline.MINOR][3], font=("TkDefaultFont", 11))
         self.empty.place(relx=0.5, rely=0.5, anchor="center")
@@ -143,7 +137,7 @@ class LogPane(ttk.Frame):
             button = _Filter(tools, one, many, (filled, text, quiet), lambda kind=kind: self.show_only(kind))
             button.pack(side="left", padx=(0, 4))
             self._filters[kind] = button
-        self.clear_button = ttk.Button(tools, text="Clear the log", command=self.reset)
+        self.clear_button = ttk.Button(tools, text="Clear the log", command=self.clear)
         self.clear_button.pack(side="right")
         self.copy_button = ttk.Button(tools, text="Copy the log", command=self.copy)
         self.copy_button.pack(side="right", padx=6)
@@ -162,7 +156,7 @@ class LogPane(ttk.Frame):
             button.show(sum(self._counts.values()) if kind is None else self._counts[kind], kind == self._shown)
 
     # ------------------------------------------------------------------ the looks
-    def _looks(self, roomy: bool) -> None:
+    def _looks(self) -> None:
         from tkinter import font as tkfont
         plain = tkfont.Font(self, font=self.text.cget("font"))
         family, size = plain.cget("family"), plain.cget("size")
@@ -174,10 +168,10 @@ class LogPane(ttk.Frame):
         start = word + max(measure(w) for _, w in LABELS.values()) + 14
         self.text.configure(tabs=(sign, word, start))
         look = self.text.tag_configure
-        air = 3 if roomy else 1
+        air = 3
         for kind in LABELS:
             row, mark, said, detail, edge = self._colours[kind]
-            more = 3 if kind == logline.STEP and roomy else 0  # the band of a step is a little taller
+            more = 3 if kind == logline.STEP else 0  # the band of a step is a little taller
             look(f"row {kind}", background=row, lmargin2=start, lmargincolor=row, rmargin=12, spacing1=air + more,
                  spacing3=air + more)
             look(f"edge {kind}", background=edge)
@@ -309,14 +303,9 @@ class LogPane(ttk.Frame):
         self.clipboard_clear()
         self.clipboard_append(self.contents())
 
-    def reset(self) -> None:
-        """The "Clear the log" button: this log, and what `also_clear` names, emptied. Only what is shown:
-        no result, ledger or file is touched; what a step writes next is shown as before."""
-        self.clear()
-        if self._also_clear is not None:
-            self._also_clear()
-
     def clear(self) -> None:
+        """The "Clear the log" button. Only what is shown: no result, ledger or file is touched; what a step writes next is
+        shown as before."""
         self._pending.clear()
         self._said.clear()
         self._open.clear()
@@ -329,18 +318,6 @@ class LogPane(ttk.Frame):
         if self._shown is not None:
             self.show_only(None)
         self._count()
-
-
-def keep_strip(split: ttk.PanedWindow, tall: int = 112, short: int = 66, least: int = 50) -> None:
-    """The log under the line of `split` opens `tall` pixels high (five lines), `short` in a short window, where what is
-    above needs the room, and `least` (two lines) in the smallest (a screen of 768 pixels); the line can then be
-    dragged."""
-    def settle(event: "tk.Event") -> None:
-        split.unbind("<Map>")
-        split.winfo_toplevel().update_idletasks()
-        height = split.winfo_height()
-        split.sashpos(0, max(height - (tall if height > 700 else short if height > 560 else least), 200))
-    split.bind("<Map>", settle)
 
 
 class _Listener(logging.Handler):
@@ -365,7 +342,6 @@ class Activity(LogPane):
     what the parts of the program named in `parts` ("ranking", "web", …) log is written too."""
 
     def __init__(self, parent: tk.Misc, parts: Sequence[str], **options):
-        options.setdefault("clearable", True)
         super().__init__(parent, **options)
         self._listener = _Listener(parts)
         self._listen_at: Optional[str] = None

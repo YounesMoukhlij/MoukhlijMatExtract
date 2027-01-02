@@ -813,18 +813,6 @@ class WindowTests(WindowTest):
                 for button in web._steps():
                     self.assertTrue(button.instate(["!disabled"]), button.cget("text"))
 
-    def test_clear_the_log_empties_the_activity_and_the_log_strip(self):
-        panel = self.app.panel
-        panel.activity.write("a line of the step")
-        self.app.log.write("a line of the engine")
-        self.pump(0.2)
-        panel.activity.clear_button.invoke()
-        self.pump(0.2)
-        self.assertEqual((panel.activity.contents().strip(), self.app.log.contents().strip()), ("", ""))
-        panel.activity.write("after")  # what comes next is shown as before
-        self.pump(0.2)
-        self.assertIn("after", panel.activity.contents())
-
     def test_the_options_are_folded_away_and_a_line_says_which_are_on(self):
         web = self.app.panel
         tools = (web.webscraping_settings_button, web.check_button, web.browser_button, web.delete_button)
@@ -1184,8 +1172,8 @@ class WindowTests(WindowTest):
         self.assertEqual((reset.name, reset.fetch.folder, reset.search.doi_list),
                          ("garnet", self.web_folder, "Fetch_DOIs/dois_garnet.csv"))
 
-    def test_what_the_engine_logs_during_a_step_is_in_the_activity_tab(self):
-        """Every line of a step is in its Activity tab (the strip at the bottom keeps every line too)."""
+    def test_what_the_engine_logs_is_in_the_activity_tab(self):
+        """Every line of a step is in its Activity tab, and what is logged before it."""
         web = self.app.panel
         harvest = web._harvest()
 
@@ -1199,8 +1187,7 @@ class WindowTests(WindowTest):
             self.assertTrue(self.pump(until=lambda: not web.running() and web.search_button.instate(["!disabled"])))
         self.pump(0.2)
         self.assertIn("Watcher: 2 DOI(s) refused by a busy site", web.activity.contents())
-        self.assertNotIn("said while no step runs", web.activity.contents())
-        self.assertIn("said while no step runs", self.app.log.contents())
+        self.assertIn("said while no step runs", web.activity.contents())
 
     def test_papers_refused_for_too_many_requests_are_told_in_a_line_of_the_window(self):
         web = self.app.panel

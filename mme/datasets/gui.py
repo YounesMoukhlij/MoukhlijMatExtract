@@ -15,7 +15,7 @@ from typing import Dict, List, Optional
 
 from mme.extraction import crashlog
 from mme.extraction.gui import design, logline, theme
-from mme.extraction.gui.logpane import Activity, keep_strip
+from mme.extraction.gui.logpane import Activity
 from mme.extraction.gui.remember import Remembered
 from mme.extraction.gui.widgets import Scrolled, WrapLabel, open_path, short_path
 
@@ -44,14 +44,13 @@ class MLWindow:
         design.footer(root).pack(side="bottom", fill="x")
         style = ttk.Style(root)
         style.configure("Big.Main.TButton", font=("TkDefaultFont", 16, "bold"), padding=(28, 14))
-        # The steps above; below, what was written, line by line, as in the other windows (a line to drag between them).
-        split = ttk.PanedWindow(root, orient="vertical")
-        split.pack(fill="both", expand=True)
-        body = Scrolled(split)
-        split.add(body, weight=1)
-        self.activity = Activity(split, ("datasets",), height=4, empty="Nothing yet: each dataset written is said here.")
-        split.add(self.activity, weight=0)
-        keep_strip(split, tall=170, short=110, least=110)  # the row of its buttons too
+        # The steps, and in a tab of its own what was written, line by line, as in the other windows.
+        self.book = ttk.Notebook(root)
+        self.book.pack(fill="both", expand=True)
+        body = Scrolled(self.book)
+        self.book.add(body, text="Dataset")
+        self.activity = Activity(self.book, ("datasets",), empty="Nothing yet: each dataset written is said here.")
+        self.book.add(self.activity, text="Activity")
         self.frame = ttk.Frame(body.inner, padding=(24, 14, 24, 18))
         self.frame.pack(fill="both", expand=True)
         WrapLabel(self.frame, foreground=_QUIET, justify="left", text=(
