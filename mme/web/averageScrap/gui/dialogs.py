@@ -152,6 +152,7 @@ class SettingsDialog(Dialog):
 
     def _show_check(self) -> None:
         """What the check of the keys found, on the line above the cards and on each card."""
+        from mme.web.averageScrap.keycheck import WHY_REFUSED
         checker = self._checker
         self.again.configure(state="disabled" if checker.running else "normal")
         results = {status.name: status for status in checker.results or []}
@@ -163,7 +164,7 @@ class SettingsDialog(Dialog):
         elif checker.results is None:
             text, colour = "The keys were not checked yet.", "#6b7280"
         elif bad:
-            text = f"{len(bad)} key{'s' if len(bad) != 1 else ''} refused, to replace: {', '.join(bad)}"
+            text = f"{len(bad)} key{'s' if len(bad) != 1 else ''} refused: {', '.join(bad)}"
             colour = "#d32f2f"
         else:
             works = sum(results[name].state == "works" for name in self.verdicts if name in results)
@@ -178,8 +179,8 @@ class SettingsDialog(Dialog):
                 continue
             words, colour = _VERDICTS.get(status.state, (status.state, "#6b7280"))
             if status.state == "refused":
-                words += (f" ({status.detail}): it has expired, been revoked or is mistyped. Paste a new one above, "
-                          "then press Save.")
+                words += (f" ({status.detail}): {WHY_REFUSED}. Press “Check again” later, or paste a new one above and "
+                          "press Save.")
             label.configure(text=words, foreground=colour)
             label.grid()
 

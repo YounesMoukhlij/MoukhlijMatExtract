@@ -1,7 +1,7 @@
 # mme/web/averageScrap/keycheck.py
 """Are the API keys still good? Checked each time the Web scraping or the Classification window opens, and at the
-start of mme-web and mme-dois: one small request per key that is set, all at once, a few seconds in all. A key the service refuses (HTTP 401 or 403) has
-expired, been revoked or is mistyped: it is said, with where a new one is had. Nothing else is said aloud: a service
+start of mme-web and mme-dois: one small request per key that is set, all at once, a few seconds in all. A key the service refuses (HTTP 401 or 403) is
+not active yet, has expired, been revoked or is mistyped: it is said, with where a new one is had. Nothing else is said aloud: a service
 that does not answer, or answers with an error of its own, is "not checked", not a bad key.
 
 `python -m mme.web --check` is the long check of everything; this one only asks "is each key still accepted?".
@@ -141,11 +141,17 @@ def refused(results: List[KeyStatus]) -> List[KeyStatus]:
     return [status for status in results if status.state == REFUSED]
 
 
+# What a refusal may mean. The services do not say which: IEEE answers "Developer Inactive" to a made-up key too (seen
+# 2027-01-02), so a key it has yet to activate looks like a mistyped one.
+WHY_REFUSED = ("a new key may not be active yet (IEEE reviews each request, on US working days); otherwise it has expired, "
+               "been revoked or is mistyped")
+
+
 def advice(status: KeyStatus) -> str:
     """What to do about a refused key, in one line."""
     where = KEY_SIGNUP.get(status.name, "")
-    return (f"{status.label}: the key {status.name} was refused ({status.detail}) — it has expired, been revoked or is "
-            f"mistyped. " + (f"A new one: {where}. " if where else "")
+    return (f"{status.label}: the key {status.name} was refused ({status.detail}) — {WHY_REFUSED}. "
+            + (f"A new one: {where}. " if where else "")
             + "Put it in the API keys window (or ~/MoukhlijMatExtract/.env).")
 
 

@@ -36,7 +36,7 @@ python -m mme.web gui                # the same steps in a window
 ```
 
 At each start (`mme-web`, `mme-dois`, the Web scraping window) the API keys that are set are checked — one small
-request each, about two seconds: a key its service refuses (expired, revoked, mistyped, a subscription ended) is said, with
+request each, about two seconds: a key its service refuses (not active yet, expired, revoked, mistyped, a subscription ended) is said, with
 where a new one is had. In the Web scraping window, a red badge on **API keys…** counts the refused keys; a click opens
 the keys, each with what its service answered, and **Check again**. The Classification window does the same for the key
 of Materials Project. `MME_SKIP_KEY_CHECK=1` turns the automatic check off.
